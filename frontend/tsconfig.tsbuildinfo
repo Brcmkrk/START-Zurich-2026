@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/i18n.ts","./src/main.tsx","./src/mockdata.ts","./src/types.ts"],"version":"5.7.3"}
+{"root":["./src/app.tsx","./src/i18n.test.ts","./src/i18n.ts","./src/main.tsx","./src/mockdata.ts","./src/types.ts"],"version":"5.7.3"}
