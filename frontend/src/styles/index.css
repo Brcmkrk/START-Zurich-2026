@@ -2,11 +2,13 @@
 @import "tailwindcss";
 
 @theme {
-  /* Colour (spec #9). Accent #F36C21 has 3:1 on white: use it only for non-text marks, never for text. */
-  --color-primary: #b84309;
-  --color-primary-hover: #9a3807;
-  --color-primary-soft: #fbeee7;
-  --color-accent: #f36c21;
+  /* Colour. Neutral healthcare teal instead of the spec's orange (team DECISION on #31: no GSK-like branding on stage;
+     orange/amber only for warnings). Primary #0F5E7A is 7.1:1 on white, hover 9.7:1. Accent #2A8BA8 is 3.9:1:
+     use it only for non-text marks, never for text. */
+  --color-primary: #0f5e7a;
+  --color-primary-hover: #0b4a61;
+  --color-primary-soft: #e7f1f5;
+  --color-accent: #2a8ba8;
   --color-page: #f5f6f7;
   --color-surface: #ffffff;
   --color-ink: #20262c;
