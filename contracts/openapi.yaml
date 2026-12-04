@@ -66,6 +66,7 @@ components:
           items: {$ref: "#/components/schemas/VaccineId"}
           description: Omit for all 8
         patient: {$ref: "#/components/schemas/Patient"}
+        product_has_ipv: {type: boolean, default: false, description: "dT booster product contains polio (dTpa-IPV); some cantons do not allow IPV in pharmacies"}
     Patient:
       type: object
       description: Every field except canton may be null = unknown. The engine asks only for unknowns that change a verdict.
@@ -84,7 +85,10 @@ components:
           description: Codes from /api/meta conditions (each code lists which vaccines it affects)
         nursing_home_resident: {type: [boolean, "null"]}
         vaccination_record_available: {type: [boolean, "null"], description: "false = unknown vaccination status (doctor's order needed for OKP)"}
-        injury: {type: [string, "null"], enum: [none, clean_minor, other_wound, null]}
+        injury: {type: [string, "null"], enum: [none, clean_minor, other_wound, null], description: "Wound today: tetanus per D01 Table 10"}
+        contact_with_risk_persons: {type: [boolean, "null"], description: "Regular contact with risk persons or infants under 6 months (influenza)"}
+        stays_in_tbe_area: {type: [boolean, "null"], description: "Only asked for Ticino, the one canton outside the TBE risk area"}
+        dt_basic_complete: {type: [boolean, "null"], description: "Tetanus basic series complete (D01 Table 4); the history can establish it"}
         history:
           type: array
           items: {$ref: "#/components/schemas/Dose"}
@@ -124,7 +128,7 @@ components:
         label: {type: string}
         status:
           type: string
-          enum: [due_now, booster_due, catch_up, up_to_date, due_later, not_recommended, info_missing, doctor_needed]
+          enum: [due_now, booster_due, catch_up, up_to_date, due_later, not_recommended, info_missing, doctor_needed, on_request]
           description: The one line the pharmacist reads first
         recommended:
           allOf: [{$ref: "#/components/schemas/Verdict"}]
@@ -137,7 +141,7 @@ components:
           properties:
             today: {$ref: "#/components/schemas/Verdict"}
             from_2027_01_01: {$ref: "#/components/schemas/Verdict"}
-          description: "value: covered_pharmacy | covered_with_medical_order | not_covered | needs_info"
+          description: "value: covered_pharmacy | covered_with_medical_order | not_covered | needs_info. today = 5 Dec 2026; from_2027_01_01 = the same rules run on 1 Jan 2027 (age and pregnancy week on that day)"
         next_due: {type: [string, "null"], format: date}
         calculation:
           type: array
@@ -161,7 +165,7 @@ components:
       type: object
       description: The single most decisive missing fact. Present only if an unknown fact would change a verdict.
       properties:
-        field: {type: string, description: "Patient field path, e.g. immunodeficiency"}
+        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete; birth_date and pregnancy_week come with no options (free input)"}
         text: {type: string}
         options: {type: array, items: {type: object, properties: {value: {}, label: {type: string}}}}
         changes: {type: array, items: {type: string}, description: "Which verdicts flip, e.g. herpes_zoster.recommended"}
