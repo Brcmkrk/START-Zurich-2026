@@ -1,13 +1,33 @@
-# Case: GSK "Build the Navigator" (candidate, pending allocation)
+# Case: GSK "The Trusted Vaccine Navigator" (our allocated case)
 
 Source: GSK case slides presented at the opening, 4 Dec 2026 ("GSK case framework, START Hack Zurich 2026", dated
 3 December 2026), photographed by JR. Ranking of cases closes Friday evening; this file describes the case we plan
 to rank first. It becomes our case only once the app shows the allocation.
 
+## Data pack README (primary source, read 4 Dec 21:05; wins over the slides and the case page)
+
+The pack is on Google Drive (link on the GSK case page in the app). Its `00_README.pdf` says:
+- **8 mandatory vaccines:** influenza, COVID-19, FSME/TBE, herpes zoster, diphtheria-tetanus-pertussis booster
+  (with or without polio), pneumococcal, meningococcal, RSV. Other vaccines in the booklets are a bonus.
+- **Use 5 December 2026 as "today"** for everything that is due.
+- **Contents:** `01_Official_documents/` (Swiss vaccination plan 2026; KLV Art. 12a reference document valid from
+  1 Jan 2027; BAG commentary on the KLV changes; pharmaSuisse overview of vaccines allowed in pharmacies per canton,
+  11 Nov 2026; BAG bulletin on RSV 2026), `02_Cantonal_table.xlsx` (8 vaccines x 26 cantons; sheets Overview with
+  Y / N / F = follow-up doses only, Rules with minimum age, conditions, source and link, National_2027 with the federal
+  rules incl. when a medical order is needed for OKP), `03_Vaccination_booklets/` (5 fictional booklets B1 to B5 as
+  photos of double pages, e.g. `B1_Meier_p3-4.jpg`; cantons ZH, NE, BE, VS, VD; two in French; brand names; handwritten
+  and incomplete), `04_Sources_metadata.xlsx` (title, publisher, date, use, original URL per file),
+  `05_GSK_PRESENTATION.pptx`.
+- **Conflicts:** the official documents win over anything else. Where the cantonal text and pharmaSuisse differ, the
+  table uses the cantonal text. Freeze date 2 Dec 2026.
+- **Booklets:** if an entry cannot be read with certainty, the assistant says so rather than guess.
+- **Keep the pack internal: "do not share them outside your team".** The pack never goes into this repo (it goes
+  public for the submission). Keep it in a local folder outside the repo; code reads it from a path in `.env`.
+
 ## Corrections from the official case page (app, read 4 Dec 19:05)
 
 The app page is the primary source and wins where it differs from the slides:
-- **Core vaccines (status and calculation mandatory): 6**: influenza, COVID-19, FSME/TBE, shingles, diphtheria-tetanus
+- **Superseded by the README (8 vaccines).** Case page said: **6 core vaccines**: influenza, COVID-19, FSME/TBE, shingles, diphtheria-tetanus
   boosters (with or without pertussis), pneumococcal. Other vaccines from the booklet are a bonus. "Final list
   confirmed at the kick-off."
 - **"Show calculation"** is mandatory for at least two vaccines.
