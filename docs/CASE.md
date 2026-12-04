@@ -80,3 +80,32 @@ schedule rules must be explicit, not left to the model.
    model that runs locally?
 3. Do the unseen test booklets look like the 5 fictional ones (same layout, handwriting, stickers)?
 4. For "covered", is OKP coverage from January 2027 the rule to apply, or today's rules?
+
+## Domain notes (checked 4 Dec 2026, 19:00)
+
+Checked against Swiss official sources or press reports of them:
+
+- **Coverage from 1 Jan 2027:** KLV changes of 9 June 2026 (AS 2026 336) let pharmacists give preventive vaccinations
+  paid by OKP. The cantons authorize pharmacists and name which vaccinations apply in each canton. OKP pays only for
+  vaccinations listed in KLV Art. 12a with a BAG/EKIF recommendation. Sources: BAG commentary on the KLV changes
+  (https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf),
+  KLV Art. 12a reference document of 1 July 2026
+  (https://www.bag.admin.ch/dam/de/sd-web/hAwSWduVQ-fz/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Juli%202026_%C3%84nderungen%20zu%201.1.2026.pdf).
+  So the answer to "covered?" has three inputs: the KLV 12a indication, the canton, and whether the date is before or
+  after 1 Jan 2027.
+- **Shingles:** BAG/EKIF recommend it for healthy people from 65, people with immunodeficiency from 50, and severe
+  immunodeficiency from 18. So the reference patient (55) is recommended and covered only with a risk factor: that is
+  the one question the tool must ask.
+- **Tetanus/diphtheria:** Swiss adults get a dT booster every 20 years after the dTpa at 25 (45, 65), every 10 years
+  with immunosuppression or travel to high-risk areas; for a dirty wound the threshold is 10 years. Not the 10-year
+  rule of Germany and the US.
+- **FSME:** booster every 10 years while exposure continues (BAG/EKIF recommendation of 26 April 2024).
+- **meineimpfungen.ch:** the former Swiss e-vaccination platform (about 450,000 users) was taken offline by the
+  federal data protection commissioner in March 2021 after security flaws, then closed. This is why "nothing stored,
+  nothing leaves the device" matters to this jury.
+
+Leads still to check in the data pack (from a domain brainstorm, not yet verified): pregnancy rules for dTpa and RSV,
+pneumococcal rules after PPV23, MenC not counting as MenACWY, combination products in booklets (Revaxis has no
+pertussis), sticker expiry dates misread as vaccination dates, reminder notes counted as doses, cantonal exclusions
+(pregnancy, immunosuppression) for vaccination without prescription, and the eHealth Suisse CH VACD FHIR format for
+booklet data.
