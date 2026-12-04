@@ -373,26 +373,35 @@ export function App() {
                   </div>
 
                   <div className="verdicts-grid">
-                    <div className="verdict-box">
-                      <span className="verdict-label">{t.recommended}</span>
-                      <strong>{v.recommended.value}</strong>
-                      <p>{v.recommended.reason}</p>
-                    </div>
-                    <div className="verdict-box">
-                      <span className="verdict-label">{t.pharmacy}</span>
-                      <strong>{v.pharmacy.value}</strong>
-                      <p>{v.pharmacy.reason}</p>
-                    </div>
-                    <div className="verdict-box">
-                      <span className="verdict-label">{t.coverageToday}</span>
-                      <strong>{v.coverage.today.value}</strong>
-                      <p>{v.coverage.today.reason}</p>
-                    </div>
-                    <div className="verdict-box">
-                      <span className="verdict-label">{t.coverage2027}</span>
-                      <strong>{v.coverage.from_2027_01_01.value}</strong>
-                      <p>{v.coverage.from_2027_01_01.reason}</p>
-                    </div>
+                    {[
+                      { key: 'rec', label: t.recommended, verdict: v.recommended },
+                      { key: 'pharm', label: t.pharmacy, verdict: v.pharmacy },
+                      { key: 'cov_today', label: t.coverageToday, verdict: v.coverage.today },
+                      { key: 'cov_2027', label: t.coverage2027, verdict: v.coverage.from_2027_01_01 },
+                    ].map(({ key, label, verdict }) => (
+                      <div key={key} className="verdict-box">
+                        <span className="verdict-label">{label}</span>
+                        <strong>{verdict.value}</strong>
+                        <p>{verdict.reason}</p>
+                        {verdict.citations.length > 0 && (
+                          <details className="verdict-source">
+                            <summary>
+                              {t.showSources} ({verdict.citations.length})
+                            </summary>
+                            {verdict.citations.map((c, idx) => (
+                              <div key={idx} className="citation">
+                                <div className="citation-meta">
+                                  <strong>{c.doc_id}</strong> — {c.title} ({c.version}
+                                  {c.page ? `, S. ${c.page}` : ''}
+                                  {c.section ? `, ${c.section}` : ''})
+                                </div>
+                                <blockquote>“{c.quote}”</blockquote>
+                              </div>
+                            ))}
+                          </details>
+                        )}
+                      </div>
+                    ))}
                   </div>
 
                   <div className="card-actions">
