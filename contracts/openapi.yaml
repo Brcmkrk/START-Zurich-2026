@@ -58,6 +58,7 @@ components:
     DecideRequest:
       type: object
       required: [patient]
+      additionalProperties: false
       properties:
         today: {type: string, format: date, default: "2026-12-05", description: "Case rule: 5 Dec 2026 is today"}
         language: {$ref: "#/components/schemas/Lang"}
@@ -66,11 +67,12 @@ components:
           items: {$ref: "#/components/schemas/VaccineId"}
           description: Omit for all 8
         patient: {$ref: "#/components/schemas/Patient"}
-        product_has_ipv: {type: boolean, default: false, description: "dT booster product contains polio (dTpa-IPV); some cantons do not allow IPV in pharmacies"}
+        product_has_ipv: {type: [boolean, "null"], default: false, description: "dT booster product contains polio (dTpa-IPV); some cantons do not allow IPV in pharmacies"}
     Patient:
       type: object
-      description: Every field except canton may be null = unknown. The engine asks only for unknowns that change a verdict.
+      description: Every field except canton may be null = unknown. The engine asks only for unknowns that change a verdict. Unknown keys return 422 (a misspelt fact would otherwise be dropped).
       required: [canton]
+      additionalProperties: false
       properties:
         birth_date: {type: [string, "null"], format: date}
         age_years: {type: [integer, "null"], minimum: 0, maximum: 120, description: "Age on 5 Dec 2026, used only when birth_date is null"}
@@ -96,12 +98,13 @@ components:
     Dose:
       type: object
       required: [vaccine, date]
+      additionalProperties: false
       properties:
-        vaccine: {type: string, description: "VaccineId or a component such as dT, dTpa, dTpa-IPV, PCV13, PCV20, PPV23, MenC, zoster_live"}
+        vaccine: {type: string, description: "VaccineId, a component (dT, dTpa, dTpa-IPV, PCV13, PCV20, PPV23, MenC, zoster_live), a product name or booklet spelling (Boostrix, Boostrix Polio, Revaxis, Td-pur, DiTePer, Infanrix hexa, FSME-Immun, Encepur, Efluelda, Vaxigrip, Comirnaty, Spikevax, Shingrix, Prevenar 20, Pneumovax 23, Menveo, Arexvy and others), or other for a vaccine outside the eight (MMR, hepatitis, HPV, MenB, travel). A name the engine cannot place returns 422 with field patient.history[i].vaccine; if vaccine does not resolve, product is tried"}
         date: {type: string, format: date}
         product: {type: [string, "null"]}
         source: {type: string, enum: [booklet, patient, pharmacist], description: "patient = said by the patient: counts for the medical history, not as a vaccination record for OKP"}
-        confirmed: {type: boolean, description: "false = read by the booklet reader and not yet confirmed"}
+        confirmed: {type: boolean, description: "false = read by the booklet reader and not yet confirmed. The engine evaluates such entries with and without them; verdicts that differ stay needs_info (rule_id unknown.history_confirmed) and the question can name the entry"}
     Citation:
       type: object
       required: [doc_id, title, version, page, quote]
@@ -166,7 +169,7 @@ components:
       type: object
       description: The single most decisive missing fact. Present only if an unknown fact would change a verdict.
       properties:
-        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete, pregnant, heart_failure_covid_criterion; birth_date and due_date come with no options (free input; due_date fixes the gestational day for the RSV window and the first trimester)"}
+        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete, pregnant, heart_failure_covid_criterion; birth_date and due_date come with no options (free input; due_date fixes the gestational day for the RSV window and the first trimester). history[i].confirmed asks about one unconfirmed booklet entry (i indexes patient.history as sent): option true sets confirmed true, false means remove the entry. /api/ask can also return history[i].date for a year-only date"}
         text: {type: string}
         options: {type: array, items: {type: object, properties: {value: {}, label: {type: string}}}}
         changes: {type: array, items: {type: string}, description: "Which verdicts flip, e.g. herpes_zoster.recommended"}

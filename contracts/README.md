@@ -37,3 +37,20 @@ the examples and both sides together.
   entries; anything else returns 422 with the field. An unexpected server error returns 500 in the same error shape.
 - New `rule_id` values appear in verdicts (for example `unknown.pregnant`, `dtp.rec.immuno_unknown`,
   `canton.<X>.assumed`, `okp.not_due`); values and statuses are unchanged.
+
+## Changes in v0.3 (5 Dec, engine b3f683d)
+
+- History entries take product names and booklet spellings as `vaccine` (Boostrix, Revaxis, DiTePer, Infanrix hexa,
+  FSME-Immun, Encepur, Efluelda, Comirnaty, Spikevax, Shingrix, Pneumovax 23, Menveo and others; `product` is tried
+  when `vaccine` does not resolve). Vaccines outside the eight (MMR, Priorix, Engerix-B, Twinrix, Gardasil, Bexsero,
+  travel vaccines) are accepted and count for nothing; `other` is the id for any such entry. A name the engine cannot
+  place returns 422 with `field: patient.history[i].vaccine`: the confirm screen shows it on that row.
+- `confirmed: false` entries are no longer ignored. The engine evaluates the request with and without them; verdicts
+  that differ are `needs_info` (`rule_id: unknown.history_confirmed`) and the question can be
+  `history[i].confirmed` (text names the entry and its date; options `true` = confirm, `false` = remove the entry).
+- Unknown keys in the request, the patient or a history entry return 422 with the field (a misspelt `pregnent` would
+  otherwise be dropped). `language` must be a string, `vaccines` a list (null or [] = all eight), `product_has_ipv` a
+  boolean or null.
+- New `rule_id` values: `unknown.history_confirmed`, `men.rec.age_at_dose` (asks `birth_date`), `rsv.rec.65_high`
+  with `due_later` on the 65th birthday, `dtp.table4.16_24_six_doses`. Values and statuses are unchanged.
+
