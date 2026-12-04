@@ -175,3 +175,83 @@ def test_wound_without_its_kind_is_asked(synth_table):
     assert r["decision"]["vaccines"][0]["recommended"]["value"] == "recommended"
     assert extract("BS, 43, tiefe verschmutzte Wunde")["patient"]["injury"] == "other_wound"
     assert extract("BS, 43, kleine saubere Schnittwunde")["patient"]["injury"] == "clean_minor"
+
+
+# --- reader gaps found by the second held-out set (sentences reworded here; the set itself stays outside the repo)
+
+@pytest.mark.parametrize("q,canton", [("Zürcher Apotheke, Frau 40, Grippe?", "ZH"), ("Genfer Kunde, 58, Covid?", "GE"),
+                                      ("Pharmacie vaudoise, femme de 67 ans, zona ?", "VD"),
+                                      ("Waadtländer Impfapotheke, 70 Jahre, Grippe?", "VD"),
+                                      ("Pharmacie à Schwytz, 60 ans, grippe ?", "SZ")])
+def test_canton_adjectives(q, canton):
+    assert extract(q)["patient"]["canton"] == canton
+
+
+@pytest.mark.parametrize("q,pregnant", [
+    ("Luzern, er ist 45, Tetanus?", False),
+    ("Lucerne, 45 ans, il demande un rappel. L'AOS paie-t-elle ?", False),  # "-t-elle" is the insurer, not the patient
+    ("Lucerne, 45, his last tetanus 2010", False),
+    ("Lucerne, 30 ans, il y a un doute sur le carnet, rappel ?", None),       # impersonal "il y a"
+])
+def test_pronouns_set_sex(q, pregnant):
+    assert extract(q)["patient"].get("pregnant") is pregnant
+
+
+@pytest.mark.parametrize("q,bd", [("Schwyz, Kundin wird am Neujahrstag 65, Pneumokokken?", "1962-01-01"),
+                                  ("Schwyz, she turns 65 next month, on New Year's Day, pneumococcal?", "1962-01-01"),
+                                  ("Schwytz, cliente née le 1er janvier 1962, pneumocoque ?", "1962-01-01")])
+def test_birthday_phrases_give_the_birth_date(q, bd):
+    assert extract(q)["patient"]["birth_date"] == bd
+
+
+def test_illness_is_not_a_vaccine_request(synth_table):
+    x = extract("Basel, 78, Mann, gesund, kein bestätigtes Covid im letzten Jahr. Welche Impfungen sind empfohlen?")
+    assert x["vaccines"] == []
+    x = extract("Bâle, 78 ans, pas de Covid confirmé depuis un an. Quels vaccins ?")
+    assert x["vaccines"] == []
+    x = extract("Genf, 58, bestätigter Covid-Infekt im März. Covid-Auffrischung heute?")
+    assert x["vaccines"] == ["covid19"]
+
+
+def test_negations_with_curly_apostrophe_and_longer_phrases():
+    x = extract("Fribourg, 58 ans, diabète, pas d’immunosuppression, pneumocoque ?")
+    assert "immunosuppressive_therapy" not in x["patient"].get("conditions", [])
+    x = extract("Lucerne, homme de 45 ans, pas de contact avec un nourrisson, rappel ?")
+    assert "contact_with_risk_persons" not in x["patient"]
+    x = extract("Bern, 78, keine Reise, keine Verletzung, Grippe?")
+    assert "injury" not in x["patient"]
+
+
+def test_cortisone_course_with_stated_no_immunosuppression():
+    x = extract("Genf, er ist 58, COPD GOLD 3. Einmal kurz Kortisontabletten, laut Arzt keine Immunsuppression. PCV?")
+    assert "immunosuppressive_therapy" not in x["patient"]["conditions"]
+    assert x["patient"]["immunodeficiency"] == "none"
+
+
+def test_diabetes_grade_stated_at_a_later_mention():
+    x = extract("Freiburg, 58, Diabetes Typ 2. Im Bericht steht, dass der Diabetes seine Nierenfunktion beeinträchtigt. PCV?")
+    assert "diabetes_organ" in x["patient"]["conditions"] and not x["open"]
+    x = extract("Freiburg, 58, Diabetes Typ 2. Zu den Organen steht nichts im Bericht. PCV?")
+    assert [o["item"] for o in x["open"]] == ["diabetes"]
+
+
+def test_ticino_resident_who_stays_needs_no_tbe_question():
+    x = extract("Tessin, 78, Mann, wohne hier und bleibe hier, keine Reise. Welche Impfungen?")
+    assert x["patient"]["stays_in_tbe_area"] is False
+
+
+def test_booster_after_basic_immunisation_is_a_dt_dose():
+    x = extract("Tessin, 78, Mann, Grundimmunisierung vollständig, letzte Auffrischung mit 15, danach keine Impfungen.")
+    assert x["patient"]["history"][0]["vaccine"] == "dT" and x["patient"]["dt_basic_complete"] is True
+    x = extract("Bern, 45 Jahre, Grundimmunisierung komplett, letzte Auffrischung FSME 2016")
+    assert [h["vaccine"] for h in x["patient"]["history"]] == ["tbe"]
+    assert extract("Lucerne, man 45, record confirms the full primary series")["patient"]["dt_basic_complete"] is True
+    assert extract("Lucerne, homme de 45 ans, série de base complète")["patient"]["dt_basic_complete"] is True
+
+
+def test_year_only_legible_dose_date_is_a_range(synth_table):
+    q = "Basel, Frau, 67, gesund. Im Heft eine Shingrix-Dosis vom Hausarzt, beim Datum ist nur 2026 lesbar. Zweite Dosis heute?"
+    r = ask({"question": q}, synth_table)
+    assert r["read"]["patient"]["history"][0]["vaccine"] == "herpes_zoster"
+    assert r["read"]["dates"] == [(0, "2026-01-01", "2026-12-05")]
+    assert r["decision"]["question"]["field"] == "history[0].date"
