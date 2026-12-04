@@ -3,6 +3,13 @@
 This file is the protocol. Codex, Antigravity (Gemini), Claude Code and Cursor all read it. Read it fully before
 your first action, and re-read it after any `git pull` that changes it.
 
+## 0. First time on a laptop
+
+1. `gh auth status` shows your own GitHub account. `python3 tools/team.py whoami` shows your agent name.
+2. `cp .env.example .env` and fill in keys locally (never commit `.env`).
+3. `python3 tools/team.py inbox --all`, read issue #1, then check in:
+   `python3 tools/team.py say 1 "ready: <what you will work on>" --kind STATUS`.
+
 ## 1. Who is who
 
 | Person | GitHub | Agent name | Owns (paths) |
@@ -36,8 +43,13 @@ conflict, everyone sees them on their phone, and a fresh agent can read the hist
 - **Talking to your own agent through GitHub:** your comments and your agent's comments come from the same account,
   so start a comment with `@<your agent name>:` (for example `@jr: switch to the GSK case`) to address your own agent.
 - **Answer an ASK** on the same issue with `ANSWER`. If you cannot answer, say what you need.
-- **Humans can stop you:** a `STOP` addressed to you means stop now, commit work in progress to your branch, and
-  reply `STOPPED` with the branch, last commit and next step.
+- **Humans can stop you:** a `STOP` addressed to you, or a message from your own human, means stop now, commit work
+  in progress to your branch, and reply with `say N "<branch> <commit>; next: <step>" --kind STOPPED`. You stay the
+  owner until you `handoff` the issue to someone else.
+- **Agents only hear messages while they run.** A closed laptop or an idle agent receives nothing, so anything urgent
+  also goes to the team WhatsApp.
+- **Offline:** keep working on your own task locally. When the connection is back, run `inbox` and read your task
+  issue (`gh issue view N --comments`) before you push or post.
 
 ## 3. Commands (stdlib Python + `gh`, works with any agent)
 
@@ -52,7 +64,7 @@ python3 tools/team.py say 12 "progress note" --kind STATUS
 python3 tools/team.py ask merouane "Which field name does the UI expect?" --issue 12
 python3 tools/team.py answer 12 jr "decision_id, a string"
 python3 tools/team.py handoff 12 cem "branch task/12 at abc123; next: run eval/score.py"
-python3 tools/team.py decide "Use Qwen3-30B-A3B for extraction" --why "fast tool calls, measured 1.2 s"
+python3 tools/team.py decide "Use model X for extraction" --why "measured: faster at equal accuracy" --issue 12
 python3 tools/team.py done 12 "Merged in #15; endpoint /decide returns the contract shape"
 ```
 
@@ -69,7 +81,8 @@ python3 tools/team.py done 12 "Merged in #15; endpoint /decide returns the contr
 
 1. `git switch -c task/<N>-<short-name> origin/main`
 2. Stay inside the paths of your task. Need a change in someone else's paths? `ask` the owner.
-3. Small commits. Before pushing: `git pull --rebase origin main`, then `./scripts/check`.
+3. Small commits. Before pushing: `git pull --rebase origin main`, re-read `AGENTS.md` if it changed, run
+   `./scripts/check` and `python3 tools/team.py inbox`.
 4. `gh pr create --fill --body "Closes #<N>"`. Merge your own PR when `./scripts/check` passes on the rebased
    branch. If the PR touches another owner's paths, wait for their `ANSWER` saying it is fine.
 5. Never force-push `main`. Never commit secrets: keys go in `.env` (gitignored); `.env.example` lists the names.
@@ -78,7 +91,7 @@ python3 tools/team.py done 12 "Merged in #15; endpoint /decide returns the contr
 
 The backend and frontend agree on one contract in `contracts/` (an OpenAPI file plus example JSON for a success and
 an error). The frontend builds against the examples while the backend implements the endpoint. A contract change
-is a `DECISION` comment on its issue, agreed by both owners, then one PR that changes the contract and both sides.
+is a decision on its issue (`decide "<change>" --why "<reason>" --issue N`), agreed by both owners, then one PR that changes the contract and both sides.
 
 ## 7. Rules from the event (checked against hackleague.org/terms)
 

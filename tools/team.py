@@ -14,7 +14,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO = os.environ.get("TEAM_REPO", "Brcmkrk/START-Zurich-2026")
+def _repo_from_remote(default: str = "Brcmkrk/START-Zurich-2026") -> str:
+    try:
+        url = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    except FileNotFoundError:
+        return default
+    m = re.search(r"github\.com[:/](?P<repo>[^/]+/[^/]+?)(?:\.git)?$", url)
+    return m.group("repo") if m else default
+
+
+REPO = os.environ.get("TEAM_REPO") or _repo_from_remote()
 TEAM = {"efe": "EfSentrk", "cem": "Brcmkrk", "jr": "bIackr0se", "merouane": "mer1Knn"}
 LOGIN_TO_NAME = {login.lower(): name for name, login in TEAM.items()}
 KINDS = ("ASK", "ANSWER", "STATUS", "CLAIM", "HANDOFF", "STOP", "STOPPED", "DONE", "DECISION")
@@ -54,7 +63,7 @@ def is_for_me(body: str, author: str, my_login: str, my_name: str, issue_labels=
     agent, _ = parse_tag(body)
     if author.lower() == my_login.lower():
         # Same GitHub account: my human writing to me counts; my own agent's comments do not.
-        return agent is None and my_tag is not None and my_tag in (body or "")
+        return agent is None and my_tag is not None and (body or "").lstrip().lower().startswith(my_tag.lower())
     if mentions(body, my_login) or re.search(r"(?<![\w-])@all\b", body or "", re.IGNORECASE):
         return True
     labels = {str(x).lower() for x in issue_labels}
@@ -64,10 +73,16 @@ def is_for_me(body: str, author: str, my_login: str, my_name: str, issue_labels=
 
 
 def claim_winner(comments: list[dict]) -> str | None:
-    """Earliest CLAIM after the last STOPPED/HANDOFF wins. comments: [{'id', 'body'}] in any order."""
+    """Earliest CLAIM after the last STOPPED/HANDOFF wins.
+
+    comments: [{'id', 'body', 'author'}] in any order. A tag only counts when the comment's author is the teammate
+    the tag names, so nobody can claim or release on someone else's behalf.
+    """
     winner = None
     for c in sorted(comments, key=lambda c: c["id"]):
         agent, kind = parse_tag(c["body"])
+        if agent is None or LOGIN_TO_NAME.get(str(c.get("author", "")).lower()) != agent:
+            continue
         if kind in ("STOPPED", "HANDOFF"):
             winner = None
         elif kind == "CLAIM" and winner is None:
@@ -204,7 +219,7 @@ def cmd_board(_args):
     if not issues:
         print("board: no open issues")
     for i in sorted(issues, key=lambda x: x["number"]):
-        owners = ",".join(LOGIN_TO_NAME.get(a["login"].lower(), a["login"]) for a in i["assignees"]) or "UNASSIGNED"
+        owners = ",".join(LOGIN_TO_NAME.get(a["login"].lower()) or a["login"] for a in i["assignees"]) or "UNASSIGNED"
         labels = " ".join(lab["name"] for lab in i["labels"])
         print(f"#{i['number']:<4} {owners:<12} {i['title']}  [{labels}]")
 
@@ -271,7 +286,7 @@ def cmd_claim(args):
         sys.exit(f"#{args.number} is assigned to {', '.join(owners)}. Ask for a HANDOFF instead.")
     comment(args.number, f"{tag(name, 'CLAIM')}\n\nTaking this task.")
     comments = gh_json("api", "--paginate", f"repos/{REPO}/issues/{args.number}/comments?per_page=100")
-    winner = claim_winner([{"id": c["id"], "body": c["body"]} for c in comments])
+    winner = claim_winner([{"id": c["id"], "body": c["body"], "author": c["user"]["login"]} for c in comments])
     if winner != name:
         sys.exit(f"#{args.number}: {winner} claimed first. Pick another task.")
     gh("issue", "edit", str(args.number), "--repo", REPO, "--add-assignee", login)
@@ -288,6 +303,10 @@ def cmd_handoff(args):
 def cmd_decide(args):
     name, _ = whoami()
     body = f"{tag(name, 'DECISION')} @all\n\n**Decision:** {args.decision}\n\n**Why:** {args.why}"
+    if args.issue:
+        print(comment(args.issue, body))
+        gh("issue", "edit", str(args.issue), "--repo", REPO, "--add-label", "type:decision")
+        return
     print(gh("issue", "create", "--repo", REPO, "--title", f"Decision: {args.decision[:70]}", "--body", body,
              "--label", "type:decision", "--label", "to:all").strip())
 
@@ -329,6 +348,7 @@ def main(argv=None):
     s.add_argument("number", type=int); s.add_argument("to", choices=list(TEAM)); s.add_argument("state")
     s.set_defaults(fn=cmd_handoff)
     s = sub.add_parser("decide"); s.add_argument("decision"); s.add_argument("--why", required=True)
+    s.add_argument("--issue", type=int, help="post on this issue instead of opening a new one")
     s.set_defaults(fn=cmd_decide)
     s = sub.add_parser("done"); s.add_argument("number", type=int); s.add_argument("summary")
     s.set_defaults(fn=cmd_done)
