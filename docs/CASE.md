@@ -1,8 +1,8 @@
 # Case: GSK "The Trusted Vaccine Navigator" (our allocated case)
 
-Source: GSK case slides presented at the opening, 4 Dec 2026 ("GSK case framework, START Hack Zurich 2026", dated
-3 December 2026), photographed by JR. Ranking of cases closes Friday evening; this file describes the case we plan
-to rank first. It becomes our case only once the app shows the allocation.
+Allocated to ClaroTech in the START Hack app on 4 Dec 2026 (evening). Sources, strongest first: the data pack
+`00_README.pdf`, the GSK case page in the app, the GSK case slides from the opening (dated 3 December 2026,
+photographed by JR), and JR's questions to GSK at their table.
 
 ## Data pack README (primary source, read 4 Dec 21:05; wins over the slides and the case page)
 
