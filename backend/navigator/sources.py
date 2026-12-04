@@ -139,3 +139,17 @@ D01_TET_DOUBLE = c("D01", 42, "Tetanus-Prophylaxe", "Im Alter von 26 – 64 Jahr
 D01_TET_INCOMPLETE = c("D01", 42, "Tetanus-Prophylaxe", "Bei unvollständiger Impfung ist der Impfschutz")
 D01_TET_SUVA = c("D01", 42, "Tetanus-Prophylaxe", "Die SUVA übernimmt die Kosten für eine dTpa -Impfung bei Erwachsenen, wenn eine post-expositionelle Tetanusimpfung nach einem Unfall indiziert ist")
 D03_EX_POSTEXP = c("D03", 4, "2.1", "Postexpositionelle Impfung: Diese ist nach Kontakt mit einer ansteckenden Person in gewissen Fällen empfohlen.")
+
+# Added after the clean-checkout reproduction: age at dose, the COVID heart criterion, seasonal one-dose rules,
+# under-16 coverage, adolescent MenACWY window
+D01_DT_AGE_AT_DOSE = c("D01", 14, "1.4 a", "Dabei bestimmt das Alter bei Verabreichung einer Auffrischimpfung das Intervall zur nächsten Impfung: wurde eine dT-Impfdosis im Alter von 16– 24 Jahren verabreicht, so wird die nächste Auffrischimpfung 10 Jahre später empfohlen")
+D02_DT_CATCHUP = c("D02", 4, "4.1", "Nachholimpfungen für ungeimpfte, unvollständig oder verspätet geimpfte Personen oder bei unbekanntem Impfstatus")
+D01_COVID_HF = c("D01", 29, "3.1 k", "Herzinsuffizienz: Dyspnoe funktionelle Klasse NYHA II–IV und NT-Pro BNP > 125 pg / ml oder Kardiomyopathie jeglicher Ursache")
+D02_COVID_HF = c("D02", 17, "4.16", "Herzinsuffizienz mit Dyspnoe funktionelle Klasse NYHA II–IV und NT-Pro BNP > 125 pg/ml oder bei Kardiomyopathie jeglicher Ursache")
+D02_COVID_SEASON = c("D02", 17, "4.16", "1 Dosis im Herbst/Winter")
+D03_UNDER16 = c("D03", 3, "2.1", "Für die Kostenübernahme gilt das Mindestalter der Versicherten von 16 Jahren.")
+D03_UNDER16_DOCTOR = c("D03", 3, "2.1", "Bei jüngeren Versicherten überprüfen Kinderärztinnen und Schulärzte im Rahmen der Vorsorgeuntersuchungen den Impfstatus und führen Impfungen durch.")
+D01_MEN_1115 = c("D01", 14, "1.4 d", "allen Jugendlichen im Alter von 11– 15 Jahren als ergänzende Impfung empfohlen")
+D01_MEN_CATCHUP = c("D01", 16, "2", "ggf. fehlende Impfung gegen Meningokokken B und ACWY (bis zum 5. bzw. bis zum 20. Geburtstag)")
+D05_MAT_WINDOW = c("D05", 4, "Schwangere", "Abrysvo® soll allen Schwangeren zwischen der 32+0 und 36+0 SSW (Schwangerschaftswoche) angeboten und verabreicht werden, wenn der voraussichtliche Geburtstermin zwischen Anfang Oktober und Ende März liegt")
+D01_TBE_AGE = c("D01", 22, "3.1 a", "Die Impfung wird allen Erwachsenen und Kindern im Allgemeinen neu bereits ab 3 Jahren empfohlen")

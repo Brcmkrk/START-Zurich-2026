@@ -96,6 +96,39 @@ class Patient:
             return self.age_years - (TODAY.year - d.year)
         return None
 
+    def record(self) -> bool | None:
+        """Is there a vaccination record? The pharmacist's answer; unanswered, a documented dose (not one the patient
+        only remembers) shows there is one."""
+        if self.vaccination_record_available is not None:
+            return self.vaccination_record_available
+        return True if any(d.source != "patient" for d in self.history) else None
+
+    def ages_at(self, d: date, on: date = TODAY) -> list[int]:
+        """Every age the person can have had on date d. One value with a birth date; with only the age on `on`,
+        the birthday can fall between d's and on's day of the year, so up to two values."""
+        if self.birth_date:
+            return [self.age_at(d)]
+        a = self.age(on)
+        if a is None:
+            return []
+        x = a - (on.year - d.year)
+        md, mo = (d.month, d.day), (on.month, on.day)
+        # age(d) = x + [on before birthday] - [d before birthday]: x-1 needs d earlier in the year than on, x+1 later
+        return [x - 1, x] if md < mo else [x, x + 1] if md > mo else [x]
+
+    def ga_days(self, on: date = TODAY) -> tuple[int, int] | None:
+        """Gestational age on `on` in days, as (earliest, latest). The due date fixes it (term = 280 days);
+        a completed week entered for the case date spans that week's seven days."""
+        if not self.pregnant:
+            return None
+        if self.due_date:
+            g = 280 - (self.due_date - on).days
+            return g, g
+        if self.pregnancy_week is not None:
+            g = self.pregnancy_week * 7 + (on - TODAY).days
+            return g, g + 6
+        return None
+
     def doses(self, vaccine: str, confirmed_only: bool = True) -> list[Dose]:
         ds = [d for d in self.history if d.counts_for == vaccine and (d.confirmed or not confirmed_only)]
         return sorted(ds, key=lambda d: d.date)

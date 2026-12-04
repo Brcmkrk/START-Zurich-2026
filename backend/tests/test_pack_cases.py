@@ -79,12 +79,17 @@ SWEEP = [
     dict(age_years=30, **{**H, "pregnant": True, "pregnancy_week": 33, "due_date": "2027-01-25"}),
     dict(age_years=67, **{**H, "history": DT("2004-06-01")}), dict(age_years=64, **H),
     dict(age_years=45, **{**H, "conditions": ["asplenia", "copd"], "immunodeficiency": "moderate"}),
+    dict(birth_date="1958-11-18", **{**H, "vaccination_record_available": None}),
+    dict(age_years=32, **{**H, "pregnant": True, "pregnancy_week": 36}),
+    dict(age_years=44, **{**H, "dt_basic_complete": True, "history": DT("2007-03-01")}),
+    dict(birth_date="2011-06-29", **H),
+    dict(age_years=30, conditions=[], immunodeficiency="none"),
 ]
 
 
 @pytest.mark.parametrize("canton", CANTONS)
 def test_every_canton_answers_cleanly(pack_table, canton):
-    """All 26 cantons x 8 vaccines x sample patients: every verdict cited, and the question touches only open verdicts."""
+    """All 26 cantons x 8 vaccines x 12 sample patients: every verdict cited, and the question touches only open verdicts."""
     for patient in SWEEP:
         o = decide({"patient": {"canton": canton, **patient}, "language": "fr"}, pack_table)
         cur = {}

@@ -32,7 +32,9 @@ def synth_table():
         "VS": ("Persons at least 16 without particular risk of side effects.", {}),
         "GR": ("Persons from 16.", {"herpes_zoster": "followup_doses_only", "dtp_booster": "followup_doses_only"}),
         "NE": ("Persons from 16.", {"pneumococcal": "doctor_needed", "rsv": "doctor_needed"}),
-        "TI": ("Excluded: pregnant women, immunocompromised patients.", {}),
+        "TI": ("Excluded: pregnant women, immunocompromised patients. Vaccine and act paid by patient.", {}),
+        "SH": ("Persons from 16. Cantonal general conditions not checked: assume healthy, non-pregnant persons.",
+               {"herpes_zoster": "followup_doses_only"}),
     }
     for code, (text, perms) in spec.items():
         t.general[code] = _general(code, text)

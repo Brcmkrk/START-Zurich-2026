@@ -2,14 +2,14 @@
 the cantonal table. The question is chosen by evaluating the rules over each candidate value of every unknown fact
 and keeping the fact whose answer changes the most verdicts."""
 import hashlib, json
-from datetime import date
+from datetime import date, timedelta
 
 from . import ENGINE_VERSION, sources as S
 from .canton import CANTONS, default_table
-from .conditions import CONDITIONS
+from .conditions import CONDITIONS, IMMUNO_RANK
 from .facts import Patient, Dose, VACCINES, TODAY, REFORM
 from .i18n import text, LABELS, CALC, QUESTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date
-from .rules import RULES, Result, V, _young
+from .rules import RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite
 
 CANDIDATES = {  # field -> values to try (order = priority on ties)
     "immunodeficiency": ["none", "moderate", "severe"],
@@ -75,7 +75,7 @@ def evaluate(p: Patient, vaccines, table, ipv=False, on=TODAY) -> dict[str, Resu
     out = {}
     for v in vaccines:
         age = p.age(on)
-        if age is not None and age < 16:
+        if age is not None and age < 16 and not child_rule_applies(v, age):
             out[v] = _young(p, v, table, on)
         elif v == "dtp_booster":
             out[v] = RULES[v](p, table, product_has_ipv=ipv, on=on)
@@ -85,15 +85,27 @@ def evaluate(p: Patient, vaccines, table, ipv=False, on=TODAY) -> dict[str, Resu
 
 
 def at_reform(p: Patient) -> Patient:
-    """The same person on 1 Jan 2027: pregnancy weeks move on; everything else is as entered."""
-    if p.pregnant and p.pregnancy_week is not None:
-        return p.with_(pregnancy_week=p.pregnancy_week + (REFORM - TODAY).days // 7)
+    """The same person on 1 Jan 2027. Everything is as entered: the gestational age is computed for the
+    evaluation date from the due date or the week entered for the case date (Patient.ga_days)."""
     return p
+
+
+PREGNANCY_AGES = (16, 50)  # asked from the pharmacy minimum age (D03 p3) to below 50
+
+
+def pregnancy_open(p: Patient) -> bool:
+    a = p.age(TODAY)
+    return p.pregnant is None and a is not None and PREGNANCY_AGES[0] <= a < PREGNANCY_AGES[1]
 
 
 def verdicts(p: Patient, vaccines, table, ipv=False) -> dict[str, Result]:
     """Recommendation, pharmacy and today's coverage on 5 Dec 2026; the 2027 coverage from the same rules run on
-    1 Jan 2027. Without a birth date the 2027 run is done at both possible ages and kept only where they agree."""
+    1 Jan 2027. Without a birth date the 2027 run is done at both possible ages and kept only where they agree.
+    An unanswered pregnancy is evaluated both ways in the same manner: what it can change stays open."""
+    if pregnancy_open(p):
+        r0 = verdicts(p.with_(pregnant=False), vaccines, table, ipv)
+        r1 = verdicts(p.with_(pregnant=True), vaccines, table, ipv)
+        return {v: _merge(r0[v], r1[v], "need_pregnancy", [S.D03_EX_PREG], "pregnant") for v in vaccines}
     res = evaluate(p, vaccines, table, ipv, TODAY)
     q = at_reform(p)
     if p.birth_date is None and p.age_years is not None:
@@ -107,8 +119,16 @@ def verdicts(p: Patient, vaccines, table, ipv=False) -> dict[str, Result]:
     else:
         r = evaluate(q, vaccines, table, ipv, REFORM)
         later = {v: r[v].from_2027 for v in vaccines}
+    gen = table.general.get(p.canton) if table else None
     for v in vaccines:
         res[v].from_2027 = later[v]
+        if gen and gen.patient_pays and later[v].value == "covered_pharmacy":
+            # the cantonal note that the patient pays predates the federal change of 1 Jan 2027 (D03): federal
+            # OKP law decides who pays from that date; the canton still decides whether the pharmacy may vaccinate
+            old = cantonal_cite(None, gen)
+            res[v].from_2027 = V("covered_pharmacy", later[v].rule_id, "okp_pharmacy_canton_note",
+                                 {"canton": p.canton, "date": gen.source_date}, later[v].cites + old)
+            res[v].conflicts.append((S.D03_PHARMACY, old[0], "lex_superior"))
     return res
 
 
@@ -118,11 +138,19 @@ def signature(res: dict[str, Result]) -> dict:
                          ("coverage.from_2027_01_01", "from_2027"))}
 
 
+def _same(k: str, a: str, b: str) -> bool:
+    """A first dose the canton leaves to the doctor and a dose the canton does not allow are the same decision at
+    the counter: the doctor gives it."""
+    if k.endswith(".pharmacy"):
+        a, b = ("doctor_needed" if x == "followup_doses_only" else x for x in (a, b))
+    return a == b
+
+
 def _changes(base: dict, sig: dict) -> set:
     """Verdicts that differ, ignoring pharmacy and coverage of a vaccine that is not recommended in both."""
     out = set()
     for k in sig:
-        if sig[k] == base[k]:
+        if _same(k, sig[k], base[k]):
             continue
         v = k.split(".", 1)[0]
         if not k.endswith(".recommended") and base[f"{v}.recommended"] == sig[f"{v}.recommended"] == "not_recommended":
@@ -137,7 +165,9 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
     for field, values in CANDIDATES.items():
         if getattr(p, field) is not None:
             continue
-        if field == "pregnant" and (p.age() or 0) >= 50:
+        if field == "vaccination_record_available" and p.record() is not None:
+            continue  # documented doses already show a record
+        if field == "pregnant" and not pregnancy_open(p):
             continue
         if field == "stays_in_tbe_area" and p.canton != "TI":
             continue
@@ -151,20 +181,29 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
         base_none = signature(verdicts(p.with_(conditions=()), vaccines, table, ipv))
         none_diff = _changes(base_sig, base_none)
         for code in CONDITIONS:
+            implied = CONDITIONS[code].get("immuno")
+            if implied and p.immunodeficiency is not None and IMMUNO_RANK[implied] > IMMUNO_RANK[p.immunodeficiency]:
+                continue  # contradicts the immune status already answered
             diff = _changes(base_none, signature(verdicts(p.with_(conditions=(code,)), vaccines, table, ipv)))
             if diff:
                 changed |= diff | none_diff
                 codes.append(code)
         if changed and (best is None or len(changed) > len(best[1])):
             best = ("conditions", changed, codes)
-    if best is None and p.pregnant and p.pregnancy_week is None:
-        changed = _changes(base_sig, signature(verdicts(p.with_(pregnancy_week=34, due_date=date(2027, 1, 15)), vaccines, table, ipv)))
+    if best is None and p.pregnant and p.due_date is None:
+        # the due date fixes the gestational day; try every day the reported week allows (or the RSV window)
+        ga = p.ga_days(TODAY)
+        days = range(ga[0], ga[1] + 1) if ga else (200, 224, 252, 253)
+        changed = set()
+        for g in days:
+            dd = TODAY + timedelta(days=280 - g)
+            changed |= _changes(base_sig, signature(verdicts(p.with_(due_date=dd), vaccines, table, ipv)))
         if changed:
-            best = ("pregnancy_week", changed, None)
+            best = ("due_date", changed, None)
     if best is None and p.birth_date is None:
         changed = {k for k, v in base_sig.items() if v == "needs_info"}
         res = verdicts(p, vaccines, table, ipv)
-        if any(getattr(r, a).key in ("need_birthdate", "okp_need_birthdate")
+        if any(getattr(r, a).key in ("need_birthdate", "okp_need_birthdate", "dtp_need_birthdate")
                for r in res.values() for a in ("recommended", "from_2027")):
             best = ("birth_date", changed, None)
     return best
@@ -196,7 +235,7 @@ def decide(req: dict, table=None) -> dict:
     table = table or default_table()
     lang = req.get("language") or "de"
     if lang not in LANG_IX:
-        raise InputError("language must be de, fr, en or it.", "language")
+        raise InputError("language must be de, fr or en.", "language")
     today = req.get("today") or TODAY.isoformat()
     if today != TODAY.isoformat():
         raise InputError("This prototype evaluates the case date 2026-12-05 only.", "today")

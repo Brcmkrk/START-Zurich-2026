@@ -61,11 +61,16 @@ def test_turns_65_tomorrow(synth_table):
 
 
 def test_age_only_at_threshold_asks_birth_date(synth_table):
+    """64 by age only: today the person is 64, so today's verdicts follow that age (D01 p15: zoster from 65); only
+    the 1 Jan 2027 column depends on whether the 65th birthday falls before it (D02 p3 counts from the birthday)."""
     out = run(synth_table, vaccines=["herpes_zoster"], canton="BS", age_years=64, **HEALTHY)
     v = by(out)["herpes_zoster"]
-    assert v["recommended"]["value"] == "needs_info"
+    assert v["recommended"]["value"] == "not_recommended"
+    assert v["coverage"]["today"]["value"] == "not_covered"
     assert v["coverage"]["from_2027_01_01"]["value"] == "needs_info"
+    assert v["coverage"]["from_2027_01_01"]["rule_id"] == "okp.birthday_2027"
     assert out["question"]["field"] == "birth_date"
+    assert out["question"]["changes"] == ["herpes_zoster.coverage.from_2027_01_01"]
 
 
 def test_moderate_immunodeficiency_under_50_points_to_50(synth_table):
@@ -158,6 +163,16 @@ CASES = [
     dict(canton="GR", age_years=35, **{**HEALTHY, "history": [{"vaccine": "dT", "date": "2006-06-01"}]}),
     dict(canton="ZH", age_years=80, **{**HEALTHY, "nursing_home_resident": True}),
     dict(canton="BS", age_years=40, **{**HEALTHY, "injury": "other_wound", "history": [{"vaccine": "dT", "date": "2016-06-01"}]}),
+    # paths added after the clean-checkout reproduction
+    dict(canton="BS", birth_date="1958-11-18", **{**HEALTHY, "vaccination_record_available": None}),
+    dict(canton="BS", age_years=30, conditions=[], immunodeficiency="none", vaccination_record_available=True),
+    dict(canton="BS", age_years=64, **HEALTHY),
+    dict(canton="BS", age_years=32, **{**HEALTHY, "pregnant": True, "pregnancy_week": 36}),
+    dict(canton="BS", age_years=44, **{**HEALTHY, "dt_basic_complete": True, "history": [{"vaccine": "dT", "date": "2007-03-01"}]}),
+    dict(canton="ZH", birth_date="2011-06-29", **HEALTHY),
+    dict(canton="SH", age_years=70, **{**HEALTHY, "conditions": None}),
+    dict(canton="TI", birth_date="1958-11-18", **HEALTHY),
+    dict(canton="BS", age_years=50, **{**HEALTHY, "conditions": ["heart_failure"]}),
 ]
 
 

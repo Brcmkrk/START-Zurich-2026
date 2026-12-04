@@ -51,6 +51,7 @@ class CantonGeneral:
     side_effect_risk_only: bool = False
     pre_reform_prescription_for_reimbursement: bool = False
     patient_pays: bool = False
+    assumed: bool = False  # the table did not verify the canton's general conditions and assumes them
 
 
 def parse_general(text: str) -> dict:
@@ -64,6 +65,7 @@ def parse_general(text: str) -> dict:
         "side_effect_risk_only": "risk of side effects" in t,
         "pre_reform_prescription_for_reimbursement": "prescription is needed" in t,
         "patient_pays": "paid by patient" in t,
+        "assumed": "not checked" in t or bool(re.search(r"\bassume", t)),
     }
 
 

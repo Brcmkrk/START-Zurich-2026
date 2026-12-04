@@ -4,7 +4,7 @@ from datetime import date
 T = {
     # --- generic
     "need_age": ("Alter oder Geburtsdatum fehlt.", "L'âge ou la date de naissance manque.", "Age or date of birth is missing."),
-    "under16": ("Unter 16: ausserhalb des Apothekenbereichs, Kinderarzt/Hausarzt.", "Moins de 16 ans : hors du champ de la pharmacie, pédiatre/médecin.", "Under 16: outside pharmacy scope, refer to a doctor."),
+    "under16": ("Unter 16: Kinderärztin oder Schularzt prüfen den Impfstatus und impfen; dieses Werkzeug bewertet diese Impfung erst ab 16.", "Moins de 16 ans : le pédiatre ou le médecin scolaire vérifie le statut et vaccine ; cet outil n'évalue ce vaccin qu'à partir de 16 ans.", "Under 16: the paediatrician or school doctor checks the status and vaccinates; this tool assesses this vaccine from age 16 only."),
     # --- canton
     "table_missing": ("Kantonstabelle nicht geladen.", "Tableau cantonal non chargé.", "Cantonal table not loaded."),
     "canton_unknown": ("Kanton {canton} nicht in der Tabelle.", "Canton {canton} absent du tableau.", "Canton {canton} not in the table."),
@@ -88,7 +88,7 @@ T = {
     # --- rsv
     "rsv_need_maternal": ("Schwangerschaftswoche und Geburtstermin fehlen.", "Semaine de grossesse et terme manquants.", "Pregnancy week and due date missing."),
     "rsv_maternal": ("Woche {week}, Termin Oktober bis März: 1 Dosis Abrysvo, mind. 14 Tage vor Termin, sofern das Neugeborene nicht den Antikörper erhalten soll (gleichwertige Alternative).", "Semaine {week}, terme octobre à mars : 1 dose d'Abrysvo, au moins 14 jours avant le terme, sauf si le nouveau-né doit recevoir l'anticorps (alternative équivalente).", "Week {week}, due Oct to Mar: one Abrysvo dose at least 14 days before term, unless the newborn is to get the antibody (equivalent alternative)."),
-    "rsv_maternal_later": ("Woche {week}: ab Woche 32 empfohlen.", "Semaine {week} : recommandé dès la 32e semaine.", "Week {week}: recommended from week 32."),
+    "rsv_maternal_later": ("Woche {week}: ab Woche 32+0 empfohlen ({date}).", "Semaine {week} : recommandé dès 32+0 ({date}).", "Week {week}: recommended from week 32+0 ({date})."),
     "rsv_maternal_window": ("Ausserhalb von Woche 32+0 bis 36+0, weniger als 14 Tage vor Termin oder Termin nicht Oktober bis März.", "Hors semaines 32+0 à 36+0, moins de 14 jours avant le terme ou terme hors octobre à mars.", "Outside weeks 32+0 to 36+0, under 14 days before term, or due date not October to March."),
     "rsv_done": ("Bereits geimpft: Schutz mindestens 3 Jahre.", "Déjà vacciné : protection d'au moins 3 ans.", "Already vaccinated: protection at least 3 years."),
     "rsv_age75": ("Ab 75 einmalig empfohlen.", "Recommandé une fois dès 75 ans.", "Recommended once from 75."),
@@ -117,6 +117,28 @@ T = {
     "rsv_maternal_prior": ("Bereits in einer früheren Schwangerschaft geimpft: keine erneute Dosis, das Neugeborene erhält den Antikörper.", "Déjà vaccinée lors d'une grossesse précédente : pas de nouvelle dose, le nouveau-né reçoit l'anticorps.", "Vaccinated in an earlier pregnancy: no new dose; the newborn gets the antibody."),
     "rsv_maternal_under18": ("Maternale RSV-Impfung ab 18 Jahren.", "Vaccination VRS maternelle dès 18 ans.", "Maternal RSV vaccination from age 18."),
     "rsv_due_75": ("Ab dem 75. Geburtstag ({date}) empfohlen.", "Recommandé dès le 75e anniversaire ({date}).", "Recommended from the 75th birthday ({date})."),
+    # --- added after the clean-checkout reproduction
+    "need_pregnancy_canton_assumed": ("{canton}: kantonale Bedingungen nicht geprüft, die Tabelle nimmt gesunde, nicht schwangere Personen an: Schwangerschaft klären.", "{canton} : conditions cantonales non vérifiées, le tableau suppose des personnes en bonne santé et non enceintes : clarifier la grossesse.", "{canton}: cantonal conditions not verified; the table assumes healthy, non-pregnant persons: ask about pregnancy."),
+    "need_immuno_canton_assumed": ("{canton}: kantonale Bedingungen nicht geprüft, die Tabelle nimmt gesunde Personen an: Immunstatus klären.", "{canton} : conditions cantonales non vérifiées, le tableau suppose des personnes en bonne santé : clarifier l'immunité.", "{canton}: cantonal conditions not verified; the table assumes healthy persons: ask about immunodeficiency."),
+    "need_conditions_canton_assumed": ("{canton}: kantonale Bedingungen nicht geprüft, die Tabelle nimmt gesunde Personen an: Vorerkrankungen klären.", "{canton} : conditions cantonales non vérifiées, le tableau suppose des personnes en bonne santé : clarifier les maladies.", "{canton}: cantonal conditions not verified; the table assumes healthy persons: ask about conditions."),
+    "canton_assumed": ("{canton}: kantonale Bedingungen nicht geprüft; die Tabelle nimmt gesunde, nicht schwangere Personen an. Diese Person fällt nicht darunter: sichere Lesart, Arzt.", "{canton} : conditions cantonales non vérifiées ; le tableau suppose des personnes en bonne santé et non enceintes. Cette personne n'en fait pas partie : lecture prudente, médecin.", "{canton}: cantonal conditions not verified; the table assumes healthy, non-pregnant persons. This person is outside that: safe reading, doctor."),
+    "okp_need_record": ("Ab 2027 in der Apotheke abrechenbar, ausser ohne Impfausweis (unbekannter Status): Impfausweis?", "Dès 2027 facturable en pharmacie, sauf sans carnet (statut inconnu) : carnet ?", "From 2027 billable by the pharmacy unless there is no vaccination record (unknown status): record?"),
+    "okp_need_pregnancy": ("Ab 2027 in der Apotheke abrechenbar, ausser in der Schwangerschaft (dann ärztliche Anordnung): Schwangerschaft?", "Dès 2027 facturable en pharmacie, sauf grossesse (alors ordre médical) : grossesse ?", "From 2027 billable by the pharmacy except in pregnancy (then a doctor's order): pregnant?"),
+    "okp_not_due": ("Jetzt ist keine Dosis fällig, also keine bezahlte Dosis; die nächste Dosis ab {next} ist gedeckt.", "Aucune dose n'est due maintenant, donc pas de dose remboursée ; la prochaine dès le {next} est prise en charge.", "No dose is due now, so a dose now is not a covered dose; the next one from {next} is covered."),
+    "okp_series_done": ("Impfschema abgeschlossen: eine weitere Dosis ist keine bezahlte Leistung.", "Schéma terminé : une dose de plus n'est pas remboursée.", "Schedule complete: a further dose is not a covered service."),
+    "okp_flu_season_done": ("Diese Saison schon geimpft: bezahlt wird 1 Dosis pro Grippesaison.", "Déjà vacciné cette saison : 1 dose par saison grippale est remboursée.", "Already vaccinated this season: OKP pays one dose per flu season."),
+    "okp_pharmacy_canton_note": ("Ab 1.1.2027 von der OKP bezahlt, ohne ärztliche Anordnung in der Apotheke. Die Kantonsangabe «Patient zahlt» ({canton}, {date}) stammt von vor dieser Bundesänderung.", "Dès le 1.1.2027 remboursé par l'AOS en pharmacie sans ordre médical. L'indication cantonale « payé par le patient » ({canton}, {date}) date d'avant ce changement fédéral.", "From 1 Jan 2027 paid by OKP in the pharmacy without a doctor's order. The cantonal note that the patient pays ({canton}, {date}) predates this federal change."),
+    "covid_not_rec_hf": ("Herzinsuffizienz zählt für Covid-19 nur mit NT-proBNP > 125 pg/ml oder Kardiomyopathie: ohne dies unter 65 nicht empfohlen.", "L'insuffisance cardiaque ne compte pour la Covid-19 qu'avec NT-proBNP > 125 pg/ml ou cardiomyopathie : sinon pas recommandé avant 65 ans.", "Heart failure counts for COVID-19 only with NT-proBNP > 125 pg/mL or a cardiomyopathy: without it, not recommended under 65."),
+    "covid_pregnant_later": ("Schwanger, 1. Trimester: ab dem 2. Trimester empfohlen.", "Enceinte, 1er trimestre : recommandé dès le 2e trimestre.", "Pregnant, first trimester: recommended from the second trimester."),
+    "rsv_maternal_past": ("Woche {week}: nach 36+0, ausserhalb des Fensters 32+0 bis 36+0; das Neugeborene erhält den Antikörper.", "Semaine {week} : après 36+0, hors de la fenêtre 32+0 à 36+0 ; le nouveau-né reçoit l'anticorps.", "Week {week}: past 36+0, outside the 32+0 to 36+0 window; the newborn gets the antibody."),
+    "rsv_need_due_date": ("Woche {week}: der Geburtstermin bestimmt den genauen Tag (Fenster 32+0 bis 36+0) und ob er von Oktober bis März liegt.", "Semaine {week} : le terme fixe le jour exact (fenêtre 32+0 à 36+0) et s'il tombe d'octobre à mars.", "Week {week}: the due date fixes the exact day (window 32+0 to 36+0) and whether it falls October to March."),
+    "rsv_maternal_season": ("Termin {due} liegt nicht zwischen Oktober und März: nicht empfohlen.", "Terme {due} hors d'octobre à mars : pas recommandé.", "Due date {due} is not October to March: not recommended."),
+    "dtp_need_birthdate": ("Das Alter bei der letzten Dosis ({last}) bestimmt das Intervall (10 oder 20 Jahre): Geburtsdatum nötig.", "L'âge lors de la dernière dose ({last}) fixe l'intervalle (10 ou 20 ans) : date de naissance nécessaire.", "The age at the last dose ({last}) sets the interval (10 or 20 years): birth date needed."),
+    "dtp_due_young_dose": ("Letzte Dosis {last} vor dem 25. Altersjahr: die nächste folgt nach {interval} Jahren (das Alter bei der Dosis bestimmt das Intervall), fällig seit {next}.", "Dernière dose {last} avant 25 ans : la suivante vient {interval} ans après (l'âge à la dose fixe l'intervalle), due depuis le {next}.", "Last dose {last} given before age 25: the next follows {interval} years later (the age at the dose sets the interval), due since {next}."),
+    "need_pregnancy": ("Hängt von einer Schwangerschaft ab: Schwangerschaft klären.", "Dépend d'une éventuelle grossesse : clarifier.", "Depends on whether the person is pregnant: ask."),
+    "dtp_need_immuno": ("Letzte Dosis {last}: bei Immunschwäche gilt ein kürzeres Intervall, das hier entscheidet: Immunstatus klären.", "Dernière dose {last} : en cas d'immunodéficience l'intervalle est plus court, et cela décide ici : clarifier.", "Last dose {last}: with immunodeficiency the interval is shorter, and that decides here: ask."),
+    "rsv_need_pregnancy": ("18 bis 49: die RSV-Impfung in der Schwangerschaft (Woche 32 bis 36) ist die einzige, die die OKP bezahlt: Schwangerschaft klären.", "18 à 49 ans : le vaccin VRS pendant la grossesse (semaines 32 à 36) est le seul remboursé : clarifier la grossesse.", "Age 18 to 49: RSV vaccination in pregnancy (weeks 32 to 36) is the only one OKP pays: ask about pregnancy."),
+    "men_teen_catchup": ("16 bis 19 Jahre ohne MenACWY ab 11: Nachholimpfung bis zum 20. Geburtstag.", "16 à 19 ans sans MenACWY depuis 11 ans : rattrapage jusqu'au 20e anniversaire.", "Age 16 to 19 without MenACWY since age 11: catch-up until the 20th birthday."),
     # --- counter questions (ask.py)
     "ask_missing": ("Bitte noch angeben: {fields}.", "Merci d'indiquer encore : {fields}.", "Please add: {fields}."),
     "ask_exact_date": ("Genaues Datum der Dosis {year}? Es ändert die Antwort.", "Date exacte de la dose de {year} ? Elle change la réponse.", "Exact date of the {year} dose? It changes the answer."),
@@ -150,8 +172,10 @@ CALC = {
     "hz_doses": ("Shingrix-Dosen, nächste", "Doses Shingrix, prochaine", "Shingrix doses, next"),
     "dtp_interval": ("Letzte Dosis, Alter damals, Intervall, nächste fällig", "Dernière dose, âge alors, intervalle, prochaine", "Last dose, age then, interval, next due"),
     "men_doses": ("MenACWY-Dosen (MenC zählt nicht)", "Doses MenACWY (MenC ne compte pas)", "MenACWY doses (MenC does not count)"),
+    "rsv_ga": ("Geburtstermin, Schwangerschaftswoche an diesem Datum", "Terme, semaine de grossesse à cette date", "Due date, pregnancy week on this date"),
     "dtp_series": ("Tetanus-Grundimmunisierung (Tabelle 4)", "Primovaccination tétanos (tableau 4)", "Tetanus basic series (Table 4)"),
     "dtp_wound": ("Verletzung: Schwelle nach Tabelle 10", "Blessure : seuil selon le tableau 10", "Wound: threshold per Table 10"),
+    "unknown_pregnant": ("Schwangerschaft offen: beide Fälle geprüft", "Grossesse inconnue : les deux cas vérifiés", "Pregnancy unknown: both cases checked"),
     "unknown_dt_basic_complete": ("Grundimmunisierung offen: Auffrischung und Nachholimpfung beide geprüft", "Primovaccination inconnue : rappel et rattrapage vérifiés", "Basic series unknown: booster and catch-up both checked"),
 }
 
@@ -165,7 +189,8 @@ PARAM = {
     "interval": ("Intervall (Jahre)", "intervalle (ans)", "interval (years)"), "menc": ("MenC erhalten", "MenC reçu", "MenC received"),
     "first_age": ("Alter bei 1. Dosis", "âge à la 1re dose", "age at first dose"), "complete": ("vollständig", "complète", "complete"),
     "years": ("Schwelle (Jahre)", "seuil (ans)", "threshold (years)"), "due": ("fällig ab", "due dès", "due from"),
-    "fact": ("Angabe", "information", "fact"),
+    "fact": ("Angabe", "information", "fact"), "term": ("Geburtstermin", "terme", "due date"),
+    "ga": ("Woche", "semaine", "week"),
 }
 VALUE = {True: ("ja", "oui", "yes"), False: ("nein", "non", "no"), "none": ("keine", "aucune", "none"),
          "moderate": ("mässig", "modérée", "moderate"), "severe": ("schwer", "sévère", "severe")}
@@ -202,17 +227,20 @@ QUESTIONS = {
                            "La primovaccination contre le tétanos est-elle complète (au moins 3 doses, enfant en général 5 à 6) ?",
                            "Is the tetanus basic series complete (at least 3 doses; 5 to 6 if given in childhood)?"),
                           {True: ("Ja", "Oui", "Yes"), False: ("Nein oder unvollständig", "Non ou incomplète", "No or incomplete")}),
+    "due_date": (("Wann ist der errechnete Geburtstermin? Er bestimmt den genauen Schwangerschaftstag.",
+                  "Quel est le terme prévu ? Il fixe le jour exact de la grossesse.",
+                  "What is the due date? It fixes the exact day of the pregnancy."), None),
     "birth_date": (("Wie lautet das Geburtsdatum? Ein Geburtstag vor dem 1.1.2027 ändert die Antwort.",
                     "Quelle est la date de naissance ? Un anniversaire avant le 1.1.2027 change la réponse.",
                     "What is the birth date? A birthday before 1 Jan 2027 changes the answer."), None),
 }
 
-LANG_IX = {"de": 0, "fr": 1, "en": 2, "it": 0}
+LANG_IX = {"de": 0, "fr": 1, "en": 2}
 
 
 def fmt_date(d, lang):
     if isinstance(d, date):
-        return d.strftime("%d.%m.%Y") if lang in ("de", "fr", "it") else d.isoformat()
+        return d.strftime("%d.%m.%Y") if lang in ("de", "fr") else d.isoformat()
     return d
 
 
