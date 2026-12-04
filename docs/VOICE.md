@@ -83,6 +83,21 @@ is make sure nothing identifying is asked, kept or linked.
 | The caller knows it is an AI | disclosure in the first sentence |
 | Hackathon | only the fictional personas below; nobody calls with real data |
 
+### If the caller says their name anyway
+
+The agent cannot stop someone from speaking. Where the name goes, and what we do at each step:
+
+| Step | What happens to the name | What we do |
+|---|---|---|
+| Phone network | the audio passes through; the caller number is known there anyway | web call first (no phone number); with a real number, the carrier's call log exists, as for any call to a pharmacy |
+| ElevenLabs speech-to-text and LLM | the name becomes text in the live conversation | Zero Retention Mode: not kept in transcripts, audio or logs; without it, conversation history is stored by ElevenLabs until deleted, so in the hackathon only fictional names are used |
+| Voice agent | it heard the name | prompt rule: says "I do not need your name", never repeats it, never puts it in a tool call |
+| Our engine | never receives it | the decide tool has no free-text field: only canton, `age_years` as a number, vaccine codes and yes/no or enum answers; the server rejects unknown fields (422) |
+| After the call | nothing of ours to delete | no post-call webhook, no transcript sent to us, `DECISION_LOG` off |
+
+The real risk is the combination: a name plus "I take methotrexate" in one transcript is identifiable health data.
+That is why Zero Retention Mode is a must for real use, not a nice-to-have.
+
 Open conflict: GSK's slides list "nothing leaves the device". A phone call always leaves the device. We ask GSK whether
 the phone pre-check is acceptable as a separate opt-in channel with the measures above, or out of scope.
 
