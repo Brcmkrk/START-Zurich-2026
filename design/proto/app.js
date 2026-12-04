@@ -47,6 +47,8 @@ const UI = {
   vaccines: ["Impfungen", "Vaccins", "Vaccines"], allVaccines: ["alle 8", "les 8", "all 8"],
   pregnant: ["Schwanger", "Enceinte", "Pregnant"],
   pregnancy_week: ["Schwangerschaftswoche", "Semaine de grossesse", "Week of pregnancy"],
+  due_date: ["Geburtstermin", "Terme prévu", "Due date"],
+  heart_failure_covid_criterion: ["Herzinsuffizienz", "Insuffisance cardiaque", "Heart failure"],
   immunodeficiency: ["Immunschwäche", "Immunodéficience", "Immunodeficiency"],
   conditions: ["Erkrankungen", "Maladies chroniques", "Conditions"],
   nursing_home_resident: ["Pflegeheim", "EMS", "Nursing home"],
@@ -57,6 +59,7 @@ const UI = {
   dt_basic_complete: ["Tetanus-Grundimmunisierung", "Primovaccination tétanos", "Tetanus basic series"],
   history: ["Frühere Dosen", "Doses antérieures", "Earlier doses"],
   doses: ["Dosen", "doses", "doses"],
+  dose: ["Dosis", "dose", "dose"],
   birth_date: ["Geburtsdatum", "Date de naissance", "Birth date"],
   doseDate: ["Datum der Dosis", "Date de la dose", "Dose date"],
   addDose: ["Dosis hinzufügen", "Ajouter une dose", "Add dose"],
@@ -232,9 +235,9 @@ const decisive = (cites, regs) => [...(cites || [])].map((c, i) => ({ c, i, n: h
 
 /* ---------------- state ---------------- */
 const blank = () => ({
-  facts: { canton: null, age_years: null, birth_date: null, pregnant: null, pregnancy_week: null, immunodeficiency: null,
+  facts: { canton: null, age_years: null, birth_date: null, pregnant: null, pregnancy_week: null, due_date: null, immunodeficiency: null,
     conditions: null, nursing_home_resident: null, vaccination_record_available: null, contact_with_risk_persons: null,
-    stays_in_tbe_area: null, injury: null, dt_basic_complete: null, history: [] },
+    stays_in_tbe_area: null, injury: null, dt_basic_complete: null, heart_failure_covid_criterion: null, history: [] },
   vaccines: [],
   evidence: {},
   askText: "",
@@ -253,6 +256,7 @@ const blank = () => ({
 let S = blank();
 let meta = null;
 let seq = 0;
+let pendingChange = null; // a change whose refresh has not landed yet; a newer refresh carries it instead of dropping it
 
 /* ---------------- API ---------------- */
 async function api(path, body) {
@@ -291,13 +295,16 @@ const diff = (a, b) => { const sb = sig(b), out = new Map(); for (const [k, v] o
 /* ---------------- flows ---------------- */
 async function refresh({ change = null, langOnly = false } = {}) {
   const my = ++seq;
+  if (!change && pendingChange) { change = relabel(pendingChange); langOnly = false; }
+  pendingChange = change;
   S.error = null;
-  if (!ready()) { S.decision = null; S.previews = null; render(); return; }
+  if (!ready()) { pendingChange = null; S.decision = null; S.previews = null; render(); return; }
   setBusy(true);
   try {
     const prev = S.decision;
     const d = await fetchDecision();
     if (my !== seq) return;
+    pendingChange = null;
     S.decision = d;
     S.previews = null;
     if (langOnly) {
@@ -323,6 +330,7 @@ async function refresh({ change = null, langOnly = false } = {}) {
     loadPreviews(my);
   } catch (e) {
     if (my !== seq) return;
+    pendingChange = null;
     console.error(e); S.error = e; S.decision = null; render();
   } finally { if (my === seq) setBusy(false); }
 }
@@ -334,12 +342,22 @@ function focusVaccine() {
   return best;
 }
 
+// a question about one dose (history[i].date, history[i].confirmed) is answered into the history list, which is what
+// the engine accepts as a fact; "no" to an unconfirmed booklet entry removes the entry
+const DOSE_Q = /^history\[(\d+)\]\.(confirmed|date)$/;
+function answerAs(field, value) {
+  const m = DOSE_Q.exec(field);
+  if (!m) return [field, value];
+  const i = Number(m[1]), h = S.facts.history;
+  return ["history", m[2] === "confirmed" && value === false ? h.filter((_, j) => j !== i) : h.map((x, j) => (j === i ? { ...x, [m[2]]: value } : x))];
+}
+
 async function loadPreviews(my) {
   const q = S.decision?.question;
   S.previews = null;
   if (!q || !q.options?.length) { renderPanel(); return; }
   const f = q.field;
-  const tries = q.options.map((o) => ({ ...S.facts, [f]: f === "conditions" ? [o.value] : o.value }));
+  const tries = q.options.map((o) => { const [k, v] = answerAs(f, f === "conditions" ? [o.value] : o.value); return { ...S.facts, [k]: v }; });
   if (f === "conditions") tries.push({ ...S.facts, conditions: [] });
   try {
     const outs = await Promise.all(tries.map((x) => api("/api/decide", decideBody(x))));
@@ -353,6 +371,7 @@ async function readQuestion(text, { fromForm = false } = {}) {
   text = text.trim();
   if (!text) return;
   const my = ++seq;
+  pendingChange = null;
   setBusy(true);
   try {
     const o = await api("/api/ask", { question: text });
@@ -381,7 +400,7 @@ async function readQuestion(text, { fromForm = false } = {}) {
 
 function setFact(field, value, { label = null } = {}) {
   const before = field === "vaccines" ? S.vaccines : S.facts[field];
-  if (JSON.stringify(before) === JSON.stringify(value)) return;
+  if (JSON.stringify(before) === JSON.stringify(value)) return false;
   const from = factValue(field, before);
   if (field === "vaccines") S.vaccines = value;
   else S.facts[field] = value;
@@ -390,23 +409,25 @@ function setFact(field, value, { label = null } = {}) {
   if (field === "age_years" || field === "birth_date") delete S.evidence.age_years;
   S.missing = S.missing.filter((m) => !(m === field || (m === "age" && (field === "age_years" || field === "birth_date"))));
   refresh({ change: { field, from, fromRaw: structuredClone(before ?? null), to: field === "history" && label ? label : factValue(field, value) } });
+  return true;
 }
+
+// a change's words were in the old language: say them again in the current one (to: null reads the current value)
+const relabel = (c) => ({ ...c, from: "fromRaw" in c ? factValue(c.field, c.fromRaw) ?? t("unknownL") : null, to: null });
 
 function setLang(l, re = true) {
   if (!(l in LI) || l === lang) return;
   lang = l;
   localStorage.setItem("vax-lang", l);
   document.documentElement.lang = l;
-  if (S.lastChange) { // the receipt's words were in the old language: say them again in the new one
-    const c = S.lastChange;
-    S.lastChange = { ...c, from: "fromRaw" in c ? factValue(c.field, c.fromRaw) ?? t("unknownL") : null, to: null };
-  }
+  if (S.lastChange) S.lastChange = relabel(S.lastChange);
   if (re && (S.decision || ready())) refresh({ langOnly: true });
   else render();
 }
 
 function reset() {
   seq++;
+  pendingChange = null;
   dropQuestionFromUrl();
   S = blank();
   $("#ask-input").value = "";
@@ -444,8 +465,8 @@ function factValue(field, v) {
   if (field === "injury") return t({ none: "inj_none", clean_minor: "inj_clean", other_wound: "inj_other" }[v]);
   if (field === "conditions") return v.length ? v.map(condLabel).join(", ") : t("none");
   if (field === "canton") return `${v} · ${cantonName(v)}`;
-  if (field === "birth_date") return fmtDate(v);
-  if (field === "history") return v.length ? `${v.length} ${t("doses")}` : t("none");
+  if (field === "birth_date" || field === "due_date") return fmtDate(v);
+  if (field === "history") return v.length ? `${v.length} ${t(v.length === 1 ? "dose" : "doses")}` : t("none");
   if (field === "age_years") return `${v} ${t("years")}`;
   return String(v);
 }
@@ -543,7 +564,8 @@ function shownFacts() {
   // age and canton are in the case line, vaccines are the column heads: the strip holds the health facts only
   const list = ["immunodeficiency", "conditions"];
   if (age == null || age < 50 || f.pregnant != null || q === "pregnant") list.push("pregnant");
-  if (f.pregnant) list.push("pregnancy_week");
+  if (f.pregnant) list.push("pregnancy_week", "due_date");
+  if (f.heart_failure_covid_criterion != null || q === "heart_failure_covid_criterion") list.push("heart_failure_covid_criterion");
   for (const k of MORE) {
     const set = k === "history" ? f.history.length : f[k] != null;
     if (set || q === k || (q || "").startsWith(k) || S.evidence[k]) list.push(k);
@@ -610,7 +632,9 @@ function control(k) {
         } }, v.label[lang])));
     case "immunodeficiency": return seg("immunodeficiency", [[null, "?"], ["none", t("no")], ["moderate", t("imm_moderate")], ["severe", t("imm_severe")]]);
     case "pregnant": case "nursing_home_resident": case "vaccination_record_available": case "contact_with_risk_persons":
-    case "stays_in_tbe_area": case "dt_basic_complete": return yn(k);
+    case "stays_in_tbe_area": case "dt_basic_complete": case "heart_failure_covid_criterion": return yn(k);
+    case "due_date": return el("input", { class: "field", type: "date", value: f.due_date ?? "", min: meta?.today, "aria-label": t(k),
+      onchange: (e) => setFact(k, e.target.value || null) });
     case "injury": return seg("injury", [[null, "?"], ["none", t("inj_none")], ["clean_minor", t("inj_clean")], ["other_wound", t("inj_other")]]);
     case "pregnancy_week": return el("input", { class: "field num", type: "number", min: 1, max: 42, value: f.pregnancy_week ?? "", "aria-label": t(k),
       onchange: (e) => { const v = e.target.value === "" ? null : Number(e.target.value); if (v !== null && !(v >= 1 && v <= 42)) return; setFact(k, v); } });
@@ -765,7 +789,7 @@ function questionNodes() {
       const [head, ex] = splitLabel(o.label);
       // the accessible name comes from the visible text plus a hidden "changes", so it contains what is seen
       opts.append(el("button", { type: "button", class: "q-opt",
-        onclick: () => { hoverArmed = false; clearPreview(); S.focusPanel = true; setFact(q.field, value, { label: head }); },
+        onclick: () => { hoverArmed = false; clearPreview(); S.focusPanel = setFact(...answerAs(q.field, value), { label: head }); },
         onmouseenter: () => showPreview(o.idx), onmouseleave: clearPreview,
         onfocus: (e) => e.target.matches(":focus-visible") && showPreview(o.idx, "focus"), onblur: clearPreview },
       el("span", { class: "o-l" }, el("span", { class: "o-h", text: head }), ex ? el("span", { class: "o-x", text: ex }) : null),
@@ -776,15 +800,13 @@ function questionNodes() {
       el("option", { value: "", text: "—" }), ...(meta?.cantons || []).map((c) => el("option", { value: c.code, text: `${c.code} · ${c.name}` }))));
   } else {
     const hist = /^history\[(\d+)\]\.date$/.exec(q.field);
-    const isDate = q.field === "birth_date" || !!hist;
-    const inp = el("input", { class: `field${isDate ? "" : " num"}`, type: isDate ? "date" : "number", "aria-labelledby": "panel-h", max: isDate ? meta?.today : null, min: isDate ? null : 0 });
+    const isDate = q.field === "birth_date" || q.field === "due_date" || !!hist;
+    const inp = el("input", { class: `field${isDate ? "" : " num"}`, type: isDate ? "date" : "number", "aria-labelledby": "panel-h", max: isDate && q.field !== "due_date" ? meta?.today : null, min: q.field === "due_date" ? meta?.today : isDate ? null : 0 });
     if (hist) { const y = S.yearOnly.find(([j]) => j === Number(hist[1]))?.[1]; if (y) { inp.min = `${y}-01-01`; inp.max = `${y}-12-31` > meta.today ? meta.today : `${y}-12-31`; } }
     const go = () => {
       if (!inp.value) { inp.focus(); return; }
-      if (hist) {
-        const i = Number(hist[1]);
-        setFact("history", S.facts.history.map((x, j) => (j === i ? { ...x, date: inp.value } : x)), { label: `${vaxShort(S.facts.history[i].vaccine)} ${fmtDate(inp.value)}` });
-      } else setFact(q.field, isDate ? inp.value : Number(inp.value));
+      const label = hist ? `${vaxShort(S.facts.history[Number(hist[1])].vaccine)} ${fmtDate(inp.value)}` : null;
+      setFact(...answerAs(q.field, isDate ? inp.value : Number(inp.value)), { label });
     };
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
     opts.append(el("div", { class: "q-input" }, inp, el("button", { type: "button", class: "btn primary", onclick: go }, t("apply"))));

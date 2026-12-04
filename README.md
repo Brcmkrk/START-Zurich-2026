@@ -16,3 +16,5 @@ Tell your agent (Codex, Antigravity, Claude Code or Cursor): "Read AGENTS.md and
 
 ## Open-source licences used
 Listed here as code is added.
+
+- Source Sans 3 (Adobe), SIL Open Font License 1.1: `design/proto/fonts/`, licence text beside the font files.

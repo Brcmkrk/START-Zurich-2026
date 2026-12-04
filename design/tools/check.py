@@ -67,7 +67,10 @@ async def main():
         check("every changed cell shows its old value", befores == ch, f"{befores} of {ch}")
         panel = await pg.text_content("#panel")
         check("receipt states the count", f"{n_none} Urteile geändert" in panel, panel[:80])
-        check("bracket drawn for the changed rows", await pg.eval_on_selector_all("#bracket .b-tick", "els => els.length") > 0)
+        # the bracket is drawn on the frame after the verdicts settle, so give it that frame
+        try: ticks = await (await pg.wait_for_function("document.querySelectorAll('#bracket .b-tick').length", timeout=2000)).json_value()
+        except Exception: ticks = 0
+        check("bracket drawn for the changed rows", ticks > 0, f"{ticks} ticks")
         # a cited passage carries a mark for the fact that changed
         if await pg.is_visible("#panel .show-changes"): await pg.click("#panel .show-changes")
         marks = await pg.eval_on_selector_all("#panel blockquote mark", "els => els.map(e => e.textContent)")
@@ -128,6 +131,51 @@ async def main():
         await pg.keyboard.press("Escape")
         await pg.set_viewport_size({"width": 390, "height": 844})
         check("390 px: page does not scroll sideways", await pg.evaluate("window.scrollTo(400,0), window.scrollX") == 0)
+        # a language switch while an answer is still loading keeps that answer's changes and receipt
+        async def watched():
+            x = await b.new_page(viewport={"width": 1440, "height": 900})
+            x.on("console", lambda m: m.type in ("error", "warning") and errors.append(m.text))
+            x.on("pageerror", lambda e: errors.append(str(e)))
+            return x
+        rc = await watched()
+        await rc.goto(BASE + "?q=" + Q); await ready(rc)
+        async def slow(route): await asyncio.sleep(1.2); await route.continue_()
+        await rc.route("**/api/decide", slow)
+        await rc.click(".q-opt >> nth=1"); await rc.wait_for_timeout(200)
+        await rc.click("[data-lang=fr]"); await rc.wait_for_timeout(3500)
+        n_rc = await rc.eval_on_selector_all("td.changed", "els => els.length")
+        check("language switch during an answer keeps its changes", n_rc > 0 and "→" in await rc.text_content("#panel"), f"{n_rc} changed cells")
+        await rc.close()
+        # booklet entry not yet confirmed (what a booklet read gives): the engine asks history[i].confirmed; the answer must reach it as a fact
+        bk = await watched()
+        async def booklet(route):
+            req = json.loads(route.request.post_data)
+            o = json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8000/api/ask", json.dumps(req).encode(), {"Content-Type": "application/json"})))
+            pat = o["read"]["patient"]
+            pat.update(immunodeficiency="none", history=[{"vaccine": "herpes_zoster", "date": "2025-06-01", "product": "Shingrix", "source": "booklet", "confirmed": False}])
+            o["read"]["year_only"] = []
+            o["decision"] = engine({"language": o["language"], "vaccines": o["read"]["vaccines"], "patient": pat})
+            await route.fulfill(json=o)
+        await bk.route("**/api/ask", booklet)
+        await bk.goto(BASE + "?q=" + Q.replace("55 Jahre", "66 Jahre")); await ready(bk)
+        bad = []
+        bk.on("response", lambda r: r.status >= 400 and bad.append(r.url))
+        q_bk = await bk.text_content(".q-text")
+        await bk.click(".q-opt >> nth=0"); await bk.wait_for_timeout(2500)
+        check("an unconfirmed booklet entry can be answered", "Shingrix" in q_bk and not bad and "→" in await bk.text_content("#panel"), f"{q_bk!r}; failed requests {len(bad)}")
+        await bk.close()
+        # the due date question takes a date, not a number
+        dd = await watched()
+        await dd.goto(BASE + "?q=" + "Grüezi, ich bin 30 Jahre alt, in der 30. Schwangerschaftswoche und wohne in Zürich. Kann ich mich gegen RSV impfen lassen?")
+        await dd.wait_for_selector("td[data-key]"); await dd.wait_for_timeout(1500)
+        for _ in range(4):
+            if await dd.query_selector(".q-input input") or not await dd.query_selector(".q-opt"): break
+            await dd.click(".q-opt >> nth=0"); await dd.wait_for_timeout(2500)
+        typ = await dd.eval_on_selector(".q-input input", "e => e.type") if await dd.query_selector(".q-input input") else None
+        if typ == "date":
+            await dd.fill(".q-input input", "2027-02-15"); await dd.click(".q-input button"); await dd.wait_for_timeout(2500)
+        check("the due date question takes a date and changes verdicts", typ == "date" and "15.02.2027" in await dd.text_content("#panel"), f"input type {typ}")
+        await dd.close()
         e2 = await b.new_page()
         await e2.goto(BASE + "?api=http://127.0.0.1:8999")
         await e2.wait_for_timeout(800)
