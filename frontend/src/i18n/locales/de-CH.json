@@ -1,0 +1,246 @@
+{
+  "app": {
+    "name": "VaxGuide CH",
+    "subtitle": "Impf-Navigator für Apotheken",
+    "skipToContent": "Zum Inhalt springen",
+    "prototypeBadge": "Prototyp"
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "assessment": "Neue Beurteilung",
+    "sources": "Referenzquellen",
+    "about": "Über"
+  },
+  "language": {
+    "label": "Sprache",
+    "de": "Deutsch",
+    "fr": "Français",
+    "en": "English",
+    "current": "Aktuelle Sprache: {{language}}"
+  },
+  "footer": {
+    "disclaimer": "Hackathon-Prototyp zur Entscheidungsunterstützung mit fiktiven Patientendaten. Kein offizieller Dienst des Bundes oder der Kantone.",
+    "privacy": "Angaben bleiben nur in diesem Browserfenster und werden nicht gespeichert."
+  },
+  "common": {
+    "optional": "optional",
+    "required": "Pflichtfeld",
+    "close": "Schliessen",
+    "cancel": "Abbrechen",
+    "loading": "Wird geladen …",
+    "retry": "Erneut versuchen",
+    "yes": "Ja",
+    "no": "Nein",
+    "unknown": "Unbekannt",
+    "show": "Anzeigen",
+    "hide": "Ausblenden"
+  },
+  "assessment": {
+    "title": "Neue Beurteilung",
+    "intro": "Angaben erfassen, beurteilen lassen und mit Quellen beraten. Ziel: rund 30 Sekunden.",
+    "referenceDate": "Stichtag: {{date}}",
+    "referenceDateHint": "Vorgabe der Fallstudie",
+    "clear": "Beurteilung löschen",
+    "submit": "Beurteilen",
+    "submitting": "Wird beurteilt …",
+    "cleared": "Die Beurteilung wurde gelöscht. Sie können neu beginnen.",
+    "errorSummary_one": "Bitte prüfen Sie 1 markierte Angabe.",
+    "errorSummary_other": "Bitte prüfen Sie {{count}} markierte Angaben.",
+    "clearDialog": {
+      "title": "Beurteilung löschen?",
+      "body": "Alle Angaben und Ergebnisse dieser Beurteilung werden aus diesem Browserfenster entfernt. Dies kann nicht rückgängig gemacht werden.",
+      "confirm": "Löschen",
+      "cancel": "Abbrechen"
+    }
+  },
+  "patient": {
+    "title": "Angaben zur Person",
+    "description": "Nur fiktive Daten verwenden. Was nicht bekannt ist, als «Unbekannt» markieren.",
+    "canton": {
+      "label": "Kanton der Apotheke",
+      "placeholder": "Kanton wählen",
+      "hint": "Die kantonalen Regeln für Impfungen in Apotheken unterscheiden sich."
+    },
+    "birthDate": {
+      "label": "Geburtsdatum",
+      "hint": "Oder nur das Alter angeben."
+    },
+    "ageYears": {
+      "label": "Alter in Jahren",
+      "hint": "Nur nötig, wenn das Geburtsdatum fehlt."
+    },
+    "pregnant": {
+      "legend": "Schwangerschaft"
+    },
+    "immunodeficiency": {
+      "legend": "Immunschwäche",
+      "none": "Keine",
+      "moderate": "Mässig",
+      "severe": "Schwer"
+    },
+    "recordAvailable": {
+      "legend": "Impfausweis vorhanden",
+      "hint": "«Nein» bedeutet: Impfstatus unbekannt."
+    },
+    "vaccines": {
+      "legend": "Gewünschte Impfungen",
+      "hint": "Keine Auswahl: Alle 8 Impfungen werden beurteilt."
+    }
+  },
+  "history": {
+    "title": "Bisherige Impfungen",
+    "description": "Dosen aus dem Impfausweis oder nach Angabe der Person.",
+    "empty": "Noch keine Impfungen erfasst.",
+    "add": "Impfung hinzufügen",
+    "entry": "Eintrag {{index}}",
+    "remove": "Eintrag {{index}} entfernen",
+    "vaccine": "Impfung",
+    "vaccinePlaceholder": "Impfung wählen",
+    "date": "Datum der Impfung",
+    "source": "Herkunft der Angabe",
+    "sources": {
+      "booklet": "Impfausweis",
+      "patient": "Angabe der Person",
+      "pharmacist": "Apotheke"
+    },
+    "bookletScan": "Impfausweis scannen",
+    "bookletLater": "Das Einlesen des Impfausweises folgt in einem späteren Schritt."
+  },
+  "results": {
+    "title": "Ergebnis",
+    "empty": "Das Ergebnis erscheint hier, sobald Sie die Angaben beurteilen lassen.",
+    "notConnectedTitle": "Beurteilungsdienst noch nicht verbunden",
+    "notConnectedBody": "Die Verbindung zum Beurteilungsdienst folgt im nächsten Entwicklungsschritt. Ihre Angaben bleiben erhalten.",
+    "showDemo": "Demonstrationsansicht zeigen",
+    "hideDemo": "Demonstrationsansicht ausblenden",
+    "demoBadge": "Demonstrationsdaten",
+    "demoNotice": "Synthetische Platzhalter zur Darstellung. Keine medizinische Beurteilung.",
+    "recommended": "Empfehlung (Impfplan)",
+    "pharmacy": "Impfung in der Apotheke",
+    "coverageToday": "Grundversicherung (OKP) heute",
+    "coverage2027": "Grundversicherung (OKP) ab 1.1.2027",
+    "nextDue": "Nächste Dosis",
+    "calculation": "Berechnung",
+    "showCalculation": "Berechnung anzeigen",
+    "hideCalculation": "Berechnung ausblenden",
+    "sources": "Quellen",
+    "showSources": "Quellen anzeigen ({{count}})",
+    "hideSources": "Quellen ausblenden",
+    "loading": "Beurteilung wird erstellt …",
+    "summaryTitle": "Erfasste Angaben"
+  },
+  "status": {
+    "due_now": "Jetzt fällig",
+    "booster_due": "Auffrischung fällig",
+    "catch_up": "Nachholimpfung",
+    "up_to_date": "Aktuell",
+    "due_later": "Später fällig",
+    "not_recommended": "Nicht empfohlen",
+    "info_missing": "Angabe fehlt",
+    "doctor_needed": "Ärztliche Abklärung nötig",
+    "on_request": "Auf Wunsch"
+  },
+  "verdictValue": {
+    "recommended": "Empfohlen",
+    "optional_on_request": "Auf Wunsch möglich",
+    "not_recommended": "Nicht empfohlen",
+    "due_later": "Später fällig",
+    "needs_info": "Angabe fehlt",
+    "allowed": "In der Apotheke möglich",
+    "doctor_needed": "Ärztliche Abklärung nötig",
+    "followup_doses_only": "Nur Folgedosen",
+    "covered_pharmacy": "Übernommen (Apotheke)",
+    "covered_with_medical_order": "Übernommen mit ärztlicher Verordnung",
+    "not_covered": "Nicht übernommen"
+  },
+  "citation": {
+    "label": "Quelle",
+    "document": "Dokument",
+    "version": "Version",
+    "page": "Seite {{page}}",
+    "section": "Abschnitt {{section}}",
+    "quote": "Textstelle",
+    "open": "Quelle öffnen",
+    "openExternal": "(öffnet in neuem Fenster)"
+  },
+  "demo": {
+    "vaccineA": "Demo-Impfung A",
+    "vaccineB": "Demo-Impfung B",
+    "reason": "Platzhalter-Begründung. Die echte Begründung liefert der Beurteilungsdienst.",
+    "sourceTitle": "Platzhalter-Quelldokument",
+    "sourceVersion": "Platzhalter-Version",
+    "sourceQuote": "Platzhaltertext. Echte Textstellen liefert der Beurteilungsdienst mit Dokument, Version und Seite.",
+    "stepFact": "Platzhalter: erfasste Angabe",
+    "stepRule": "Platzhalter: angewendete Regel",
+    "stepResult": "Platzhalter: Ergebnis"
+  },
+  "vaccines": {
+    "influenza": "Grippe (Influenza)",
+    "covid19": "COVID-19",
+    "tbe": "FSME (Zeckenenzephalitis)",
+    "herpes_zoster": "Herpes zoster (Gürtelrose)",
+    "dtp_booster": "Diphtherie, Tetanus, Pertussis (Auffrischimpfung)",
+    "pneumococcal": "Pneumokokken",
+    "meningococcal_acwy": "Meningokokken (ACWY)",
+    "rsv": "RSV (Respiratorisches Synzytial-Virus)"
+  },
+  "cantons": {
+    "AG": "Aargau",
+    "AI": "Appenzell Innerrhoden",
+    "AR": "Appenzell Ausserrhoden",
+    "BE": "Bern",
+    "BL": "Basel-Landschaft",
+    "BS": "Basel-Stadt",
+    "FR": "Freiburg",
+    "GE": "Genf",
+    "GL": "Glarus",
+    "GR": "Graubünden",
+    "JU": "Jura",
+    "LU": "Luzern",
+    "NE": "Neuenburg",
+    "NW": "Nidwalden",
+    "OW": "Obwalden",
+    "SG": "St. Gallen",
+    "SH": "Schaffhausen",
+    "SO": "Solothurn",
+    "SZ": "Schwyz",
+    "TG": "Thurgau",
+    "TI": "Tessin",
+    "UR": "Uri",
+    "VD": "Waadt",
+    "VS": "Wallis",
+    "ZG": "Zug",
+    "ZH": "Zürich"
+  },
+  "validation": {
+    "cantonRequired": "Bitte den Kanton wählen.",
+    "ageOrBirthDate": "Bitte Geburtsdatum oder Alter angeben.",
+    "invalidDate": "Bitte ein gültiges Datum eingeben.",
+    "dateAfterReference": "Das Datum darf nicht nach dem Stichtag liegen.",
+    "ageRange": "Bitte ein Alter zwischen 0 und 120 Jahren eingeben.",
+    "vaccineRequired": "Bitte die Impfung wählen.",
+    "dateRequired": "Bitte das Datum eingeben."
+  },
+  "sources": {
+    "title": "Referenzquellen",
+    "intro": "Alle Antworten stützen sich auf offizielle Schweizer Quellen. Die Liste mit Dokument, Version und Datum liefert der Beurteilungsdienst.",
+    "loading": "Quellen werden geladen …",
+    "unavailableTitle": "Quellenliste zurzeit nicht verfügbar",
+    "unavailableBody": "Der Beurteilungsdienst ist nicht erreichbar. Die Quellen erscheinen, sobald er verbunden ist.",
+    "empty": "Der Beurteilungsdienst hat keine Quellen gemeldet.",
+    "count_one": "{{count}} Quelle",
+    "count_other": "{{count}} Quellen"
+  },
+  "about": {
+    "title": "Über VaxGuide CH",
+    "purpose": "VaxGuide CH unterstützt Apothekerinnen und Apotheker dabei, Impfstatus, Impfmöglichkeit in der Apotheke und Kostenübernahme durch die Grundversicherung (OKP) rasch und mit Quellenangabe zu klären.",
+    "prototypeTitle": "Prototyp",
+    "prototype": "Entwickelt am START Hack League Zürich 2026 für die GSK-Challenge. Nur fiktive Patientendaten. Kein offizieller Dienst. Die Entscheidung trifft immer die Fachperson.",
+    "privacyTitle": "Datenschutz",
+    "privacy": "Angaben bleiben nur im Arbeitsspeicher dieses Browserfensters. Gespeichert wird nur die gewählte Sprache. Keine Analyse- oder Tracking-Dienste.",
+    "translationsTitle": "Übersetzungen",
+    "translations": "Die Übersetzungen der Benutzeroberfläche sind nicht klinisch validiert.",
+    "rulesTitle": "Regeln und Quellen",
+    "rules": "Medizinische und rechtliche Regeln liegen ausschliesslich im Beurteilungsdienst und sind mit offiziellen Quellen belegt. Die Oberfläche trifft keine eigenen Entscheidungen."
+  }
+}

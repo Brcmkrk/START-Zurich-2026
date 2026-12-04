@@ -1,0 +1,75 @@
+/* VaxGuide CH design system. Tokens live here; components use the Tailwind utilities generated from them. */
+@import "tailwindcss";
+
+@theme {
+  /* Colour (spec #9). Accent #F36C21 has 3:1 on white: use it only for non-text marks, never for text. */
+  --color-primary: #b84309;
+  --color-primary-hover: #9a3807;
+  --color-primary-soft: #fbeee7;
+  --color-accent: #f36c21;
+  --color-page: #f5f6f7;
+  --color-surface: #ffffff;
+  --color-ink: #20262c;
+  --color-ink-muted: #58616a;
+  --color-line: #d5d9de;
+  /* Form-control borders need 3:1 against white (WCAG 1.4.11); #d5d9de is only for dividers. */
+  --color-line-strong: #7a848e;
+  --color-success: #216647;
+  --color-success-soft: #e7f2ec;
+  --color-warning: #8a5700;
+  --color-warning-soft: #fbf1dc;
+  --color-error: #b42318;
+  --color-error-soft: #fbeae8;
+  --color-info: #2d4f6c;
+  --color-info-soft: #e8eff5;
+
+  /* Type: locally bundled Source Sans 3 (no CDN). Body 16px, sections 20px, page title 30px. */
+  --font-sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Radius 4 to 6px. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  /* Minimal shadow. */
+  --shadow-sm: 0 1px 2px rgb(32 38 44 / 0.06);
+
+  /* Minimum interactive target. */
+  --spacing-target: 44px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Visible keyboard focus everywhere, also on dark (primary) backgrounds thanks to the offset. */
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  ::selection {
+    background-color: var(--color-primary-soft);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
