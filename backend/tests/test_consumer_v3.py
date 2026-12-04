@@ -61,3 +61,12 @@ def test_cantonal_quote_is_the_table_row_as_written(pack_table):
     q = cantonal_cite(rule)[0].quote
     assert "ZH|influenza" not in q and "(min. age" not in q, q
     assert rule.permission_raw in q and rule.source in cantonal_cite(rule)[0].section
+
+
+def test_week_without_day_is_written_as_completed_weeks_plus_x(synth_table):
+    # "30. SSW" is pregnancy_week 29 (completed weeks); the reason must not read as the 29th week
+    out = decide({"patient": {"canton": "ZH", "age_years": 30, "pregnant": True, "pregnancy_week": 29},
+                  "vaccines": ["rsv"], "language": "de", "today": "2026-12-05"}, synth_table)
+    rec = next(v for v in out["vaccines"] if v["vaccine"] == "rsv")["recommended"]
+    assert "29+x" in rec["reason"], rec
+    assert "Woche 29:" not in rec["reason"] and "Woche 29 " not in rec["reason"], rec

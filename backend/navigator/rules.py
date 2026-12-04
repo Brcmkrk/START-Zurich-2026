@@ -717,7 +717,8 @@ def rsv(p: Patient, table, on: date = TODAY) -> Result:
     if p.pregnant:
         dd, ga = p.due_date, p.ga_days(on)
         win = [S.D05_MAT_WINDOW, S.D02_RSV_PREG]
-        wk = None if ga is None else f"{ga[0] // 7}+{ga[0] % 7}" if ga[0] == ga[1] else f"{ga[0] // 7}"
+        # completed weeks plus days (29+3); with only the week known the day is open: 29+x, i.e. the 30th week
+        wk = None if ga is None else f"{ga[0] // 7}+{ga[0] % 7}" if ga[0] == ga[1] else f"{ga[0] // 7}+x"
         calc.append(("rsv_ga", {"term": dd, "ga": wk}, "rsv.maternal.window"))
         if done:
             rec = V("not_recommended", "rsv.rec.maternal_once", "rsv_maternal_prior", {}, [S.D05_MAT_ONCE])
