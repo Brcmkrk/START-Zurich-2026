@@ -3,8 +3,11 @@
     DATAPACK_DIR=/path/to/GSK_Data_pack python3 -m navigator.server --port 8000
 
 GET /api/meta, POST /api/decide, POST /api/booklet/read (not implemented here yet: 501 in the error shape).
+Decision log: set DECISION_LOG=/path/decisions.jsonl to append one line per decision (time, decision_id, rules
+version, the facts sent, every verdict with its rule id). It holds patient facts, so it stays on the demo machine.
 """
-import argparse, json
+import argparse, json, os
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .canton import default_table
@@ -18,6 +21,21 @@ def _table():
     if TABLE is None:
         TABLE = default_table()
     return TABLE
+
+
+def log_decision(req: dict, out: dict) -> None:
+    path = os.environ.get("DECISION_LOG")
+    if not path:
+        return
+    rec = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "decision_id": out["decision_id"],
+           "rules_version": out["rules_version"], "request": req,
+           "question": out["question"] and out["question"]["field"],
+           "verdicts": {v["vaccine"]: {k: (p["value"], p["rule_id"]) for k, p in
+                                       (("recommended", v["recommended"]), ("pharmacy", v["pharmacy"]),
+                                        ("today", v["coverage"]["today"]), ("from_2027", v["coverage"]["from_2027_01_01"]))}
+                        for v in out["vaccines"]}}
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
 def handle(method: str, path: str, body: bytes | None) -> tuple[int, dict]:
@@ -35,9 +53,11 @@ def handle(method: str, path: str, body: bytes | None) -> tuple[int, dict]:
         if _table() is None:
             return 503, {"error": {"code": "table_missing", "message": "Cantonal table not loaded: set DATAPACK_DIR.", "field": None}}
         try:
-            return 200, decide(req, _table())
+            out = decide(req, _table())
         except InputError as e:
             return 422, {"error": {"code": "invalid_input", "message": str(e), "field": e.field}}
+        log_decision(req, out)
+        return 200, out
     if method == "POST" and path == "/api/booklet/read":
         return 501, {"error": {"code": "not_implemented", "message": "Booklet reader not wired into this server yet.", "field": None}}
     return 404, {"error": {"code": "not_found", "message": f"No route {method} {path}.", "field": None}}

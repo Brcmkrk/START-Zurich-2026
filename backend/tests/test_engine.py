@@ -232,3 +232,16 @@ def test_server_routes(synth_table, monkeypatch):
 def test_input_errors_raise():
     with pytest.raises(InputError):
         decide({"patient": {"canton": "ZH", "age_years": 40}, "language": "xx"}, None)
+
+
+def test_decision_log_records_each_decision(synth_table, monkeypatch, tmp_path):
+    log = tmp_path / "decisions.jsonl"
+    monkeypatch.setattr(server, "TABLE", synth_table)
+    monkeypatch.setenv("DECISION_LOG", str(log))
+    body = json.dumps({"patient": {"canton": "BS", "age_years": 70}, "vaccines": ["influenza"]}).encode()
+    code, out = handle("POST", "/api/decide", body)
+    handle("POST", "/api/decide", json.dumps({"patient": {"canton": "ZX", "age_years": 4}}).encode())  # rejected: not logged
+    lines = [json.loads(x) for x in log.read_text().splitlines()]
+    assert code == 200 and len(lines) == 1
+    assert lines[0]["decision_id"] == out["decision_id"]
+    assert lines[0]["verdicts"]["influenza"]["recommended"][0] == out["vaccines"][0]["recommended"]["value"]
