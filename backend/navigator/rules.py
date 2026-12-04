@@ -40,9 +40,10 @@ class Result:
 def cantonal_cite(rule: CantonRule | None, general=None) -> list[Cite]:
     out = []
     if rule:
-        quote = f"{rule.canton}|{rule.vaccine}: {rule.permission}" + (f" (min. age {rule.min_age})" if rule.min_age else "")
-        if rule.note:
-            quote += f"; {rule.note}"
+        # the row's own cells under the sheet's own column names, as the table writes them
+        quote = "; ".join(f"{h}: {c}" for h, c in (("Pharmacist may vaccinate", rule.permission_raw), ("Min. age", rule.min_age_raw),
+                                                    ("Prescription needed", rule.prescription),
+                                                    ("Vaccine-specific note", rule.note)) if c)
         out.append(Cite("T01", None, f"Rules {rule.canton} · {rule.source} ({rule.source_date})", quote, rule.url or None))
     if general:
         out.append(Cite("T01", None, f"Cantons {general.canton} · {general.source} ({general.source_date})",
@@ -441,9 +442,15 @@ def _merge(a: Result, b: Result, key: str, cites: list, field: str) -> Result:
     def m(x: V, y: V) -> V:
         return x if x.value == y.value else V("needs_info", f"unknown.{field}", key, {}, list(dict.fromkeys(cites + y.cites)))
     same = all(getattr(a, k).value == getattr(b, k).value for k in ("recommended", "pharmacy", "today", "from_2027"))
+    calc = []
+    for c in ([c for c in a.calc if c in b.calc or str(c[2]).startswith("unknown.")] +
+              [c for c in b.calc if str(c[2]).startswith("unknown.")] + [(f"unknown_{field}", {}, f"unknown.{field}")]):
+        if c not in calc:  # only steps both readings share (a step from one reading would read as a fact), each once
+            calc.append(c)
     return Result(a.vaccine, m(a.recommended, b.recommended), m(a.pharmacy, b.pharmacy), m(a.today, b.today),
                   m(a.from_2027, b.from_2027), a.status if a.status == b.status else "info_missing",
-                  a.next_due if a.next_due == b.next_due else None, a.calc + [(f"unknown_{field}", {}, f"unknown.{field}")],
+                  a.next_due if a.next_due == b.next_due else None,
+                  calc,
                   a.conflicts, a.indication if same else None)
 
 

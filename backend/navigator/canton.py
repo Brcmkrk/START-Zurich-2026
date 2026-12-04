@@ -30,6 +30,8 @@ class CantonRule:
     source: str
     url: str
     source_date: str
+    permission_raw: str = ""  # the cells as written in the sheet, for the citation quote
+    min_age_raw: str = ""
 
 
 @dataclass(frozen=True)
@@ -141,7 +143,8 @@ def load_table(path: str) -> CantonTable:
         tab.rules[(canton, vac)] = CantonRule(
             canton, vac, _perm(r[ix["Pharmacist may vaccinate"]]), int(float(age)) if re.fullmatch(r"\d+(\.0)?", age) else None,
             r[ix["Prescription needed"]], r[ix["Vaccine-specific note"]], r[ix["pharmaSuisse 11.11.2026"]],
-            r[ix["Status"]], r[ix["Source"]], r[ix["Source URL"]], r[ix["Source date"]])
+            r[ix["Status"]], r[ix["Source"]], r[ix["Source URL"]], r[ix["Source date"]],
+            r[ix["Pharmacist may vaccinate"]], age)
     rows = sheets["Cantons"]
     head = rows[0]
     ix = {h: i for i, h in enumerate(head)}

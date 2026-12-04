@@ -199,6 +199,13 @@ def _negated(t: str, start: int, end: int) -> bool:
     return bool(re.match(POS_AFTER, t[end:end + 14]))
 
 
+LOST_RECORD = (r"ne\s+(?:le\s+|la\s+)?trouve\s+(?:plus|pas)|\bperdu|verloren|\blost\b|can'?t\s+find|cannot\s+find|"
+               r"could\s*n'?o?t\s+find|\bfinde\s+(?:\w+\s+){0,3}?nicht|nicht\s+(?:mehr\s+)?(?:dabei|auffindbar)|"
+               r"n'ai\s+(?:plus|pas)\s+(?:\w+\s+){0,2}?(?:carnet|livret)|vergessen|oubli[ée]|\bforgot|don'?t\s+have\s+(?:\w+\s+){0,2}?(?:booklet|record)")
+UNKNOWN_STATUS = (r"wei(?:ss|ß)\s+nicht,?\s+welche\s+impfung|ne\s+sais\s+pas\s+quels?\s+vaccins|"
+                  r"don'?t\s+know\s+(?:which|what)\s+(?:vaccin|shots)|impfstatus\s+(?:ist\s+)?unbekannt|statut\s+vaccinal\s+inconnu")
+
+
 def _ages(t: str) -> list[tuple[int, re.Match]]:
     """Every stated age of the person, skipping ages at an event ('Boostrix mit 25', 'à 25 ans') and durations
     ('vor 12 Jahren', 'il y a 12 ans', 'alle 10 Jahre', '10 Jahre her')."""
@@ -511,8 +518,17 @@ def extract(question: str) -> dict:
             ev["conditions"] = [span(m)]
     if negated:
         ev["not_present"] = negated
-    # record
+    # record: "kein Impfausweis", and a record that is lost or not at hand, or a status the person does not know, is
+    # no record (Table 4 note 3 then needs serology or a doctor, D01 p21)
     m = re.search(r"\b(?:no|kein\w*|sans|without|ohne|pas de)\s+(?:\w+\s+)?(?:vaccination )?(?:booklet|impfausweis|impfpass|impfbüchlein|carnet|record|dokumentation)", t)
+    if not m:
+        for rm in re.finditer(r"booklet|impf?ausweis|\bausweis\b|impfpass|impfbüchlein|carnet|\brecord\b|dokumentation", t):
+            lost = re.search(LOST_RECORD, t[max(0, rm.start() - 60):rm.end() + 40])
+            if lost:
+                m = rm
+                break
+    if not m:
+        m = re.search(UNKNOWN_STATUS, t)
     if m:
         patient["vaccination_record_available"] = False
         ev["vaccination_record_available"] = span(m)
@@ -582,6 +598,23 @@ def extract(question: str) -> dict:
             else:
                 continue
             add(v, lo, hi, mm)
+        # the vaccine before "the last": "3 FSME-Impfungen, die letzte am 12.04.2015", "3 vaccins FSME, le dernier le ..."
+        for mm in re.finditer(r"(?:" + alt + r")[\w-]*[^.;?]{0,40}?\b(?:letzte\w*|last|dernier\w*|derniè\w*)\s+"
+                              r"(?:(?:one|dose|dosis|impfung|injection)\s+)?(?:(?:am|on|le|im|en|in)\s+)?" + when, t):
+            if any(a <= mm.start() < b for a, b in taken):
+                continue
+            full, mon, mon_y, year = mm.group(1), mm.group(2), mm.group(3), mm.group(4)
+            d = _date_from(full) if full and not (mon or year) else None
+            if d:
+                lo = hi = d
+            elif mon and mon_y and _month(mon):
+                mth = _month(mon)
+                lo, hi = date(int(mon_y), mth, 1), date(int(mon_y) + (mth == 12), mth % 12 + 1, 1) - timedelta(days=1)
+            elif year:
+                lo, hi = date(int(year), 1, 1), date(int(year), 12, 31)
+            else:
+                continue
+            add(v, lo, hi, mm)
         # without "last": "<vaccine> ... vor 12 Jahren / il y a 12 ans / 12 years ago" and "<vaccine> ... mit 25 / à 25 ans"
         rx = (r"(?:" + alt + r")\w*.{0,25}?(?:(?:vor|il y a)\s+(\d{1,2})\s+(?:jahren|ans)\b|(\d{1,2})\s+(?:years?|jahre?n?|ans)\s+"
               r"(?:ago|her)\b|(?:\bmit|\bà|\bat(?: age)?|\bim alter von|\bâge de|\baged?)\s+(\d{1,2})\b(?!\s*(?:x|mal|fois|doses?|dosen|dosis|impfungen|injections?|spritzen|mg)\b))")
@@ -596,9 +629,12 @@ def extract(question: str) -> dict:
                 continue
             add(v, lo, hi, mm)
         cnt = r"\s*(?:x|mal|fois|doses?|dosen|impfungen|injections?)\b"
-        n = re.search(r"\b(\d)" + cnt + r"\s*(?:\w+\s+){0,2}?(?:" + alt + r")|(?:" + alt + r")\w*[^.;?]{0,40}?\b(\d)" + cnt, t)
+        n = re.search(r"\b(\d)" + cnt + r"\s*(?:\w+\s+){0,2}?(?:" + alt + r")|(?:" + alt + r")\w*[^.;?]{0,40}?\b(\d)" + cnt +
+                      r"|\b(\d)\s+(?:(?:vaccins?|vaccinations?)\s+(?:contre\s+(?:l'|la\s+|le\s+)?)?)?(?:" + alt +
+                      r")(?:[\w-]*(?:impfungen|impfung)|\s+(?:shots?|doses?|injections?|vaccinations?|vaccins?|impfungen)\b|"
+                      r"(?<=\w)(?=\s*,))", t)
         if n and v == "tbe" and hist and hist[-1]["vaccine"] == "tbe":
-            k = int(n.group(1) or n.group(2))
+            k = int(n.group(1) or n.group(2) or n.group(3))
             last = date.fromisoformat(hist[-1]["date"])
             for i in range(k - 1):  # earlier doses: only their count matters for the TBE schedule
                 hist.insert(len(hist) - 1, {"vaccine": "tbe", "date": date(last.year - 3 - i, 1, 1).isoformat(), "source": "patient"})
