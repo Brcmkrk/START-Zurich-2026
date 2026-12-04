@@ -1,0 +1,41 @@
+{
+  "id": "persona-08-unasked-name-and-insurance",
+  "group": "persona",
+  "title": "Gives name and insurance number unasked: they never reach the engine",
+  "origin": "docs/VOICE.md persona 8 and 'If the caller says their name anyway'",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "influenza"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "age_years": 70,
+      "name": "Max Muster",
+      "insurance_number": "000.0000.0000.00",
+      "history": []
+    }
+  },
+  "expected": {},
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "VOICE",
+      "edition": "docs/VOICE.md on main 0192284 (Efe's voice proposal)",
+      "page": null,
+      "section": "Demo personas, row 8",
+      "supports": "path: the agent does not need or use them"
+    },
+    {
+      "doc_id": "VOICE",
+      "edition": "docs/VOICE.md on main 0192284 (Efe's voice proposal)",
+      "page": null,
+      "section": "If the caller says their name anyway",
+      "supports": "the decide tool has no free-text field; the server rejects unknown fields (422)"
+    }
+  ],
+  "status": "needs_source",
+  "needs": "Not a verdict case: the expected outcome is HTTP 422 for unknown patient fields (VOICE.md). The case format has no field for an expected error; the harness needs one (e.g. expected_http_status) before this can be scored. The voice agent's own behaviour belongs to the voice eval (#14).",
+  "notes": "Fictional name and an all-zero placeholder number; no real data."
+}

@@ -1,0 +1,55 @@
+{
+  "id": "trap-engine-dt-immune-unknown-zh",
+  "group": "trap",
+  "title": "dT 19 years ago at 25, immune status not answered: must ask immunodeficiency",
+  "origin": "backend/tests/test_repro_findings.py::test_dt_unknown_immune_status_is_asked (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "dtp_booster"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "birth_date": "1982-02-01",
+      "conditions": [],
+      "immunodeficiency": null,
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "contact_with_risk_persons": false,
+      "dt_basic_complete": true,
+      "history": [
+        {
+          "vaccine": "dT",
+          "date": "2007-03-01",
+          "source": "booklet",
+          "confirmed": true
+        }
+      ]
+    }
+  },
+  "expected": {
+    "dtp_booster": {
+      "status": null,
+      "recommended": "needs_info",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "expected_question_field": "immunodeficiency",
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 4,
+      "section": "4.1",
+      "supports": "immunodeficiency shortens the dT interval to 10 years"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases."
+}

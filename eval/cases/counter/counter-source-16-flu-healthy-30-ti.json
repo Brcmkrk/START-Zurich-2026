@@ -1,0 +1,71 @@
+{
+  "id": "counter-source-16-flu-healthy-30-ti",
+  "group": "counter",
+  "title": "flu healthy 30 ti",
+  "origin": "backend/tests/test_source_cases.py::test_source_case[16-flu-healthy-30-ti] (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "influenza"
+    ],
+    "patient": {
+      "canton": "TI",
+      "pregnant": false,
+      "immunodeficiency": "none",
+      "conditions": [],
+      "nursing_home_resident": false,
+      "vaccination_record_available": true,
+      "contact_with_risk_persons": false,
+      "stays_in_tbe_area": false,
+      "injury": "none",
+      "dt_basic_complete": true,
+      "history": [],
+      "birth_date": "1996-11-18"
+    }
+  },
+  "expected": {
+    "influenza": {
+      "status": null,
+      "recommended": "optional_on_request",
+      "pharmacy": "allowed",
+      "coverage_today": "not_covered",
+      "coverage_2027": "not_covered"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 15,
+      "section": null,
+      "supports": "flu recommendation (test cites D01 pp. 15, 24-25)"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 6,
+      "section": "4.6",
+      "supports": "flu coverage (test cites D02 pp. 6-7)"
+    },
+    {
+      "doc_id": "D03",
+      "edition": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026, AS 2026 336 (BAG, publiziert 24.06.2026)",
+      "page": 3,
+      "section": null,
+      "supports": "vaccination record and doctor's order for OKP"
+    },
+    {
+      "doc_id": "T01",
+      "edition": "Kantonale Tabelle: Impfungen in Apotheken, 26 Kantone x 8 Impfungen (Stand 02.12.2026)",
+      "page": null,
+      "section": "TI payment note",
+      "supports": "cantonal payer note predates the 2027 reform (test comment)"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Expected values copied from the backend test; per its docstring they were derived from D01-D05 and T01 alone, without reading the engine, in the clean-checkout reproduction of 4 Dec 2026."
+}

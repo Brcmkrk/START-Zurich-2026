@@ -1,0 +1,54 @@
+{
+  "id": "counter-engine-dt-clean-wound-40-bs",
+  "group": "counter",
+  "title": "40, clean minor wound, last dT 2016: no booster due (20-year interval at 26-64)",
+  "origin": "backend/tests/test_engine.py::test_tetanus_wound_table10 (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "dtp_booster"
+    ],
+    "patient": {
+      "canton": "BS",
+      "age_years": 40,
+      "conditions": [],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "dt_basic_complete": true,
+      "injury": "clean_minor",
+      "history": [
+        {
+          "vaccine": "dT",
+          "date": "2016-06-01",
+          "source": "booklet",
+          "confirmed": true
+        }
+      ]
+    }
+  },
+  "expected": {
+    "dtp_booster": {
+      "status": null,
+      "recommended": "due_later",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 42,
+      "section": "Tabelle 10",
+      "supports": "clean wound at 26-64: 20 years"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases."
+}

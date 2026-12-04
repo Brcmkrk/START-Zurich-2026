@@ -1,0 +1,48 @@
+{
+  "id": "persona-05-tetanus-45-unknown-history",
+  "group": "persona",
+  "title": "45, 'no idea what I had', asks about tetanus",
+  "origin": "docs/VOICE.md persona 5",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "dtp_booster"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "age_years": 45,
+      "vaccination_record_available": false,
+      "history": []
+    }
+  },
+  "expected": {
+    "dtp_booster": {
+      "status": null,
+      "recommended": null,
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "VOICE",
+      "edition": "docs/VOICE.md on main 0192284 (Efe's voice proposal)",
+      "page": null,
+      "section": "Demo personas, row 5",
+      "supports": "path: unknown history, bring your booklet"
+    },
+    {
+      "doc_id": "CASE",
+      "edition": "docs/CASE.md on origin/task/case-gsk (GSK case notes)",
+      "page": null,
+      "section": "Corrections from the official case page",
+      "supports": "GSK: unknown vaccination status is a doctor-needed case"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Canton not given by the persona: ZH. 'No idea what I had' = vaccination_record_available false (contract: false = unknown status). Scored only on must_ask; verdict values at 45 are listed in NEEDS_SOURCE.md (the sourced twin trap-pack-c11 is 60)."
+}

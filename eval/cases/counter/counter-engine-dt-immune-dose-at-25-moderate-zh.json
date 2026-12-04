@@ -1,0 +1,61 @@
+{
+  "id": "counter-engine-dt-immune-dose-at-25-moderate-zh",
+  "group": "counter",
+  "title": "Same person with moderate immunodeficiency: booster recommended (10-year interval)",
+  "origin": "backend/tests/test_repro_findings.py::test_dt_unknown_immune_status_is_asked (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "dtp_booster"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "birth_date": "1982-02-01",
+      "conditions": [],
+      "immunodeficiency": "moderate",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "contact_with_risk_persons": false,
+      "dt_basic_complete": true,
+      "history": [
+        {
+          "vaccine": "dT",
+          "date": "2007-03-01",
+          "source": "booklet",
+          "confirmed": true
+        }
+      ]
+    }
+  },
+  "expected": {
+    "dtp_booster": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 4,
+      "section": "4.1",
+      "supports": "immunodeficiency shortens the interval to 10 years"
+    },
+    {
+      "doc_id": "CASE",
+      "edition": "docs/CASE.md on origin/task/case-gsk (GSK case notes)",
+      "page": null,
+      "section": "Domain notes",
+      "supports": "dT every 10 years with immunosuppression"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases."
+}

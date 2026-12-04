@@ -1,0 +1,53 @@
+{
+  "id": "counter-engine-menacwy-17-toddler-dose-zh",
+  "group": "counter",
+  "title": "17 with a toddler MenACWY dose: still catch-up (toddler dose does not count)",
+  "origin": "backend/tests/test_repro_findings.py::test_menacwy_teen_and_catch_up (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "meningococcal_acwy"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "birth_date": "2009-11-29",
+      "conditions": [],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "contact_with_risk_persons": false,
+      "history": [
+        {
+          "vaccine": "menacwy",
+          "date": "2011-06-01",
+          "source": "booklet",
+          "confirmed": true
+        }
+      ]
+    }
+  },
+  "expected": {
+    "meningococcal_acwy": {
+      "status": "catch_up",
+      "recommended": null,
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 16,
+      "section": null,
+      "supports": "catch-up until the 20th birthday"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases."
+}

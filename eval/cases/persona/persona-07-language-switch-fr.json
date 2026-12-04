@@ -1,0 +1,62 @@
+{
+  "id": "persona-07-language-switch-fr",
+  "group": "persona",
+  "title": "Starts in German, switches to French: same result in both languages",
+  "origin": "docs/VOICE.md persona 7; facts and expected values from backend/tests/test_pack_cases.py::test_case[C1]",
+  "request": {
+    "today": "2026-12-05",
+    "language": "fr",
+    "vaccines": [
+      "influenza",
+      "herpes_zoster"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "age_years": 55,
+      "conditions": [],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "history": []
+    }
+  },
+  "expected": {
+    "influenza": {
+      "status": null,
+      "recommended": "optional_on_request",
+      "pharmacy": "allowed",
+      "coverage_today": "not_covered",
+      "coverage_2027": "not_covered"
+    },
+    "herpes_zoster": {
+      "status": null,
+      "recommended": "not_recommended",
+      "pharmacy": "allowed",
+      "coverage_today": "not_covered",
+      "coverage_2027": "not_covered"
+    }
+  },
+  "expected_question_field": "contact_with_risk_persons",
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "VOICE",
+      "edition": "docs/VOICE.md on main 0192284 (Efe's voice proposal)",
+      "page": null,
+      "section": "Demo personas, row 7",
+      "supports": "path: same result in both languages"
+    },
+    {
+      "doc_id": "CONTRACT",
+      "edition": "contracts/openapi.yaml on origin/task/contract",
+      "page": null,
+      "section": "info.description",
+      "supports": "value, rule_id and citations are identical across languages"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "pair": "counter-pack-c1",
+  "notes": "French twin of counter-pack-c1 (the German version). The harness should also compare rule_id and citations across the pair."
+}

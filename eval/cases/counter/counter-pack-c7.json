@@ -1,0 +1,61 @@
+{
+  "id": "counter-pack-c7",
+  "group": "counter",
+  "title": "45, TI, not staying in a TBE area: TBE not recommended",
+  "origin": "backend/tests/test_pack_cases.py::test_case[C7] (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "tbe"
+    ],
+    "patient": {
+      "canton": "TI",
+      "age_years": 45,
+      "conditions": [],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "stays_in_tbe_area": false,
+      "history": []
+    }
+  },
+  "expected": {
+    "tbe": {
+      "status": null,
+      "recommended": "not_recommended",
+      "pharmacy": "allowed",
+      "coverage_today": "not_covered",
+      "coverage_2027": "not_covered"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": null,
+      "section": null,
+      "supports": "recommended (page not named in the test)"
+    },
+    {
+      "doc_id": "T01",
+      "edition": "Kantonale Tabelle: Impfungen in Apotheken, 26 Kantone x 8 Impfungen (Stand 02.12.2026)",
+      "page": null,
+      "section": "canton TI",
+      "supports": "pharmacy (cantonal row; not named in the test)"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": null,
+      "section": null,
+      "supports": "coverage today and from 1 Jan 2027 (page not named in the test)"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Expected values copied from the backend test, which runs on the real cantonal table; per its docstring they were settled source by source against an independent answer key. Pages are given only where the test names them."
+}

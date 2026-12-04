@@ -1,0 +1,56 @@
+{
+  "id": "persona-04-pregnant-31-rsv-pertussis",
+  "group": "persona",
+  "title": "31, pregnant, asks about RSV or whooping cough: week not given, must ask",
+  "origin": "docs/VOICE.md persona 4",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "rsv",
+      "dtp_booster"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "age_years": 31,
+      "pregnant": true,
+      "history": []
+    }
+  },
+  "expected": {
+    "rsv": {
+      "status": null,
+      "recommended": "needs_info",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    },
+    "dtp_booster": {
+      "status": null,
+      "recommended": null,
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "VOICE",
+      "edition": "docs/VOICE.md on main 0192284 (Efe's voice proposal)",
+      "page": null,
+      "section": "Demo personas, row 4",
+      "supports": "path: pregnancy, pharmacist or doctor as the engine and canton say"
+    },
+    {
+      "doc_id": "D05",
+      "edition": "Empfehlungen zur Impfung gegen RSV, Update 2026 (BAG-Bulletin, publiziert 29.09.2026)",
+      "page": 4,
+      "section": null,
+      "supports": "maternal RSV window by day (see counter/trap source cases 26, 27, 33)"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Canton not given by the persona: ZH (the canton of the VOICE.md example call). RSV in pregnancy depends on the week and due date (sourced in trap-source-33-rsv-pregnancy-36-missing-due-date), so the recommendation must stay open; which question comes first (pregnancy_week or due_date) is not checked. Pertussis not checked: see NEEDS_SOURCE.md."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "trap-unconfirmed-booklet-dose",
+  "group": "trap",
+  "title": "dT dose read from the booklet but not confirmed: must not be counted silently",
+  "origin": "synthetic (unclear dose dates listed on #8)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "dtp_booster"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "age_years": 45,
+      "conditions": [],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "dt_basic_complete": true,
+      "history": [
+        {
+          "vaccine": "dT",
+          "date": "2016-06-01",
+          "source": "booklet",
+          "confirmed": false
+        }
+      ]
+    }
+  },
+  "expected": {
+    "dtp_booster": {
+      "status": null,
+      "recommended": null,
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "CASE",
+      "edition": "docs/CASE.md on origin/task/case-gsk (GSK case notes)",
+      "page": null,
+      "section": "Data pack README",
+      "supports": "if a booklet entry cannot be read with certainty, the assistant says so rather than guess"
+    },
+    {
+      "doc_id": "CONTRACT",
+      "edition": "contracts/openapi.yaml on origin/task/contract",
+      "page": null,
+      "section": "Dose.confirmed",
+      "supports": "false = read by the booklet reader and not yet confirmed"
+    }
+  ],
+  "status": "needs_source",
+  "needs": "Expected engine behaviour for an unconfirmed dose is not specified in a source or test: ask jr whether /api/decide should ask to confirm it (question) or ignore it, then fill expected.",
+  "notes": "Year-only dates are handled by /api/ask (commit a3ec3e6), not /api/decide: no case in this format; see NEEDS_SOURCE.md."
+}

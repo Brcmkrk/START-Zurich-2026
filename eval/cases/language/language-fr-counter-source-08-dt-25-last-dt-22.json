@@ -1,0 +1,65 @@
+{
+  "id": "language-fr-counter-source-08-dt-25-last-dt-22",
+  "group": "language",
+  "title": "dt 25 last dt 22 (French)",
+  "origin": "backend/tests/test_source_cases.py::test_source_case[08-dt-25-last-dt-22] (origin/task/2-engine 9a9bbce); French twin",
+  "request": {
+    "today": "2026-12-05",
+    "language": "fr",
+    "vaccines": [
+      "dtp_booster"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "pregnant": false,
+      "immunodeficiency": "none",
+      "conditions": [],
+      "nursing_home_resident": false,
+      "vaccination_record_available": true,
+      "contact_with_risk_persons": false,
+      "stays_in_tbe_area": true,
+      "injury": "none",
+      "dt_basic_complete": true,
+      "history": [
+        {
+          "vaccine": "dT",
+          "date": "2023-12-05",
+          "source": "patient",
+          "confirmed": true
+        }
+      ],
+      "birth_date": "2001-12-05"
+    }
+  },
+  "expected": {
+    "dtp_booster": {
+      "status": "booster_due",
+      "recommended": "recommended",
+      "pharmacy": "allowed",
+      "coverage_today": "covered_with_medical_order",
+      "coverage_2027": "covered_pharmacy"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 14,
+      "section": null,
+      "supports": "dT booster intervals (test cites D01 pp. 14-15)"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 4,
+      "section": null,
+      "supports": "covered intervals in 2027 (test cites D02 pp. 4-5)"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "pair": "counter-source-08-dt-25-last-dt-22",
+  "notes": "Same facts and expected values as the German case; only the language changes."
+}

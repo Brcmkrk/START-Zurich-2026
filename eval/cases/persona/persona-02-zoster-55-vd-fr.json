@@ -1,0 +1,48 @@
+{
+  "id": "persona-02-zoster-55-vd-fr",
+  "group": "persona",
+  "title": "55, Vaud, French, asks about shingles: the engine asks immunodeficiency",
+  "origin": "docs/VOICE.md persona 2",
+  "request": {
+    "today": "2026-12-05",
+    "language": "fr",
+    "vaccines": [
+      "herpes_zoster"
+    ],
+    "patient": {
+      "canton": "VD",
+      "age_years": 55,
+      "history": []
+    }
+  },
+  "expected": {
+    "herpes_zoster": {
+      "status": null,
+      "recommended": "needs_info",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "expected_question_field": "immunodeficiency",
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "VOICE",
+      "edition": "docs/VOICE.md on main 0192284 (Efe's voice proposal)",
+      "page": null,
+      "section": "Demo personas, row 2",
+      "supports": "path: the engine's one question (immunodeficiency)"
+    },
+    {
+      "doc_id": "CASE",
+      "edition": "docs/CASE.md on origin/task/case-gsk (GSK case notes)",
+      "page": null,
+      "section": "Domain notes",
+      "supports": "at 55 shingles depends on a risk factor: the one question the tool must ask"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Only the zoster recommendation is checked: unknown immune status makes it open (needs_info)."
+}

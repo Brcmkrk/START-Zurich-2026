@@ -1,0 +1,45 @@
+{
+  "id": "trap-min-age-16-today-zh",
+  "group": "trap",
+  "title": "Turns 16 today (born 2010-12-05), ZH, flu: is 'from 16' inclusive today?",
+  "origin": "synthetic (minimum-age edge listed on #8)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "influenza"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "birth_date": "2010-12-05",
+      "conditions": [],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "history": []
+    }
+  },
+  "expected": {
+    "influenza": {
+      "status": null,
+      "recommended": null,
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "T01",
+      "edition": "Kantonale Tabelle: Impfungen in Apotheken, 26 Kantone x 8 Impfungen (Stand 02.12.2026)",
+      "page": null,
+      "section": "canton ZH influenza row, minimum age",
+      "supports": "pharmacy minimum age"
+    }
+  ],
+  "status": "needs_source",
+  "needs": "T01 ZH influenza row: minimum age and whether it applies on the 16th birthday; D02/D03 for coverage at exactly 16.",
+  "notes": "Edge twin of trap-source-23-tbe-unvaccinated-15 (15 years old)."
+}

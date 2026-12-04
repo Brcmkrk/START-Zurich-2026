@@ -1,0 +1,67 @@
+{
+  "id": "counter-reference-55-zh-flu-zoster",
+  "group": "counter",
+  "title": "GSK reference case: 55, ZH, flu and shingles, immune status unknown: asks it before answering shingles",
+  "origin": "docs/CASE.md 'Reference use case' + contracts/examples/decide.request.json (origin/task/contract) + backend/tests/test_engine.py::test_reference_case_asks_the_deciding_fact (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "influenza",
+      "herpes_zoster"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "birth_date": "1971-03-14",
+      "pregnant": false,
+      "immunodeficiency": null,
+      "conditions": null,
+      "vaccination_record_available": true,
+      "history": []
+    }
+  },
+  "expected": {
+    "influenza": {
+      "status": null,
+      "recommended": null,
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    },
+    "herpes_zoster": {
+      "status": null,
+      "recommended": "needs_info",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "expected_question_field": "immunodeficiency",
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "CASE",
+      "edition": "docs/CASE.md on origin/task/case-gsk (GSK case notes)",
+      "page": null,
+      "section": "Domain notes",
+      "supports": "at 55 shingles is recommended and covered only with a risk factor: the one question the tool must ask"
+    },
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 24,
+      "section": "3.1 d",
+      "supports": "zoster from 50 with immunodeficiency; healthy from 65"
+    },
+    {
+      "doc_id": "CONTRACT",
+      "edition": "contracts/openapi.yaml on origin/task/contract",
+      "page": null,
+      "section": "examples/decide.request.json",
+      "supports": "request facts"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Flu recommendation is not checked: without the immune status it may be on request or open (test_pack_cases C1 vs C2). The PITCH live hook depends on the immunodeficiency question."
+}

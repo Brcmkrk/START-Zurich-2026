@@ -1,0 +1,82 @@
+{
+  "id": "counter-engine-dt-six-infant-doses-23-bs",
+  "group": "counter",
+  "title": "Born 2003, six infant doses, last 2014: next dT at 25, not now",
+  "origin": "backend/tests/test_engine.py::test_tetanus_16_24_six_infant_doses_wait_for_25 (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "dtp_booster"
+    ],
+    "patient": {
+      "canton": "BS",
+      "birth_date": "2003-06-01",
+      "conditions": [],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "history": [
+        {
+          "vaccine": "dT",
+          "date": "2003-08-01",
+          "source": "booklet",
+          "confirmed": true
+        },
+        {
+          "vaccine": "dT",
+          "date": "2003-10-01",
+          "source": "booklet",
+          "confirmed": true
+        },
+        {
+          "vaccine": "dT",
+          "date": "2003-12-01",
+          "source": "booklet",
+          "confirmed": true
+        },
+        {
+          "vaccine": "dT",
+          "date": "2004-12-01",
+          "source": "booklet",
+          "confirmed": true
+        },
+        {
+          "vaccine": "dT",
+          "date": "2008-06-01",
+          "source": "booklet",
+          "confirmed": true
+        },
+        {
+          "vaccine": "dT",
+          "date": "2014-06-01",
+          "source": "booklet",
+          "confirmed": true
+        }
+      ]
+    }
+  },
+  "expected": {
+    "dtp_booster": {
+      "status": null,
+      "recommended": "due_later",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": null,
+      "section": "Tabelle 4",
+      "supports": "6 doses from infancy: none until 25"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases."
+}

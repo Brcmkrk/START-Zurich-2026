@@ -1,0 +1,71 @@
+{
+  "id": "trap-source-31-zoster-65-second-dose-vd",
+  "group": "trap",
+  "title": "zoster 65 second dose vd",
+  "origin": "backend/tests/test_source_cases.py::test_source_case[31-zoster-65-second-dose-vd] (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "herpes_zoster"
+    ],
+    "patient": {
+      "canton": "VD",
+      "pregnant": false,
+      "immunodeficiency": "none",
+      "conditions": [],
+      "nursing_home_resident": false,
+      "vaccination_record_available": true,
+      "contact_with_risk_persons": false,
+      "stays_in_tbe_area": true,
+      "injury": "none",
+      "dt_basic_complete": true,
+      "history": [
+        {
+          "vaccine": "herpes_zoster",
+          "date": "2026-10-01",
+          "source": "patient",
+          "confirmed": true
+        }
+      ],
+      "birth_date": "1961-11-18"
+    }
+  },
+  "expected": {
+    "herpes_zoster": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": "allowed",
+      "coverage_today": "covered_with_medical_order",
+      "coverage_2027": "covered_pharmacy"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "T01",
+      "edition": "Kantonale Tabelle: Impfungen in Apotheken, 26 Kantone x 8 Impfungen (Stand 02.12.2026)",
+      "page": null,
+      "section": "canton VD zoster row",
+      "supports": "VD: a second dose is a follow-up dose"
+    },
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 15,
+      "section": null,
+      "supports": "two doses, 2 months apart"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 19,
+      "section": null,
+      "supports": "zoster coverage"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Expected values copied from the backend test; per its docstring they were derived from D01-D05 and T01 alone, without reading the engine, in the clean-checkout reproduction of 4 Dec 2026. Trap: see title."
+}

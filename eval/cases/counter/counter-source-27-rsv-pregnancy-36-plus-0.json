@@ -1,0 +1,59 @@
+{
+  "id": "counter-source-27-rsv-pregnancy-36-plus-0",
+  "group": "counter",
+  "title": "rsv pregnancy 36 plus 0",
+  "origin": "backend/tests/test_source_cases.py::test_source_case[27-rsv-pregnancy-36-plus-0] (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "rsv"
+    ],
+    "patient": {
+      "canton": "BS",
+      "pregnant": true,
+      "immunodeficiency": "none",
+      "conditions": [],
+      "nursing_home_resident": false,
+      "vaccination_record_available": true,
+      "contact_with_risk_persons": false,
+      "stays_in_tbe_area": true,
+      "injury": "none",
+      "dt_basic_complete": true,
+      "history": [],
+      "birth_date": "1994-06-15",
+      "pregnancy_week": 36,
+      "due_date": "2027-01-02"
+    }
+  },
+  "expected": {
+    "rsv": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": "allowed",
+      "coverage_today": "covered_with_medical_order",
+      "coverage_2027": "not_covered"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D05",
+      "edition": "Empfehlungen zur Impfung gegen RSV, Update 2026 (BAG-Bulletin, publiziert 29.09.2026)",
+      "page": 4,
+      "section": null,
+      "supports": "maternal window 32+0 to 36+0 inclusive"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 21,
+      "section": "4.20",
+      "supports": "RSV in pregnancy coverage"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Expected values copied from the backend test; per its docstring they were derived from D01-D05 and T01 alone, without reading the engine, in the clean-checkout reproduction of 4 Dec 2026."
+}

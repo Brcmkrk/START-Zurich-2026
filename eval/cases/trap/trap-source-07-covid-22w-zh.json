@@ -1,0 +1,73 @@
+{
+  "id": "trap-source-07-covid-22w-zh",
+  "group": "trap",
+  "title": "covid 22w zh",
+  "origin": "backend/tests/test_source_cases.py::test_source_case[07-covid-22w-zh] (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "covid19"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "pregnant": true,
+      "immunodeficiency": "none",
+      "conditions": [],
+      "nursing_home_resident": false,
+      "vaccination_record_available": true,
+      "contact_with_risk_persons": false,
+      "stays_in_tbe_area": true,
+      "injury": "none",
+      "dt_basic_complete": true,
+      "history": [],
+      "birth_date": "1994-06-15",
+      "pregnancy_week": 22,
+      "due_date": "2027-04-10"
+    }
+  },
+  "expected": {
+    "covid19": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": "doctor_needed",
+      "coverage_today": "covered_with_medical_order",
+      "coverage_2027": "covered_with_medical_order"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 29,
+      "section": null,
+      "supports": "COVID-19 in pregnancy (test cites D01 pp. 29-30)"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 17,
+      "section": null,
+      "supports": "COVID-19 coverage"
+    },
+    {
+      "doc_id": "D03",
+      "edition": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026, AS 2026 336 (BAG, publiziert 24.06.2026)",
+      "page": 3,
+      "section": null,
+      "supports": "pregnancy and coverage (test cites D03 pp. 3-4)"
+    },
+    {
+      "doc_id": "T01",
+      "edition": "Kantonale Tabelle: Impfungen in Apotheken, 26 Kantone x 8 Impfungen (Stand 02.12.2026)",
+      "page": null,
+      "section": "canton ZH",
+      "supports": "pharmacy in pregnancy"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Expected values copied from the backend test; per its docstring they were derived from D01-D05 and T01 alone, without reading the engine, in the clean-checkout reproduction of 4 Dec 2026. Trap: see title."
+}

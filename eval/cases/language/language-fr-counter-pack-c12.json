@@ -1,0 +1,78 @@
+{
+  "id": "language-fr-counter-pack-c12",
+  "group": "language",
+  "title": "50, VS, asplenia: meningococcal and pneumococcal recommended and allowed (French)",
+  "origin": "backend/tests/test_pack_cases.py::test_case[C12] (origin/task/2-engine 9a9bbce); French twin",
+  "request": {
+    "today": "2026-12-05",
+    "language": "fr",
+    "vaccines": [
+      "meningococcal_acwy",
+      "pneumococcal"
+    ],
+    "patient": {
+      "canton": "VS",
+      "age_years": 50,
+      "conditions": [
+        "asplenia"
+      ],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "history": []
+    }
+  },
+  "expected": {
+    "meningococcal_acwy": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": "allowed",
+      "coverage_today": "covered_with_medical_order",
+      "coverage_2027": "covered_pharmacy"
+    },
+    "pneumococcal": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": "allowed",
+      "coverage_today": "covered_with_medical_order",
+      "coverage_2027": "covered_pharmacy"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 11,
+      "section": null,
+      "supports": "asplenia is a risk indication, not one of D03's immunodeficiency examples (test comment)"
+    },
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": null,
+      "section": null,
+      "supports": "recommended (page not named in the test)"
+    },
+    {
+      "doc_id": "T01",
+      "edition": "Kantonale Tabelle: Impfungen in Apotheken, 26 Kantone x 8 Impfungen (Stand 02.12.2026)",
+      "page": null,
+      "section": "canton VS",
+      "supports": "pharmacy (cantonal row; not named in the test)"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": null,
+      "section": null,
+      "supports": "coverage today and from 1 Jan 2027 (page not named in the test)"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "pair": "counter-pack-c12",
+  "notes": "Same facts and expected values as the German case; only the language changes."
+}

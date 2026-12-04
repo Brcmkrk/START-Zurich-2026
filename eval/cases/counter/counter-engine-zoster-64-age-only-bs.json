@@ -1,0 +1,53 @@
+{
+  "id": "counter-engine-zoster-64-age-only-bs",
+  "group": "counter",
+  "title": "64 by age only: zoster not recommended today; 1 Jan 2027 coverage depends on the birthday",
+  "origin": "backend/tests/test_engine.py::test_age_only_at_threshold_asks_birth_date (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "herpes_zoster"
+    ],
+    "patient": {
+      "canton": "BS",
+      "age_years": 64,
+      "conditions": [],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "history": []
+    }
+  },
+  "expected": {
+    "herpes_zoster": {
+      "status": null,
+      "recommended": "not_recommended",
+      "pharmacy": null,
+      "coverage_today": "not_covered",
+      "coverage_2027": "needs_info"
+    }
+  },
+  "expected_question_field": "birth_date",
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 15,
+      "section": "1.5 b",
+      "supports": "zoster from 65"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 3,
+      "section": null,
+      "supports": "age counted from the birthday for 1 Jan 2027"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases."
+}
