@@ -67,7 +67,8 @@ verdicts here; do not say a verdict on stage that we have not seen the engine re
 - Open "Show calculation" on shingles: age on 5 Dec 2026, date of the 65th birthday, doses so far.
 
 **Case 2, the judge flips one fact.**
-- Hand the mouse to a judge: answer the question "No", then change it to "Yes".
+- Hand the mouse to a judge: answer the question "No" with the other decision-changing facts set to known fictional
+  values, then change immunodeficiency to "Yes, moderate".
 - Screen: the question disappears and the three verdicts per vaccine change with each answer, each with its new
   citation. Say only what the screen shows.
 - Then switch the language to FR: the text changes, verdicts and citations stay the same (contract rule).
@@ -75,14 +76,40 @@ verdicts here; do not say a verdict on stage that we have not seen the engine re
 **Case 3, French tricky case.**
 - Type in FR: a patient in a French-speaking canton (VD or NE, cantons of the fictional booklets) aged 65+, asking
   for flu and a diphtheria-tetanus booster, with a vaccination history.
-- Screen: per vaccine a status (for example due now, booster due, up to date), three verdicts with citations, and
-  "Show calculation" for the booster date. If the cantonal table and another source disagree, the screen gives the
-  answer from the stated precedence rule and shows the conflicting passage underneath (CASE.md, GSK answer 2).
+- Screen: per vaccine a status (due now for influenza, due later for the booster in the rehearsal input), three
+  verdicts with citations, and "Show calculation" for the booster date. If the cantonal table and another source
+  disagree, the screen gives the answer from the stated precedence rule and shows the conflicting passage underneath.
 
 **Case 4, doctor needed.**
-- Type: a pregnant patient (pregnancy week given) or a patient under 16, canton ZH.
-- Screen: status "doctor needed" where the engine's rules say so, with the cited reason. GSK names pregnancy,
-  immunodeficiency and unknown vaccination status as doctor-needed cases (CASE.md). Confirm on the engine first.
+- Type: a fictional patient born 15.06.1981, canton ZH, dT booster selected, vaccination status unavailable.
+- Screen: status "doctor needed" with the cited reason. The rehearsal returned a recommended dT booster, pharmacy
+  `doctor_needed`, and `covered_with_medical_order` for both today and from 1 Jan 2027.
+
+### Engine rehearsal record
+
+Observed on 5 December 2026 against `http://127.0.0.1:8000`, labelled `datapack-2026-12-02 / engine 0.1.0`.
+These are rule outcomes from the demo inputs, not measured accuracy or timing numbers.
+
+- **Reference, unknown immunodeficiency (DE and FR):** question `immunodeficiency`. `influenza` is
+  `info_missing` with verdicts `optional_on_request / needs_info / needs_info / needs_info`; `herpes_zoster` is
+  `info_missing` with `needs_info / needs_info / needs_info / needs_info`. The four verdict values are ordered
+  recommendation / pharmacy / coverage today / coverage from 2027.
+- **Jury flip, immunodeficiency = none (DE and FR):** no question. `influenza` is `on_request` with
+  `optional_on_request / allowed / not_covered / not_covered`; `herpes_zoster` is `not_recommended` with
+  `not_recommended / allowed / not_covered / not_covered`.
+- **Jury flip, immunodeficiency = moderate (DE and FR):** no question. Both vaccines are `doctor_needed` with
+  `recommended / doctor_needed / covered_with_medical_order / covered_with_medical_order`.
+- **French tricky case (DE and FR):** fictional patient born 15.06.1959 in VD, three confirmed fictional dT doses,
+  influenza and dT booster selected. No question. `influenza` is `due_now` with
+  `recommended / allowed / covered_with_medical_order / covered_pharmacy`; `dtp_booster` is `due_later` with
+  `due_later / allowed / not_covered / not_covered`. The calculation shows the next booster as 15.06.2040.
+- **Doctor-needed case (DE and FR):** fictional patient born 15.06.1981 in ZH with vaccination status unavailable,
+  dT booster selected. No question. Status is `doctor_needed` with
+  `recommended / doctor_needed / covered_with_medical_order / covered_with_medical_order`.
+- DE and FR returned the same statuses, verdict values and rule IDs for these requests; only explanatory text and
+  labels changed. The live booklet route still returns `501 not_implemented` on the rehearsed engine, so the booklet
+  scene must use the fixed synthetic replay until the reader is wired into the backend. No source conflict was returned
+  by the French tricky input; do not narrate a conflict unless that exact scenario is rehearsed.
 
 **Part B, booklet reader.**
 - Upload one fictional booklet photo. The reader lists entries; an unclear handwritten date is flagged with its
