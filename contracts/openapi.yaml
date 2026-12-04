@@ -44,7 +44,7 @@ paths:
               type: object
               properties:
                 image: {type: string, format: binary}
-                language: {type: string, enum: [de, fr, en, it]}
+                language: {type: string, enum: [de, fr, en]}
       responses:
         "200":
           description: Entries (examples/booklet.success.json)
@@ -54,7 +54,7 @@ components:
     VaccineId:
       type: string
       enum: [influenza, covid19, tbe, herpes_zoster, dtp_booster, pneumococcal, meningococcal_acwy, rsv]
-    Lang: {type: string, enum: [de, fr, en, it]}
+    Lang: {type: string, enum: [de, fr, en]}
     DecideRequest:
       type: object
       required: [patient]
@@ -76,8 +76,8 @@ components:
         age_years: {type: [integer, "null"], description: Used only when birth_date is null}
         canton: {type: string, description: "Two-letter code, e.g. ZH"}
         pregnant: {type: [boolean, "null"]}
-        pregnancy_week: {type: [integer, "null"]}
-        due_date: {type: [string, "null"], format: date}
+        pregnancy_week: {type: [integer, "null"], description: "Completed weeks; without due_date the engine asks for it when the exact day decides (RSV 32+0 to 36+0, first trimester for COVID)"}
+        due_date: {type: [string, "null"], format: date, description: "Expected delivery date; sets the gestational day"}
         immunodeficiency: {type: [string, "null"], enum: [none, moderate, severe, null]}
         conditions:
           type: [array, "null"]
@@ -99,7 +99,7 @@ components:
         vaccine: {type: string, description: "VaccineId or a component such as dT, dTpa, dTpa-IPV, PCV13, PCV20, PPV23, MenC, zoster_live"}
         date: {type: string, format: date}
         product: {type: [string, "null"]}
-        source: {type: string, enum: [booklet, patient, pharmacist]}
+        source: {type: string, enum: [booklet, patient, pharmacist], description: "patient = said by the patient: counts for the medical history, not as a vaccination record for OKP"}
         confirmed: {type: boolean, description: "false = read by the booklet reader and not yet confirmed"}
     Citation:
       type: object
@@ -165,7 +165,7 @@ components:
       type: object
       description: The single most decisive missing fact. Present only if an unknown fact would change a verdict.
       properties:
-        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete; birth_date and pregnancy_week come with no options (free input)"}
+        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete, pregnant; birth_date and due_date come with no options (free input; due_date fixes the gestational day for the RSV window and the first trimester)"}
         text: {type: string}
         options: {type: array, items: {type: object, properties: {value: {}, label: {type: string}}}}
         changes: {type: array, items: {type: string}, description: "Which verdicts flip, e.g. herpes_zoster.recommended"}
