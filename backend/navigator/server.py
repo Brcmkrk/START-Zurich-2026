@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .canton import default_table
+from .ask import ask
 from .engine import decide, meta, InputError
 
 TABLE = None
@@ -57,6 +58,20 @@ def handle(method: str, path: str, body: bytes | None) -> tuple[int, dict]:
         except InputError as e:
             return 422, {"error": {"code": "invalid_input", "message": str(e), "field": e.field}}
         log_decision(req, out)
+        return 200, out
+    if method == "POST" and path == "/api/ask":
+        try:
+            req = json.loads(body or b"{}")
+        except ValueError:
+            return 422, {"error": {"code": "invalid_input", "message": "Body is not valid JSON.", "field": None}}
+        if not isinstance(req, dict) or not isinstance(req.get("question"), str):
+            return 422, {"error": {"code": "invalid_input", "message": "Send {\"question\": \"...\"}.", "field": "question"}}
+        try:
+            out = ask(req, _table())
+        except InputError as e:
+            return 422, {"error": {"code": "invalid_input", "message": str(e), "field": e.field}}
+        if out["decision"]:
+            log_decision({"question": req["question"], "patient": out["read"]["patient"]}, out["decision"])
         return 200, out
     if method == "POST" and path == "/api/booklet/read":
         return 501, {"error": {"code": "not_implemented", "message": "Booklet reader not wired into this server yet.", "field": None}}

@@ -117,6 +117,13 @@ T = {
     "rsv_maternal_prior": ("Bereits in einer früheren Schwangerschaft geimpft: keine erneute Dosis, das Neugeborene erhält den Antikörper.", "Déjà vaccinée lors d'une grossesse précédente : pas de nouvelle dose, le nouveau-né reçoit l'anticorps.", "Vaccinated in an earlier pregnancy: no new dose; the newborn gets the antibody."),
     "rsv_maternal_under18": ("Maternale RSV-Impfung ab 18 Jahren.", "Vaccination VRS maternelle dès 18 ans.", "Maternal RSV vaccination from age 18."),
     "rsv_due_75": ("Ab dem 75. Geburtstag ({date}) empfohlen.", "Recommandé dès le 75e anniversaire ({date}).", "Recommended from the 75th birthday ({date})."),
+    # --- counter questions (ask.py)
+    "ask_missing": ("Bitte noch angeben: {fields}.", "Merci d'indiquer encore : {fields}.", "Please add: {fields}."),
+    "ask_exact_date": ("Genaues Datum der Dosis {year}? Es ändert die Antwort.", "Date exacte de la dose de {year} ? Elle change la réponse.", "Exact date of the {year} dose? It changes the answer."),
+    "need_exact_date": ("Hängt vom genauen Datum der letzten Dosis ab.", "Dépend de la date exacte de la dernière dose.", "Depends on the exact date of the last dose."),
+    "ans_today": ("Heute:", "Aujourd'hui :", "Today:"),
+    "ans_2027": ("Ab 1.1.2027:", "Dès le 1.1.2027 :", "From 1 Jan 2027:"),
+    "ans_question": ("Noch zu klären:", "À clarifier :", "Still to ask:"),
     # --- co-administration and disclaimer
     "coadmin_ok": ("Gleichzeitig möglich: zwischen inaktivierten Impfstoffen ist kein Abstand nötig (verschiedene Injektionsstellen).", "Possible le même jour : aucun intervalle nécessaire entre vaccins inactivés (sites d'injection différents).", "Can be given together: no interval needed between inactivated vaccines (separate sites)."),
     "disclaimer": ("Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet.", "Information générale issue de sources officielles (état 02.12.2026). Le/la pharmacien·ne décide.", "General information from official sources (data frozen 2 Dec 2026). The pharmacist decides."),
