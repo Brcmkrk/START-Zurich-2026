@@ -73,10 +73,10 @@ components:
       required: [canton]
       properties:
         birth_date: {type: [string, "null"], format: date}
-        age_years: {type: [integer, "null"], description: Used only when birth_date is null}
+        age_years: {type: [integer, "null"], minimum: 0, maximum: 120, description: "Age on 5 Dec 2026, used only when birth_date is null"}
         canton: {type: string, description: "Two-letter code, e.g. ZH"}
         pregnant: {type: [boolean, "null"]}
-        pregnancy_week: {type: [integer, "null"], description: "Completed weeks; without due_date the engine asks for it when the exact day decides (RSV 32+0 to 36+0, first trimester for COVID)"}
+        pregnancy_week: {type: [integer, "null"], minimum: 1, maximum: 42, description: "Completed weeks; without due_date the engine asks for it when the exact day decides (RSV 32+0 to 36+0, first trimester for COVID)"}
         due_date: {type: [string, "null"], format: date, description: "Expected delivery date; sets the gestational day"}
         immunodeficiency: {type: [string, "null"], enum: [none, moderate, severe, null]}
         conditions:
@@ -89,6 +89,7 @@ components:
         contact_with_risk_persons: {type: [boolean, "null"], description: "Regular contact with risk persons or infants under 6 months (influenza)"}
         stays_in_tbe_area: {type: [boolean, "null"], description: "Only asked for Ticino, the one canton outside the TBE risk area"}
         dt_basic_complete: {type: [boolean, "null"], description: "Tetanus basic series complete (D01 Table 4); the history can establish it"}
+        heart_failure_covid_criterion: {type: [boolean, "null"], description: "Only with heart failure: NT-proBNP above 125 pg/ml or a cardiomyopathy (COVID-19 criterion, D01 p29). Null = unknown; the engine asks it when it changes a verdict. The condition code heart_failure_covid counts as true"}
         history:
           type: array
           items: {$ref: "#/components/schemas/Dose"}
@@ -165,7 +166,7 @@ components:
       type: object
       description: The single most decisive missing fact. Present only if an unknown fact would change a verdict.
       properties:
-        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete, pregnant; birth_date and due_date come with no options (free input; due_date fixes the gestational day for the RSV window and the first trimester)"}
+        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete, pregnant, heart_failure_covid_criterion; birth_date and due_date come with no options (free input; due_date fixes the gestational day for the RSV window and the first trimester)"}
         text: {type: string}
         options: {type: array, items: {type: object, properties: {value: {}, label: {type: string}}}}
         changes: {type: array, items: {type: string}, description: "Which verdicts flip, e.g. herpes_zoster.recommended"}
