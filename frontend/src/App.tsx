@@ -49,7 +49,8 @@ export function App() {
   const [openSources, setOpenSources] = useState<Record<string, boolean>>({});
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
-  const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
 
   const t = UI_TEXT[lang];
 
@@ -106,51 +107,49 @@ export function App() {
     runDecide(next, lang);
   }
 
-  function handleVoiceToggle() {
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
+  async function handleVoiceToggle() {
+    if (listening && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
       setListening(false);
       return;
     }
-    const w = window as unknown as {
-      SpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-        onerror: () => void;
-        onend: () => void;
-        start: () => void;
-        stop: () => void;
-      };
-      webkitSpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-        onerror: () => void;
-        onend: () => void;
-        start: () => void;
-        stop: () => void;
-      };
-    };
-    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!SpeechRec) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setVoiceNote(t.voiceUnsupported);
       return;
     }
-    const rec = new SpeechRec();
-    rec.lang = lang === 'fr' ? 'fr-CH' : lang === 'en' ? 'en-GB' : 'de-CH';
-    rec.interimResults = false;
-    rec.onresult = (e) => {
-      const text = e.results[0]?.[0]?.transcript ?? '';
-      setVoiceNote(text);
-      if (text) applyVoiceTranscript(text);
-    };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
-    recognitionRef.current = rec;
-    setListening(true);
-    setVoiceNote(null);
-    rec.start();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        const form = new FormData();
+        form.append('audio', blob, 'recording.webm');
+        form.append('language', lang);
+        try {
+          const res = await fetch('/api/voice/transcribe', { method: 'POST', body: form });
+          if (!res.ok) throw new Error('Local transcription unavailable');
+          const data: { transcript?: string } = await res.json();
+          if (data.transcript) {
+            setVoiceNote(data.transcript);
+            applyVoiceTranscript(data.transcript);
+          }
+        } catch {
+          setVoiceNote(t.voiceUnsupported);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      setListening(true);
+      setVoiceNote(null);
+      recorder.start();
+    } catch {
+      setListening(false);
+      setVoiceNote(t.voiceUnsupported);
+    }
   }
 
   function handleQuestionAnswer(field: string, value: string) {
