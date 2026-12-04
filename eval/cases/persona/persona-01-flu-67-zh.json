@@ -1,0 +1,42 @@
+{
+  "id": "persona-01-flu-67-zh",
+  "group": "persona",
+  "title": "67, Zurich, healthy, wants the flu shot",
+  "origin": "docs/VOICE.md persona 1",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "influenza"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "age_years": 67,
+      "conditions": [],
+      "immunodeficiency": "none",
+      "history": []
+    }
+  },
+  "expected": {
+    "influenza": {
+      "status": null,
+      "recommended": null,
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "VOICE",
+      "edition": "docs/VOICE.md on main 0192284 (Efe's voice proposal)",
+      "page": null,
+      "section": "Demo personas, row 1",
+      "supports": "persona facts; path: straight answer, no follow-up question"
+    }
+  ],
+  "status": "needs_source",
+  "needs": "Flu at 67, ZH, healthy, vaccination record not stated: recommended (D01 p15 1.5 c, flu from 65), pharmacy (T01 ZH influenza row), coverage today and from 1 Jan 2027 (D02 4.6 pp. 6-7; D03 p3 when the record is unknown). Nearest sourced cases: counter-source-32-flu-68-record-available (68 y, record available: RE/A/M/P) and trap-source-20-flu-68-record-unspecified (68 y, record not answered: RE/A/M/needs_info, asks vaccination_record_available).",
+  "notes": "Canton from the persona. Everything the caller does not say is left out (= unknown), as the voice agent sends it. Open point for Efe: VOICE.md expects 'no follow-up question', but with the record not answered the sourced behaviour (trap-source-20-flu-68-record-unspecified) is to ask vaccination_record_available."
+}

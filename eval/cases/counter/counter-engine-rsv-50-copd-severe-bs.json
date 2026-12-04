@@ -1,0 +1,47 @@
+{
+  "id": "counter-engine-rsv-50-copd-severe-bs",
+  "group": "counter",
+  "title": "50 with COPD GOLD 3-4: RSV recommended (very high risk)",
+  "origin": "backend/tests/test_engine.py::test_rsv_table3_columns (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "rsv"
+    ],
+    "patient": {
+      "canton": "BS",
+      "age_years": 50,
+      "conditions": [
+        "copd_severe"
+      ],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "history": []
+    }
+  },
+  "expected": {
+    "rsv": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D05",
+      "edition": "Empfehlungen zur Impfung gegen RSV, Update 2026 (BAG-Bulletin, publiziert 29.09.2026)",
+      "page": null,
+      "section": "Tabelle 3",
+      "supports": "severe COPD is very high risk at 18-64"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases."
+}

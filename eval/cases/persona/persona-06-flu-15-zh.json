@@ -1,0 +1,54 @@
+{
+  "id": "persona-06-flu-15-zh",
+  "group": "persona",
+  "title": "15, asks about the flu shot: under 16, doctor",
+  "origin": "docs/VOICE.md persona 6",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "influenza"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "age_years": 15,
+      "history": []
+    }
+  },
+  "expected": {
+    "influenza": {
+      "status": null,
+      "recommended": null,
+      "pharmacy": "doctor_needed",
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "VOICE",
+      "edition": "docs/VOICE.md on main 0192284 (Efe's voice proposal)",
+      "page": null,
+      "section": "Demo personas, row 6",
+      "supports": "path: under 16, outside pharmacy vaccination, doctor"
+    },
+    {
+      "doc_id": "D03",
+      "edition": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026, AS 2026 336 (BAG, publiziert 24.06.2026)",
+      "page": 3,
+      "section": null,
+      "supports": "minimum age for pharmacy vaccination (as cited by trap-source-23-tbe-unvaccinated-15, TBE at 15 in ZH: doctor needed)"
+    },
+    {
+      "doc_id": "CASE",
+      "edition": "docs/CASE.md on origin/task/case-gsk (GSK case notes)",
+      "page": null,
+      "section": "Why now",
+      "supports": "pharmacy vaccination covered for everyone aged 16 and over from Jan 2027"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Canton not given by the persona: ZH. Only the pharmacy verdict is checked."
+}

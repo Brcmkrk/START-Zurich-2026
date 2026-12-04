@@ -1,0 +1,66 @@
+{
+  "id": "counter-source-03-rsv-70-nyha-ii",
+  "group": "counter",
+  "title": "rsv 70 nyha ii",
+  "origin": "backend/tests/test_source_cases.py::test_source_case[03-rsv-70-nyha-ii] (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "rsv"
+    ],
+    "patient": {
+      "canton": "TG",
+      "pregnant": false,
+      "immunodeficiency": "none",
+      "conditions": [
+        "heart_failure"
+      ],
+      "nursing_home_resident": false,
+      "vaccination_record_available": true,
+      "contact_with_risk_persons": false,
+      "stays_in_tbe_area": true,
+      "injury": "none",
+      "dt_basic_complete": true,
+      "history": [],
+      "birth_date": "1956-11-18"
+    }
+  },
+  "expected": {
+    "rsv": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": "doctor_needed",
+      "coverage_today": "not_covered",
+      "coverage_2027": "not_covered"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D05",
+      "edition": "Empfehlungen zur Impfung gegen RSV, Update 2026 (BAG-Bulletin, publiziert 29.09.2026)",
+      "page": 6,
+      "section": null,
+      "supports": "RSV recommendation by age and risk (test cites D05 pp. 6-7, 11)"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 21,
+      "section": "4.20",
+      "supports": "RSV coverage"
+    },
+    {
+      "doc_id": "T01",
+      "edition": "Kantonale Tabelle: Impfungen in Apotheken, 26 Kantone x 8 Impfungen (Stand 02.12.2026)",
+      "page": null,
+      "section": "Rules sheet, ZH and TG RSV rows",
+      "supports": "pharmacy"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Expected values copied from the backend test; per its docstring they were derived from D01-D05 and T01 alone, without reading the engine, in the clean-checkout reproduction of 4 Dec 2026."
+}

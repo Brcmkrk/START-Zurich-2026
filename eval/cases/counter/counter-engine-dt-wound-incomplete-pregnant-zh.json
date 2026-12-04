@@ -1,0 +1,56 @@
+{
+  "id": "counter-engine-dt-wound-incomplete-pregnant-zh",
+  "group": "counter",
+  "title": "Pregnant, dirty wound, basic series incomplete: recommended, via the doctor",
+  "origin": "backend/tests/test_repro_findings.py::test_dt_wound_incomplete_in_pregnancy_goes_to_doctor (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "dtp_booster"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "age_years": 31,
+      "conditions": [],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": true,
+      "contact_with_risk_persons": false,
+      "pregnancy_week": 30,
+      "injury": "other_wound",
+      "dt_basic_complete": false,
+      "history": [
+        {
+          "vaccine": "dT",
+          "date": "2018-06-01",
+          "source": "booklet",
+          "confirmed": true
+        }
+      ]
+    }
+  },
+  "expected": {
+    "dtp_booster": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": "doctor_needed",
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 42,
+      "section": "Tabelle 10",
+      "supports": "wound without a complete basic series: doctor (immunoglobulin)"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases. Pharmacy is copied because the rule (dtp.wound.incomplete) is federal, not cantonal."
+}

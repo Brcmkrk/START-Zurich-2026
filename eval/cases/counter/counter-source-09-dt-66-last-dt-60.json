@@ -1,0 +1,64 @@
+{
+  "id": "counter-source-09-dt-66-last-dt-60",
+  "group": "counter",
+  "title": "dt 66 last dt 60",
+  "origin": "backend/tests/test_source_cases.py::test_source_case[09-dt-66-last-dt-60] (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "dtp_booster"
+    ],
+    "patient": {
+      "canton": "ZH",
+      "pregnant": false,
+      "immunodeficiency": "none",
+      "conditions": [],
+      "nursing_home_resident": false,
+      "vaccination_record_available": true,
+      "contact_with_risk_persons": false,
+      "stays_in_tbe_area": true,
+      "injury": "none",
+      "dt_basic_complete": true,
+      "history": [
+        {
+          "vaccine": "dT",
+          "date": "2020-12-05",
+          "source": "patient",
+          "confirmed": true
+        }
+      ],
+      "birth_date": "1960-11-18"
+    }
+  },
+  "expected": {
+    "dtp_booster": {
+      "status": "due_later",
+      "recommended": "due_later",
+      "pharmacy": "allowed",
+      "coverage_today": "not_covered",
+      "coverage_2027": "not_covered"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 14,
+      "section": null,
+      "supports": "dT booster intervals (test cites D01 pp. 14-15)"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 4,
+      "section": null,
+      "supports": "covered intervals in 2027 (test cites D02 pp. 4-5)"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Expected values copied from the backend test; per its docstring they were derived from D01-D05 and T01 alone, without reading the engine, in the clean-checkout reproduction of 4 Dec 2026."
+}

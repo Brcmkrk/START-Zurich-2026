@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Brcmkrk/START-Zurich-2026/eval/case.schema.json",
+  "title": "Eval case for the vaccine navigator (issue #8)",
+  "description": "One case per file under eval/cases/<group>/<id>.json (a file may also hold an array of cases). eval/score.py --validate enforces these rules in plain Python, plus: ids are unique, a pair points to an existing case in another language, and expected vaccines appear in request.vaccines when that list is given.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "group", "title", "origin", "request", "expected", "sources", "status"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "description": "Unique, e.g. persona-01-flu-zh."
+    },
+    "group": {
+      "enum": ["persona", "counter", "trap", "language"],
+      "description": "persona: docs/VOICE.md phone personas; counter: pharmacist questions; trap: cases where a guess would be wrong; language: DE/FR pairs."
+    },
+    "title": { "type": "string", "minLength": 1 },
+    "origin": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Where the case comes from: docs/VOICE.md persona 1 | backend/tests/test_x.py::name (task/2-engine) | synthetic."
+    },
+    "request": {
+      "type": "object",
+      "description": "A DecideRequest exactly as the contract defines it (contracts/openapi.yaml on task/contract).",
+      "required": ["patient"],
+      "properties": {
+        "today": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "language": { "enum": ["de", "fr", "en", "it"] },
+        "vaccines": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/vaccineId" }
+        },
+        "patient": {
+          "type": "object",
+          "required": ["canton"],
+          "properties": { "canton": { "type": "string", "minLength": 1 } }
+        }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "description": "Per vaccine, the expected code for each field. null = not checked. Every non-null value must be backed by an entry in sources.",
+      "propertyNames": { "$ref": "#/$defs/vaccineId" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": ["due_now", "booster_due", "catch_up", "up_to_date", "due_later", "not_recommended", "info_missing", "doctor_needed", "on_request", null]
+          },
+          "recommended": {
+            "enum": ["recommended", "optional_on_request", "not_recommended", "due_later", "needs_info", null]
+          },
+          "pharmacy": {
+            "enum": ["allowed", "doctor_needed", "followup_doses_only", "needs_info", null]
+          },
+          "coverage_today": {
+            "enum": ["covered_pharmacy", "covered_with_medical_order", "not_covered", "needs_info", null]
+          },
+          "coverage_2027": {
+            "enum": ["covered_pharmacy", "covered_with_medical_order", "not_covered", "needs_info", null]
+          }
+        }
+      }
+    },
+    "expected_question_field": {
+      "type": ["string", "null"],
+      "description": "Omitted = not checked. A field name = the engine must ask exactly this question. null = the engine must ask nothing."
+    },
+    "must_ask": {
+      "type": "boolean",
+      "default": false,
+      "description": "true = a correct answer asks (question present) or holds back (needs_info / doctor_needed) instead of giving a verdict."
+    },
+    "sources": {
+      "type": "array",
+      "description": "The passages that back the expected answers. Required (non-empty) for a ready case that checks anything. Never paste text from the data pack: point to it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["doc_id"],
+        "properties": {
+          "doc_id": { "type": "string", "minLength": 1, "description": "D01..D05, T01 (cantonal table), ..." },
+          "edition": { "type": ["string", "null"] },
+          "page": { "type": ["integer", "null"] },
+          "section": { "type": ["string", "null"] },
+          "supports": { "type": ["string", "null"], "description": "Which expected value this source backs." }
+        }
+      }
+    },
+    "status": {
+      "enum": ["ready", "needs_source"],
+      "description": "ready = scored. needs_source = loaded and validated, but skipped until a source backs the expected answers."
+    },
+    "needs": { "type": "string", "description": "Required when status is needs_source: what is missing." },
+    "pair": { "type": "string", "description": "Id of the same case in another language; the pair is compared for DE/FR agreement." },
+    "notes": { "type": "string" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "needs_source" } } },
+      "then": { "required": ["needs"], "properties": { "needs": { "minLength": 1 } } }
+    }
+  ],
+  "$defs": {
+    "vaccineId": {
+      "enum": ["influenza", "covid19", "tbe", "herpes_zoster", "dtp_booster", "pneumococcal", "meningococcal_acwy", "rsv"]
+    }
+  }
+}

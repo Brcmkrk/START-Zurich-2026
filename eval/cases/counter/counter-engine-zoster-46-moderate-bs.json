@@ -1,0 +1,52 @@
+{
+  "id": "counter-engine-zoster-46-moderate-bs",
+  "group": "counter",
+  "title": "46 with moderate immunodeficiency: zoster not recommended before 50",
+  "origin": "backend/tests/test_engine.py::test_moderate_immunodeficiency_under_50_points_to_50 (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "herpes_zoster"
+    ],
+    "patient": {
+      "canton": "BS",
+      "birth_date": "1980-01-01",
+      "conditions": [],
+      "immunodeficiency": "moderate",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "history": []
+    }
+  },
+  "expected": {
+    "herpes_zoster": {
+      "status": null,
+      "recommended": "not_recommended",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 24,
+      "section": "3.1 d",
+      "supports": "zoster with immunodeficiency from 50"
+    },
+    {
+      "doc_id": "CASE",
+      "edition": "docs/CASE.md on origin/task/case-gsk (GSK case notes)",
+      "page": null,
+      "section": "Domain notes",
+      "supports": "shingles: immunodeficiency from 50"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases."
+}

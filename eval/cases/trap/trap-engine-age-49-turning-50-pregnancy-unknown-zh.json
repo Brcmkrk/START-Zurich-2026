@@ -1,0 +1,72 @@
+{
+  "id": "trap-engine-age-49-turning-50-pregnancy-unknown-zh",
+  "group": "trap",
+  "title": "Born 1976-12-20 (49 today, 50 before 1 Jan 2027), pregnancy not answered: still asked",
+  "origin": "backend/tests/test_repro_findings.py::test_unknown_pregnancy_is_asked_not_guessed[who1] (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "patient": {
+      "canton": "ZH",
+      "birth_date": "1976-12-20",
+      "conditions": [],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": null,
+      "contact_with_risk_persons": false,
+      "history": []
+    }
+  },
+  "expected": {
+    "influenza": {
+      "status": null,
+      "recommended": "needs_info",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    },
+    "covid19": {
+      "status": null,
+      "recommended": "needs_info",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    },
+    "rsv": {
+      "status": null,
+      "recommended": "needs_info",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    },
+    "herpes_zoster": {
+      "status": null,
+      "recommended": "not_recommended",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "expected_question_field": "pregnant",
+  "must_ask": true,
+  "sources": [
+    {
+      "doc_id": "D03",
+      "edition": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026, AS 2026 336 (BAG, publiziert 24.06.2026)",
+      "page": 4,
+      "section": "2.1",
+      "supports": "pregnancy changes coverage"
+    },
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 29,
+      "section": null,
+      "supports": "the age-50 cut-off is read on 5 Dec 2026 (test comment)"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases. Minimum-age edge combined with an unknown fact."
+}

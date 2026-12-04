@@ -1,0 +1,72 @@
+{
+  "id": "language-fr-trap-source-29-flu-68-ti",
+  "group": "language",
+  "title": "flu 68 ti (French)",
+  "origin": "backend/tests/test_source_cases.py::test_source_case[29-flu-68-ti] (origin/task/2-engine 9a9bbce); French twin",
+  "request": {
+    "today": "2026-12-05",
+    "language": "fr",
+    "vaccines": [
+      "influenza"
+    ],
+    "patient": {
+      "canton": "TI",
+      "pregnant": false,
+      "immunodeficiency": "none",
+      "conditions": [],
+      "nursing_home_resident": false,
+      "vaccination_record_available": true,
+      "contact_with_risk_persons": false,
+      "stays_in_tbe_area": false,
+      "injury": "none",
+      "dt_basic_complete": true,
+      "history": [],
+      "birth_date": "1958-11-18"
+    }
+  },
+  "expected": {
+    "influenza": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": "allowed",
+      "coverage_today": "covered_with_medical_order",
+      "coverage_2027": "covered_pharmacy"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 15,
+      "section": null,
+      "supports": "flu from 65"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 6,
+      "section": null,
+      "supports": "flu coverage"
+    },
+    {
+      "doc_id": "D03",
+      "edition": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026, AS 2026 336 (BAG, publiziert 24.06.2026)",
+      "page": 3,
+      "section": null,
+      "supports": "federal coverage from 1 Jan 2027 (D03 p. 4 dates the cantonal note)"
+    },
+    {
+      "doc_id": "T01",
+      "edition": "Kantonale Tabelle: Impfungen in Apotheken, 26 Kantone x 8 Impfungen (Stand 02.12.2026)",
+      "page": null,
+      "section": "canton TI payment note",
+      "supports": "cantonal 'patient pays' note predates the reform: conflict resolved by the federal text"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "pair": "trap-source-29-flu-68-ti",
+  "notes": "Same facts and expected values as the German case; only the language changes."
+}

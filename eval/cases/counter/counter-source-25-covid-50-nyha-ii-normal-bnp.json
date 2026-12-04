@@ -1,0 +1,59 @@
+{
+  "id": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+  "group": "counter",
+  "title": "covid 50 nyha ii normal bnp",
+  "origin": "backend/tests/test_source_cases.py::test_source_case[25-covid-50-nyha-ii-normal-bnp] (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "covid19"
+    ],
+    "patient": {
+      "canton": "TG",
+      "pregnant": false,
+      "immunodeficiency": "none",
+      "conditions": [
+        "heart_failure"
+      ],
+      "nursing_home_resident": false,
+      "vaccination_record_available": true,
+      "contact_with_risk_persons": false,
+      "stays_in_tbe_area": true,
+      "injury": "none",
+      "dt_basic_complete": true,
+      "history": [],
+      "birth_date": "1976-11-18"
+    }
+  },
+  "expected": {
+    "covid19": {
+      "status": "not_recommended",
+      "recommended": "not_recommended",
+      "pharmacy": "allowed",
+      "coverage_today": null,
+      "coverage_2027": "not_covered"
+    }
+  },
+  "expected_question_field": null,
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 29,
+      "section": null,
+      "supports": "NYHA II alone fails the cardiac criterion"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 17,
+      "section": null,
+      "supports": "COVID-19 coverage"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Expected values copied from the backend test; per its docstring they were derived from D01-D05 and T01 alone, without reading the engine, in the clean-checkout reproduction of 4 Dec 2026."
+}

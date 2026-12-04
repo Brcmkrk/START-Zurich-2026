@@ -1,0 +1,55 @@
+{
+  "id": "counter-engine-covid-50-post-mi-bs",
+  "group": "counter",
+  "title": "50, post_mi: COVID-19 not recommended",
+  "origin": "backend/tests/test_repro_findings.py::test_covid_cardiac_criteria[post_mi] (origin/task/2-engine 9a9bbce)",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "covid19"
+    ],
+    "patient": {
+      "canton": "BS",
+      "birth_date": "1976-11-18",
+      "conditions": [
+        "post_mi"
+      ],
+      "immunodeficiency": "none",
+      "vaccination_record_available": true,
+      "nursing_home_resident": false,
+      "pregnant": false,
+      "contact_with_risk_persons": false,
+      "history": []
+    }
+  },
+  "expected": {
+    "covid19": {
+      "status": null,
+      "recommended": "not_recommended",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 29,
+      "section": "3.1 k",
+      "supports": "cardiac criteria for COVID-19"
+    },
+    {
+      "doc_id": "D02",
+      "edition": "Referenzdokument Prophylaktische Impfungen, Art. 12a KLV (BAG, vom 1. Januar 2027)",
+      "page": 17,
+      "section": null,
+      "supports": "COVID-19 indication"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "The backend test runs on the engine's INVENTED cantonal table, so only canton-independent axes are copied (recommended/status from the federal plan, coverage only where a federal rule fixes it). Pharmacy is not checked. Weaker evidence than pack/source cases."
+}

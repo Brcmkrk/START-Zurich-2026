@@ -1,0 +1,62 @@
+{
+  "id": "persona-03-zoster-55-vd-methotrexate",
+  "group": "persona",
+  "title": "Same as persona 2, says 'yes, I take methotrexate': the answer flips",
+  "origin": "docs/VOICE.md persona 3",
+  "request": {
+    "today": "2026-12-05",
+    "language": "fr",
+    "vaccines": [
+      "herpes_zoster"
+    ],
+    "patient": {
+      "canton": "VD",
+      "age_years": 55,
+      "immunodeficiency": "moderate",
+      "history": []
+    }
+  },
+  "expected": {
+    "herpes_zoster": {
+      "status": null,
+      "recommended": "recommended",
+      "pharmacy": null,
+      "coverage_today": null,
+      "coverage_2027": null
+    }
+  },
+  "must_ask": false,
+  "sources": [
+    {
+      "doc_id": "VOICE",
+      "edition": "docs/VOICE.md on main 0192284 (Efe's voice proposal)",
+      "page": null,
+      "section": "Demo personas, row 3",
+      "supports": "path: the answer flips"
+    },
+    {
+      "doc_id": "CASE",
+      "edition": "docs/CASE.md on origin/task/case-gsk (GSK case notes)",
+      "page": null,
+      "section": "Domain notes",
+      "supports": "shingles: immunodeficiency from 50"
+    },
+    {
+      "doc_id": "D01",
+      "edition": "Schweizerischer Impfplan 2026 (BAG/EKIF, Stand Februar 2026)",
+      "page": 24,
+      "section": "3.1 d",
+      "supports": "zoster from 50 with immunodeficiency (same verdict asserted at 55 in counter-pack-c2)"
+    },
+    {
+      "doc_id": "CONTRACT",
+      "edition": "contracts/openapi.yaml on origin/task/contract",
+      "page": null,
+      "section": "examples/decide.success.json question options",
+      "supports": "low-dose methotrexate is listed under the 'moderate' option"
+    }
+  ],
+  "status": "ready",
+  "needs": "",
+  "notes": "Methotrexate maps to immunodeficiency 'moderate' (contract example option label). Pharmacy and coverage in VD with immunodeficiency are not checked: see NEEDS_SOURCE.md."
+}
