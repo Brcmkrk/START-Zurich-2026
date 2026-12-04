@@ -230,9 +230,9 @@ QUESTIONS = {
     "due_date": (("Wann ist der errechnete Geburtstermin? Er bestimmt den genauen Schwangerschaftstag.",
                   "Quel est le terme prévu ? Il fixe le jour exact de la grossesse.",
                   "What is the due date? It fixes the exact day of the pregnancy."), None),
-    "birth_date": (("Wie lautet das Geburtsdatum? Ein Geburtstag vor dem 1.1.2027 ändert die Antwort.",
-                    "Quelle est la date de naissance ? Un anniversaire avant le 1.1.2027 change la réponse.",
-                    "What is the birth date? A birthday before 1 Jan 2027 changes the answer."), None),
+    "birth_date": (("Wie lautet das Geburtsdatum? Das genaue Alter (heute, am 1.1.2027 oder bei der letzten Dosis) ändert die Antwort.",
+                    "Quelle est la date de naissance ? L'âge exact (aujourd'hui, au 1.1.2027 ou à la dernière dose) change la réponse.",
+                    "What is the birth date? The exact age (today, on 1 Jan 2027 or at the last dose) changes the answer."), None),
 }
 
 LANG_IX = {"de": 0, "fr": 1, "en": 2}
