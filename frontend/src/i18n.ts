@@ -38,6 +38,9 @@ export interface UiStrings {
   hideSources: string;
   patientExplainerTitle: string;
   patientExplainerNote: string;
+  printExplainer: string;
+  replayModeLabel: string;
+  confirmedLabel: string;
   sourcesPageTitle: string;
   sourcesPageIntro: string;
   aboutPageTitle: string;
@@ -84,6 +87,9 @@ export const UI_TEXT: Record<Lang, UiStrings> = {
     hideSources: 'Quellen ausblenden',
     patientExplainerTitle: 'Patienten-Erklärung',
     patientExplainerNote: 'Neutrale Information in einfacher Sprache zum Mitgeben.',
+    printExplainer: 'Drucken / Speichern',
+    replayModeLabel: 'Offline-Replay-Modus',
+    confirmedLabel: 'Bestätigt',
     sourcesPageTitle: 'Referenzquellen',
     sourcesPageIntro: 'Alle Entscheide stützen sich auf den Schweizerischen Impfplan 2026, das KLV-Referenzdokument ab 01.01.2027 und die kantonale Tabelle (Stand 02.12.2026).',
     aboutPageTitle: 'Über VaxGuide CH',
@@ -128,6 +134,9 @@ export const UI_TEXT: Record<Lang, UiStrings> = {
     hideSources: 'Masquer les sources',
     patientExplainerTitle: 'Explication patient',
     patientExplainerNote: 'Information neutre en langage simple pour le patient.',
+    printExplainer: 'Imprimer / Enregistrer',
+    replayModeLabel: 'Mode replay hors-ligne',
+    confirmedLabel: 'Confirmé',
     sourcesPageTitle: 'Sources de référence',
     sourcesPageIntro: 'Toutes les décisions s’appuient sur le Plan de vaccination suisse 2026, le document de référence OPAS dès le 01.01.2027 et le tableau cantonal (état 02.12.2026).',
     aboutPageTitle: 'À propos de VaxGuide CH',
@@ -172,6 +181,9 @@ export const UI_TEXT: Record<Lang, UiStrings> = {
     hideSources: 'Hide sources',
     patientExplainerTitle: 'Patient Explainer',
     patientExplainerNote: 'Neutral, plain-language summary for the patient.',
+    printExplainer: 'Print / Save',
+    replayModeLabel: 'Offline Replay Mode',
+    confirmedLabel: 'Confirmed',
     sourcesPageTitle: 'Reference Sources',
     sourcesPageIntro: 'All decisions are based on the Swiss Vaccination Plan 2026, the KLV reference document from 01.01.2027, and the cantonal table (frozen 02.12.2026).',
     aboutPageTitle: 'About VaxGuide CH',
@@ -216,6 +228,9 @@ export const UI_TEXT: Record<Lang, UiStrings> = {
     hideSources: 'Nascondi fonti',
     patientExplainerTitle: 'Spiegazione paziente',
     patientExplainerNote: 'Informazione neutra in linguaggio semplice.',
+    printExplainer: 'Stampa / Salva',
+    replayModeLabel: 'Modalità replay offline',
+    confirmedLabel: 'Confermato',
     sourcesPageTitle: 'Fonti di riferimento',
     sourcesPageIntro: 'Tutte le decisioni si basano sul Piano di vaccinazione svizzero 2026, sul documento di riferimento OPre dal 01.01.2027 e sulla tabella cantonale (02.12.2026).',
     aboutPageTitle: 'Informazioni su VaxGuide CH',

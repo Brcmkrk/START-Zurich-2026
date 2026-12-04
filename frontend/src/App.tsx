@@ -42,14 +42,21 @@ export function App() {
     getMockDecision({ today: '2026-12-05', language: lang, patient: INITIAL_PATIENT })
   );
   const [booklet, setBooklet] = useState<BookletRead | null>(null);
+  const [bookletPreviewUrl, setBookletPreviewUrl] = useState<string | null>(null);
+  const [replayMode, setReplayMode] = useState(false);
   const [usingMock, setUsingMock] = useState(true);
   const [openCalc, setOpenCalc] = useState<Record<string, boolean>>({});
   const [openSources, setOpenSources] = useState<Record<string, boolean>>({});
 
   const t = UI_TEXT[lang];
 
-  async function runDecide(nextPatient: Patient, nextLang: Lang = lang) {
+  async function runDecide(nextPatient: Patient, nextLang: Lang = lang, forceReplay: boolean = replayMode) {
     const payload = { today: '2026-12-05', language: nextLang, patient: nextPatient };
+    if (forceReplay) {
+      setDecision(getMockDecision(payload));
+      setUsingMock(true);
+      return;
+    }
     try {
       const res = await fetch('/api/decide', {
         method: 'POST',
@@ -75,6 +82,10 @@ export function App() {
   function handleNewAssessment() {
     setPatient(INITIAL_PATIENT);
     setBooklet(null);
+    if (bookletPreviewUrl) {
+      URL.revokeObjectURL(bookletPreviewUrl);
+      setBookletPreviewUrl(null);
+    }
     setOpenCalc({});
     setOpenSources({});
     setTab('assessment');
@@ -95,6 +106,8 @@ export function App() {
       setBooklet(MOCK_BOOKLET);
       return;
     }
+    if (bookletPreviewUrl) URL.revokeObjectURL(bookletPreviewUrl);
+    setBookletPreviewUrl(URL.createObjectURL(file));
     const form = new FormData();
     form.append('image', file);
     form.append('language', lang);
@@ -169,6 +182,18 @@ export function App() {
         <div className="header-controls">
           <span className="pill">{t.todayBadge}</span>
           {usingMock && <span className="pill pill-amber">{t.mockBadge}</span>}
+          <label className="pill" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+            <input
+              type="checkbox"
+              checked={replayMode}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setReplayMode(next);
+                runDecide(patient, lang, next);
+              }}
+            />
+            <span>{t.replayModeLabel}</span>
+          </label>
           <button className="secondary-btn reset-btn" onClick={handleNewAssessment}>
             <RotateCcw size={16} aria-hidden="true" />
             <span>{t.newAssessment}</span>
@@ -296,6 +321,13 @@ export function App() {
                   {t.bookletUpload}
                 </button>
               </div>
+              {bookletPreviewUrl && (
+                <img
+                  src={bookletPreviewUrl}
+                  alt="Booklet preview"
+                  style={{ maxWidth: '100%', borderRadius: '6px', marginBottom: '0.75rem' }}
+                />
+              )}
               {!booklet ? (
                 <p className="muted">{t.bookletEmpty}</p>
               ) : (
@@ -304,7 +336,10 @@ export function App() {
                     <li key={entry.id} className={entry.unclear ? 'entry unclear' : 'entry'}>
                       <div className="entry-top">
                         <strong>{entry.section_heading}</strong>
-                        <span>{entry.date ?? entry.date_raw}</span>
+                        <span>
+                          {entry.date ?? entry.date_raw}{' '}
+                          {!entry.unclear && <span className="badge badge-green">{t.confirmedLabel}</span>}
+                        </span>
                       </div>
                       <div className="entry-meta">
                         <span>{entry.product}</span>
@@ -448,9 +483,21 @@ export function App() {
             })}
 
             <div className="card explainer-card">
-              <h3>{t.patientExplainerTitle}</h3>
+              <div className="vaccine-header">
+                <h3>{t.patientExplainerTitle}</h3>
+                <button className="secondary-btn" onClick={() => window.print()}>
+                  {t.printExplainer}
+                </button>
+              </div>
               <p className="muted small">{t.patientExplainerNote}</p>
-              <p>{decision.headline}</p>
+              <p><strong>{decision.headline}</strong></p>
+              <ul>
+                {decision.vaccines.map((v) => (
+                  <li key={v.vaccine}>
+                    <strong>{v.label}:</strong> {v.recommended.reason} {v.pharmacy.reason}
+                  </li>
+                ))}
+              </ul>
             </div>
           </section>
         </main>
