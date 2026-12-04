@@ -1,0 +1,112 @@
+{
+  "decision_id": "d_2026-12-05_0001",
+  "today": "2026-12-05",
+  "language": "de",
+  "rules_version": "datapack-2026-12-02 / engine 0.1.0",
+  "headline": "Grippe: kann auf Wunsch heute geimpft werden (Selbstzahler). Gürtelrose: eine Frage entscheidet.",
+  "question": {
+    "field": "immunodeficiency",
+    "text": "Hat die Person eine Immunschwäche oder nimmt sie Medikamente, die das Immunsystem schwächen (z. B. Methotrexat, Biologika, Kortison)?",
+    "options": [
+      {"value": "none", "label": "Nein"},
+      {"value": "moderate", "label": "Ja, z. B. Methotrexat niedrig dosiert, Biologika, rheumatoide Arthritis"},
+      {"value": "severe", "label": "Ja, schwer (Chemotherapie, Transplantation, JAK-Hemmer)"}
+    ],
+    "changes": ["herpes_zoster.recommended", "herpes_zoster.pharmacy", "herpes_zoster.coverage.from_2027_01_01"]
+  },
+  "vaccines": [
+    {
+      "vaccine": "influenza",
+      "label": "Grippe (saisonal)",
+      "status": "due_now",
+      "recommended": {
+        "value": "optional_on_request",
+        "rule_id": "flu.rec.on_request",
+        "reason": "55 Jahre ohne Risikofaktor: nicht ergänzend empfohlen (ab 65), aber auf Wunsch möglich.",
+        "citations": [
+          {"doc_id": "D01", "title": "Schweizerischer Impfplan 2026", "version": "Februar 2026", "page": 25, "section": "3.1 e",
+           "quote": "Die Grippeimpfung kann auch für alle Personen in Betracht gezogen werden, die ihr Risiko für eine Grippe aus privaten und / oder beruflichen Gründen vermindern möchten.",
+           "url": "https://www.bag.admin.ch/de/schweizerischer-impfplan"}
+        ]
+      },
+      "pharmacy": {
+        "value": "allowed",
+        "rule_id": "canton.ZH.influenza",
+        "reason": "ZH erlaubt die Grippeimpfung in der Apotheke ab 16 Jahren.",
+        "citations": [
+          {"doc_id": "T01", "title": "Cantonal table (Rules ZH|Influenza)", "version": "frozen 02.12.2026", "page": null, "section": "Rules",
+           "quote": "Allowed", "url": "https://www.zh.ch/de/gesundheit/heilmittel-betriebe/arznei-betaeubungsmittel.html"}
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "not_covered", "rule_id": "okp.flu.indication",
+          "reason": "Ohne Alter ab 65 oder Risikoindikation zahlt die OKP nicht.",
+          "citations": [{"doc_id": "D02", "title": "Referenzdokument Prophylaktische Impfungen", "version": "1. Januar 2027", "page": 6, "section": "4.6", "quote": "Personen ab 65 Jahren", "url": "https://www.bag.admin.ch/de/prophylaktische-impfungen"}]
+        },
+        "from_2027_01_01": {
+          "value": "not_covered", "rule_id": "okp.flu.indication",
+          "reason": "Gleiche Indikationen ab 1.1.2027: keine Kostenübernahme ohne Risikoindikation.",
+          "citations": [{"doc_id": "D02", "title": "Referenzdokument Prophylaktische Impfungen", "version": "1. Januar 2027", "page": 6, "section": "4.6", "quote": "Personen ab 65 Jahren", "url": "https://www.bag.admin.ch/de/prophylaktische-impfungen"}]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {"step": "Alter am 05.12.2026", "value": "55 Jahre (geboren 14.03.1971)", "rule_id": null},
+        {"step": "Ergänzende Empfehlung ab", "value": "65 Jahre: nicht erfüllt", "rule_id": "flu.rec.age65"},
+        {"step": "Risikofaktor", "value": "keiner angegeben", "rule_id": "flu.rec.risk"},
+        {"step": "Ergebnis", "value": "auf Wunsch, Selbstzahler", "rule_id": "flu.rec.on_request"}
+      ],
+      "conflicts": []
+    },
+    {
+      "vaccine": "herpes_zoster",
+      "label": "Gürtelrose (Herpes Zoster)",
+      "status": "info_missing",
+      "recommended": {
+        "value": "needs_info",
+        "rule_id": "hz.rec.age50_immunodeficiency",
+        "reason": "Mit 55 nur bei Immunschwäche empfohlen; ohne Immunschwäche ab 65 (14.03.2036).",
+        "citations": [
+          {"doc_id": "D01", "title": "Schweizerischer Impfplan 2026", "version": "Februar 2026", "page": 24, "section": "3.1 d",
+           "quote": "Personen im Alter von ≥ 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche",
+           "url": "https://www.bag.admin.ch/de/schweizerischer-impfplan"},
+          {"doc_id": "D01", "title": "Schweizerischer Impfplan 2026", "version": "Februar 2026", "page": 15, "section": "1.5 b",
+           "quote": "Immunkompetente Personen ab dem Alter von 65 Jahren profitieren von der Impfung gegen Herpes Zoster",
+           "url": "https://www.bag.admin.ch/de/schweizerischer-impfplan"}
+        ]
+      },
+      "pharmacy": {
+        "value": "needs_info",
+        "rule_id": "canton.ZH.general_conditions",
+        "reason": "ZH erlaubt die Impfung, schliesst aber Personen mit Immunschwäche aus: dann Arzt.",
+        "citations": [
+          {"doc_id": "T01", "title": "Cantonal table (Cantons ZH)", "version": "frozen 02.12.2026", "page": null, "section": "Cantons",
+           "quote": "(verbatim general conditions of the canton, loaded at runtime from the cantonal table)",
+           "url": "https://www.zh.ch/de/gesundheit/heilmittel-betriebe/arznei-betaeubungsmittel.html"}
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "needs_info", "rule_id": "okp.hz.indication",
+          "reason": "Bezahlt nur bei Immunschwäche (ab 50), und vor 2027 nur bei ärztlicher Durchführung oder Anordnung.",
+          "citations": [{"doc_id": "D02", "title": "Referenzdokument Prophylaktische Impfungen", "version": "1. Januar 2027", "page": 19, "section": "4.17", "quote": "Personen ab 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche.", "url": "https://www.bag.admin.ch/de/prophylaktische-impfungen"}]
+        },
+        "from_2027_01_01": {
+          "value": "needs_info", "rule_id": "okp.pharmacy.medical_order_list",
+          "reason": "Mit Immunschwäche bezahlt, aber nur auf ärztliche Anordnung; ohne Immunschwäche nicht bezahlt.",
+          "citations": [{"doc_id": "D03", "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026", "version": "AS 2026 336", "page": 3, "section": "2.1", "quote": "Versicherte mit Immunschwäche", "url": "https://www.bag.admin.ch/de/prophylaktische-impfungen"}]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {"step": "Alter am 05.12.2026", "value": "55 Jahre", "rule_id": null},
+        {"step": "Ab 65 (immunkompetent)", "value": "nicht erfüllt, erreicht am 14.03.2036", "rule_id": "hz.rec.age65"},
+        {"step": "Ab 50 mit Immunschwäche", "value": "Alter erfüllt, Immunschwäche unbekannt", "rule_id": "hz.rec.age50_immunodeficiency"}
+      ],
+      "conflicts": []
+    }
+  ],
+  "coadministration": null,
+  "disclaimer": "Allgemeine Information aus offiziellen Quellen. Die Apothekerin oder der Apotheker entscheidet."
+}
