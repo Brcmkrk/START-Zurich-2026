@@ -54,22 +54,59 @@ def test_dt_age_only_asks_birth_date_when_age_at_dose_decides(synth_table):
     assert v["recommended"]["value"] == "recommended" and q(out) != "birth_date"
 
 
-# 2. D01 p29, D02 p17: heart failure counts for COVID-19 only with NT-proBNP > 125 pg/ml or a cardiomyopathy.
-@pytest.mark.parametrize("codes,expected", [
-    (["heart_failure"], "not_recommended"),
-    (["heart_failure_severe"], "not_recommended"),
-    (["heart_failure", "heart_failure_covid"], "recommended"),
-    (["mi_last_12_months"], "recommended"),
-    (["post_mi"], "not_recommended"),
-    (["stroke"], "recommended"),
-    (["ischemic_heart_symptomatic"], "recommended"),
+# 2. D01 p29, D02 p17: heart failure counts for COVID-19 only with NT-proBNP > 125 pg/ml or a cardiomyopathy. That
+# criterion is its own fact: unknown, the engine asks it instead of ruling COVID out (clean-checkout rerun, 4 Dec).
+@pytest.mark.parametrize("codes,crit,expected", [
+    (["heart_failure"], False, "not_recommended"),
+    (["heart_failure_severe"], False, "not_recommended"),
+    (["heart_failure_severe"], None, "needs_info"),
+    (["heart_failure_severe"], True, "recommended"),
+    (["heart_failure", "heart_failure_covid"], None, "recommended"),
+    (["mi_last_12_months"], None, "recommended"),
+    (["post_mi"], None, "not_recommended"),
+    (["stroke"], None, "recommended"),
+    (["ischemic_heart_symptomatic"], None, "recommended"),
 ])
-def test_covid_cardiac_criteria(synth_table, codes, expected):
-    out, v = one(synth_table, "covid19", canton="BS", birth_date="1976-11-18", **{**H, "conditions": codes})
+def test_covid_cardiac_criteria(synth_table, codes, crit, expected):
+    out, v = one(synth_table, "covid19", canton="BS", birth_date="1976-11-18",
+                 **{**H, "conditions": codes, "heart_failure_covid_criterion": crit})
     assert v["recommended"]["value"] == expected
     if codes == ["heart_failure"]:
         assert v["recommended"]["rule_id"] == "covid.rec.heart_failure"
         assert vals(v)[2:] == ("not_covered", "not_covered")
+    if expected == "needs_info":
+        assert q(out) == "heart_failure_covid_criterion"
+        assert "covid19.recommended" in out["question"]["changes"]
+
+
+# 2b. D01 p16: the COVID dose is annual in autumn/winter (ideally from mid-October) and at least 6 months after the last
+# one, so a dose given this season points to autumn 2027, not to April.
+@pytest.mark.parametrize("last,next_due,value", [("2026-10-25", "2027-10-15", "recommended"),
+                                                  ("2026-07-01", "2027-01-01", "recommended"),
+                                                  ("2026-01-10", "2026-10-15", "recommended")])
+def test_covid_next_dose_in_next_season(synth_table, last, next_due, value):
+    _, v = one(synth_table, "covid19", canton="ZH", birth_date="1956-01-01",
+               **{**H, "history": [{"vaccine": "covid19", "date": last}]})
+    assert v["recommended"]["value"] == value
+    if next_due <= "2026-12-05":
+        assert v["status"] == "due_now" and v["coverage"]["today"]["value"] != "not_covered"
+    else:
+        assert v["next_due"] == next_due and v["status"] == "due_later"
+
+
+# 2c. D01 p14 and Table 4: a stated age holds on 5 Dec 2026, so a dose given on the same calendar day fixes the age at
+# that dose, also for 1 Jan 2027; no birth-date question (clean-checkout rerun, 4 Dec).
+@pytest.mark.parametrize("age", [36, 37, 76, 77])
+def test_dt_age_only_same_day_dose_needs_no_birth_date(synth_table, age):
+    out, v = one(synth_table, "dtp_booster", canton="ZH", age_years=age,
+                 **{**H, "dt_basic_complete": True, "history": [{"vaccine": "dT", "date": "2014-12-05"}]})
+    assert q(out) is None and "needs_info" not in vals(v), (vals(v), out["question"])
+
+
+def test_dt_age_only_infant_series_at_24(synth_table):
+    hist = [{"vaccine": "dT", "date": d} for d in ("2002-12-05", "2003-02-05", "2003-04-05", "2004-02-05", "2008-12-05", "2016-12-05")]
+    out, v = one(synth_table, "dtp_booster", canton="ZH", age_years=24, **{**H, "history": hist})
+    assert v["recommended"]["value"] == "due_later"  # Table 4: >= 6 doses from infancy, next dTpa at 25
 
 
 # 3. D05 p4, D02 p21: 32+0 to 36+0 inclusive; the due date fixes the day; a week alone asks for the due date.

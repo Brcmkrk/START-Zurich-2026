@@ -26,14 +26,14 @@ def synth_table():
     """Invented rules, one canton per behaviour the engine must handle."""
     t = CantonTable()
     spec = {  # canton: (general conditions text, permission per vaccine or default)
-        "ZH": ("Persons from 16. Not allowed: pregnancy (unless prescribed), immunodeficiency, autoimmune disease.", {}),
+        "ZH": ("Adults 16 and over. Excluded here: pregnant clients unless prescribed by their doctor, any immunodeficiency, any autoimmune condition.", {}),
         "BS": ("Persons from 16, all plan vaccinations.", {}),
         "BE": ("Healthy persons from 16.", {}),
-        "VS": ("Persons at least 16 without particular risk of side effects.", {}),
+        "VS": ("Clients aged 16 or more; screen each one for the risk of side effects first.", {}),
         "GR": ("Persons from 16.", {"herpes_zoster": "followup_doses_only", "dtp_booster": "followup_doses_only"}),
         "NE": ("Persons from 16.", {"pneumococcal": "doctor_needed", "rsv": "doctor_needed"}),
-        "TI": ("Excluded: pregnant women, immunocompromised patients. Vaccine and act paid by patient.", {}),
-        "SH": ("Persons from 16. Cantonal general conditions not checked: assume healthy, non-pregnant persons.",
+        "TI": ("Not for pregnancy or for immunocompromised clients. Vaccine and service are paid by patient directly.", {}),
+        "SH": ("Adults 16 and over. Rules for this canton were not checked; we assume healthy clients who are not pregnant.",
                {"herpes_zoster": "followup_doses_only"}),
     }
     for code, (text, perms) in spec.items():

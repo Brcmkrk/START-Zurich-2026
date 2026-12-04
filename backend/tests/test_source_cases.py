@@ -96,8 +96,10 @@ CASES = [
     case("24-dt-34-last-dt-23", "dtp_booster", "1992-11-18",
          (RE, A, None, None, "booster_due", None), history=[dose("dT", "2015-12-05")]),
     # D01 p. 29 and D02 p. 17: NYHA II alone fails the specific cardiac criterion.
+    # The case states a normal NT-proBNP; the API takes that as heart_failure_covid_criterion=false (unknown is asked).
     case("25-covid-50-nyha-ii-normal-bnp", "covid19", "1976-11-18",
-         (NO, A, None, N, "not_recommended", None), canton="TG", conditions=["heart_failure"]),
+         (NO, A, None, N, "not_recommended", None), canton="TG", conditions=["heart_failure"],
+         heart_failure_covid_criterion=False),
     # D05 p. 4 and D02 p. 21: 36+0 inclusive; with term Jan 1, today is 36+1.
     case("26-rsv-pregnancy-36-plus-1", "rsv", "1994-06-15",
          (NO, A, N, N, "not_recommended", None), canton="BS", pregnant=True,

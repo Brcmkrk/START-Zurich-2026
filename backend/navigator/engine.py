@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from . import ENGINE_VERSION, sources as S
 from .canton import CANTONS, default_table
 from .conditions import CONDITIONS, IMMUNO_RANK
-from .facts import Patient, Dose, VACCINES, TODAY, REFORM
+from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_years, birth_window
 from .i18n import text, LABELS, CALC, QUESTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date
 from .rules import RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite
 
@@ -19,6 +19,7 @@ CANDIDATES = {  # field -> values to try (order = priority on ties)
     "stays_in_tbe_area": [False, True],
     "contact_with_risk_persons": [False, True],
     "dt_basic_complete": [True, False],
+    "heart_failure_covid_criterion": [True, False],
 }
 INJURY = (None, "none", "clean_minor", "other_wound")
 
@@ -52,7 +53,7 @@ def _int(d: dict, key: str, lo: int, hi: int, field: str):
 
 
 BOOL_FIELDS = ("pregnant", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
-               "stays_in_tbe_area", "dt_basic_complete")
+               "stays_in_tbe_area", "dt_basic_complete", "heart_failure_covid_criterion")
 DOSE_SOURCES = ("booklet", "patient", "pharmacist")
 
 
@@ -105,13 +106,16 @@ def parse_patient(d: dict) -> Patient:
                 vaccination_record_available=d.get("vaccination_record_available"),
                 contact_with_risk_persons=d.get("contact_with_risk_persons"),
                 stays_in_tbe_area=d.get("stays_in_tbe_area"), injury=d.get("injury"),
-                dt_basic_complete=d.get("dt_basic_complete"), history=hist)
+                dt_basic_complete=d.get("dt_basic_complete"), history=hist,
+                heart_failure_covid_criterion=d.get("heart_failure_covid_criterion"))
     if p.injury not in INJURY:
         raise InputError("injury must be none, clean_minor, other_wound or null.", "patient.injury")
     if p.birth_date is None and p.age_years is None:
         raise InputError("Give birth_date or age_years.", "patient.birth_date")
     if p.birth_date and p.birth_date > TODAY:
         raise InputError("birth_date is after today.", "patient.birth_date")
+    if p.birth_date is None:
+        p = p.with_(birth_range=birth_window(p.age_years))
     return p
 
 
@@ -153,8 +157,14 @@ def verdicts(p: Patient, vaccines, table, ipv=False) -> dict[str, Result]:
     res = evaluate(p, vaccines, table, ipv, TODAY)
     q = at_reform(p)
     if p.birth_date is None and p.age_years is not None:
-        a = evaluate(q, vaccines, table, ipv, REFORM)
-        b = evaluate(q.with_(age_years=p.age_years + 1), vaccines, table, ipv, REFORM)
+        if p.birth_range:  # split the stated age's birth dates at the birthday that falls by 1 Jan 2027
+            lo, hi = p.birth_range
+            cut = add_years(REFORM, -(p.age_years + 1))
+            a = evaluate(q.with_(birth_range=(cut + timedelta(days=1), hi)), vaccines, table, ipv, REFORM)
+            b = evaluate(q.with_(birth_range=(lo, cut)), vaccines, table, ipv, REFORM)
+        else:
+            a = evaluate(q, vaccines, table, ipv, REFORM)
+            b = evaluate(q.with_(age_years=p.age_years + 1), vaccines, table, ipv, REFORM)
         later = {}
         for v in vaccines:
             x, y = a[v].from_2027, b[v].from_2027

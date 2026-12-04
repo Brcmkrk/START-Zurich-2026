@@ -277,7 +277,8 @@ def influenza(p: Patient, table, on: date = TODAY) -> Result:
 def covid19(p: Patient, table, on: date = TODAY) -> Result:
     age = p.age(on)
     calc = [("age", {"age": age, "birth": p.birth_date}, None)]
-    risk = has(p.conditions, "covid")
+    hf = bool(p.conditions) and any(c in p.conditions for c in ("heart_failure", "heart_failure_severe"))
+    risk = has(p.conditions, "covid") or (hf and p.heart_failure_covid_criterion is True)
     imm = immuno_level(p)
     r65, b65 = reaches(p, 65, on)
     preg_ok = None
@@ -294,11 +295,14 @@ def covid19(p: Patient, table, on: date = TODAY) -> Result:
         rec = V("needs_info", "covid.rec.pregnant", "need_pregnancy_week", {}, [S.D01_COVID_PREG])
     elif age is None or p.conditions is None or imm is None or (p.pregnant is None and age < 50):
         rec = V("needs_info", "covid.rec.risk", "covid_need_risk", {}, [S.D01_COVID_65, S.D01_COVID_RISK])
+    elif hf and p.heart_failure_covid_criterion is None:
+        rec = V("needs_info", "covid.rec.heart_failure_criterion", "covid_need_hf_criterion", {},
+                [S.D01_COVID_HF, S.D02_COVID_HF])
     elif p.pregnant and preg_ok is False:
         rec = V("due_later", "covid.rec.pregnant", "covid_pregnant_later", {}, [S.D01_COVID_PREG])
     elif r65 == "soon":
         rec = V("due_later", "covid.rec.age65", "covid_due_65", {"date": b65}, [S.D01_COVID_65, S.D02_AGE_DEF])
-    elif p.conditions and any(c in p.conditions for c in ("heart_failure", "heart_failure_severe")):
+    elif hf:
         rec = V("not_recommended", "covid.rec.heart_failure", "covid_not_rec_hf", {},
                 [S.D01_COVID_HF, S.D02_COVID_HF])
     else:
@@ -307,6 +311,8 @@ def covid19(p: Patient, table, on: date = TODAY) -> Result:
     due, nd = "due", None
     if last:
         nd = add_months(last[-1].date, 6)
+        if (3, 1) <= (nd.month, nd.day) < (10, 15):  # annual dose in autumn/winter, ideally from mid-October (D01 p16)
+            nd = date(nd.year, 10, 15)
         if nd > on:
             due = "due_later"
         calc.append(("covid_6m", {"last": last[-1].date, "next": nd}, "covid.interval6m"))
@@ -413,7 +419,11 @@ def _dt_series(p: Patient) -> tuple[bool | None, int, int | None]:
     otherwise the dt_basic_complete fact decides (None = unknown)."""
     docs = p.doses("dtp_booster")
     n = len(docs)
-    first_age = p.age_at(docs[0].date) if docs and p.birth_date else None
+    first_age = None
+    if docs and (p.birth_date or p.birth_range):
+        ages = p.ages_at(docs[0].date)
+        if len({(x < 1, x <= 6) for x in ages}) == 1:  # every possible age falls in the same Table 4 row
+            first_age = min(ages)
     need = 3 if first_age is None else (5 if first_age < 1 else 4 if first_age <= 6 else 3)
     if (first_age is not None and n >= need) or n >= 5:
         return True, n, first_age
@@ -500,7 +510,7 @@ def dtp_booster(p: Patient, table, product_has_ipv: bool = False, on: date = TOD
             conflicts.append((S.D03_TETANUS_OK, S.D02_DT_INJURY, "lex_superior"))
             today, new = coverage(p, True, [S.D02_DT_INJURY], ph, extra_today=[S.D01_TET_SUVA], on=on)
             return Result("dtp_booster", rec, ph, today, new, _status(rec, ph, "booster"), wd, calc, conflicts, True)
-    t25 = p.birthday(25)
+    t25 = p.birthday(25) or (add_years(p.birth_range[0], 25) if p.birth_range else None)  # earliest possible
     cites_extra = []
     if age is None:
         nd, rule, cite, interval = None, "dtp.rec.age", S.D01_DT_ADULT, None

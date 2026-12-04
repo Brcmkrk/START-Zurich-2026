@@ -58,6 +58,15 @@ class Dose:
         return self.vaccine.lower()
 
 
+def _age(b: date, on: date) -> int:
+    return on.year - b.year - ((on.month, on.day) < (b.month, b.day))
+
+
+def birth_window(age: int, on: date = TODAY) -> tuple[date, date]:
+    """Every birth date at which a person is `age` on `on`: after the (age+1)-th birthday falls past `on`."""
+    return add_years(on, -(age + 1)) + timedelta(days=1), add_years(on, -age)
+
+
 @dataclass(frozen=True)
 class Patient:
     canton: str
@@ -75,14 +84,19 @@ class Patient:
     injury: str | None = None  # none | clean_minor | other_wound (D01 Table 10)
     dt_basic_complete: bool | None = None  # tetanus basic series complete (D01 Table 4); history can establish it
     history: tuple[Dose, ...] = field(default_factory=tuple)
+    heart_failure_covid_criterion: bool | None = None  # NT-proBNP > 125 pg/ml or cardiomyopathy (D01 p29, D02 4.16)
+    birth_range: tuple[date, date] | None = None  # without a birth date: the dates the stated age allows (inclusive)
 
     def with_(self, **kw) -> "Patient":
         return replace(self, **kw)
 
     def age(self, on: date = TODAY) -> int | None:
         if self.birth_date:
-            b = self.birth_date
-            return on.year - b.year - ((on.month, on.day) < (b.month, b.day))
+            return _age(self.birth_date, on)
+        if self.birth_range:
+            young, old = _age(self.birth_range[1], on), _age(self.birth_range[0], on)
+            if young == old:
+                return young
         return self.age_years  # without a birth date the age is taken as constant; the engine asks for the date when a birthday decides
 
     def birthday(self, n: int) -> date | None:
@@ -92,6 +106,8 @@ class Patient:
         if self.birth_date:
             b = self.birth_date
             return d.year - b.year - ((d.month, d.day) < (b.month, b.day))
+        if self.birth_range and len(self.ages_at(d)) == 1:
+            return self.ages_at(d)[0]
         if self.age_years is not None:  # approximate when only the age is known
             return self.age_years - (TODAY.year - d.year)
         return None
@@ -108,6 +124,8 @@ class Patient:
         the birthday can fall between d's and on's day of the year, so up to two values."""
         if self.birth_date:
             return [self.age_at(d)]
+        if self.birth_range:  # the stated age holds on 5 Dec 2026, so the possible birth dates are fixed
+            return list(range(_age(self.birth_range[1], d), _age(self.birth_range[0], d) + 1))
         a = self.age(on)
         if a is None:
             return []
