@@ -99,6 +99,29 @@ No recording, no transcript stored, call ends with a hand-off to the pharmacist.
 6. (25-30) Repeat persona 3 (methotrexate flip) and one French call; write down failures; decide go/no-go and keep
    speakerphone fallback ready. In parallel (separate person): Phone Link + VB-CABLE 20-minute timebox.
 
+**(iii-b) Decision (Efe, 5 Dec): try Phone Link first, because it costs nothing.** The USB sound card stays as plan B.
+Checked on the demo laptop: Intel Bluetooth adapter present, Phone Link (`Microsoft.YourPhone` 1.26102) installed, and
+WASAPI **loopback** capture of the speaker works (Python `soundcard`, BSD-3; a played 440 Hz tone was captured). That
+means the caller's voice can be read from the speaker output with **no** virtual cable, so only **one** VB-CABLE is
+needed, for the return path (Piper -> Phone Link's microphone).
+
+Phone Link test (about 30 minutes, Efe's phone, fictional personas only):
+1. (0-5) Phone Link: pair the phone, turn on "Calls" (Android: Bluetooth hands-free; iPhone: supported since 2023).
+   Call the paired phone from a second phone and answer **on the laptop**. Pass: the caller is heard on the laptop
+   speaker and the laptop mic reaches the caller.
+2. (5-10) Run the loopback probe (`python scripts/phonelink_probe.py 15`, records the speaker output to a WAV and prints the level
+   per second) while the caller speaks persona 1. Pass: level bars move while the caller talks; the WAV is
+   intelligible. Bluetooth hands-free audio is 8 kHz (16 kHz with wideband speech), same quality limit as section 3.
+3. (10-15) Run faster-whisper `small` on that WAV (`language="de"`). Pass: age, canton and vaccine come out right.
+4. (15-25) Return path, two ways, take the first that works:
+   - **No install:** Piper plays on the laptop speaker and the laptop mic picks it up. Risk: call echo
+     cancellation may suppress it.
+   - **VB-CABLE (free, donationware; Efe installs it himself):** set "CABLE Output" as the default communication
+     microphone, Piper plays into "CABLE Input". Pass: the caller hears Piper clearly.
+5. (25-30) Full loop with persona 3 (methotrexate flip): loopback -> VAD -> Whisper -> parser -> `/api/decide` ->
+   Piper -> return path. Mute STT while TTS plays (or the loopback hears our own voice). Go / no-go; on no-go, buy the
+   USB sound card (plan B above).
+
 **(iv) Open questions for the team:**
 1. Does anyone have Swisscom SIP credentials, a peoplefone/sipcall account, or a PBX extension we may use today?
 2. Which phone do we use (Android or iPhone), and does the demo laptop have Bluetooth with hands-free calling?
