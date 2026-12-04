@@ -297,3 +297,35 @@ def test_open_cells_from_the_reader_carry_an_unknown_rule_id(synth_table):
                  (v["recommended"], v["pharmacy"], v["coverage"]["today"], v["coverage"]["from_2027_01_01"])]
         open_rules = {part["rule_id"] for _, part in cells if part["value"] == "needs_info"}
         assert rule in open_rules, (q, open_rules)
+
+
+# a birth year alone ("Jahrgang 1961") is a period: both ends of the year are evaluated, and verdicts that differ stay
+# open with the birth date as the question; a year that decides nothing leaves no question
+@pytest.mark.parametrize("q", ["Basel, Jahrgang 1961, gesund, Pneumokokken?",
+                               "Bâle, née en 1961, en bonne santé, pneumocoque ?",
+                               "Basel, born in 1961, healthy, pneumococcal?"])
+def test_birth_year_alone_is_read_and_asked_when_it_matters(synth_table, q):
+    x = extract(q)
+    assert x["birth_year"] == ["1961-01-01", "1961-12-31"], x.get("birth_year")
+    r = ask({"question": q}, synth_table)
+    assert r["missing"] == [], r["missing"]
+    o = r["decision"]
+    assert o["question"] and o["question"]["field"] == "birth_date", o["question"]
+    assert "pneumococcal.recommended" in o["question"]["changes"]
+    assert not _breaches(o)
+    pn = next(v for v in o["vaccines"] if v["vaccine"] == "pneumococcal")
+    assert pn["recommended"]["value"] == "needs_info" and pn["recommended"]["rule_id"] == "unknown.birth_date"
+
+
+def test_birth_year_that_decides_nothing_asks_nothing(synth_table):
+    r = ask({"question": "Basel, Jahrgang 1950, gesund, Pneumokokken?"}, synth_table)
+    o = r["decision"]
+    pn = next(v for v in o["vaccines"] if v["vaccine"] == "pneumococcal")
+    assert pn["recommended"]["value"] != "needs_info"
+    assert not (o["question"] and o["question"]["field"] == "birth_date")
+
+
+def test_stated_age_wins_over_birth_year(synth_table):
+    x = extract("Waadt, Frau, 67, Jahrgang 1959, gesund, Gürtelrose?")
+    assert x["patient"].get("age_years") == 67
+    assert x["birth_year"] is None

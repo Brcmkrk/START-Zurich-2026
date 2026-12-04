@@ -307,6 +307,17 @@ def extract(question: str) -> dict:
         if ages and len({a for a, _ in ages}) == 1:  # two different ages: leave it to the pharmacist
             patient["age_years"] = ages[0][0]
             ev["age_years"] = span(ages[0][1])
+    # a birth year alone ("Jahrgang 1961", "née en 1961", "born in 1961") is a period: the first day is evaluated and
+    # the overlay in ask() evaluates the last day, so a verdict that turns inside the year is asked, never guessed
+    birth_year = None
+    if "birth_date" not in patient and "age_years" not in patient:
+        m = re.search(r"(?:\bjahrgang|\bgeboren(?:\s+im\s+jahr?)?|\bgeb\.|\bn[ée]e?\s+en|\bborn\s+in|"
+                      r"\byear\s+of\s+birth|\bann[ée]e\s+de\s+naissance)\s*:?\s*((?:19|20)\d{2})\b", t)
+        if m and 1900 <= int(m.group(1)) <= TODAY.year:
+            y = int(m.group(1))
+            birth_year = [date(y, 1, 1).isoformat(), min(date(y, 12, 31), TODAY).isoformat()]
+            patient["birth_date"] = birth_year[0]
+            ev["birth_date"] = span(m)
     # canton: two-letter code in the original case, else a name
     for m in re.finditer(r"\b([A-Z]{2})\b", question):
         if m.group(1) in CODES:
@@ -623,6 +634,7 @@ def extract(question: str) -> dict:
     recognised = bool(vaccines or oos or patient or general or not t.strip())
     return {"language": _detect_lang(t), "vaccines": vaccines, "out_of_scope": oos, "patient": patient, "evidence": ev,
             "open": open_items, "dates": [(i, lo.isoformat(), hi.isoformat()) for i, lo, hi in dates],
+            "birth_year": birth_year,
             "recognised": recognised}
 
 
@@ -695,6 +707,14 @@ def ask(req: dict, table=None) -> dict:
                 if changed:
                     asks.append(({"field": f"history[{i}].date", "text": text("ask_exact_date", lang, {"year": lo[:4]}),
                                   "options": [], "changes": changed}, "need_exact_date"))
+    # a birth year alone: evaluate the last day of the year too
+    by = x.get("birth_year")
+    if by and "birth_date" not in given and "age_years" not in given and patient.get("birth_date") == by[0]:
+        alt = {**base, "patient": {**patient, "birth_date": by[1]}}
+        changed = _diff(sig, _sig(decide(alt, table)))
+        if changed:
+            asks.append(({"field": "birth_date", "text": text("ask_birth_date", lang, {"year": by[0][:4]}),
+                          "options": [], "changes": changed}, "need_birth_date"))
     # a condition named without its grade: evaluate each grade the risk lists tell apart
     # a wound named without its kind: evaluate a clean minor wound and every other wound (D01 Table 10)
     inj = next((o for o in x["open"] if o.get("field") == "injury"), None)
@@ -741,7 +761,7 @@ def _diff(a: dict, b: dict) -> list:
 
 # a cell the reader leaves open carries an unknown.* rule id, like the engine's own open cells
 BLANK_RULE = {"need_exact_date": "unknown.history_date", "need_condition_detail": "unknown.condition_grade",
-              "need_injury_kind": "unknown.injury_kind"}
+              "need_injury_kind": "unknown.injury_kind", "need_birth_date": "unknown.birth_date"}
 
 
 def _blank_changed(o: dict, keys, reason_key: str, lang: str) -> dict:

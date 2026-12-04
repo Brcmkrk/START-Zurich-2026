@@ -173,6 +173,8 @@ T = {
                               "Depends on which form of the stated condition applies."),
     "ask_missing": ("Bitte noch angeben: {fields}.", "Merci d'indiquer encore : {fields}.", "Please add: {fields}."),
     "ask_exact_date": ("Genaues Datum der Dosis {year}? Es ändert die Antwort.", "Date exacte de la dose de {year} ? Elle change la réponse.", "Exact date of the {year} dose? It changes the answer."),
+    "ask_birth_date": ("Genaues Geburtsdatum (Jahrgang {year})? Es ändert die Antwort.", "Date de naissance exacte (née en {year}) ? Elle change la réponse.", "Exact birth date (born {year})? It changes the answer."),
+    "need_birth_date": ("Hängt vom genauen Geburtsdatum im Jahr ab.", "Dépend de la date de naissance exacte dans l'année.", "Depends on the exact birth date within the year."),
     "need_exact_date": ("Hängt vom genauen Datum der letzten Dosis ab.", "Dépend de la date exacte de la dernière dose.", "Depends on the exact date of the last dose."),
     "ans_today": ("Heute:", "Aujourd'hui :", "Today:"),
     "ans_2027": ("Ab 1.1.2027:", "Dès le 1.1.2027 :", "From 1 Jan 2027:"),
