@@ -114,7 +114,7 @@ the phone pre-check is acceptable as a separate opt-in channel with the measures
 
 | # | Caller says | Path it shows |
 |---|---|---|
-| 1 | 67, Zurich, wants the flu shot, healthy | straight answer, no follow-up question |
+| 1 | 67, Zurich, wants the flu shot, says "keine Immunschwäche" | one follow-up (vaccination booklet), then due now (engine asks immunodeficiency first if not said) |
 | 2 | 55, Vaud, speaks French, asks about shingles | the engine's one question (immunodeficiency), answer changes with it |
 | 3 | 55, same as 2, says "yes, I take methotrexate" | the answer flips: the judge-changes-one-fact moment on the phone |
 | 4 | 31, pregnant, asks about RSV or whooping cough | pregnancy path: pharmacist or doctor, as the engine and canton say |
