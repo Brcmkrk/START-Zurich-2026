@@ -408,3 +408,23 @@ select:focus-visible {
   font-size: 0.85rem;
   text-align: center;
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .explainer-card,
+  .explainer-card * {
+    visibility: visible;
+  }
+  .explainer-card {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    border: none;
+  }
+  .explainer-card button {
+    display: none;
+  }
+}
