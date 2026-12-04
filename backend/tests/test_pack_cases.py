@@ -38,10 +38,11 @@ CASES = {
     "C8": ({"canton": "ZH", "age_years": 45, **H, "history": [{"vaccine": "fsme", "date": d} for d in ("2012-04-01", "2012-05-01", "2015-04-01")]}, {}, None,
            {"tbe": ("recommended", "allowed", "covered_with_medical_order", "covered_pharmacy")}),
     # 23, last dose 2014: D01 Table 4 needs the childhood dose count (6 from infancy: none until 25)
-    # D01 Table 4, 16-24: the documented dose was at 10 or 11 for every birth date age 23 allows (first dose > 6
-    # years: 1x dT after 10 years), the same as with an exact birth date; the basic series decides 2027 (catch-up)
+    # D01 Table 4, 16-24: with an incomplete series the dose is a catch-up; with a complete one typed as its last
+    # dose only, the 2014 dose at 10 or 11 can be the 5th of an infant series (booster after 10 years, due now) or
+    # the 6th (next at 25), so the recommendation stays open until the whole booklet is entered
     "C9": ({"canton": "GE", "age_years": 23, **H, "history": DT("2014-06-01")}, {}, "dt_basic_complete",
-           {"dtp_booster": ("recommended", "allowed", "covered_with_medical_order", "needs_info")}),
+           {"dtp_booster": ("needs_info", "allowed", "needs_info", "needs_info")}),
     "C10": ({"canton": "BS", "birth_date": "1961-12-06", **H}, {}, "contact_with_risk_persons",
             {"influenza": ("due_later", "allowed", "not_covered", "covered_pharmacy"),
              "covid19": ("due_later", "allowed", "not_covered", "covered_pharmacy"),

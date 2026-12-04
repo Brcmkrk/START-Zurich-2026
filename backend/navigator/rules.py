@@ -427,7 +427,8 @@ def _dt_series(p: Patient) -> tuple[bool | None, int, int | None]:
     need = 3 if first_age is None else (5 if first_age < 1 else 4 if first_age <= 6 else 3)
     if (first_age is not None and n >= need) or n >= 5:
         return True, n, first_age
-    return p.dt_basic_complete, n, first_age
+    # completeness rests on the stated fact, so the entered doses need not include the first one: its age is unknown
+    return p.dt_basic_complete, n, None
 
 
 def _merge(a: Result, b: Result, key: str, cites: list, field: str) -> Result:
@@ -517,10 +518,11 @@ def dtp_booster(p: Patient, table, product_has_ipv: bool = False, on: date = TOD
     elif age < 25:
         rule, cite, interval = "dtp.rec.16_24", S.D02_DT_16_24, 10
         nd = add_years(last, 10)
-        if nd <= on:
-            if first_age is not None and first_age < 1 and n >= 6:
-                nd, rule, cites_extra = t25, "dtp.table4.16_24_six_doses", [S.D01_DT_T4, S.D01_DT_T4_25]
-            elif first_age is None:
+        if first_age is not None and first_age < 1 and n >= 6 and t25:
+            # Table 4, first dose before age 1, 6 or more doses: no dose at 16-24 whatever the interval; next dTpa at 25
+            nd, rule, cites_extra = t25, "dtp.table4.16_24_six_doses", [S.D01_DT_T4, S.D01_DT_T4_25]
+        elif nd <= on:
+            if first_age is None:
                 rec = V("needs_info", "dtp.table4.16_24", "dtp_need_count", {}, [S.D01_DT_T4, S.D01_DT_T4_25])
                 ph = pharmacy(p, "dtp_booster", table, first_dose=False, product_has_ipv=product_has_ipv, on=on)
                 v = V("needs_info", "okp.indication", "okp_need_info", {}, [S.D02_DT_16_24, S.D01_DT_T4])
@@ -641,20 +643,29 @@ def meningococcal_acwy(p: Patient, table, on: date = TODAY) -> Result:
     age = p.age(on)
     risk = has(p.conditions, "men")
     acwy = p.doses("meningococcal_acwy")
-    teen = [d for d in acwy if max(p.ages_at(d.date, on), default=11) >= 11]
-    due = "due"
-    if age is not None and 11 <= age < 20 and not teen:
-        if age < 16:
-            rec = V("recommended", "men.rec.teen", "men_teen", {}, [S.D01_MEN_1115, S.D01_MEN_TEEN, S.D02_MEN_TEEN])
-        else:
-            rec = V("recommended", "men.rec.teen_catchup", "men_teen_catchup", {}, [S.D01_MEN_CATCHUP, S.D01_MEN_TEEN, S.D02_MEN_TEEN])
-            due = "catch_up"
-    elif risk:
-        rec = V("recommended", "men.rec.risk", "men_risk", {}, [S.D01_MEN_RISK, S.D02_MEN_RISK])
-    elif age is None or risk is None:
-        rec = V("needs_info", "men.rec.risk", "men_need_risk", {}, [S.D01_MEN_RISK])
-    else:
-        rec = V("not_recommended", "men.rec.none", "men_not_rec", {}, [S.D01_MEN_RISK])
+    ages = [p.ages_at(d.date, on) or [11] for d in acwy]
+    teen_known = any(min(a) >= 11 for a in ages)
+    teen_maybe = any(min(a) < 11 <= max(a) for a in ages)
+
+    def decide(teen: bool) -> tuple[V, str]:
+        if age is not None and 11 <= age < 20 and not teen:
+            if age < 16:
+                return V("recommended", "men.rec.teen", "men_teen", {}, [S.D01_MEN_1115, S.D01_MEN_TEEN, S.D02_MEN_TEEN]), "due"
+            return V("recommended", "men.rec.teen_catchup", "men_teen_catchup", {},
+                     [S.D01_MEN_CATCHUP, S.D01_MEN_TEEN, S.D02_MEN_TEEN]), "catch_up"
+        if risk:
+            return V("recommended", "men.rec.risk", "men_risk", {}, [S.D01_MEN_RISK, S.D02_MEN_RISK]), "due"
+        if age is None or risk is None:
+            return V("needs_info", "men.rec.risk", "men_need_risk", {}, [S.D01_MEN_RISK]), "due"
+        return V("not_recommended", "men.rec.none", "men_not_rec", {}, [S.D01_MEN_RISK]), "due"
+
+    rec, due = decide(teen_known)
+    if not teen_known and teen_maybe:
+        # without a birth date a prior dose may fall on either side of the 11th birthday (D01 p6, p14)
+        other, _ = decide(True)
+        if other.value != rec.value:
+            rec = V("needs_info", "men.rec.age_at_dose", "men_need_birthdate", {},
+                    [S.D01_MEN_1115, S.D01_MEN_TEEN, S.D02_MEN_TEEN])
     calc = [("men_doses", {"n": len(acwy), "menc": any(d.counts_for == "menc" for d in p.history)}, "men.menc_not_acwy")]
     ind = {"recommended": True, "not_recommended": False}.get(rec.value)
     ph = pharmacy(p, "meningococcal_acwy", table, first_dose=not acwy, on=on)
@@ -712,6 +723,7 @@ def rsv(p: Patient, table, on: date = TODAY) -> Result:
         rec = V("needs_info", "rsv.rec.age", "need_age", {}, [S.D05_75])
     else:
         r75, b75 = reaches(p, 75, on)
+        r65, b65 = reaches(p, 65, on)
         if r75 == "yes":
             rec = V("recommended", "rsv.rec.age75", "rsv_age75", {}, [S.D05_75, S.D05_ONE])
         elif age >= 65 and high:
@@ -720,6 +732,10 @@ def rsv(p: Patient, table, on: date = TODAY) -> Result:
             rec = V("recommended", "rsv.rec.18_very_high", "rsv_18_very_high", {}, [S.D05_18] + t3)
         elif (age >= 65 and high is None) or (18 <= age < 65 and very_high is None):
             rec = V("needs_info", "rsv.rec.risk", "rsv_need_risk", {}, [S.D05_65, S.D05_18] + t3 + [S.D01_RSV_FRAIL])
+        elif r65 == "soon" and high:
+            rec = V("due_later", "rsv.rec.65_high", "rsv_due_65_high", {"date": b65}, [S.D05_65] + t3 + [S.D02_AGE_DEF])
+        elif r65 == "soon" and high is None:
+            rec = V("needs_info", "rsv.rec.risk", "rsv_need_risk", {}, [S.D05_65] + t3 + [S.D01_RSV_FRAIL])
         elif r75 == "soon":
             rec = V("due_later", "rsv.rec.age75", "rsv_due_75", {"date": b75}, [S.D05_75, S.D02_AGE_DEF])
         else:

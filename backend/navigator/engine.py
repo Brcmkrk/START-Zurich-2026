@@ -1,14 +1,15 @@
 """decide(): request dict -> decision dict (contracts/openapi.yaml). Pure function of the facts, the coded rules and
 the cantonal table. The question is chosen by evaluating the rules over each candidate value of every unknown fact
 and keeping the fact whose answer changes the most verdicts."""
-import hashlib, json
+import hashlib, json, re
+from dataclasses import replace
 from datetime import date, timedelta
 
 from . import ENGINE_VERSION, sources as S
 from .canton import CANTONS, default_table
 from .conditions import CONDITIONS, IMMUNO_RANK
-from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_years, birth_window
-from .i18n import text, LABELS, CALC, QUESTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date
+from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_years, birth_window, resolve_dose_name
+from .i18n import text, LABELS, CALC, QUESTIONS, CONFIRM_OPTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date
 from .rules import RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite
 
 CANDIDATES = {  # field -> values to try (order = priority on ties)
@@ -55,12 +56,25 @@ def _int(d: dict, key: str, lo: int, hi: int, field: str):
 BOOL_FIELDS = ("pregnant", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
                "stays_in_tbe_area", "dt_basic_complete", "heart_failure_covid_criterion")
 DOSE_SOURCES = ("booklet", "patient", "pharmacist")
+# A misspelt key ("pregnent") would otherwise drop a fact without a trace, so unknown keys are refused.
+REQUEST_FIELDS = ("patient", "vaccines", "language", "today", "product_has_ipv")
+PATIENT_FIELDS = ("canton", "birth_date", "age_years", "pregnant", "pregnancy_week", "due_date", "immunodeficiency",
+                  "conditions", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
+                  "stays_in_tbe_area", "injury", "dt_basic_complete", "history", "heart_failure_covid_criterion")
+DOSE_FIELDS = ("vaccine", "date", "product", "source", "confirmed")
+
+
+def _known_keys(d: dict, allowed, prefix: str):
+    for k in d:
+        if k not in allowed:
+            raise InputError(f"Unknown field '{k}'. Allowed: {', '.join(allowed)}.", prefix + str(k))
 
 
 def _dose(h, i: int) -> Dose:
     f = f"patient.history[{i}]"
     if not isinstance(h, dict) or not isinstance(h.get("vaccine"), str) or not h.get("date"):
         raise InputError("Each history entry needs vaccine (a string) and date (YYYY-MM-DD).", f)
+    _known_keys(h, DOSE_FIELDS, f + ".")
     src, conf = h.get("source", "booklet"), h.get("confirmed", True)
     if src not in DOSE_SOURCES:
         raise InputError(f"source must be one of {', '.join(DOSE_SOURCES)}.", f + ".source")
@@ -69,12 +83,18 @@ def _dose(h, i: int) -> Dose:
     product = h.get("product")
     if product is not None and not isinstance(product, str):
         raise InputError("product must be a string or null.", f + ".product")
+    if resolve_dose_name(h["vaccine"]) is None and resolve_dose_name(product) is None:
+        # a dose the engine cannot place would otherwise count for nothing without a trace
+        raise InputError(f"Unknown vaccine name '{h['vaccine']}': use a vaccine id from /api/meta, a component "
+                         "(dT, dTpa, dTpa-IPV, PCV20, PPV23, MenC), a product name, or 'other' for a vaccine "
+                         "outside the eight.", f + ".vaccine")
     return Dose(h["vaccine"], _date(h["date"], f + ".date"), product, src, conf)
 
 
 def parse_patient(d: dict) -> Patient:
     if not isinstance(d, dict):
         raise InputError("patient must be an object.", "patient")
+    _known_keys(d, PATIENT_FIELDS, "patient.")
     canton = d.get("canton")
     canton = canton.upper() if isinstance(canton, str) else ""
     if canton not in CANTONS:
@@ -149,7 +169,12 @@ def pregnancy_open(p: Patient) -> bool:
 def verdicts(p: Patient, vaccines, table, ipv=False) -> dict[str, Result]:
     """Recommendation, pharmacy and today's coverage on 5 Dec 2026; the 2027 coverage from the same rules run on
     1 Jan 2027. Without a birth date the 2027 run is done at both possible ages and kept only where they agree.
-    An unanswered pregnancy is evaluated both ways in the same manner: what it can change stays open."""
+    An unanswered pregnancy is evaluated both ways in the same manner: what it can change stays open. So are
+    booklet entries not yet confirmed (confirmed: false): without them and with all of them."""
+    if any(not d.confirmed for d in p.history):
+        r0 = verdicts(p.with_(history=tuple(d for d in p.history if d.confirmed)), vaccines, table, ipv)
+        r1 = verdicts(p.with_(history=tuple(replace(d, confirmed=True) for d in p.history)), vaccines, table, ipv)
+        return {v: _merge(r0[v], r1[v], "need_confirm_dose", [S.D01_DOCUMENTED], "history_confirmed") for v in vaccines}
     if pregnancy_open(p):
         r0 = verdicts(p.with_(pregnant=False), vaccines, table, ipv)
         r1 = verdicts(p.with_(pregnant=True), vaccines, table, ipv)
@@ -230,6 +255,16 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
             changed |= _changes(base_sig, signature(verdicts(p.with_(**{field: val}), vaccines, table, ipv)))
         if changed and (best is None or len(changed) > len(best[1])):
             best = (field, changed, values)
+    for i, d in enumerate(p.history):  # an unconfirmed booklet entry: yes keeps it, no removes it
+        if d.confirmed:
+            continue
+        yes = p.with_(history=tuple(replace(x, confirmed=True) if j == i else x for j, x in enumerate(p.history)))
+        no = p.with_(history=tuple(x for j, x in enumerate(p.history) if j != i))
+        changed = set()
+        for q in (yes, no):
+            changed |= _changes(base_sig, signature(verdicts(q, vaccines, table, ipv)))
+        if changed and (best is None or len(changed) > len(best[1])):
+            best = (f"history[{i}].confirmed", changed, [True, False])
     if p.conditions is None:  # conditions: try each code alone against "none of them"
         changed, codes = set(), []
         base_none = signature(verdicts(p.with_(conditions=()), vaccines, table, ipv))
@@ -257,7 +292,7 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
     if best is None and p.birth_date is None:
         changed = {k for k, v in base_sig.items() if v == "needs_info"}
         res = verdicts(p, vaccines, table, ipv)
-        if any(getattr(r, a).key in ("need_birthdate", "okp_need_birthdate", "dtp_need_birthdate")
+        if any(getattr(r, a).key in ("need_birthdate", "okp_need_birthdate", "dtp_need_birthdate", "men_need_birthdate")
                for r in res.values() for a in ("recommended", "from_2027")):
             best = ("birth_date", changed, None)
     return best
@@ -289,19 +324,24 @@ def decide(req: dict, table=None) -> dict:
     table = table or default_table()
     if not isinstance(req, dict):
         raise InputError("Send a JSON object with patient (and optionally vaccines, language).", None)
+    _known_keys(req, REQUEST_FIELDS, "")
     lang = req.get("language") or "de"
-    if lang not in LANG_IX:
+    if not isinstance(lang, str) or lang not in LANG_IX:
         raise InputError("language must be de, fr or en.", "language")
     today = req.get("today") or TODAY.isoformat()
     if today != TODAY.isoformat():
         raise InputError("This prototype evaluates the case date 2026-12-05 only.", "today")
-    vaccines = req.get("vaccines") or VACCINES
-    if not isinstance(vaccines, list):
+    vaccines = req.get("vaccines")
+    if vaccines is not None and not isinstance(vaccines, list):
         raise InputError("vaccines must be a list of vaccine ids from /api/meta.", "vaccines")
+    vaccines = vaccines or VACCINES  # null or [] asks about all eight
     bad = [v for v in vaccines if not isinstance(v, str) or v not in VACCINES]
     if bad:
         raise InputError(f"Unknown vaccines {bad}.", "vaccines")
-    ipv = bool(req.get("product_has_ipv"))
+    ipv = req.get("product_has_ipv")
+    if ipv is not None and not isinstance(ipv, bool):
+        raise InputError("product_has_ipv must be true, false or null.", "product_has_ipv")
+    ipv = bool(ipv)
     p = parse_patient(req.get("patient") or {})
     res = verdicts(p, vaccines, table, ipv)
     sig = signature(res)
@@ -310,7 +350,14 @@ def decide(req: dict, table=None) -> dict:
     question = None
     if q:
         field, changed, values = q
-        qtext, opts = QUESTIONS[field]
+        m = re.fullmatch(r"history\[(\d+)\]\.confirmed", field)
+        if m:
+            d = p.history[int(m.group(1))]
+            name = d.vaccine + (f" ({d.product})" if d.product else "")
+            qtext = tuple(text("confirm_dose_q", lg, {"name": name, "date": d.date}) for lg in ("de", "fr", "en"))
+            opts = CONFIRM_OPTIONS
+        else:
+            qtext, opts = QUESTIONS[field]
         if field == "conditions":
             options = [{"value": c, "label": CONDITIONS[c][["de", "fr", "en"][li]]} for c in values]
         elif opts:

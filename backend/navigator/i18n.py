@@ -116,6 +116,8 @@ T = {
     "pcv_due_65": ("Ab dem 65. Geburtstag ({date}) empfohlen.", "Recommandé dès le 65e anniversaire ({date}).", "Recommended from the 65th birthday ({date})."),
     "rsv_maternal_prior": ("Bereits in einer früheren Schwangerschaft geimpft: keine erneute Dosis, das Neugeborene erhält den Antikörper.", "Déjà vaccinée lors d'une grossesse précédente : pas de nouvelle dose, le nouveau-né reçoit l'anticorps.", "Vaccinated in an earlier pregnancy: no new dose; the newborn gets the antibody."),
     "rsv_maternal_under18": ("Maternale RSV-Impfung ab 18 Jahren.", "Vaccination VRS maternelle dès 18 ans.", "Maternal RSV vaccination from age 18."),
+    "rsv_due_65_high": ("Mit hohem Risiko ab dem 65. Geburtstag ({date}) empfohlen.", "Recommandé dès le 65e anniversaire ({date}) en cas de haut risque.", "Recommended from the 65th birthday ({date}) with high risk."),
+    "men_need_birthdate": ("Ob die frühere ACWY-Dosis ab dem 11. Geburtstag gegeben wurde, entscheidet: Geburtsdatum klären.", "La dose ACWY antérieure compte si elle a été donnée dès le 11e anniversaire : préciser la date de naissance.", "Whether the earlier ACWY dose was given from the 11th birthday decides: ask the birth date."),
     "rsv_due_75": ("Ab dem 75. Geburtstag ({date}) empfohlen.", "Recommandé dès le 75e anniversaire ({date}).", "Recommended from the 75th birthday ({date})."),
     # --- added after the clean-checkout reproduction
     "need_pregnancy_canton_assumed": ("{canton}: kantonale Bedingungen nicht geprüft, die Tabelle nimmt gesunde, nicht schwangere Personen an: Schwangerschaft klären.", "{canton} : conditions cantonales non vérifiées, le tableau suppose des personnes en bonne santé et non enceintes : clarifier la grossesse.", "{canton}: cantonal conditions not verified; the table assumes healthy, non-pregnant persons: ask about pregnancy."),
@@ -136,6 +138,8 @@ T = {
     "rsv_maternal_season": ("Termin {due} liegt nicht zwischen Oktober und März: nicht empfohlen.", "Terme {due} hors d'octobre à mars : pas recommandé.", "Due date {due} is not October to March: not recommended."),
     "dtp_need_birthdate": ("Das Alter bei der letzten Dosis ({last}) bestimmt das Intervall (10 oder 20 Jahre): Geburtsdatum nötig.", "L'âge lors de la dernière dose ({last}) fixe l'intervalle (10 ou 20 ans) : date de naissance nécessaire.", "The age at the last dose ({last}) sets the interval (10 or 20 years): birth date needed."),
     "dtp_due_young_dose": ("Letzte Dosis {last} vor dem 25. Altersjahr: die nächste folgt nach {interval} Jahren (das Alter bei der Dosis bestimmt das Intervall), fällig seit {next}.", "Dernière dose {last} avant 25 ans : la suivante vient {interval} ans après (l'âge à la dose fixe l'intervalle), due depuis le {next}.", "Last dose {last} given before age 25: the next follows {interval} years later (the age at the dose sets the interval), due since {next}."),
+    "need_confirm_dose": ("Hängt von einem noch nicht bestätigten Eintrag im Impfausweis ab: Eintrag prüfen.", "Dépend d'une inscription du carnet pas encore confirmée : vérifier l'inscription.", "Depends on a booklet entry not yet confirmed: check the entry."),
+    "confirm_dose_q": ("Stimmt dieser Eintrag im Impfausweis: {name}, {date}?", "Cette inscription du carnet est-elle correcte : {name}, {date} ?", "Is this booklet entry correct: {name}, {date}?"),
     "need_pregnancy": ("Hängt von einer Schwangerschaft ab: Schwangerschaft klären.", "Dépend d'une éventuelle grossesse : clarifier.", "Depends on whether the person is pregnant: ask."),
     "dtp_need_immuno": ("Letzte Dosis {last}: bei Immunschwäche gilt ein kürzeres Intervall, das hier entscheidet: Immunstatus klären.", "Dernière dose {last} : en cas d'immunodéficience l'intervalle est plus court, et cela décide ici : clarifier.", "Last dose {last}: with immunodeficiency the interval is shorter, and that decides here: ask."),
     "rsv_need_pregnancy": ("18 bis 49: die RSV-Impfung in der Schwangerschaft (Woche 32 bis 36) ist die einzige, die die OKP bezahlt: Schwangerschaft klären.", "18 à 49 ans : le vaccin VRS pendant la grossesse (semaines 32 à 36) est le seul remboursé : clarifier la grossesse.", "Age 18 to 49: RSV vaccination in pregnancy (weeks 32 to 36) is the only one OKP pays: ask about pregnancy."),
@@ -203,6 +207,10 @@ STATUS = {
     "info_missing": ("Angabe fehlt", "information manquante", "information missing"),
     "doctor_needed": ("über den Arzt", "via le médecin", "doctor needed"), "on_request": ("auf Wunsch", "sur demande", "on request"),
 }
+
+# options of the question about an unconfirmed booklet entry ("history[i].confirmed"); no means remove the entry
+CONFIRM_OPTIONS = {True: ("Ja, Eintrag stimmt", "Oui, l'inscription est correcte", "Yes, the entry is correct"),
+                   False: ("Nein, Eintrag streichen", "Non, supprimer l'inscription", "No, remove the entry")}
 
 QUESTIONS = {
     "immunodeficiency": (

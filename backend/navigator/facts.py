@@ -1,4 +1,5 @@
 """Patient facts. None always means unknown; the engine asks only for unknowns that change a verdict."""
+import re
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
@@ -7,7 +8,8 @@ REFORM = date(2027, 1, 1)  # KLV Art. 4a para 1bis in force (pharmacists bill OK
 
 VACCINES = ["influenza", "covid19", "tbe", "herpes_zoster", "dtp_booster", "pneumococcal", "meningococcal_acwy", "rsv"]
 
-# Dose names a booklet or a pharmacist may enter, mapped to the vaccine they count for.
+# Dose names a booklet or a pharmacist may enter, mapped to the vaccine they count for. Keys are components;
+# PRODUCTS below maps product names and booklet spellings to these components.
 DOSE_ALIASES = {
     "influenza": "influenza", "flu": "influenza", "grippe": "influenza",
     "covid19": "covid19", "covid": "covid19",
@@ -16,11 +18,83 @@ DOSE_ALIASES = {
     "zoster_live": "zoster_live", "zostavax": "zoster_live",
     "dtp_booster": "dtp_booster", "dt": "dtp_booster", "td": "dtp_booster", "dtpa": "dtp_booster",
     "dtpa-ipv": "dtp_booster", "dt-ipv": "dtp_booster", "t": "dtp_booster", "tetanus": "dtp_booster",
+    "dtp_child": "dtp_booster",
     "pcv": "pneumococcal", "pcv13": "pneumococcal", "pcv15": "pneumococcal", "pcv20": "pneumococcal",
     "pcv21": "pneumococcal", "ppv23": "ppv23", "pneumococcal": "pneumococcal",
     "meningococcal_acwy": "meningococcal_acwy", "menacwy": "meningococcal_acwy", "mcv-acwy": "meningococcal_acwy",
+    "menacwy_ps": "menacwy_ps",  # polysaccharide ACWY (Mencevax): not the conjugate vaccine D01 recommends
     "menc": "menc", "rsv": "rsv",
+    "other": "other",  # a vaccine outside the eight (MMR, hepatitis, HPV, MenB, travel vaccines)
 }
+
+# Product names and booklet spellings (the five pack booklets and the Swiss market), lowercased, mapped to a component.
+_P = {
+    "dtp_child": "diteper diteper-polio dite dite-polio ditepol dtp dtpa dtap dtp-polio dtpa-polio dtpa-ipv-hib "
+                 "dtpa-ipv-hib-hbv dtpa-hbv-ipv-hib dtap-ipv-hib infanrix infanrix-hexa infanrix-ipv infanrix-penta "
+                 "infanrix-dtpa-ipv hexyon vaxelis pentavac tetravac",
+    "dtpa": "tdap boostrix adacel covaxis",
+    "dtpa-ipv": "dtap-ipv tdap-ipv boostrix-polio boostrixpolio repevax adacel-polio",
+    "dt": "dt-polio ditanrix dt-reduct",
+    "td": "td-pur tdpur td-rix td-virelon",
+    "dt-ipv": "td-ipv revaxis",
+    "t": "tt tetanol tétanos tetano starrkrampf",
+    "tbe": "fsme-immun fsme-immune encepur encepur-n ticovac",
+    "influenza": "vaxigrip vaxigrip-tetra efluelda fluarix fluarix-tetra influvac influvac-tetra flucelvax fluad "
+                 "fluad-tetra fluenz supemtek agrippal inflexal mutagrip fluzone",
+    "covid19": "covid-19 sars-cov-2 comirnaty spikevax nuvaxovid jcovden vaxzevria bimervax",
+    "herpes_zoster": "rzv",
+    "zoster_live": "zvl",
+    "pcv13": "prevenar-13 prevenar13",
+    "pcv15": "vaxneuvance",
+    "pcv20": "prevenar-20 prevenar20 apexxnar",
+    "pcv21": "capvaxive",
+    "pcv": "prevenar",
+    "ppv23": "pneumovax pneumovax-23 ppsv23",
+    "menacwy": "menveo nimenrix menquadfi mcv4 menacwy-crm menacwy-tt",
+    "menacwy_ps": "mencevax mencevax-acwy",
+    "menc": "menjugate neisvac-c neisvac meningitec",
+    "rsv": "arexvy abrysvo mresvia",
+    "other": "mmr ror mpr priorix priorix-tetra m-m-rvaxpro mmrvaxpro proquad varilrix varivax engerix engerix-b "
+             "hbvaxpro heprecomb twinrix havrix epaxal vaqta hepatitis hépatite gardasil gardasil-9 cervarix hpv "
+             "bexsero trumenba menb dukoral vivotif typhim stamaril ixiaro rabipur verorab act-hib hib polio ipv "
+             "poliorix bcg qdenga dengvaxia vaxchora imvanex jynneos",
+}
+PRODUCTS = {name: comp for comp, names in _P.items() for name in names.split()}
+PRODUCTS.update({k: k for k in DOSE_ALIASES})
+
+
+def _norm(name: str) -> list[str]:
+    """Lowercased words of a booklet entry; "Boostrix® Polio" -> boostrix-polio and its parts."""
+    s = re.sub(r"[®™*]|\(.*?\)", " ", name.lower()).replace("+", " ").replace(",", " ")
+    words = [w for w in re.split(r"[\s/]+", s) if w]
+    out = []
+    for i in range(len(words)):  # word pairs first ("boostrix polio", "prevenar 13"), then single words
+        if i + 1 < len(words):
+            out.append(words[i] + "-" + words[i + 1])
+        out.append(words[i])
+    return out + [part for w in words for part in w.split("-") if part and part != w]
+
+
+def resolve_dose_name(name: str | None) -> str | None:
+    """The component a dose name stands for, or None when no known name matches or the names disagree."""
+    if not name:
+        return None
+    whole = name.strip().lower()
+    if whole in PRODUCTS:
+        return PRODUCTS[whole]
+    hits = []
+    for w in _norm(name):
+        if w in PRODUCTS and PRODUCTS[w] not in hits:
+            hits.append(PRODUCTS[w])
+    if not hits:
+        return None
+    first = hits[0]
+    rest = [h for h in hits if DOSE_ALIASES[h] != DOSE_ALIASES[first] and DOSE_ALIASES[h] != "other"]
+    if DOSE_ALIASES[first] == "other":  # "DiTe Polio": polio is part of the combination, tetanus decides
+        real = [h for h in hits if DOSE_ALIASES[h] != "other"]
+        if real:
+            first, rest = real[0], [h for h in real if DOSE_ALIASES[h] != DOSE_ALIASES[real[0]]]
+    return None if rest else first
 
 
 def add_years(d: date, n: int) -> date:
@@ -50,12 +124,13 @@ class Dose:
     confirmed: bool = True
 
     @property
-    def counts_for(self) -> str:
-        return DOSE_ALIASES.get(self.vaccine.lower(), self.vaccine.lower())
+    def kind(self) -> str:
+        """The component: from the vaccine name, else from the product name."""
+        return resolve_dose_name(self.vaccine) or resolve_dose_name(self.product) or self.vaccine.lower()
 
     @property
-    def kind(self) -> str:
-        return self.vaccine.lower()
+    def counts_for(self) -> str:
+        return DOSE_ALIASES.get(self.kind, self.kind)
 
 
 def _age(b: date, on: date) -> int:

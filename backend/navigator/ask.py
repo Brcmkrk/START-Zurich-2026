@@ -49,7 +49,6 @@ CONDITION_WORDS = [
     ("asplenia", r"asplen|splenectom|splénectom|milz|without (a )?spleen|sans rate|\brate\b.{0,15}(enlev|retir)"),
     ("copd", r"\bcopd\b|\bbpco\b"),
     ("severe_asthma", r"asthma|asthme"),
-    ("heart_failure_covid", r"nt.?pro.?bnp|kardiomyopath|cardiomyopath"),
     ("heart_failure_severe", r"nyha\s*(iii|iv|3|4)"),
     ("heart_failure", r"herzinsuff|heart failure|insuffisance cardiaque"),
     ("chronic_heart_disease", r"herzkrank|heart disease|cardiopath|maladie cardiaque|koronar|coronar"),
@@ -188,6 +187,33 @@ def extract(question: str) -> dict:
             conds.append(code)
             ev.setdefault("conditions", [])
             ev["conditions"].append(_span(mm))
+    # COVID-19 counts heart failure only with NT-proBNP above 125 pg/ml or a cardiomyopathy (D01 p29, D02 4.16):
+    # the lab name alone decides nothing, a stated value or a stated cardiomyopathy does
+    cardio = re.search(r"(?:kardiomyopath|cardiomyopath)\w*", t)
+    cardio_neg = re.search(r"\b(?:kein\w*|no|not|without|ohne|sans|pas\s+de|aucune?)\s+(?:\w+\s+){0,2}?"
+                           r"(?:kardiomyopath|cardiomyopath)\w*", t)
+    bnp = re.search(r"nt.?pro.?bnp\W{0,3}(?:\w+\W{1,3}){0,2}?(\d+(?:[.,]\d+)?|erhöht\w*|elevated|élevée?|high|hoch|"
+                    r"normal\w*|niedrig\w*|low|bas(?:se)?)\b", t)
+    crit, crit_ev = None, []
+    if bnp:
+        val = bnp.group(1)
+        if val[0].isdigit():
+            crit = float(val.replace(",", ".")) > 125
+        else:
+            crit = not re.match(r"normal|niedrig|low|bas", val)
+        crit_ev.append(_span(bnp))
+    if cardio and not cardio_neg:
+        crit = True
+        conds.append("heart_failure_covid")
+        crit_ev.append(_span(cardio))
+    elif cardio_neg:
+        crit_ev.append(_span(cardio_neg))
+    if crit is False and not cardio_neg:
+        crit = None  # a low value alone leaves a cardiomyopathy open
+    if crit is not None:
+        patient["heart_failure_covid_criterion"] = crit
+    if crit_ev:
+        ev["heart_failure_covid_criterion"] = " + ".join(crit_ev)
     if conds:
         patient["conditions"] = conds
         if any(c in conds for c in ("immunosuppressive_therapy", "autoimmune_immunosuppressed", "hiv", "dialysis")):
@@ -258,6 +284,9 @@ def ask(req: dict, table=None) -> dict:
     Facts in req["patient"] (the pharmacist's answers and confirmations) win over facts read from the text."""
     if not isinstance(req, dict) or not isinstance(req.get("question", ""), str):
         raise InputError('Send {"question": "..."}.', "question")
+    for k in req:
+        if k not in ("question", "language", "patient", "vaccines", "product_has_ipv"):
+            raise InputError(f"Unknown field '{k}'. Allowed: question, language, patient, vaccines, product_has_ipv.", k)
     if req.get("patient") is not None and not isinstance(req["patient"], dict):
         raise InputError("patient must be an object of facts.", "patient")
     q = req.get("question") or ""

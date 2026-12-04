@@ -131,6 +131,7 @@ D05_MAT_14D = c("D05", 4, "Schwangere", "Die Impfung soll mindestens 14 Tage (id
 D05_MAT_ONCE = c("D05", 4, "Schwangere", "In Fällen, in denen eine schwangere Frau bereits während einer früheren Schwangerschaft Abrysvo® erhalten hatte, soll daher keine erneute Dosis Abrysvo® verabreicht werden.")
 D05_TABLE3 = c("D05", 10, "Tabelle 3", "Tabelle 3: Impfempfehlungen gegen RSV für Personen mit hohem und sehr hohem Risiko für schwere RSV-Erkrankungen.")
 D01_DT_T4 = c("D01", 21, "Tabelle 4", "dT(pa)-IPV-Nachholimpfschemata für unvollständig geimpfte Erwachsenen oder bei unbekanntem Impfstatus")
+D01_DOCUMENTED = c("D01", 45, "Serologische Schutzkorrelate", "Generell ist der nachgeführte Impfausweis mit den dokumentierten Impfungen ausreichend und gilt als Nachweis für Impfschutz.")
 D01_DT_T4_SERO = c("D01", 21, "Tabelle 4, Fussnote 3", "Kontrolle der Tetanustoxin-Antikörper 4 Wochen nach der Impfung")
 D01_DT_T4_25 = c("D01", 21, "Tabelle 4", "dTpa mit 25 Jahren")
 D01_TET_T10 = c("D01", 42, "Tabelle 10", "Tetanus-Prophylaxe bei Verletzungen")

@@ -390,3 +390,61 @@ def test_unexpected_error_is_500_in_the_error_shape(synth_table, monkeypatch):
     monkeypatch.setattr(server, "decide", lambda *a, **k: 1 / 0)
     code, out = handle("POST", "/api/decide", json.dumps({"patient": {"canton": "ZH", "age_years": 40}}).encode())
     assert code == 500 and out["error"]["code"] == "internal_error"
+
+
+# 17. D01 p21, Table 4 (first dose before age 1, 6 or more doses): no dose at 16-24, next booster dTpa at 25.
+def test_six_infant_doses_wait_for_the_dose_at_25(synth_table):
+    hist = [{"vaccine": v, "date": d} for v, d in (("Infanrix hexa", "2007-11-30"), ("Infanrix hexa", "2008-01-31"),
+            ("Infanrix hexa", "2008-03-28"), ("Infanrix hexa", "2008-10-15"), ("DTPa-IPV", "2011-10-12"),
+            ("Boostrix", "2019-06-04"))]
+    out, v = one(synth_table, "dtp_booster", canton="BS", birth_date="2007-09-30", history=hist, **H)
+    assert (v["recommended"]["value"], v["next_due"]) == ("due_later", "2032-09-30")
+    assert v["recommended"]["rule_id"] == "dtp.table4.16_24_six_doses"
+
+
+# 18. Booklet product names count for their vaccine; a name the engine cannot place is refused, never dropped.
+@pytest.mark.parametrize("name,vaccine", [
+    ("Boostrix", "dtp_booster"), ("Boostrix® Polio", "dtp_booster"), ("Revaxis", "dtp_booster"), ("Td-pur", "dtp_booster"),
+    ("DiTePer + Polio", "dtp_booster"), ("Infanrix hexa", "dtp_booster"), ("rappel Tétanos", "dtp_booster"),
+    ("FSME-Immun 0,5 ml", "tbe"), ("Encepur N", "tbe"), ("Vaxigrip Tetra", "influenza"), ("Efluelda", "influenza"),
+    ("Comirnaty LP.8.1", "covid19"), ("Spikevax", "covid19"), ("Shingrix", "herpes_zoster"), ("Menveo", "meningococcal_acwy"),
+    ("Pneumovax 23", "ppv23"), ("Prevenar 20", "pneumococcal"), ("Arexvy", "rsv"),
+    ("Priorix", "other"), ("Engerix-B 20", "other"), ("Twinrix 720/20", "other"), ("Gardasil 9", "other"), ("Bexsero", "other"),
+    ("Mencevax ACWY", "menacwy_ps"),
+])
+def test_product_names_count_for_their_vaccine(name, vaccine):
+    from navigator.facts import Dose
+    from datetime import date
+    assert Dose(name, date(2020, 1, 1)).counts_for == vaccine
+
+
+@pytest.mark.parametrize("name", ["Xyz", "Herpes zoster", "Meningokokken B", "Pneumokokken"])
+def test_unknown_or_ambiguous_dose_name_is_422(synth_table, name):
+    with pytest.raises(InputError) as e:
+        decide({"patient": {"canton": "BS", "age_years": 70, "history": [{"vaccine": name, "date": "2020-01-01"}]}},
+               synth_table)
+    assert e.value.field == "patient.history[0].vaccine"
+
+
+# 19. D01 p45: the documented record is the proof of protection. An entry the booklet reader read but nobody
+# confirmed is evaluated with and without it; where that changes a verdict the engine asks about that entry.
+def test_unconfirmed_entry_is_asked_not_ignored(synth_table):
+    hist = [{"vaccine": "dT", "date": "1995-06-01"},
+            {"vaccine": "Boostrix", "date": "2016-06-01", "source": "booklet", "confirmed": False}]
+    pat = dict(canton="BS", birth_date="1986-06-01", dt_basic_complete=True, history=hist, **H)
+    out, v = one(synth_table, "dtp_booster", **pat)
+    assert v["recommended"]["value"] == "needs_info" and v["recommended"]["rule_id"] == "unknown.history_confirmed"
+    assert q(out) == "history[1].confirmed"
+    assert [o["value"] for o in out["question"]["options"]] == [True, False]
+    assert "dtp_booster.recommended" in out["question"]["changes"]
+    hist[1]["confirmed"] = True
+    assert one(synth_table, "dtp_booster", **pat)[1]["recommended"]["value"] == "due_later"
+    pat["history"] = hist[:1]
+    assert one(synth_table, "dtp_booster", **pat)[1]["recommended"]["value"] == "recommended"
+
+
+def test_unconfirmed_entry_that_changes_nothing_is_not_asked(synth_table):
+    hist = [{"vaccine": "dT", "date": "2016-06-01"}, {"vaccine": "MMR", "date": "1990-01-01", "confirmed": False}]
+    out, v = one(synth_table, "dtp_booster", canton="BS", birth_date="1986-06-01", dt_basic_complete=True,
+                 history=hist, **H)
+    assert v["recommended"]["value"] == "due_later" and q(out) is None
