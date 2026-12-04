@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClaroTech Vaccine Navigator API
-  version: 0.1.0
+  version: 0.4.0
   description: |
     One decision per request. The engine applies coded rules (Swiss vaccination plan 2026, KLV Art. 12a reference
     document of 1 Jan 2027, cantonal table frozen 2 Dec 2026). The language only changes the text fields; every
@@ -30,6 +30,28 @@ paths:
         "200":
           description: Decision (examples/decide.success.json)
           content: {application/json: {schema: {$ref: "#/components/schemas/Decision"}}}
+        "422":
+          description: Invalid input (examples/error.json)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  /api/ask:
+    post:
+      summary: Read a counter question (German, French or English free text) into patient facts and answer it
+      description: |
+        The reader takes only what the text states. A fact it cannot read stays open and the engine asks for it; it
+        never guesses. A condition named without its grade (diabetes, asthma, COPD, heart failure, kidney disease,
+        cancer) and a wound named without its kind are evaluated at each candidate; every verdict that differs is
+        needs_info (rule_id unknown.condition_grade or unknown.injury_kind) and the question asks for the grade or
+        the kind. A dose date given only as a year, a month, "12 years ago" or "at age 25" is evaluated at both ends;
+        differing verdicts are needs_info (rule_id unknown.history_date) and the question is history[i].date.
+        To answer the question, send the same `question` again with the answered fact in `patient` (a fact in
+        `patient` wins over the text and closes that overlay).
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/AskRequest"}}}
+      responses:
+        "200":
+          description: Reading and answer (examples/ask.request.json, examples/ask.success.json)
+          content: {application/json: {schema: {$ref: "#/components/schemas/AskResponse"}}}
         "422":
           description: Invalid input (examples/error.json)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -115,13 +137,13 @@ components:
         page: {type: [integer, "null"]}
         section: {type: [string, "null"]}
         quote: {type: string, description: Verbatim from the source, checked by a test}
-        url: {type: string}
+        url: {type: string, description: "The original document, from the pack's source metadata (04_Sources_metadata.xlsx, Source URL) or the source registry; PDF links end in #page=N, the cited page"}
     Verdict:
       type: object
       required: [value, rule_id, reason, citations]
       properties:
         value: {type: string}
-        rule_id: {type: string}
+        rule_id: {type: string, description: "Stable id of the rule that decided the value. Open cells use unknown.* ids (for example unknown.pregnant, unknown.history_confirmed, and from /api/ask unknown.condition_grade, unknown.injury_kind, unknown.history_date)"}
         reason: {type: string, description: One sentence in the requested language}
         citations: {type: array, items: {$ref: "#/components/schemas/Citation"}}
     VaccineDecision:
@@ -169,7 +191,7 @@ components:
       type: object
       description: The single most decisive missing fact. Present only if an unknown fact would change a verdict.
       properties:
-        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete, pregnant, heart_failure_covid_criterion; birth_date and due_date come with no options (free input; due_date fixes the gestational day for the RSV window and the first trimester). history[i].confirmed asks about one unconfirmed booklet entry (i indexes patient.history as sent): option true sets confirmed true, false means remove the entry. /api/ask can also return history[i].date for a year-only date"}
+        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete, pregnant, heart_failure_covid_criterion; birth_date and due_date come with no options (free input; due_date fixes the gestational day for the RSV window and the first trimester). history[i].confirmed asks about one unconfirmed booklet entry (i indexes patient.history as sent): option true sets confirmed true, false means remove the entry; the text names the vaccine by its label. From /api/ask also: history[i].date (free date input, i indexes read.patient.history), injury (options clean_minor and other_wound, D01 Table 10), and conditions for a condition named without its grade, whose options are the grades that change a verdict plus value none (the condition is present without a listed grade: send read.patient.conditions unchanged as patient.conditions; any other option: add its code)"}
         text: {type: string}
         options: {type: array, items: {type: object, properties: {value: {}, label: {type: string}}}}
         changes: {type: array, items: {type: string}, description: "Which verdicts flip, e.g. herpes_zoster.recommended"}
@@ -186,6 +208,56 @@ components:
         vaccines: {type: array, items: {$ref: "#/components/schemas/VaccineDecision"}}
         coadministration: {oneOf: [{$ref: "#/components/schemas/Verdict"}, {type: "null"}]}
         disclaimer: {type: string}
+    AskRequest:
+      type: object
+      required: [question]
+      additionalProperties: false
+      properties:
+        question: {type: string, description: "Free text as typed at the counter, de, fr or en"}
+        language: {$ref: "#/components/schemas/Lang", description: "Language of the answer; default = the detected language of the question"}
+        patient: {type: object, description: "Facts the pharmacist has answered (same keys as Patient, all optional). A non-null value wins over the text"}
+        vaccines: {type: array, items: {$ref: "#/components/schemas/VaccineId"}, description: "Overrides the vaccines read from the text"}
+        product_has_ipv: {type: [boolean, "null"]}
+    AskRead:
+      type: object
+      description: What the reader took from the text, with the words each fact came from
+      properties:
+        language: {$ref: "#/components/schemas/Lang"}
+        vaccines: {type: array, items: {$ref: "#/components/schemas/VaccineId"}, description: "In order of mention. Empty = a general question: the decision covers all eight"}
+        out_of_scope:
+          type: array
+          description: "Vaccines named that are not among the eight (yellow fever, hepatitis A/B, HPV, MMR, varicella, rabies, typhoid, cholera, Japanese encephalitis, meningococcal B, dengue, mpox, chikungunya). The answer says the tool does not cover them"
+          items: {type: object, properties: {vaccine: {type: string}, words: {type: string}}}
+        patient: {type: object, description: "Patient facts read (keys of Patient). Absent key = not stated"}
+        evidence:
+          type: object
+          description: "Per fact the words it came from, as typed (for underlining in the question). conditions is a list; not_present lists negated words that were not read as facts"
+          additionalProperties: true
+        open:
+          type: array
+          description: "Facts named without the detail that decides them"
+          items:
+            type: object
+            properties:
+              item: {type: string, description: "diabetes, asthma, copd, heart_failure, ckd, cancer or injury"}
+              field: {type: string, description: "injury for a wound; absent for a condition"}
+              words: {type: string}
+              candidates: {type: array, items: {type: string}, description: "Condition codes from /api/meta, or clean_minor and other_wound"}
+        dates:
+          type: array
+          description: "Dose dates read as a period: [i, first day, last day], i indexes patient.history"
+          items: {type: array, prefixItems: [{type: integer}, {type: string, format: date}, {type: string, format: date}]}
+        recognised: {type: boolean}
+    AskResponse:
+      type: object
+      required: [language, read, recognised, missing, decision, answer]
+      properties:
+        language: {$ref: "#/components/schemas/Lang"}
+        read: {$ref: "#/components/schemas/AskRead"}
+        recognised: {type: boolean, description: "false = no vaccine, no patient fact and no vaccination question in the text; decision is null and answer says so"}
+        missing: {type: array, items: {type: string, enum: [canton, age]}, description: "Facts needed before any decision; decision is null until they are sent in patient"}
+        decision: {oneOf: [{$ref: "#/components/schemas/Decision"}, {type: "null"}], description: "Same shape as /api/decide. Null when nothing was recognised, when canton or age is missing, or when only vaccines outside the eight were named"}
+        answer: {type: string, description: "Short counter answer in the requested language, built only from the verdict reasons, ending with the open question and its options"}
     BookletEntry:
       type: object
       properties:

@@ -54,3 +54,28 @@ the examples and both sides together.
 - New `rule_id` values: `unknown.history_confirmed`, `men.rec.age_at_dose` (asks `birth_date`), `rsv.rec.65_high`
   with `due_later` on the 65th birthday, `dtp.table4.16_24_six_doses`. Values and statuses are unchanged.
 
+
+## Changes in v0.4 (5 Dec, engine 6b15588)
+
+- New endpoint `POST /api/ask` (`AskRequest`, `AskResponse`; `examples/ask.request.json`, `examples/ask.success.json`).
+  It reads a counter question in German, French or English into patient facts, with the words each fact came from
+  (`read.evidence`, as typed, for underlining), and returns the same `Decision` as `/api/decide` once canton and age
+  are known (`missing` lists them otherwise). To answer its question, send the same `question` again with the answered
+  fact in `patient`; a fact in `patient` wins over the text.
+- The reader never guesses a fact. A condition named without its grade (diabetes, asthma, COPD, heart failure, kidney
+  disease, cancer) or a wound without its kind is listed in `read.open` and evaluated at each candidate; verdicts that
+  differ are `needs_info` and the question asks for the grade (`conditions`, options = the grades that change a
+  verdict plus `none`) or the kind (`injury`, options `clean_minor`, `other_wound`). For `none`, send
+  `read.patient.conditions` unchanged; for any other option, add its code.
+- A dose date stated as a year, a month, "vor 12 Jahren" or "mit 25" is a period in `read.dates`; when its two ends
+  give different verdicts, the question is `history[i].date` (free date input).
+- `read.out_of_scope` names vaccines outside the eight (yellow fever, hepatitis, HPV, MMR, MenB, travel vaccines); the
+  answer says the tool does not cover them. `recognised: false` means nothing in the text was a vaccine, a patient fact
+  or a vaccination question; `decision` is null.
+- Open cells from the reader carry `rule_id` `unknown.condition_grade`, `unknown.injury_kind` or
+  `unknown.history_date`. New engine `rule_id` `men.rec.teen_done` (MenACWY dose from age 11 already given:
+  `not_recommended` with a "done" reason, like PCV and RSV). Values and statuses are unchanged.
+- `/api/meta` adds the condition code `asthma` (bronchial asthma, influenza risk, D01 p25 / D02 p7). Read the list
+  from `/api/meta`.
+- `Citation.url` is the original document from the pack's source metadata, and PDF links end in `#page=N`, the cited
+  page. The `history[i].confirmed` question names the vaccine by its label, not its id.

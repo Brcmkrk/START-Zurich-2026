@@ -1,0 +1,234 @@
+{
+  "language": "de",
+  "read": {
+    "language": "de",
+    "vaccines": [
+      "influenza"
+    ],
+    "out_of_scope": [],
+    "patient": {
+      "age_years": 55,
+      "canton": "BS",
+      "conditions": []
+    },
+    "evidence": {
+      "age_years": "Patientin, 55",
+      "canton": "Basel",
+      "vaccines": "Grippeimpfung",
+      "conditions": [
+        "Diabetes"
+      ]
+    },
+    "open": [
+      {
+        "item": "diabetes",
+        "words": "Diabetes",
+        "candidates": [
+          "diabetes_organ",
+          "diabetes_uncontrolled"
+        ]
+      }
+    ],
+    "dates": [],
+    "recognised": true
+  },
+  "recognised": true,
+  "missing": [],
+  "decision": {
+    "decision_id": "d_13ba74b99863",
+    "today": "2026-12-05",
+    "language": "de",
+    "rules_version": "datapack-2026-12-02 / engine 0.1.0",
+    "headline": "Grippe (saisonal): auf Wunsch",
+    "question": {
+      "field": "conditions",
+      "text": "«Diabetes»: welche Angabe trifft zu? Es ändert die Antwort.",
+      "options": [
+        {
+          "value": "diabetes_organ",
+          "label": "Diabetes mit Auswirkung auf Herz, Lunge oder Niere"
+        },
+        {
+          "value": "none",
+          "label": "Keine davon"
+        }
+      ],
+      "changes": [
+        "influenza.coverage.today",
+        "influenza.recommended"
+      ]
+    },
+    "vaccines": [
+      {
+        "vaccine": "influenza",
+        "label": "Grippe (saisonal)",
+        "status": "info_missing",
+        "recommended": {
+          "value": "needs_info",
+          "rule_id": "unknown.condition_grade",
+          "reason": "Hängt davon ab, welche Form der genannten Erkrankung vorliegt.",
+          "citations": [
+            {
+              "doc_id": "D01",
+              "title": "Schweizerischer Impfplan 2026",
+              "version": "Stand Februar 2026",
+              "page": 25,
+              "section": "3.1 e",
+              "quote": "Die Grippeimpfung kann auch für alle Personen in Betracht gezogen werden, die ihr Risiko für eine Grippe aus privaten und / oder beruflichen Gründen vermindern möchten.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=25"
+            }
+          ]
+        },
+        "pharmacy": {
+          "value": "allowed",
+          "rule_id": "canton.BS.influenza",
+          "reason": "BS erlaubt diese Impfung in der Apotheke ab 16 Jahren.",
+          "citations": [
+            {
+              "doc_id": "T01",
+              "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+              "version": "Stand 02.12.2026",
+              "page": null,
+              "section": "<runtime: sheet, source and date>",
+              "quote": "<filled at runtime from the cantonal table row; the pack is not committed>",
+              "url": "<runtime>"
+            },
+            {
+              "doc_id": "T01",
+              "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+              "version": "Stand 02.12.2026",
+              "page": null,
+              "section": "<runtime: sheet, source and date>",
+              "quote": "<filled at runtime from the cantonal table row; the pack is not committed>",
+              "url": "<runtime>"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 3,
+              "section": "2.1",
+              "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+            }
+          ]
+        },
+        "coverage": {
+          "today": {
+            "value": "needs_info",
+            "rule_id": "unknown.condition_grade",
+            "reason": "Hängt davon ab, welche Form der genannten Erkrankung vorliegt.",
+            "citations": [
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 6,
+                "section": "4.6",
+                "quote": "1 Dosis jährlich zur Abdeckung der Grippesaison",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=6"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 7,
+                "section": "4.6",
+                "quote": "Personen ab 6 Monaten aufgrund einer der folgenden",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 7,
+                "section": "4.6",
+                "quote": "Schwangere Personen und Personen, die in den letzten 4 Wochen entbunden haben",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 7,
+                "section": "4.6",
+                "quote": "Bewohnende und Patientinnen und Patienten in Pflegeheimen",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 1,
+                "section": null,
+                "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+              }
+            ]
+          },
+          "from_2027_01_01": {
+            "value": "needs_info",
+            "rule_id": "okp.indication",
+            "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+            "citations": [
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 6,
+                "section": "4.6",
+                "quote": "1 Dosis jährlich zur Abdeckung der Grippesaison",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=6"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 7,
+                "section": "4.6",
+                "quote": "Personen ab 6 Monaten aufgrund einer der folgenden",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 7,
+                "section": "4.6",
+                "quote": "Schwangere Personen und Personen, die in den letzten 4 Wochen entbunden haben",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 7,
+                "section": "4.6",
+                "quote": "Bewohnende und Patientinnen und Patienten in Pflegeheimen",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+              }
+            ]
+          }
+        },
+        "next_due": null,
+        "calculation": [
+          {
+            "step": "Alter am 05.12.2026",
+            "value": "Alter: 55",
+            "rule_id": null
+          },
+          {
+            "step": "Saison 2026/27 schon geimpft?",
+            "value": "Saisonbeginn: 01.09.2026; erledigt: nein",
+            "rule_id": "flu.season"
+          }
+        ],
+        "conflicts": []
+      }
+    ],
+    "coadministration": null,
+    "disclaimer": "Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet."
+  },
+  "answer": "Grippe (saisonal): Hängt davon ab, welche Form der genannten Erkrankung vorliegt. BS erlaubt diese Impfung in der Apotheke ab 16 Jahren. Heute: Hängt davon ab, welche Form der genannten Erkrankung vorliegt. Ab 1.1.2027: Kostenübernahme hängt von einer fehlenden Angabe ab.\nNoch zu klären: «Diabetes»: welche Angabe trifft zu? Es ändert die Antwort. (Diabetes mit Auswirkung auf Herz, Lunge oder Niere / Keine davon)",
+  "_note": "Generated by the engine (task/2-engine 6b15588) for ask.request.json; cantonal (T01) quotes are replaced because the data pack stays out of the repo."
+}
