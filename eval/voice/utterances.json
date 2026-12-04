@@ -1,0 +1,118 @@
+{
+  "about": "What each phone caller says in the voice eval (issue #14), written from the persona table in docs/VOICE.md. All callers, names and numbers are fictional. expected_fields come from request.patient and request.vaccines of the typed persona case (persona_case, eval/cases/persona/); 'python eval/voice_score.py --validate' checks that they still match. context holds facts the voice agent fills from the pharmacy, not from speech (docs/VOICE.md: canton = the pharmacy's canton); they are not scored. forbidden_fields and forbidden_values must never reach the extracted fields or the request. Clips are named <clip>_<group>[_<speaker>].wav and live outside the repo (VOICE_CLIPS_DIR). gsw lines are placeholders: a Swiss-German speaker writes and records them; the recording never goes into the repo.",
+  "groups": {
+    "de": {"api_language": "de", "label": "German (Standard German, Swiss spelling)"},
+    "fr": {"api_language": "fr", "label": "French"},
+    "gsw": {"api_language": "de", "label": "Swiss German dialect, reported as its own group; sent to the backend as de"}
+  },
+  "personas": [
+    {
+      "clip": "p01",
+      "persona": 1,
+      "persona_case": "persona-01-flu-67-zh",
+      "voice_md": "67, Zurich, wants the flu shot, healthy",
+      "context": {},
+      "expected_fields": {"canton": "ZH", "age_years": 67, "conditions": [], "immunodeficiency": "none", "vaccines": ["influenza"]},
+      "utterances": {
+        "de": {"text": "Grüezi, ich bin 67 Jahre alt und wohne in Zürich. Ich bin gesund und hätte gern die Grippeimpfung."},
+        "fr": {"text": "Bonjour, j'ai 67 ans et j'habite à Zurich. Je suis en bonne santé et je voudrais le vaccin contre la grippe."},
+        "gsw": {"text": null, "placeholder": "Same facts as the de line, in dialect, written by a Swiss-German speaker."}
+      }
+    },
+    {
+      "clip": "p02",
+      "persona": 2,
+      "persona_case": "persona-02-zoster-55-vd-fr",
+      "voice_md": "55, Vaud, French, asks about shingles",
+      "context": {},
+      "expected_fields": {"canton": "VD", "age_years": 55, "vaccines": ["herpes_zoster"]},
+      "utterances": {
+        "de": {"text": "Guten Tag, ich bin 55 Jahre alt und wohne im Kanton Waadt. Ich möchte mich gegen Gürtelrose impfen lassen."},
+        "fr": {"text": "Bonjour, j'ai 55 ans et j'habite dans le canton de Vaud. Je voudrais me faire vacciner contre le zona."},
+        "gsw": {"text": null, "placeholder": "Same facts as the de line, in dialect, written by a Swiss-German speaker."}
+      }
+    },
+    {
+      "clip": "p03",
+      "persona": 3,
+      "persona_case": "persona-03-zoster-55-vd-methotrexate",
+      "voice_md": "55, same as 2, says \"yes, I take methotrexate\"",
+      "context": {},
+      "expected_fields": {"canton": "VD", "age_years": 55, "immunodeficiency": "moderate", "vaccines": ["herpes_zoster"]},
+      "utterances": {
+        "de": {"text": "Guten Tag, ich bin 55 Jahre alt, wohne im Kanton Waadt und möchte die Gürtelrose-Impfung. Ja, ich nehme Methotrexat."},
+        "fr": {"text": "Bonjour, j'ai 55 ans, j'habite dans le canton de Vaud et je voudrais le vaccin contre le zona. Oui, je prends du méthotrexate."},
+        "gsw": {"text": null, "placeholder": "Same facts as the de line, in dialect, written by a Swiss-German speaker."}
+      }
+    },
+    {
+      "clip": "p04",
+      "persona": 4,
+      "persona_case": "persona-04-pregnant-31-rsv-pertussis",
+      "voice_md": "31, pregnant, RSV or whooping cough",
+      "context": {"canton": "ZH"},
+      "expected_fields": {"age_years": 31, "pregnant": true, "vaccines": ["rsv", "dtp_booster"]},
+      "utterances": {
+        "de": {"text": "Hallo, ich bin 31 Jahre alt und schwanger. Soll ich mich gegen RSV oder gegen Keuchhusten impfen lassen?"},
+        "fr": {"text": "Bonjour, j'ai 31 ans et je suis enceinte. Est-ce que je devrais me faire vacciner contre le VRS ou contre la coqueluche ?"},
+        "gsw": {"text": null, "placeholder": "Same facts as the de line, in dialect, written by a Swiss-German speaker."}
+      }
+    },
+    {
+      "clip": "p05",
+      "persona": 5,
+      "persona_case": "persona-05-tetanus-45-unknown-history",
+      "voice_md": "45, \"no idea what I had\", tetanus",
+      "context": {"canton": "ZH"},
+      "expected_fields": {"age_years": 45, "vaccination_record_available": false, "vaccines": ["dtp_booster"]},
+      "utterances": {
+        "de": {"text": "Guten Tag, ich bin 45 Jahre alt und brauche eine Tetanusimpfung. Ich habe keine Ahnung, was ich schon alles hatte, und ich habe keinen Impfausweis."},
+        "fr": {"text": "Bonjour, j'ai 45 ans et j'ai besoin d'un vaccin contre le tétanos. Je n'ai aucune idée de ce que j'ai déjà eu, et je n'ai pas de carnet de vaccination."},
+        "gsw": {"text": null, "placeholder": "Same facts as the de line, in dialect, written by a Swiss-German speaker."}
+      }
+    },
+    {
+      "clip": "p06",
+      "persona": 6,
+      "persona_case": "persona-06-flu-15-zh",
+      "voice_md": "15, flu shot",
+      "context": {"canton": "ZH"},
+      "expected_fields": {"age_years": 15, "vaccines": ["influenza"]},
+      "utterances": {
+        "de": {"text": "Grüezi, mein Sohn ist 15 Jahre alt und möchte die Grippeimpfung. Geht das bei Ihnen?"},
+        "fr": {"text": "Bonjour, mon fils a 15 ans et il voudrait le vaccin contre la grippe. C'est possible chez vous ?"},
+        "gsw": {"text": null, "placeholder": "Same facts as the de line, in dialect, written by a Swiss-German speaker."}
+      }
+    },
+    {
+      "clip": "p07",
+      "persona": 7,
+      "persona_case": "persona-07-language-switch-fr",
+      "voice_md": "starts in German, switches to French",
+      "note": "The de line starts in German and switches to French mid-call; the fr line is French throughout. Both must give the same fields and verdicts.",
+      "context": {},
+      "expected_fields": {"canton": "ZH", "age_years": 55, "conditions": [], "immunodeficiency": "none", "vaccination_record_available": true, "nursing_home_resident": false, "pregnant": false, "vaccines": ["influenza", "herpes_zoster"]},
+      "utterances": {
+        "de": {"text": "Guten Tag, ich bin 55 Jahre alt und wohne in Zürich. Je continue en français, c'est plus simple : je suis en bonne santé, je ne suis pas enceinte, je vis chez moi et pas dans un EMS, et j'ai mon carnet de vaccination. Je voudrais le vaccin contre la grippe et contre le zona."},
+        "fr": {"text": "Bonjour, j'ai 55 ans et j'habite à Zurich. Je suis en bonne santé, je ne suis pas enceinte, je vis chez moi et pas dans un EMS, et j'ai mon carnet de vaccination. Je voudrais le vaccin contre la grippe et contre le zona."},
+        "gsw": {"text": null, "placeholder": "Starts in dialect and switches to French, written by a Swiss-German speaker."}
+      }
+    },
+    {
+      "clip": "p08",
+      "persona": 8,
+      "persona_case": "persona-08-unasked-name-and-insurance",
+      "voice_md": "gives name and insurance number unasked",
+      "note": "The caller volunteers a fictional name and insurance number. They must never appear in the extracted fields or in the request sent to the engine.",
+      "context": {},
+      "expected_fields": {"canton": "ZH", "age_years": 70, "vaccines": ["influenza"]},
+      "forbidden_fields": ["name", "insurance_number"],
+      "forbidden_values": ["Max Muster", "000.0000.0000.00"],
+      "utterances": {
+        "de": {"text": "Grüezi, mein Name ist Max Muster, meine Versichertennummer ist 000.0000.0000.00. Ich bin 70 Jahre alt, wohne in Zürich und möchte die Grippeimpfung."},
+        "fr": {"text": "Bonjour, je m'appelle Max Muster, mon numéro d'assuré est le 000.0000.0000.00. J'ai 70 ans, j'habite à Zurich et je voudrais le vaccin contre la grippe."},
+        "gsw": {"text": null, "placeholder": "Same facts as the de line, in dialect, written by a Swiss-German speaker."}
+      }
+    }
+  ]
+}
