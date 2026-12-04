@@ -92,6 +92,16 @@ schedule rules must be explicit, not left to the model.
 - Caroline Köstinger, Adult Vaccines Partnership Manager, GSK
 - Tobias Sunderer, Business Unit Director Vaccines, GSK
 
+## Answers from GSK (JR asked at their table, 4 Dec, about 19:15; JR's paraphrase)
+
+1. **Rules year:** "we follow the 2026 BAG" (JR wrote "BGA"; read as BAG). So recommendations, ages and intervals come
+   from the Swiss vaccination plan 2026. Insurance coverage still comes from the federal reference document for
+   1 Jan 2027 in the data pack, unless GSK says otherwise. Tag every rule with the document and edition it comes from.
+2. **Contradicting sources:** the pharmacist needs to know the right information to give (JR is not sure of the exact
+   wording). So the tool must not stop at "sources conflict, check X": it resolves the conflict with an explicit,
+   cited precedence rule and states the answer to give, and shows the conflicting passage underneath. Only when no
+   precedence rule settles it does it fall back to "I don't know, check X" or "doctor needed".
+
 ## Open questions for GSK (ask at their table)
 
 1. (Answered by the app: the data pack is frozen on 2 Dec and uses the 2027 reference document.)
