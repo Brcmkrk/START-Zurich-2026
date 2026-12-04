@@ -1,0 +1,389 @@
+import { useState } from 'react';
+import { UI_TEXT } from './i18n';
+import { CANTONS, MOCK_BOOKLET, getMockDecision } from './mockData';
+import { BookletRead, Decision, Lang, Patient, VaccineDecision } from './types';
+
+function statusColor(status: VaccineDecision['status']): string {
+  switch (status) {
+    case 'due_now':
+    case 'booster_due':
+    case 'catch_up':
+      return 'badge badge-green';
+    case 'doctor_needed':
+      return 'badge badge-red';
+    case 'info_missing':
+      return 'badge badge-amber';
+    default:
+      return 'badge badge-gray';
+  }
+}
+
+export function App() {
+  const [lang, setLang] = useState<Lang>('de');
+  const [patient, setPatient] = useState<Patient>({
+    birth_date: '1971-03-14',
+    canton: 'ZH',
+    pregnant: false,
+    immunodeficiency: null,
+    conditions: null,
+    vaccination_record_available: true,
+    history: [],
+  });
+  const [decision, setDecision] = useState<Decision>(() =>
+    getMockDecision({ today: '2026-12-05', language: 'de', patient: {
+      birth_date: '1971-03-14',
+      canton: 'ZH',
+      pregnant: false,
+      immunodeficiency: null,
+      conditions: null,
+      vaccination_record_available: true,
+      history: [],
+    } })
+  );
+  const [booklet, setBooklet] = useState<BookletRead | null>(null);
+  const [usingMock, setUsingMock] = useState(true);
+  const [openCalc, setOpenCalc] = useState<Record<string, boolean>>({});
+  const [openSources, setOpenSources] = useState<Record<string, boolean>>({});
+
+  const t = UI_TEXT[lang];
+
+  async function runDecide(nextPatient: Patient, nextLang: Lang = lang) {
+    const payload = { today: '2026-12-05', language: nextLang, patient: nextPatient };
+    try {
+      const res = await fetch('/api/decide', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error('Backend error');
+      const data: Decision = await res.json();
+      setDecision(data);
+      setUsingMock(false);
+    } catch {
+      setDecision(getMockDecision(payload));
+      setUsingMock(true);
+    }
+  }
+
+  function handleLanguageChange(nextLang: Lang) {
+    setLang(nextLang);
+    runDecide(patient, nextLang);
+  }
+
+  function handleQuestionAnswer(field: string, value: string) {
+    const nextPatient: Patient = {
+      ...patient,
+      [field]: value === 'true' ? true : value === 'false' ? false : value,
+    };
+    setPatient(nextPatient);
+    runDecide(nextPatient, lang);
+  }
+
+  async function handleBookletUpload(file?: File) {
+    if (!file) {
+      setBooklet(MOCK_BOOKLET);
+      return;
+    }
+    const form = new FormData();
+    form.append('image', file);
+    form.append('language', lang);
+    try {
+      const res = await fetch('/api/booklet/read', { method: 'POST', body: form });
+      if (!res.ok) throw new Error('Backend error');
+      const data: BookletRead = await res.json();
+      setBooklet(data);
+      setUsingMock(false);
+    } catch {
+      setBooklet(MOCK_BOOKLET);
+      setUsingMock(true);
+    }
+  }
+
+  function confirmBookletDate(entryId: string, chosenDate: string) {
+    if (!booklet) return;
+    const updatedEntries = booklet.entries.map((e) =>
+      e.id === entryId ? { ...e, date: chosenDate, unclear: false } : e
+    );
+    setBooklet({ ...booklet, entries: updatedEntries });
+    const entry = updatedEntries.find((e) => e.id === entryId);
+    if (entry) {
+      const nextHistory = [
+        ...patient.history,
+        {
+          vaccine: entry.vaccine,
+          date: chosenDate,
+          product: entry.product ?? null,
+          source: 'booklet' as const,
+          confirmed: true,
+        },
+      ];
+      const nextPatient = { ...patient, history: nextHistory };
+      setPatient(nextPatient);
+      runDecide(nextPatient, lang);
+    }
+  }
+
+  return (
+    <div className="app">
+      <header className="header">
+        <div>
+          <h1>{t.title}</h1>
+          <p className="subtitle">{t.subtitle}</p>
+        </div>
+        <div className="header-controls">
+          <span className="pill">{t.todayBadge}</span>
+          {usingMock && <span className="pill pill-amber">{t.mockBadge}</span>}
+          <div className="lang-switch">
+            {(['de', 'fr', 'en', 'it'] as Lang[]).map((l) => (
+              <button
+                key={l}
+                className={l === lang ? 'active' : ''}
+                onClick={() => handleLanguageChange(l)}
+              >
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      <main className="grid">
+        <section className="left-col">
+          <div className="card">
+            <h2>{t.patientTitle}</h2>
+            <div className="form-grid">
+              <label>
+                {t.canton}
+                <select
+                  value={patient.canton}
+                  onChange={(e) => {
+                    const next = { ...patient, canton: e.target.value };
+                    setPatient(next);
+                    runDecide(next);
+                  }}
+                >
+                  {CANTONS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                {t.birthDate}
+                <input
+                  type="date"
+                  value={patient.birth_date ?? ''}
+                  onChange={(e) => {
+                    const next = { ...patient, birth_date: e.target.value || null };
+                    setPatient(next);
+                  }}
+                />
+              </label>
+
+              <label>
+                {t.immunodeficiency}
+                <select
+                  value={patient.immunodeficiency ?? ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const next: Patient = {
+                      ...patient,
+                      immunodeficiency: val ? (val as Patient['immunodeficiency']) : null,
+                    };
+                    setPatient(next);
+                    runDecide(next);
+                  }}
+                >
+                  <option value="">{t.unknown}</option>
+                  <option value="none">{t.none}</option>
+                  <option value="moderate">{t.moderate}</option>
+                  <option value="severe">{t.severe}</option>
+                </select>
+              </label>
+
+              <label>
+                {t.pregnant}
+                <select
+                  value={patient.pregnant === null || patient.pregnant === undefined ? '' : String(patient.pregnant)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const next = { ...patient, pregnant: val === '' ? null : val === 'true' };
+                    setPatient(next);
+                    runDecide(next);
+                  }}
+                >
+                  <option value="">{t.unknown}</option>
+                  <option value="false">{t.no}</option>
+                  <option value="true">{t.yes}</option>
+                </select>
+              </label>
+            </div>
+            <button className="primary-btn" onClick={() => runDecide(patient)}>
+              {t.decideBtn}
+            </button>
+          </div>
+
+          <div className="card">
+            <h2>{t.bookletTitle}</h2>
+            <div className="upload-row">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleBookletUpload(e.target.files?.[0])}
+              />
+              <button className="secondary-btn" onClick={() => handleBookletUpload()}>
+                {t.bookletUpload}
+              </button>
+            </div>
+            {!booklet ? (
+              <p className="muted">{t.bookletEmpty}</p>
+            ) : (
+              <ul className="booklet-list">
+                {booklet.entries.map((entry) => (
+                  <li key={entry.id} className={entry.unclear ? 'entry unclear' : 'entry'}>
+                    <div className="entry-top">
+                      <strong>{entry.section_heading}</strong>
+                      <span>{entry.date ?? entry.date_raw}</span>
+                    </div>
+                    <div className="entry-meta">
+                      <span>{entry.product}</span>
+                      <span>{Math.round(entry.confidence * 100)}%</span>
+                    </div>
+                    {entry.unclear && (
+                      <div className="unclear-box">
+                        <p className="unclear-title">{t.unclearLabel}: {entry.unclear_reason}</p>
+                        <div className="alt-buttons">
+                          {entry.alternatives.map((alt) => (
+                            <button key={alt} onClick={() => confirmBookletDate(entry.id, alt)}>
+                              {t.confirmDate}: {alt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        <section className="right-col">
+          <div className="card headline-card">
+            <p className="headline">{decision.headline}</p>
+            <p className="muted small">{decision.rules_version} • {decision.disclaimer}</p>
+          </div>
+
+          {decision.question && (
+            <div className="card question-card">
+              <h3>{t.decisiveQuestion}</h3>
+              <p>{decision.question.text}</p>
+              <div className="option-row">
+                {decision.question.options.map((opt) => (
+                  <button
+                    key={opt.value}
+                    className="option-btn"
+                    onClick={() => handleQuestionAnswer(decision.question!.field, opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {decision.vaccines.map((v) => {
+            const calcOpen = !!openCalc[v.vaccine];
+            const srcOpen = !!openSources[v.vaccine];
+            const allCitations = [
+              ...v.recommended.citations,
+              ...v.pharmacy.citations,
+              ...v.coverage.today.citations,
+            ];
+            return (
+              <div key={v.vaccine} className="card vaccine-card">
+                <div className="vaccine-header">
+                  <h3>{v.label}</h3>
+                  <span className={statusColor(v.status)}>{v.status}</span>
+                </div>
+
+                <div className="verdicts-grid">
+                  <div className="verdict-box">
+                    <span className="verdict-label">{t.recommended}</span>
+                    <strong>{v.recommended.value}</strong>
+                    <p>{v.recommended.reason}</p>
+                  </div>
+                  <div className="verdict-box">
+                    <span className="verdict-label">{t.pharmacy}</span>
+                    <strong>{v.pharmacy.value}</strong>
+                    <p>{v.pharmacy.reason}</p>
+                  </div>
+                  <div className="verdict-box">
+                    <span className="verdict-label">{t.coverageToday}</span>
+                    <strong>{v.coverage.today.value}</strong>
+                    <p>{v.coverage.today.reason}</p>
+                  </div>
+                  <div className="verdict-box">
+                    <span className="verdict-label">{t.coverage2027}</span>
+                    <strong>{v.coverage.from_2027_01_01.value}</strong>
+                    <p>{v.coverage.from_2027_01_01.reason}</p>
+                  </div>
+                </div>
+
+                <div className="card-actions">
+                  <button
+                    className="link-btn"
+                    onClick={() => setOpenCalc({ ...openCalc, [v.vaccine]: !calcOpen })}
+                  >
+                    {calcOpen ? t.hideCalc : t.showCalc}
+                  </button>
+                  <button
+                    className="link-btn"
+                    onClick={() => setOpenSources({ ...openSources, [v.vaccine]: !srcOpen })}
+                  >
+                    {srcOpen ? t.hideSources : t.showSources} ({allCitations.length})
+                  </button>
+                </div>
+
+                {calcOpen && (
+                  <div className="drawer">
+                    {v.calculation.map((step, idx) => (
+                      <div key={idx} className="calc-row">
+                        <span>{step.step}</span>
+                        <strong>{step.value}</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {srcOpen && (
+                  <div className="drawer">
+                    {allCitations.map((c, idx) => (
+                      <div key={idx} className="citation">
+                        <div className="citation-meta">
+                          <strong>{c.doc_id}</strong> — {c.title} ({c.version}
+                          {c.page ? `, S. ${c.page}` : ''})
+                        </div>
+                        <blockquote>“{c.quote}”</blockquote>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          <div className="card explainer-card">
+            <h3>{t.patientExplainerTitle}</h3>
+            <p className="muted small">{t.patientExplainerNote}</p>
+            <p>{decision.headline}</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+export default App;

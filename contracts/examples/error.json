@@ -1,0 +1,1 @@
+{"error": {"code": "invalid_input", "message": "Unknown canton code 'ZX'. Use one of the 26 two-letter codes from /api/meta.", "field": "patient.canton"}}

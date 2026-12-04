@@ -1,0 +1,219 @@
+openapi: 3.1.0
+info:
+  title: ClaroTech Vaccine Navigator API
+  version: 0.1.0
+  description: |
+    One decision per request. The engine applies coded rules (Swiss vaccination plan 2026, KLV Art. 12a reference
+    document of 1 Jan 2027, cantonal table frozen 2 Dec 2026). The language only changes the text fields; every
+    `value`, `rule_id` and citation is identical across languages (tested).
+    Three separate verdicts per vaccine, because they come from three different legal sources:
+      recommended  -> who should get it (BAG/EKIF plan 2026)
+      pharmacy     -> may a pharmacist give it in this canton without a doctor (cantonal law, HMG Art. 24 para 3)
+      coverage     -> does basic insurance (OKP) pay, on "today" and from 1 Jan 2027 (KLV Art. 12a, Art. 4a para 1bis)
+servers:
+  - url: http://localhost:8000
+paths:
+  /api/meta:
+    get:
+      summary: Lists for the form (cantons, vaccines, condition codes, languages, sources)
+      responses:
+        "200":
+          description: Meta
+          content: {application/json: {schema: {$ref: "#/components/schemas/Meta"}}}
+  /api/decide:
+    post:
+      summary: Decide for one patient and one or more vaccines
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/DecideRequest"}}}
+      responses:
+        "200":
+          description: Decision (examples/decide.success.json)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Decision"}}}
+        "422":
+          description: Invalid input (examples/error.json)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  /api/booklet/read:
+    post:
+      summary: Read a booklet photo into candidate entries; the pharmacist confirms unclear ones before /api/decide
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image: {type: string, format: binary}
+                language: {type: string, enum: [de, fr, en, it]}
+      responses:
+        "200":
+          description: Entries (examples/booklet.success.json)
+          content: {application/json: {schema: {$ref: "#/components/schemas/BookletRead"}}}
+components:
+  schemas:
+    VaccineId:
+      type: string
+      enum: [influenza, covid19, tbe, herpes_zoster, dtp_booster, pneumococcal, meningococcal_acwy, rsv]
+    Lang: {type: string, enum: [de, fr, en, it]}
+    DecideRequest:
+      type: object
+      required: [patient]
+      properties:
+        today: {type: string, format: date, default: "2026-12-05", description: "Case rule: 5 Dec 2026 is today"}
+        language: {$ref: "#/components/schemas/Lang"}
+        vaccines:
+          type: array
+          items: {$ref: "#/components/schemas/VaccineId"}
+          description: Omit for all 8
+        patient: {$ref: "#/components/schemas/Patient"}
+    Patient:
+      type: object
+      description: Every field except canton may be null = unknown. The engine asks only for unknowns that change a verdict.
+      required: [canton]
+      properties:
+        birth_date: {type: [string, "null"], format: date}
+        age_years: {type: [integer, "null"], description: Used only when birth_date is null}
+        canton: {type: string, description: "Two-letter code, e.g. ZH"}
+        pregnant: {type: [boolean, "null"]}
+        pregnancy_week: {type: [integer, "null"]}
+        due_date: {type: [string, "null"], format: date}
+        immunodeficiency: {type: [string, "null"], enum: [none, moderate, severe, null]}
+        conditions:
+          type: [array, "null"]
+          items: {type: string}
+          description: Codes from /api/meta conditions (each code lists which vaccines it affects)
+        nursing_home_resident: {type: [boolean, "null"]}
+        vaccination_record_available: {type: [boolean, "null"], description: "false = unknown vaccination status (doctor's order needed for OKP)"}
+        injury: {type: [string, "null"], enum: [none, clean_minor, other_wound, null]}
+        history:
+          type: array
+          items: {$ref: "#/components/schemas/Dose"}
+    Dose:
+      type: object
+      required: [vaccine, date]
+      properties:
+        vaccine: {type: string, description: "VaccineId or a component such as dT, dTpa, dTpa-IPV, PCV13, PCV20, PPV23, MenC, zoster_live"}
+        date: {type: string, format: date}
+        product: {type: [string, "null"]}
+        source: {type: string, enum: [booklet, patient, pharmacist]}
+        confirmed: {type: boolean, description: "false = read by the booklet reader and not yet confirmed"}
+    Citation:
+      type: object
+      required: [doc_id, title, version, page, quote]
+      properties:
+        doc_id: {type: string, description: "D01..D05, T01 (cantonal table), RULE (engine rule text)"}
+        title: {type: string}
+        version: {type: string}
+        page: {type: [integer, "null"]}
+        section: {type: [string, "null"]}
+        quote: {type: string, description: Verbatim from the source, checked by a test}
+        url: {type: string}
+    Verdict:
+      type: object
+      required: [value, rule_id, reason, citations]
+      properties:
+        value: {type: string}
+        rule_id: {type: string}
+        reason: {type: string, description: One sentence in the requested language}
+        citations: {type: array, items: {$ref: "#/components/schemas/Citation"}}
+    VaccineDecision:
+      type: object
+      required: [vaccine, status, recommended, pharmacy, coverage, calculation]
+      properties:
+        vaccine: {$ref: "#/components/schemas/VaccineId"}
+        label: {type: string}
+        status:
+          type: string
+          enum: [due_now, booster_due, catch_up, up_to_date, due_later, not_recommended, info_missing, doctor_needed]
+          description: The one line the pharmacist reads first
+        recommended:
+          allOf: [{$ref: "#/components/schemas/Verdict"}]
+          description: "value: recommended | optional_on_request | not_recommended | due_later | needs_info"
+        pharmacy:
+          allOf: [{$ref: "#/components/schemas/Verdict"}]
+          description: "value: allowed | doctor_needed | followup_doses_only | needs_info"
+        coverage:
+          type: object
+          properties:
+            today: {$ref: "#/components/schemas/Verdict"}
+            from_2027_01_01: {$ref: "#/components/schemas/Verdict"}
+          description: "value: covered_pharmacy | covered_with_medical_order | not_covered | needs_info"
+        next_due: {type: [string, "null"], format: date}
+        calculation:
+          type: array
+          description: "Show calculation: each step with the fact, the rule and the result"
+          items:
+            type: object
+            properties:
+              step: {type: string}
+              value: {type: string}
+              rule_id: {type: [string, "null"]}
+        conflicts:
+          type: array
+          description: Two sources disagree; the engine states which wins and why, and shows both passages
+          items:
+            type: object
+            properties:
+              winner: {$ref: "#/components/schemas/Citation"}
+              loser: {$ref: "#/components/schemas/Citation"}
+              precedence_rule: {type: string}
+    Question:
+      type: object
+      description: The single most decisive missing fact. Present only if an unknown fact would change a verdict.
+      properties:
+        field: {type: string, description: "Patient field path, e.g. immunodeficiency"}
+        text: {type: string}
+        options: {type: array, items: {type: object, properties: {value: {}, label: {type: string}}}}
+        changes: {type: array, items: {type: string}, description: "Which verdicts flip, e.g. herpes_zoster.recommended"}
+    Decision:
+      type: object
+      required: [decision_id, today, language, rules_version, vaccines]
+      properties:
+        decision_id: {type: string}
+        today: {type: string, format: date}
+        language: {$ref: "#/components/schemas/Lang"}
+        rules_version: {type: string}
+        headline: {type: string}
+        question: {oneOf: [{$ref: "#/components/schemas/Question"}, {type: "null"}]}
+        vaccines: {type: array, items: {$ref: "#/components/schemas/VaccineDecision"}}
+        coadministration: {oneOf: [{$ref: "#/components/schemas/Verdict"}, {type: "null"}]}
+        disclaimer: {type: string}
+    BookletEntry:
+      type: object
+      properties:
+        id: {type: string}
+        vaccine: {type: [string, "null"]}
+        section_heading: {type: string}
+        date: {type: [string, "null"], format: date}
+        date_raw: {type: string}
+        product: {type: [string, "null"]}
+        lot: {type: [string, "null"]}
+        expiry_raw: {type: [string, "null"], description: "Sticker EXP, never a vaccination date"}
+        confidence: {type: number}
+        unclear: {type: boolean}
+        unclear_reason: {type: [string, "null"]}
+        alternatives: {type: array, items: {type: string}, description: "Other readings of an unclear date"}
+        crop: {type: object, properties: {x: {type: number}, y: {type: number}, w: {type: number}, h: {type: number}}}
+    BookletRead:
+      type: object
+      properties:
+        booklet_id: {type: string}
+        entries: {type: array, items: {$ref: "#/components/schemas/BookletEntry"}}
+    Meta:
+      type: object
+      properties:
+        today: {type: string}
+        cantons: {type: array, items: {type: object}}
+        vaccines: {type: array, items: {type: object}}
+        conditions: {type: array, items: {type: object}}
+        languages: {type: array, items: {type: string}}
+        sources: {type: array, items: {$ref: "#/components/schemas/Citation"}}
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: {type: string}
+            message: {type: string}
+            field: {type: [string, "null"]}
