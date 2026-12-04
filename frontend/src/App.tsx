@@ -429,6 +429,13 @@ export function App() {
                                 {t.confirmDate}: {alt}
                               </button>
                             ))}
+                            <input
+                              type="date"
+                              aria-label={t.confirmDate}
+                              onChange={(e) => {
+                                if (e.target.value) confirmBookletDate(entry.id, e.target.value);
+                              }}
+                            />
                           </div>
                         </div>
                       )}
@@ -575,7 +582,8 @@ export function App() {
               <ul>
                 {decision.vaccines.map((v) => (
                   <li key={v.vaccine}>
-                    <strong>{v.label}:</strong> {v.recommended.reason} {v.pharmacy.reason}
+                    <strong>{v.label}:</strong> {v.status.replace(/_/g, ' ')} — {v.recommended.reason}{' '}
+                    ({t.pharmacy}: {v.pharmacy.value}; {t.coverageToday}: {v.coverage.today.value})
                   </li>
                 ))}
               </ul>
