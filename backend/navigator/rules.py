@@ -167,7 +167,8 @@ def coverage(p: Patient, indication: bool | None, ind_cites: list, pharm: V, cat
     elif pharm.value == "needs_info":
         new = V("needs_info", "okp.pharmacy_2027.canton", "okp_need_canton", {}, ind_cites + [S.D03_CANTON])
     else:
-        new = V("covered_pharmacy", "okp.pharmacy_2027", "okp_pharmacy", {}, ind_cites + [S.D03_PHARMACY])
+        new = V("covered_pharmacy", "okp.pharmacy_2027", "okp_pharmacy", {},
+                ind_cites + [S.D03_PHARMACY, S.D02_FRANCHISE, S.D02_COPAY])
     return today, new
 
 
@@ -318,7 +319,9 @@ def covid19(p: Patient, table, on: date = TODAY) -> Result:
         calc.append(("covid_6m", {"last": last[-1].date, "next": nd}, "covid.interval6m"))
     ind = {"recommended": True, "needs_info": None}.get(rec.value, False)
     ph = pharmacy(p, "covid19", table, first_dose=None, on=on)
-    today, new = coverage(p, ind, [S.D02_COVID_65, S.D02_COVID_RISK, S.D02_COVID_PREG], ph, on=on)
+    rows = {"covid.rec.age65": [S.D02_COVID_65], "covid.rec.risk": [S.D02_COVID_RISK],
+            "covid.rec.pregnant": [S.D02_COVID_PREG]}.get(rec.rule_id) if ind else None
+    today, new = coverage(p, ind, rows or [S.D02_COVID_65, S.D02_COVID_RISK, S.D02_COVID_PREG], ph, on=on)
     if ind:
         today, new = _not_due(today, new, due, nd, [S.D01_COVID_6M, S.D02_COVID_SEASON])
     return Result("covid19", rec, ph, today, new, _status(rec, ph, due),
@@ -405,9 +408,11 @@ def herpes_zoster(p: Patient, table, on: date = TODAY) -> Result:
     calc.append(("hz_doses", {"n": len(doses), "next": nd}, "hz.schedule"))
     ind = {"recommended": True, "needs_info": None}.get(rec.value, False)
     ph = pharmacy(p, "herpes_zoster", table, first_dose=len(doses) == 0, on=on)
-    today, new = coverage(p, ind, [S.D02_HZ_65, S.D02_HZ_50, S.D02_HZ_LIMIT], ph, on=on)
+    rows = {"hz.rec.age65": [S.D02_HZ_65], "hz.rec.age18_severe": [S.D02_HZ_18],
+            "hz.rec.age50_immunodeficiency": [S.D02_HZ_50]}.get(rec.rule_id) if ind else None
+    today, new = coverage(p, ind, (rows or [S.D02_HZ_65, S.D02_HZ_50, S.D02_HZ_18]) + [S.D02_HZ_LIMIT], ph, on=on)
     if ind:
-        today, new = _not_due(today, new, due, nd, [S.D02_HZ_65, S.D01_HZ_SCHEME])
+        today, new = _not_due(today, new, due, nd, (rows or [S.D02_HZ_65]) + [S.D01_HZ_SCHEME])
     return Result("herpes_zoster", rec, ph, today, new, _status(rec, ph, due),
                   nd or (rec.params.get("date") if rec.value == "due_later" else None), calc, indication=ind)
 
@@ -634,7 +639,12 @@ def pneumococcal(p: Patient, table, on: date = TODAY) -> Result:
     if rec.rule_id == "pcv.rec.supplement" and rec.value == "recommended":
         ind = extra_ind
     ph = pharmacy(p, "pneumococcal", table, first_dose=not pcv, on=on)
-    today, new = coverage(p, ind, [S.D02_PCV_65, S.D02_PCV_RISK, S.D02_PCV_EXTRA], ph, on=on)
+    rows = None
+    if ind and rec.rule_id == "pcv.rec.supplement":
+        rows = [S.D02_PCV_EXTRA]
+    elif ind:
+        rows = [S.D02_PCV_65] if r65 == "yes" else [S.D02_PCV_RISK]
+    today, new = coverage(p, ind, rows or [S.D02_PCV_65, S.D02_PCV_RISK, S.D02_PCV_EXTRA], ph, on=on)
     return Result("pneumococcal", rec, ph, today, new, _status(rec, ph, "due"), rec.params.get("date") if rec.value == "due_later" else None,
                   calc, indication=ind)
 
@@ -655,6 +665,9 @@ def meningococcal_acwy(p: Patient, table, on: date = TODAY) -> Result:
                      [S.D01_MEN_CATCHUP, S.D01_MEN_TEEN, S.D02_MEN_TEEN]), "catch_up"
         if risk:
             return V("recommended", "men.rec.risk", "men_risk", {}, [S.D01_MEN_RISK, S.D02_MEN_RISK]), "due"
+        if teen and risk is False and age is not None and 11 <= age < 20:
+            # the one teen dose (D01 p14 schedule: 1 Impfdosis) is given; like PCV and RSV, done means no further dose
+            return V("not_recommended", "men.rec.teen_done", "men_teen_done", {}, [S.D01_MEN_1115, S.D01_MEN_TEEN]), "up_to_date"
         if age is None or risk is None:
             return V("needs_info", "men.rec.risk", "men_need_risk", {}, [S.D01_MEN_RISK]), "due"
         return V("not_recommended", "men.rec.none", "men_not_rec", {}, [S.D01_MEN_RISK]), "due"
@@ -669,7 +682,9 @@ def meningococcal_acwy(p: Patient, table, on: date = TODAY) -> Result:
     calc = [("men_doses", {"n": len(acwy), "menc": any(d.counts_for == "menc" for d in p.history)}, "men.menc_not_acwy")]
     ind = {"recommended": True, "not_recommended": False}.get(rec.value)
     ph = pharmacy(p, "meningococcal_acwy", table, first_dose=not acwy, on=on)
-    today, new = coverage(p, ind, [S.D02_MEN_TEEN, S.D02_MEN_RISK], ph, on=on)
+    rows = {"men.rec.teen": [S.D02_MEN_TEEN], "men.rec.teen_catchup": [S.D02_MEN_TEEN],
+            "men.rec.risk": [S.D02_MEN_RISK]}.get(rec.rule_id) if ind else None
+    today, new = coverage(p, ind, rows or [S.D02_MEN_TEEN, S.D02_MEN_RISK], ph, on=on)
     return Result("meningococcal_acwy", rec, ph, today, new, _status(rec, ph, due), None, calc, indication=ind)
 
 

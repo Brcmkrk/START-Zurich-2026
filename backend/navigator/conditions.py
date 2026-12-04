@@ -17,6 +17,10 @@ CONDITIONS = {
                              "de": "Herzinsuffizienz NYHA III/IV", "fr": "Insuffisance cardiaque NYHA III/IV", "en": "Heart failure NYHA III/IV"},
     "chronic_heart_disease": {"flu": True,
                               "de": "Chronische Herzerkrankung", "fr": "Maladie cardiaque chronique", "en": "Chronic heart disease"},
+    # D01 p25 (influenza 3.1 e) and D02 p7 list chronic lung disease "(insbesondere Asthma bronchiale)" for influenza;
+    # the other lists need severe or uncontrolled asthma (severe_asthma)
+    "asthma": {"flu": True,
+               "de": "Asthma bronchiale", "fr": "Asthme bronchique", "en": "Bronchial asthma"},
     "copd": {"flu": True, "covid": True, "rsv_high": True,
              "de": "COPD GOLD II", "fr": "BPCO GOLD II", "en": "COPD GOLD II"},
     "copd_severe": {"flu": True, "covid": True, "pcv": True, "rsv_high": True, "rsv_very_high": True,

@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 from . import ENGINE_VERSION, sources as S
 from .canton import CANTONS, default_table
-from .conditions import CONDITIONS, IMMUNO_RANK
+from .conditions import CONDITIONS, IMMUNO_RANK, immuno_level
 from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_years, birth_window, resolve_dose_name
 from .i18n import text, LABELS, CALC, QUESTIONS, CONFIRM_OPTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date
 from .rules import RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite
@@ -175,6 +175,12 @@ def verdicts(p: Patient, vaccines, table, ipv=False) -> dict[str, Result]:
         r0 = verdicts(p.with_(history=tuple(d for d in p.history if d.confirmed)), vaccines, table, ipv)
         r1 = verdicts(p.with_(history=tuple(replace(d, confirmed=True) for d in p.history)), vaccines, table, ipv)
         return {v: _merge(r0[v], r1[v], "need_confirm_dose", [S.D01_DOCUMENTED], "history_confirmed") for v in vaccines}
+    if p.immunodeficiency is None and immuno_level(p) == "moderate":
+        # a condition sets only the lowest level it implies; the zoster and RSV groups split moderate from severe
+        # (D01 p24: low-dose methotrexate from 50, strong immunosuppression from 18), so the level stays open
+        r0 = verdicts(p.with_(immunodeficiency="moderate"), vaccines, table, ipv)
+        r1 = verdicts(p.with_(immunodeficiency="severe"), vaccines, table, ipv)
+        return {v: _merge(r0[v], r1[v], "need_immuno_level", [S.D01_HZ_50, S.D01_HZ_18], "immunodeficiency") for v in vaccines}
     if pregnancy_open(p):
         r0 = verdicts(p.with_(pregnant=False), vaccines, table, ipv)
         r1 = verdicts(p.with_(pregnant=True), vaccines, table, ipv)
@@ -236,6 +242,13 @@ def _changes(base: dict, sig: dict) -> set:
             continue
         out.add(k)
     return out
+
+
+def _today_version(v):
+    """A verdict for 5 Dec 2026 that rests on D02 (version of 1 Jan 2027) names the version in force that day."""
+    if any(c.doc_id == "D02" for c in v.cites) and S.D02_VERSION not in v.cites:
+        return replace(v, cites=v.cites + [S.D02_VERSION])
+    return v
 
 
 def best_question(p: Patient, vaccines, table, ipv, base_sig):
@@ -371,7 +384,7 @@ def decide(req: dict, table=None) -> dict:
         vacs.append({
             "vaccine": v, "label": LABELS[v][li], "status": r.status,
             "recommended": render_v(r.recommended, lang), "pharmacy": render_v(r.pharmacy, lang),
-            "coverage": {"today": render_v(r.today, lang), "from_2027_01_01": render_v(r.from_2027, lang)},
+            "coverage": {"today": render_v(_today_version(r.today), lang), "from_2027_01_01": render_v(r.from_2027, lang)},
             "next_due": r.next_due.isoformat() if r.next_due else None,
             "calculation": render_calc(r, lang),
             "conflicts": [{"winner": w.to_json(), "loser": l.to_json(), "precedence_rule": prec} for w, l, prec in r.conflicts],

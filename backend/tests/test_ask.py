@@ -50,10 +50,12 @@ def test_extract_reads_conditions_and_negation():
     p = x["patient"]
     assert p["canton"] == "GE" and p["age_years"] == 60
     assert set(p["conditions"]) >= {"autoimmune_immunosuppressed", "immunosuppressive_therapy"}
-    assert p["immunodeficiency"] == "moderate"
+    # methotrexate alone does not grade the immunodeficiency (D01 p24 gives low-dose MTX moderate, higher doses severe),
+    # so the level stays open and the engine asks for it
+    assert "immunodeficiency" not in p
     assert p["vaccination_record_available"] is False
     assert p["pregnant"] is False
-    assert x["evidence"]["canton"] == "genf"
+    assert x["evidence"]["canton"] == "Genf"
 
 
 def test_ask_route(synth_table, monkeypatch):

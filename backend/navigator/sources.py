@@ -1,6 +1,8 @@
 """Source registry and citations. Quotes are verbatim from public BAG documents (checked by tests/test_quotes.py
 against the data pack copies when DATAPACK_DIR is set). Cantonal citations are filled at runtime from the table."""
+import os
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 SOURCES = {
     "D01": {"title": "Schweizerischer Impfplan 2026", "publisher": "BAG / EKIF", "version": "Stand Februar 2026",
@@ -36,7 +38,32 @@ class Cite:
     def to_json(self) -> dict:
         s = SOURCES[self.doc_id]
         return {"doc_id": self.doc_id, "title": s["title"], "version": s["version"], "page": self.page,
-                "section": self.section, "quote": self.quote, "url": self.url or s["url"]}
+                "section": self.section, "quote": self.quote, "url": self.url or document_url(self.doc_id, self.page)}
+
+
+@lru_cache(maxsize=1)
+def _pack_urls() -> dict:
+    """The original URL of each pack document, from the pack's own 04_Sources_metadata.xlsx (sheet Sources, column
+    "Source URL"); read at runtime like the cantonal table. Empty without DATAPACK_DIR."""
+    d = os.environ.get("DATAPACK_DIR")
+    path = os.path.join(d or "", "04_Sources_metadata.xlsx")
+    if not d or not os.path.exists(path):
+        return {}
+    from .canton import _read_xlsx  # late: canton is the xlsx reader
+    try:
+        rows = _read_xlsx(path)["Sources"]
+        i_id, i_url = rows[0].index("ID"), rows[0].index("Source URL")
+    except (KeyError, ValueError, IndexError):
+        return {}
+    return {r[i_id]: r[i_url] for r in rows[1:] if len(r) > i_url and r[i_url].startswith("https://")}
+
+
+def document_url(doc_id: str, page: int | None = None) -> str:
+    """The document itself (the pack's source row), opened at the cited page when it is a PDF; else the landing page."""
+    url = _pack_urls().get(doc_id) or SOURCES[doc_id]["url"]
+    if page and url.lower().endswith(".pdf"):
+        url += f"#page={page}"
+    return url
 
 
 def c(doc, page, section, quote):
@@ -79,6 +106,14 @@ D02_RSV_PREG = c("D02", 21, "4.20", "bis und mit 36 0/7 Schwangerschaftswochen z
 D02_PAYERS = c("D02", 2, "2", "Bei beruflichen und reisemedizinischen Indikationen erfolgt keine Kostenübernahme durch die OKP.")
 
 # ---- KLV Art. 12a reference document, 1 Jan 2027 (D02) ----
+# D02 is the version of 1 Jan 2027; the version in force on the case date is that of 1 Jul 2026. For the eight
+# vaccines the indications did not change on 1 Jan 2027 (D03 2.2 HPV and 2.1 pharmacists are the only changes dated
+# then), so D02 stands in for it and every coverage verdict for today names the version it stands in for.
+D02_VERSION = c("D02", 1, None, "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.")
+D03_2027_ONLY_HPV = c("D03", 4, "2.2", "Diese Änderungen treten am 1. Januar 2027 in Kraft und werden im «Referenzdokument Prophylaktische Impfungen» in der Version vom 1. Januar 2027 ersichtlich sein.")
+# the franchise exemption and the co-payment named in the okp_pharmacy reason
+D02_FRANCHISE = c("D02", 2, "2", "Seit dem 1. Januar 2026 sind die Impfungen nach Artikel 12a KLV und die dazugehörige Beratung von der Franchise befreit.")
+D02_COPAY = c("D02", 2, "2", "Der Selbstbehalt für die Versicherten bleibt unverändert.")
 D02_PRINCIPLE = c("D02", 2, "2", "Es erfolgt keine Kostenübernahme für andere Impfungen oder Impfindikationen ausserhalb der Regelung von Artikel 12a KLV.")
 D02_BINDING = c("D02", 2, "1", "Das Referenzdokument beantwortet einzig jene Fragen verbindlich, zu deren Beantwortung Artikel 12a KLV darauf verweist")
 D02_AGE_DEF = c("D02", 3, "3", "ab dem 65. Geburtstag")
@@ -105,6 +140,7 @@ D02_COVID_PREG = c("D02", 17, "4.16", "1 Dosis in jeder Schwangerschaft ab dem 2
 D02_HZ_LIMIT = c("D02", 19, "4.17", "Kostenübernahme nur bei Verwendung des adjuvantierten Subunit-Impfstoffs")
 D02_HZ_65 = c("D02", 19, "4.17", "Personen ab 65 Jahren 2 Dosen im Abstand von 2 Monaten")
 D02_HZ_50 = c("D02", 19, "4.17", "Personen ab 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche.")
+D02_HZ_18 = c("D02", 19, "4.17", "Personen ab 18 Jahren, die derzeit an einer schweren Immunschwäche leiden")
 D02_RSV_LIMIT = c("D02", 21, "4.20", "Keine Kostenübernahme der RSV-Impfung für erwachsene Personen - unabhängig vom Alter und von Risikofaktoren - ausser für schwangere Personen in der 32 0/7–36 0/7 Schwangerschaftswoche")
 
 # ---- Commentary on the KLV changes (D03): pharmacists from 1 Jan 2027, Art. 4a para 1bis ----

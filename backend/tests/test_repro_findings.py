@@ -348,7 +348,7 @@ def test_compound_vaccine_names_are_read(text, vaccines):
     x = extract(text)
     assert x["vaccines"] == vaccines
     for word in x["evidence"]["vaccines"].split(" + "):  # the words that were read, for underlining in the question
-        assert word in text.lower()
+        assert word in text  # as typed, so the frontend can underline it in place
 
 
 # /api/decide and /api/ask answer every malformed body with the 422 error shape, never a dropped connection.
