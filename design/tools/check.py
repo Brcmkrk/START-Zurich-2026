@@ -2,8 +2,7 @@
 Needs the engine on :8000 and the page under test. Run: <python with playwright> check.py [base-url]"""
 import asyncio, json, re, sys, urllib.request
 from playwright.async_api import async_playwright
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5179/"
-Q = "Guten Tag, ich bin 55 Jahre alt und wohne in Zürich. Kann ich die Impfung gegen Grippe und gegen Gürtelrose bei Ihnen machen?"
+from common import BASE, Q, Q8, Q_NO_AGE, launch, ready
 BAND = """() => {
           const vh = innerHeight, bad = [], ctl = [...document.querySelectorAll('main button, main a[href], main summary, header button')];
           let n = 0;
@@ -29,14 +28,13 @@ def engine(body):
 def sigof(d): return {f"{v['vaccine']}.{k}": g(v)["value"] for v in d["vaccines"] for k, g in LAYERS}
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(channel="chrome")
+        b = await launch(p)
         pg = await b.new_page(viewport={"width": 1440, "height": 900})
         errors = []
         pg.on("console", lambda m: m.type in ("error", "warning") and errors.append(m.text))
         pg.on("pageerror", lambda e: errors.append(str(e)))
         await pg.goto(BASE + "?q=" + Q)
-        await pg.wait_for_selector("td[data-key]")
-        await pg.wait_for_function("document.querySelector('.q-opt .o-n') && !document.querySelector('.q-opt .o-n').textContent.includes('…')")
+        await ready(pg)
         base = {"language": "de", "vaccines": ["influenza", "herpes_zoster"], "patient": {"canton": "ZH", "age_years": 55}}
         want = sigof(engine(base))
         states = await pg.eval_on_selector_all("td[data-key]", "els => Object.fromEntries(els.map(e => [e.dataset.key, e.className.match(/s-(\\w+)/)[1]]))")
@@ -54,7 +52,7 @@ async def main():
         counts = await pg.eval_on_selector_all(".q-opt .o-n", "els => els.map(e => e.textContent)")
         check("count on 'Nein' equals the engine diff", int(re.findall(r"\d+", counts[0])[-1]) == n_none, f"{counts[0]!r} vs {n_none}")
         # keyboard reaches the options and focus previews exactly the cells that change
-        await pg.focus("#ask-input") if await pg.is_visible("#ask-input") else None
+        if await pg.is_visible("#ask-input"): await pg.focus("#ask-input")
         for _ in range(80):
             await pg.keyboard.press("Tab")
             if await pg.evaluate("document.activeElement.classList.contains('q-opt')"): break
@@ -110,13 +108,13 @@ async def main():
         check("no underlined span cuts a word", not cut, ", ".join(cut))
         # no table yet (age missing): the question panel keeps a readable width
         pa = await b.new_page(viewport={"width": 1440, "height": 900})
-        await pa.goto(BASE + "?q=" + "Grüezi, mein Vater hat Diabetes Typ 2 und wohnt in St. Gallen. Er möchte sich gegen Grippe impfen lassen.")
+        await pa.goto(BASE + "?q=" + Q_NO_AGE)
         await pa.wait_for_selector("#panel h2")
         w = await pa.evaluate("document.querySelector('#panel').getBoundingClientRect().width")
         check("without a table the question panel is readable", w >= 300, f"{w:.0f}px")
         # 8 vaccines: the matrix scrolls inside its frame, the page does not
         p8 = await b.new_page(viewport={"width": 1440, "height": 900})
-        await p8.goto(BASE + "?q=" + "Guten Tag, ich bin 70 Jahre alt und wohne in Bern. Welche Impfungen brauche ich?")
+        await p8.goto(BASE + "?q=" + Q8)
         await p8.wait_for_selector("td[data-key]")
         cols = await p8.eval_on_selector_all("thead th.vx-head", "els => els.length")
         sx = await p8.evaluate("window.scrollTo(500,0), window.scrollX")

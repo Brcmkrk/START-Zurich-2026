@@ -63,7 +63,7 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* rule ids only */
 
   /* space */
-  --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4rem;
+  --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem;
   --gutter: clamp(1rem, 4vw, 4rem);
 
   /* motion */

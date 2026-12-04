@@ -38,7 +38,7 @@ h1, h2, h3 { text-wrap: balance; }
   display: flex; align-items: center; justify-content: space-between; gap: var(--s4);
   margin: 0 var(--gutter); padding: var(--s2) 0; border-bottom: 1px solid var(--rule);
 }
-.brand { display: flex; align-items: center; gap: var(--s3); min-height: 44px; }
+.brand { display: flex; align-items: center; gap: var(--s3); min-height: var(--spacing-target); }
 .mark { width: 1.125rem; height: 1.125rem; fill: var(--ink); }
 .mark .open { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 .wordmark { font-weight: 700; font-size: 1.0625rem; letter-spacing: -0.01em; }
@@ -46,7 +46,7 @@ h1, h2, h3 { text-wrap: balance; }
 .today { color: var(--ink-2); font-size: 0.9375rem; }
 .lang { display: inline-flex; }
 .lang button {
-  min-width: 44px; min-height: 44px; border: 0; background: transparent; cursor: pointer; font-weight: 700;
+  min-width: var(--spacing-target); min-height: var(--spacing-target); border: 0; background: transparent; cursor: pointer; font-weight: 700;
   font-size: 0.9375rem; color: var(--ink-2); border-bottom: 2px solid transparent;
 }
 .lang button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
@@ -83,8 +83,7 @@ h1, h2, h3 { text-wrap: balance; }
 
 /* case line: age and canton are named here once and edited here */
 .case h1 { margin: 0; font-size: clamp(1.75rem, 1.5rem + 0.5vw, 2rem); line-height: 1.1; letter-spacing: -0.02em; }
-.case h1:focus { outline: none; }
-.case h1:focus-visible { outline: none; } /* a focus target after reading, not a control */
+.case h1:focus { outline: none; } /* a focus target after reading, not a control */
 .case h1 .sep { color: var(--ink-3); font-weight: 400; padding: 0 0.3em; }
 .case-part {
   border: 0; background: none; padding: 0; font: inherit; letter-spacing: inherit; cursor: pointer; color: var(--ink);
@@ -136,7 +135,7 @@ h1, h2, h3 { text-wrap: balance; }
 .editor .row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .editor .foot-row { display: flex; justify-content: flex-end; }
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--control); border-radius: var(--radius-sm); overflow: hidden; }
-.seg button { min-height: 44px; min-width: 48px; padding: 0 var(--s3); border: 0; background: var(--paper); cursor: pointer; font-weight: 600; }
+.seg button { min-height: var(--spacing-target); min-width: 48px; padding: 0 var(--s3); border: 0; background: var(--paper); cursor: pointer; font-weight: 600; }
 .seg button + button { border-left: 1px solid var(--control); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .seg button[data-v="null"][aria-pressed="true"] { background: var(--ask-bg); color: var(--ask); }
@@ -185,9 +184,8 @@ table.matrix { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .matrix td { padding: 0; position: relative; }
 .cell { padding: var(--s3) var(--s4) var(--s3); display: grid; gap: 2px; }
 .cell .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); }
-.cell .top .verdict { width: auto; }
 .verdict {
-  display: grid; grid-template-columns: 1.25rem 1fr; gap: 0 var(--s2); align-items: start; width: 100%;
+  display: grid; grid-template-columns: 1.25rem 1fr; gap: 0 var(--s2); align-items: start;
   min-height: 24px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer;
 }
 .verdict .g { width: 1.125rem; height: 1.125rem; margin-top: 0.2rem; color: var(--c); }
@@ -231,7 +229,6 @@ td.changed.selected { box-shadow: inset 3px 0 0 var(--chg), inset 0 0 0 2px var(
   .matrix thead, .matrix colgroup { display: none; }
   .matrix tbody th { position: static; border: 0; border-bottom: 1px solid var(--rule); background: var(--canvas); }
   .matrix td { border: 0; border-bottom: 1px solid var(--rule-2); }
-  .matrix tr.reform > th { border-top: 3px solid var(--ink); }
   .matrix tr.reform > td { border-top: 0; }
   .cell::before { content: attr(data-vx); font-size: 0.8125rem; font-weight: 700; color: var(--ink-2); }
 }
@@ -247,7 +244,7 @@ td.changed.selected { box-shadow: inset 3px 0 0 var(--chg), inset 0 0 0 2px var(
   background: var(--paper); border: 1px solid var(--rule); border-top: 3px solid var(--act); border-radius: var(--radius-md);
   padding: var(--s5); min-width: 0; view-transition-name: panel;
 }
-.panel.calm { background: var(--paper); border: 1px solid var(--rule); border-top: 3px solid var(--ink); }
+.panel.calm { border-top-color: var(--ink); }
 .panel h2 { margin: 0; font-size: 1.375rem; line-height: 1.25; letter-spacing: -0.01em; }
 .panel h2:focus { outline: none; }
 .panel .kick { margin: 0 0 var(--s2); font-size: 0.875rem; font-weight: 700; color: var(--act); }
@@ -281,7 +278,6 @@ td.changed.selected { box-shadow: inset 3px 0 0 var(--chg), inset 0 0 0 2px var(
 .receipt-head .arrow { color: var(--chg); }
 .receipt-n { margin: var(--s3) 0 var(--s3); font-size: 1.375rem; font-weight: 700; }
 .seg.tabs { border-color: var(--rule); margin-bottom: var(--s2); }
-.seg.tabs button { min-height: var(--spacing-target); }
 .seg.tabs button + button { border-left-color: var(--rule); }
 .seg.tabs .n { font-weight: 400; opacity: 0.75; }
 .change { border-top: 1px solid var(--rule); }
@@ -343,7 +339,7 @@ blockquote mark { background: var(--mark-bg); color: var(--ink); padding: 0 2px;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
 .sheet:modal { overscroll-behavior: contain; }
-.sheet::backdrop { background: rgb(32 38 44 / 0.4); overflow: hidden; overscroll-behavior: contain; }
+.sheet::backdrop { background: color-mix(in srgb, var(--ink) 40%, transparent); overflow: hidden; overscroll-behavior: contain; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--paper); }
 .sheet-head h2 { margin: 0; font-size: 1.0625rem; }
 #sheet-body { padding: var(--s4); }
@@ -374,7 +370,7 @@ body[aria-busy] .matrix-wrap { opacity: 0.7; transition: opacity 120ms; }
 }
 @media print {
   .bar-right, .ask, .editor, .panel, .bracket, .foot { display: none; }
-  body { background: #fff; }
+  body { background: var(--paper); }
   .board { display: block; }
 }
 

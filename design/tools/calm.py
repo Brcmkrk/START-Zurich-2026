@@ -5,8 +5,7 @@ Run: <python with playwright> calm.py [base-url]   (default http://localhost:517
 import asyncio, json, sys
 from playwright.async_api import async_playwright
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5179/"
-Q = "Guten Tag, ich bin 55 Jahre alt und wohne in Zürich. Kann ich die Impfung gegen Grippe und gegen Gürtelrose bei Ihnen machen?"
+from common import BASE, Q, launch
 MEASURE = r"""() => {
   const vh = innerHeight, vw = innerWidth;
   const inView = (r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
@@ -40,7 +39,7 @@ MEASURE = r"""() => {
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(channel="chrome")
+        b = await launch(p)
         pg = await b.new_page(viewport={"width": 1600, "height": 1000})
         await pg.goto(BASE + "?q=" + Q)
         await pg.wait_for_selector("td[data-key]")

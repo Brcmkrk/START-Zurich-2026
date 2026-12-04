@@ -41,7 +41,6 @@ const UI = {
   layer27: ["OKP ab", "AOS dès le", "OKP from"],
   status: ["Status", "Statut", "Status"],
   next: ["Nächster Termin", "Prochaine date", "Next date"],
-  open: ["offen", "ouvert", "open"],
   showCalc: ["Berechnung anzeigen", "Afficher le calcul", "Show calculation"],
   age: ["Alter", "Âge", "Age"], years: ["Jahre", "ans", "years"], born: ["geb.", "né·e le", "born"],
   canton: ["Kanton", "Canton", "Canton"],
@@ -67,12 +66,6 @@ const UI = {
   yes: ["Ja", "Oui", "Yes"], no: ["Nein", "Non", "No"], none: ["Keine", "Aucune", "None"],
   imm_moderate: ["Ja", "Oui", "Yes"], imm_severe: ["Ja, schwer", "Oui, sévère", "Yes, severe"],
   inj_none: ["Keine", "Aucune", "None"], inj_clean: ["Klein, sauber", "Petite, propre", "Minor, clean"], inj_other: ["Andere Wunde", "Autre plaie", "Other wound"],
-  fromQuestion: ["aus der Frage", "de la question", "from the question"],
-  oneOpen: ["Eine offene Frage", "Une question ouverte", "One open question"],
-  changesUpTo: ["Die Antwort ändert bis zu {n} Urteile.", "La réponse change jusqu'à {n} verdicts.", "The answer changes up to {n} verdicts."],
-  changesN: ["ändert {n}", "change {n}", "changes {n}"],
-  changes0: ["ändert nichts", "ne change rien", "changes nothing"],
-  mayChange: ["Kann sich ändern", "Peut changer", "May change"],
   apply: ["Übernehmen", "Valider", "Apply"],
   noneOfThese: ["Keine davon", "Aucune de ces maladies", "None of these"],
   changed: ["{n} Urteile geändert", "{n} verdicts modifiés", "{n} verdicts changed"],
@@ -106,15 +99,12 @@ const UI = {
   sameVisit: ["Am gleichen Termin", "Même visite", "Same visit"],
   ageRange: ["Alter in ganzen Jahren, 0 bis 120", "Âge en années entières, 0 à 120", "Age in whole years, 0 to 120"],
   yearOnly: ["nur Jahr bekannt", "année seulement", "year only"],
-  langDetected: ["Frage auf Deutsch gelesen", "Question lue en français", "Question read in English"],
-  caseUnknown: ["Neue Beratung", "Nouveau conseil", "New consultation"],
   openQ: ["Offene Frage", "Question ouverte", "Open question"],
   answerCol: ["Antwort", "Réponse", "Answer"],
   changesCol: ["ändert", "change", "changes"],
   previewHint: ["Zeigen Sie auf eine Antwort: Die Tabelle zeigt vorab, was sie ändert.", "Survolez une réponse : le tableau montre d'avance ce qu'elle change.", "Point at an answer: the table shows beforehand what it changes."],
   editVaccines: ["Impfungen ändern", "Modifier les vaccins", "Change vaccines"],
   editFact: ["{k} ändern", "Modifier : {k}", "Change {k}"],
-  whatChangedH: ["Was sich geändert hat", "Ce qui a changé", "What changed"],
   added: ["{n} neue Urteile", "{n} nouveaux verdicts", "{n} new verdicts"],
   quoteIn_de: ["", "texte original en allemand", "original text in German"],
   quoteIn_en: ["Originaltext Englisch", "texte original en anglais", ""],
@@ -258,7 +248,6 @@ const blank = () => ({
   selected: null,     // {vaccine, layer} or {vaccine, calc: true}
   editing: null,      // fact being edited in the strip
   previews: null,
-  showAllOpts: false,
   error: null,
 });
 let S = blank();
@@ -282,7 +271,8 @@ const patientBody = (f = S.facts) => {
 };
 const decideBody = (facts = S.facts) => ({ language: lang, vaccines: S.vaccines.length ? S.vaccines : undefined, patient: patientBody(facts) });
 const ready = (f = S.facts) => !!f.canton && (f.age_years != null || !!f.birth_date);
-const hasYearOnlyDates = (f) => S.yearOnly.some(([i, y]) => f.history[i] && f.history[i].date === `${y}-01-01`);
+const isYearOnly = (i, date) => S.yearOnly.some(([j, y]) => j === i && date === `${y}-01-01`); // a dose the question gave only a year for
+const hasYearOnlyDates = (f) => f.history.some((d, i) => isYearOnly(i, d.date));
 async function fetchDecision(facts = S.facts) {
   if (S.askText && S.yearOnly.length && hasYearOnlyDates(facts)) {
     const o = await api("/api/ask", { question: S.askText, language: lang, vaccines: S.vaccines, patient: patientBody(facts) });
@@ -310,7 +300,6 @@ async function refresh({ change = null, langOnly = false } = {}) {
     if (my !== seq) return;
     S.decision = d;
     S.previews = null;
-    S.showAllOpts = false;
     if (langOnly) {
       if (diff(prev, d).size) console.warn("values changed on a language switch");
     } else if (change) {
@@ -390,7 +379,7 @@ async function readQuestion(text, { fromForm = false } = {}) {
   } finally { if (my === seq) setBusy(false); }
 }
 
-function setFact(field, value, { label = null, keepEditor = true } = {}) {
+function setFact(field, value, { label = null } = {}) {
   const before = field === "vaccines" ? S.vaccines : S.facts[field];
   if (JSON.stringify(before) === JSON.stringify(value)) return;
   const from = factValue(field, before);
@@ -400,7 +389,6 @@ function setFact(field, value, { label = null, keepEditor = true } = {}) {
   delete S.evidence[field];
   if (field === "age_years" || field === "birth_date") delete S.evidence.age_years;
   S.missing = S.missing.filter((m) => !(m === field || (m === "age" && (field === "age_years" || field === "birth_date"))));
-  if (!keepEditor) S.editing = null;
   refresh({ change: { field, from, fromRaw: structuredClone(before ?? null), to: field === "history" && label ? label : factValue(field, value) } });
 }
 
@@ -644,7 +632,7 @@ function control(k) {
           el("span", { text: vaxLabel(d.vaccine) }),
           el("input", { class: "field", type: "date", value: d.date, max: meta?.today, "aria-label": `${vaxLabel(d.vaccine)}: ${t("doseDate")}`,
             onchange: (e) => e.target.value && setFact("history", h.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)), { label: `${vaxShort(d.vaccine)} ${fmtDate(e.target.value)}` }) }),
-          S.yearOnly.some(([j, y]) => j === i && d.date === `${y}-01-01`) ? el("span", { class: "hint", text: t("yearOnly") }) : null,
+          isYearOnly(i, d.date) ? el("span", { class: "hint", text: t("yearOnly") }) : null,
           el("button", { type: "button", class: "link", onclick: () => setFact("history", h.filter((_, j) => j !== i)) }, t("remove")))),
         el("div", { class: "hist-row" }, sel, dt, el("button", { type: "button", class: "btn", onclick: () => {
           if (!dt.value) { dt.focus(); return; }
@@ -730,8 +718,7 @@ function select(s) {
     S.selected = null;
     return;
   }
-  renderPanel();
-  requestAnimationFrame(drawBracket);
+  renderPanel(); // schedules the bracket
 }
 
 /* panel: question, receipt, evidence */
@@ -759,12 +746,13 @@ function renderPanel() {
 function questionNodes() {
   const d = S.decision;
   let q = d?.question;
-  if (!q) q = { field: S.missing[0] === "age" ? "age_years" : S.missing[0], text: S.missing[0] === "canton" ? t("needCanton") : t("needAge"), options: [], changes: [] };
+  if (!q) q = { field: S.missing[0] === "age" ? "age_years" : S.missing[0], text: S.missing[0] === "canton" ? t("needCanton") : t("needAge"), options: [] };
   const nodes = [el("p", { class: "kick", text: t("openQ") }), el("h2", { id: "panel-h", class: "q-text", tabindex: "-1", text: q.text })];
   const opts = el("div", { class: "q-opts", role: "group", "aria-labelledby": "panel-h" });
   if (q.options?.length) {
     const many = q.field === "conditions";
-    const all = many ? [{ value: "__none__", label: t("noneOfThese"), idx: q.options.length }, ...q.options.map((o, i) => ({ ...o, idx: i }))] : q.options.map((o, i) => ({ ...o, idx: i }));
+    const all = q.options.map((o, i) => ({ ...o, idx: i }));
+    if (many) all.unshift({ value: "__none__", label: t("noneOfThese"), idx: q.options.length });
     if (many) {
       opts.classList.add("many");
       nodes.push(el("input", { type: "search", class: "field q-find", placeholder: t("findCond"), "aria-label": t("findCond"),
@@ -821,9 +809,9 @@ const changedN = (n, added = 0) => {
 };
 function receiptHead(asHeading = true) {
   const c = S.lastChange;
-  const label = c.field === "age_years" || c.field === "birth_date" ? t("age") : t(c.field);
-  const to = c.to ?? factValue(c.field, c.field === "vaccines" ? S.vaccines : S.facts[c.field]) ?? t("unknownL");
   const editKey = c.field === "age_years" || c.field === "birth_date" ? "age" : c.field;
+  const label = t(editKey);
+  const to = c.to ?? factValue(c.field, c.field === "vaccines" ? S.vaccines : S.facts[c.field]) ?? t("unknownL");
   return [el("div", { class: "receipt-head" },
     el("p", { class: "fromto" }, el("span", { class: "k", text: `${label} ` }),
       c.from != null || c.to != null ? [el("s", { text: c.from ?? t("unknownL") }), el("span", { class: "arrow", "aria-hidden": "true", text: " → " })] : null, el("b", { text: to })),

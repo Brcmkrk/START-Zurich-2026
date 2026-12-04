@@ -3,17 +3,14 @@ eight vaccines, phone width, no table yet. Run: <python with playwright> shoot.p
 Screens show quoted source text, so the output stays out of the repo (the data pack is team-internal)."""
 import asyncio, pathlib, sys
 from playwright.async_api import async_playwright
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5179/"
+from common import BASE, Q as DE, Q8 as B8, Q_NO_AGE, launch, ready as _ready
 OUT = sys.argv[2] if len(sys.argv) > 2 else str(pathlib.Path(__file__).resolve().parent.parent / "shots")  # gitignored
-DE = "Guten Tag, ich bin 55 Jahre alt und wohne in Zürich. Kann ich die Impfung gegen Grippe und gegen Gürtelrose bei Ihnen machen?"
-B8 = "Guten Tag, ich bin 70 Jahre alt und wohne in Bern. Welche Impfungen brauche ich?"
 async def ready(pg):
-    await pg.wait_for_selector("td[data-key]")
-    await pg.wait_for_function("!document.querySelector('.q-opt') || !document.querySelector('.q-opt .o-n').textContent.includes('…')")
+    await _ready(pg, question=False)
     await pg.wait_for_timeout(500)
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(channel="chrome")
+        b = await launch(p)
         pg = await b.new_page(viewport={"width": 1600, "height": 1000}, device_scale_factor=2)
         await pg.goto(BASE + "?q=" + DE); await ready(pg); await pg.mouse.move(5, 995)
         await pg.screenshot(path=f"{OUT}/1_counter.png")
@@ -30,7 +27,7 @@ async def main():
         await j.goto(BASE + "?q=" + DE); await ready(j); await j.mouse.move(5, 895)
         await j.screenshot(path=f"{OUT}/1b_counter_1440.png")
         s0 = await b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
-        await s0.goto(BASE + "?q=" + "Grüezi, mein Vater hat Diabetes Typ 2 und wohnt in St. Gallen. Er möchte sich gegen Grippe impfen lassen.")
+        await s0.goto(BASE + "?q=" + Q_NO_AGE)
         await s0.wait_for_selector("#panel h2"); await s0.wait_for_timeout(600)
         await s0.screenshot(path=f"{OUT}/7_no_table.png")
         m = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
