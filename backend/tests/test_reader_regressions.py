@@ -255,3 +255,20 @@ def test_year_only_legible_dose_date_is_a_range(synth_table):
     assert r["read"]["patient"]["history"][0]["vaccine"] == "herpes_zoster"
     assert r["read"]["dates"] == [(0, "2026-01-01", "2026-12-05")]
     assert r["decision"]["question"]["field"] == "history[0].date"
+
+
+@pytest.mark.parametrize("q", ["Frau, 32, Basel, 30. Schwangerschaftswoche. Keine Immunschwäche, keine chronischen Krankheiten.",
+                               "Femme de 32 ans, Bâle, pas de maladie chronique, grippe ?", "40, Basel, no chronic illness, flu?"])
+def test_no_chronic_illness_reads_as_no_conditions(q):
+    p = extract(q)["patient"]
+    assert p["conditions"] == [] and p["immunodeficiency"] == "none"
+
+
+def test_confirm_question_names_the_vaccine_not_its_id(synth_table):
+    H = {"conditions": [], "immunodeficiency": "none", "pregnant": False, "nursing_home_resident": False,
+         "contact_with_risk_persons": False}
+    o = decide({"language": "de", "vaccines": ["herpes_zoster"],
+                "patient": {"canton": "BS", "age_years": 67, **H,
+                            "history": [{"vaccine": "herpes_zoster", "date": "2026-10-01", "confirmed": False}]}}, synth_table)
+    assert o["question"]["field"] == "history[0].confirmed"
+    assert "herpes_zoster" not in o["question"]["text"] and "Gürtelrose" in o["question"]["text"]

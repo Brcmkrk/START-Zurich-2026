@@ -141,8 +141,9 @@ DIRTY = re.compile(r"\b(?:dirty|verschmutzt\w*|schmutzig\w*|souill\w*|sales?|rus
 CLEAN = re.compile(r"\b(?:sauber\w*|oberflächlich\w*|geringfügig\w*|bagatell\w*|kleine?[nrs]?\s+(?:schnitt|wunde|riss)\w*|"
                    r"kratzer\w*|clean|minor|superficial|small cut|propres?|superficielle?s?|petite?s?\s+(?:coupure|plaie)s?|"
                    r"égratignures?)\b")
-HEALTHY = (r"\b(?:healthy|gesund(?:e[rsnm]?)?|en bonne santé|bonne santé|no (?:chronic )?(?:disease|conditions|illness)|"
-           r"keine vorerkrankung\w*|keine krankheit\w*|aucune maladie)\b")
+HEALTHY = (r"\b(?:healthy|gesund(?:e[rsnm]?)?|en bonne santé|bonne santé|no (?:chronic )?(?:diseases?|conditions?|illness\w*)|"
+           r"keine (?:chronischen? |anderen? |weiteren? )?(?:vorerkrankung|krankheit|erkrankung)\w*|"
+           r"(?:aucune|pas de) (?:autre )?maladie(?:s)?(?: chroniques?)?)\b")
 MALE = r"\b(?:mann|herr|vater|sohn|bruder|grossvater|grossvater|opa|ehemann|homme|monsieur|père|fils|frère|grand-père|mari|man|male|father|son|brother|grandfather|husband|gentleman)\b"
 FEMALE = (r"\b(?:frau|patientin|mutter|tochter|schwester|grossmutter|oma|ehefrau|femme|madame|patiente|mère|fille|sœur|"
           r"soeur|grand-mère|woman|female|mother|daughter|sister|grandmother|wife|lady|schwanger\w*|enceinte|pregnan\w*)\b")

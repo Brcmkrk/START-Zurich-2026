@@ -366,8 +366,10 @@ def decide(req: dict, table=None) -> dict:
         m = re.fullmatch(r"history\[(\d+)\]\.confirmed", field)
         if m:
             d = p.history[int(m.group(1))]
-            name = d.vaccine + (f" ({d.product})" if d.product else "")
-            qtext = tuple(text("confirm_dose_q", lg, {"name": name, "date": d.date}) for lg in ("de", "fr", "en"))
+            # an entry sent as one of the eight ids reads as its label, not "herpes_zoster"
+            qtext = tuple(text("confirm_dose_q", lg, {"name": (LABELS[d.vaccine][j] if d.vaccine in LABELS else d.vaccine)
+                                                      + (f" ({d.product})" if d.product else ""), "date": d.date})
+                          for j, lg in enumerate(("de", "fr", "en")))
             opts = CONFIRM_OPTIONS
         else:
             qtext, opts = QUESTIONS[field]
