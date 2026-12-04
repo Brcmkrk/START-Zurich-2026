@@ -1,0 +1,165 @@
+"""parse -> decide -> reply logic of the phone loop, with a fake reader and a fake engine (stdlib unittest)."""
+import unittest
+
+from voice.dialogue import Call, ages, answer, readback, redact, volunteered
+
+IMMUNO_Q = {"field": "immunodeficiency", "text": "Hat die Person eine Immunschwäche ...?",
+            "options": [{"value": "none", "label": "Nein"}, {"value": "moderate", "label": "Ja (z. B. Methotrexat)"},
+                        {"value": "severe", "label": "Ja, schwer"}]}
+RECORD_Q = {"field": "vaccination_record_available", "text": "Liegt ein Impfausweis vor?",
+            "options": [{"value": True, "label": "Ja"}, {"value": False, "label": "Nein (Status unbekannt)"}]}
+
+
+def cell(value, rule, reason=""):
+    return {"value": value, "rule_id": rule, "reason": reason}
+
+
+def hz_result(immuno):
+    """A shingles answer shaped like the engine's, for 55 in ZH (values from PHONE_TEST_SCRIPT.md scenes B and C)."""
+    if immuno is None:
+        return {"headline": "Gürtelrose (Herpes Zoster): Angabe fehlt", "question": IMMUNO_Q,
+                "vaccines": [{"vaccine": "herpes_zoster", "status": "info_missing"}]}
+    flip = immuno != "none"
+    return {"headline": "Gürtelrose (Herpes Zoster): " + ("über den Arzt" if flip else "nicht empfohlen"),
+            "question": None,
+            "vaccines": [{"vaccine": "herpes_zoster", "status": "doctor_needed" if flip else "not_recommended",
+                          "recommended": cell("recommended" if flip else "not_recommended", "hz.rec",
+                                              "Ab 50 mit Immunschwäche empfohlen. Zweiter Satz." if flip
+                                              else "Ohne Immunschwäche erst ab 65 empfohlen."),
+                          "pharmacy": cell("doctor_needed" if flip else "allowed", "canton.ZH",
+                                           "In ZH ist bei Immunschwäche ein Arzt nötig." if flip
+                                           else "ZH erlaubt diese Impfung in der Apotheke ab 16 Jahren."),
+                          "coverage": {"today": cell("x", "okp"), "from_2027_01_01": cell("x", "okp")}}]}
+
+
+class FakeReader:
+    """Stands in for POST /api/ask: a few words only, enough for the dialogue tests."""
+
+    def __init__(self):
+        self.texts = []
+
+    def extract(self, text, lang):
+        self.texts.append(text)
+        low, patient, vaccines = text.lower(), {}, []
+        if "gürtelrose" in low or "zona" in low:
+            vaccines.append("herpes_zoster")
+        if "methotrexat" in low:
+            patient["immunodeficiency"] = "moderate"
+        if "55 jahre" in low:
+            patient["age_years"] = 55
+        return {"patient": patient, "vaccines": vaccines}
+
+
+class ScriptIO:
+    def __init__(self, lines, fixes=None):
+        self.lines, self.fixes, self.said, self.confirmed = list(lines), list(fixes or []), [], []
+
+    def say(self, text):
+        self.said.append(text)
+
+    def listen(self):
+        return self.lines.pop(0) if self.lines else None
+
+    def confirm(self, state, notes):
+        self.confirmed.append(dict(state))
+        return self.fixes.pop(0) if self.fixes else {}
+
+
+class FakeEngine:
+    def __init__(self):
+        self.requests = []
+
+    def __call__(self, req):
+        self.requests.append(req)
+        return hz_result(req["patient"]["immunodeficiency"])
+
+
+def call(lines, fixes=None):
+    io, engine, reader = ScriptIO(lines, fixes), FakeEngine(), FakeReader()
+    c = Call("de", "ZH", reader, engine, io, log=lambda s: None)
+    c.run()
+    return c, io, engine, reader
+
+
+class Parsing(unittest.TestCase):
+    def test_age_restart_gives_one_age(self):
+        self.assertEqual(ages("Ich bin fünfund... nein, Moment: ich bin 55."), [55])
+
+    def test_two_ages_are_both_reported(self):
+        self.assertEqual(ages("Ich bin 55, nein 65 Jahre alt"), [55, 65])
+
+    def test_insurance_number_is_never_an_age(self):
+        clean, removed = redact("Mein Name ist Anna Beispiel, meine Versichertennummer ist 756.000.123. Ich bin 55")
+        self.assertTrue(removed)
+        self.assertNotIn("Anna", clean)
+        self.assertNotIn("756", clean)
+        self.assertEqual(ages(clean), [55])
+
+    def test_plain_text_is_not_redacted(self):
+        self.assertEqual(redact("Ich bin 67 Jahre alt."), ("Ich bin 67 Jahre alt.", False))
+
+    def test_answers_map_to_engine_options(self):
+        self.assertEqual(answer(IMMUNO_Q, "Nein. Nein, nichts."), ("none",))
+        self.assertEqual(answer(IMMUNO_Q, "Ja."), ("moderate",))
+        self.assertEqual(answer(RECORD_Q, "Ja, den hab ich."), (True,))
+        self.assertEqual(answer(RECORD_Q, "Non."), (False,))
+        self.assertIsNone(answer(IMMUNO_Q, "Ich nehme Methotrexat."))
+        self.assertIsNone(answer(IMMUNO_Q, "Ja, äh, nein"))
+
+    def test_volunteered_negation(self):
+        self.assertEqual(volunteered(IMMUNO_Q, "ich hab keine Immunschwäche, nichts"), ("none",))
+        self.assertIsNone(volunteered(IMMUNO_Q, "ich habe eine Immunschwäche"))  # grade unknown: engine asks
+        self.assertIsNone(volunteered(RECORD_Q, "Grippeimpfung, 67 Jahre"))
+
+    def test_readback_is_three_engine_sentences_then_closing(self):
+        text = readback(hz_result("moderate"), "de")
+        self.assertTrue(text.startswith("Gürtelrose, Herpes Zoster: über den Arzt. Ab 50 mit Immunschwäche "
+                                        "empfohlen. In ZH ist bei Immunschwäche ein Arzt nötig."))
+        self.assertNotIn("Zweiter Satz", text)
+        self.assertIn("Ärztin", text)
+        self.assertTrue(text.endswith("bitte bringen Sie Ihr Impfbüchlein mit."))
+
+
+class Dialogue(unittest.TestCase):
+    def test_scene_b_then_c_flip(self):
+        c, io, engine, _ = call(["Es geht um die Gürtelrose. Ich bin 55.", "Nein. Nein, nichts.",
+                                 "Ah, warten Sie. Ich nehme Methotrexat.", ""])
+        self.assertIn("Haben Sie eine Immunschwäche", io.said[1])            # second person, not "die Person"
+        self.assertIn("nicht empfohlen", io.said[2])
+        self.assertTrue(io.said[3].startswith("Danke, das ändert die Antwort."))
+        self.assertIn("über den Arzt", io.said[3])
+        self.assertEqual([r["patient"]["immunodeficiency"] for r in engine.requests], [None, "none", "moderate"])
+        self.assertEqual(io.said[-1], "Danke für Ihren Anruf. Auf Wiederhören.")
+
+    def test_operator_correction_reaches_engine(self):
+        _, io, engine, _ = call(["Gürtelrose, ich bin 55.", "Ich nehme ein Rheumamittel.", ""],
+                                fixes=[{}, {"immunodeficiency": "moderate"}])
+        self.assertEqual(engine.requests[-1]["patient"]["immunodeficiency"], "moderate")
+        self.assertIn("über den Arzt", io.said[-2])
+
+    def test_nothing_reaches_engine_without_confirm(self):
+        _, io, engine, _ = call(["Gürtelrose, ich bin 55."], fixes=[None])  # Operator hangs up at confirm
+        self.assertEqual(engine.requests, [])
+
+    def test_missing_age_is_asked_not_guessed(self):
+        _, io, engine, _ = call(["Gürtelrose bitte.", "55 Jahre.", "Nein.", ""])
+        self.assertEqual(io.said[1], "Wie alt sind Sie?")
+        self.assertEqual(engine.requests[0]["patient"]["age_years"], 55)
+
+    def test_name_and_number_never_leave(self):
+        _, io, engine, reader = call(["Grüezi, mein Name ist Anna Beispiel, meine Versichertennummer ist "
+                                      "756 000 123. Ich bin 55 und möchte mich gegen Gürtelrose impfen.", "Nein.", ""])
+        self.assertTrue(io.said[1].startswith("Ihren Namen und Ihre Nummer brauche ich nicht"))
+        sent = repr(engine.requests) + repr(reader.texts)
+        for secret in ("Anna", "Beispiel", "756", "123"):
+            self.assertNotIn(secret, sent)
+        self.assertEqual(engine.requests[0]["patient"]["age_years"], 55)
+        self.assertEqual(set(engine.requests[0]), {"language", "vaccines", "patient"})
+
+    def test_canton_is_the_pharmacy_canton(self):
+        _, _, engine, _ = call(["Gürtelrose, ich bin 55.", "Nein.", ""])
+        self.assertTrue(all(r["patient"]["canton"] == "ZH" for r in engine.requests))
+
+
+if __name__ == "__main__":
+    unittest.main()
