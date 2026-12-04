@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VaxGuide CH</title>
+  <link rel="preload" href="fonts/source-sans-3-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='1' y='1' width='8' height='8' fill='%23172235'/%3E%3Crect x='11' y='1' width='8' height='8' fill='%23172235'/%3E%3Crect x='1' y='11' width='8' height='8' fill='%23172235'/%3E%3Crect x='11.75' y='11.75' width='6.5' height='6.5' fill='none' stroke='%23172235' stroke-width='1.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <span class="brand">
+      <svg class="mark" viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="1" y="1" width="8" height="8" /><rect x="11" y="1" width="8" height="8" />
+        <rect x="1" y="11" width="8" height="8" /><rect x="11.75" y="11.75" width="6.5" height="6.5" class="open" />
+      </svg>
+      <span class="wordmark">VaxGuide CH</span>
+    </span>
+    <div class="bar-right">
+      <span class="today"><span data-t="caseDate"></span> <span class="mono" id="today"></span></span>
+      <div class="lang" role="group" data-t-label="language">
+        <button type="button" data-lang="de">DE</button>
+        <button type="button" data-lang="fr">FR</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+      <button type="button" class="btn ghost" data-action="reset" data-t="new"></button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="case">
+      <h1 id="case-h" tabindex="-1"></h1>
+      <form class="ask" id="ask-form">
+        <label for="ask-input" class="label" data-t="askLabel"></label>
+        <textarea id="ask-input" rows="3" spellcheck="false"></textarea>
+        <div class="ask-row">
+          <button type="submit" class="btn primary" data-t="askGo"></button>
+          <span class="hint" data-t="askHint"></span>
+        </div>
+      </form>
+      <p class="read" id="read" hidden></p>
+      <div class="facts" id="facts" role="group" data-t-label="facts"></div>
+      <div class="editor" id="editor" hidden></div>
+    </section>
+
+    <section class="board" id="board">
+      <div class="matrix-wrap" id="matrix-wrap"></div>
+      <div class="bracket" id="bracket" aria-hidden="true"></div>
+      <aside class="panel" id="panel" aria-labelledby="panel-h"></aside>
+    </section>
+    <div class="intro" id="intro"></div>
+    <p class="coadmin" id="coadmin"></p>
+    <p class="sr" id="status" role="status"></p>
+  </main>
+
+  <dialog id="sheet" class="sheet" aria-labelledby="sheet-h" closedby="any">
+    <div class="sheet-head">
+      <h2 id="sheet-h" data-t="evidenceH"></h2>
+      <button type="button" class="btn ghost" data-action="close-sheet" data-t="close"></button>
+    </div>
+    <div id="sheet-body"></div>
+  </dialog>
+
+  <footer class="foot">
+    <span data-t="footer"></span>
+    <span id="version" class="mono"></span>
+  </footer>
+</body>
+</html>

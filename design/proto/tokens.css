@@ -1,0 +1,72 @@
+/* VaxGuide CH design tokens.
+   Part 1 holds the values fixed by the team spec (#9), under the same names as the @theme block in
+   frontend/src/styles/index.css on #31, so a port copies nothing new. Part 2 gives each value its job on the counter
+   screen; the prototype's CSS uses only these role names.
+   Every text colour is at least 4.5:1 on every ground it is used on (design/tools/axe.py checks it). */
+:root {
+  /* ---------- 1. spec values (#9) ---------- */
+  --color-primary: #b84309;       /* 5.5:1 on white */
+  --color-primary-hover: #9a3807;
+  --color-primary-soft: #fbeee7;
+  --color-accent: #f36c21;        /* 3:1 on white: marks only, never text */
+  --color-page: #f5f6f7;
+  --color-surface: #ffffff;
+  --color-ink: #20262c;
+  --color-ink-muted: #58616a;
+  --color-line: #d5d9de;          /* dividers */
+  --color-line-strong: #7a848e;   /* form-control borders, 3:1 */
+  --color-success: #216647;
+  --color-success-soft: #e7f2ec;
+  --color-warning: #8a5700;
+  --color-warning-soft: #fbf1dc;
+  --color-error: #b42318;
+  --color-error-soft: #fbeae8;
+  --color-info: #2d4f6c;
+  --color-info-soft: #e8eff5;
+  --font-sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --shadow-sm: 0 1px 2px rgb(32 38 44 / 0.06);
+  --spacing-target: 44px;
+
+  /* ---------- 2. roles on the counter screen ---------- */
+  /* grounds and ink */
+  --canvas: var(--color-page);
+  --paper: var(--color-surface);
+  --ink: var(--color-ink);
+  --ink-2: var(--color-ink-muted);          /* secondary text */
+  --ink-3: var(--color-ink-muted);          /* sources, captions, struck old values */
+  --rule: var(--color-line);                /* frames */
+  --rule-2: color-mix(in srgb, var(--color-line) 55%, var(--color-surface)); /* the cell grid, quieter than a frame */
+  --control: var(--color-line-strong);      /* borders of inputs and option buttons */
+
+  /* verdict state: glyph + word + colour, so it survives greyscale and colour blindness */
+  --pos: var(--color-success);              /* yes in this row: recommended, allowed here, covered */
+  --stop: var(--color-error);               /* restriction: doctor needed */
+  --ask: var(--color-warning);              /* a fact is missing (text) */
+  --ask-bg: var(--color-warning-soft);      /* only for the "?" segment of a fact editor */
+  --ask-rule: var(--color-accent);          /* the fact the engine asks about (a mark, never text) */
+  --no: var(--color-ink-muted);             /* not recommended, not covered */
+
+  /* "you can act here": links, buttons, focus, the selected cell, the open question */
+  --act: var(--color-primary);
+  --act-hover: var(--color-primary-hover);
+  --act-bg: var(--color-primary-soft);
+  --mark-bg: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface)); /* the deciding words in a quoted source */
+
+  /* "this just changed": changed cells, the struck old value, the bracket to the receipt.
+     Slate, not a verdict colour and not the action colour, so a change is never read as a verdict or a button. */
+  --chg: var(--color-info);
+  --chg-bg: var(--color-info-soft);
+
+  --sans: var(--font-sans);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* rule ids only */
+
+  /* space */
+  --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4rem;
+  --gutter: clamp(1rem, 4vw, 4rem);
+
+  /* motion */
+  --t: 180ms;
+  color-scheme: light;
+}
