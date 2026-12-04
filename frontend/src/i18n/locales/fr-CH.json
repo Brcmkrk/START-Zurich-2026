@@ -1,0 +1,246 @@
+{
+  "app": {
+    "name": "VaxGuide CH",
+    "subtitle": "Navigateur de vaccination en pharmacie",
+    "skipToContent": "Aller au contenu",
+    "prototypeBadge": "Prototype"
+  },
+  "nav": {
+    "label": "Navigation principale",
+    "assessment": "Nouvelle évaluation",
+    "sources": "Sources de référence",
+    "about": "À propos"
+  },
+  "language": {
+    "label": "Langue",
+    "de": "Deutsch",
+    "fr": "Français",
+    "en": "English",
+    "current": "Langue actuelle : {{language}}"
+  },
+  "footer": {
+    "disclaimer": "Prototype de hackathon d’aide à la décision, avec des données de patients fictives. Ce n’est pas un service officiel de la Confédération ou des cantons.",
+    "privacy": "Les données restent uniquement dans cette fenêtre du navigateur et ne sont pas enregistrées."
+  },
+  "common": {
+    "optional": "facultatif",
+    "required": "obligatoire",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "loading": "Chargement …",
+    "retry": "Réessayer",
+    "yes": "Oui",
+    "no": "Non",
+    "unknown": "Inconnu",
+    "show": "Afficher",
+    "hide": "Masquer"
+  },
+  "assessment": {
+    "title": "Nouvelle évaluation",
+    "intro": "Saisir les données, lancer l’évaluation et conseiller avec les sources. Objectif : environ 30 secondes.",
+    "referenceDate": "Date de référence : {{date}}",
+    "referenceDateHint": "Fixée par l’étude de cas",
+    "clear": "Effacer l’évaluation",
+    "submit": "Évaluer",
+    "submitting": "Évaluation en cours …",
+    "cleared": "L’évaluation a été effacée. Vous pouvez recommencer.",
+    "errorSummary_one": "Veuillez vérifier 1 donnée signalée.",
+    "errorSummary_other": "Veuillez vérifier {{count}} données signalées.",
+    "clearDialog": {
+      "title": "Effacer l’évaluation ?",
+      "body": "Toutes les données et tous les résultats de cette évaluation seront supprimés de cette fenêtre du navigateur. Cette action est irréversible.",
+      "confirm": "Effacer",
+      "cancel": "Annuler"
+    }
+  },
+  "patient": {
+    "title": "Données de la personne",
+    "description": "Utiliser uniquement des données fictives. Marquer ce qui n’est pas connu comme « Inconnu ».",
+    "canton": {
+      "label": "Canton de la pharmacie",
+      "placeholder": "Choisir un canton",
+      "hint": "Les règles cantonales pour la vaccination en pharmacie diffèrent."
+    },
+    "birthDate": {
+      "label": "Date de naissance",
+      "hint": "Ou indiquer seulement l’âge."
+    },
+    "ageYears": {
+      "label": "Âge (années)",
+      "hint": "Seulement si la date de naissance manque."
+    },
+    "pregnant": {
+      "legend": "Grossesse"
+    },
+    "immunodeficiency": {
+      "legend": "Immunodéficience",
+      "none": "Aucune",
+      "moderate": "Modérée",
+      "severe": "Sévère"
+    },
+    "recordAvailable": {
+      "legend": "Carnet de vaccination disponible",
+      "hint": "« Non » signifie : statut vaccinal inconnu."
+    },
+    "vaccines": {
+      "legend": "Vaccins souhaités",
+      "hint": "Aucune sélection : les 8 vaccins sont évalués."
+    }
+  },
+  "history": {
+    "title": "Vaccinations antérieures",
+    "description": "Doses selon le carnet de vaccination ou selon la personne.",
+    "empty": "Aucune vaccination saisie.",
+    "add": "Ajouter une vaccination",
+    "entry": "Entrée {{index}}",
+    "remove": "Supprimer l’entrée {{index}}",
+    "vaccine": "Vaccin",
+    "vaccinePlaceholder": "Choisir un vaccin",
+    "date": "Date de la vaccination",
+    "source": "Origine de l’information",
+    "sources": {
+      "booklet": "Carnet de vaccination",
+      "patient": "Selon la personne",
+      "pharmacist": "Pharmacie"
+    },
+    "bookletScan": "Scanner le carnet de vaccination",
+    "bookletLater": "La lecture du carnet de vaccination suivra dans une étape ultérieure."
+  },
+  "results": {
+    "title": "Résultat",
+    "empty": "Le résultat s’affiche ici dès que vous lancez l’évaluation.",
+    "notConnectedTitle": "Service d’évaluation pas encore connecté",
+    "notConnectedBody": "La connexion au service d’évaluation suivra à la prochaine étape de développement. Vos données sont conservées.",
+    "showDemo": "Afficher la vue de démonstration",
+    "hideDemo": "Masquer la vue de démonstration",
+    "demoBadge": "Données de démonstration",
+    "demoNotice": "Données fictives à titre d’illustration. Aucune évaluation médicale.",
+    "recommended": "Recommandation (plan de vaccination)",
+    "pharmacy": "Vaccination en pharmacie",
+    "coverageToday": "Assurance obligatoire des soins (AOS) aujourd’hui",
+    "coverage2027": "Assurance obligatoire des soins (AOS) dès le 1.1.2027",
+    "nextDue": "Prochaine dose",
+    "calculation": "Calcul",
+    "showCalculation": "Afficher le calcul",
+    "hideCalculation": "Masquer le calcul",
+    "sources": "Sources",
+    "showSources": "Afficher les sources ({{count}})",
+    "hideSources": "Masquer les sources",
+    "loading": "Évaluation en cours …",
+    "summaryTitle": "Données saisies"
+  },
+  "status": {
+    "due_now": "À faire maintenant",
+    "booster_due": "Rappel à faire",
+    "catch_up": "Rattrapage",
+    "up_to_date": "À jour",
+    "due_later": "Plus tard",
+    "not_recommended": "Non recommandé",
+    "info_missing": "Information manquante",
+    "doctor_needed": "Avis médical nécessaire",
+    "on_request": "Sur demande"
+  },
+  "verdictValue": {
+    "recommended": "Recommandé",
+    "optional_on_request": "Possible sur demande",
+    "not_recommended": "Non recommandé",
+    "due_later": "Plus tard",
+    "needs_info": "Information manquante",
+    "allowed": "Possible en pharmacie",
+    "doctor_needed": "Avis médical nécessaire",
+    "followup_doses_only": "Doses de suivi uniquement",
+    "covered_pharmacy": "Pris en charge (pharmacie)",
+    "covered_with_medical_order": "Pris en charge sur ordonnance médicale",
+    "not_covered": "Non pris en charge"
+  },
+  "citation": {
+    "label": "Source",
+    "document": "Document",
+    "version": "Version",
+    "page": "Page {{page}}",
+    "section": "Section {{section}}",
+    "quote": "Passage",
+    "open": "Ouvrir la source",
+    "openExternal": "(s’ouvre dans une nouvelle fenêtre)"
+  },
+  "demo": {
+    "vaccineA": "Vaccin de démonstration A",
+    "vaccineB": "Vaccin de démonstration B",
+    "reason": "Justification fictive. La justification réelle est fournie par le service d’évaluation.",
+    "sourceTitle": "Document source fictif",
+    "sourceVersion": "Version fictive",
+    "sourceQuote": "Texte fictif. Les passages réels sont fournis par le service d’évaluation avec document, version et page.",
+    "stepFact": "Exemple : donnée saisie",
+    "stepRule": "Exemple : règle appliquée",
+    "stepResult": "Exemple : résultat"
+  },
+  "vaccines": {
+    "influenza": "Grippe (influenza)",
+    "covid19": "COVID-19",
+    "tbe": "Encéphalite à tiques (MEVE)",
+    "herpes_zoster": "Zona (herpès zoster)",
+    "dtp_booster": "Diphtérie, tétanos, coqueluche (rappel)",
+    "pneumococcal": "Pneumocoques",
+    "meningococcal_acwy": "Méningocoques (ACWY)",
+    "rsv": "VRS (virus respiratoire syncytial)"
+  },
+  "cantons": {
+    "AG": "Argovie",
+    "AI": "Appenzell Rhodes-Intérieures",
+    "AR": "Appenzell Rhodes-Extérieures",
+    "BE": "Berne",
+    "BL": "Bâle-Campagne",
+    "BS": "Bâle-Ville",
+    "FR": "Fribourg",
+    "GE": "Genève",
+    "GL": "Glaris",
+    "GR": "Grisons",
+    "JU": "Jura",
+    "LU": "Lucerne",
+    "NE": "Neuchâtel",
+    "NW": "Nidwald",
+    "OW": "Obwald",
+    "SG": "Saint-Gall",
+    "SH": "Schaffhouse",
+    "SO": "Soleure",
+    "SZ": "Schwytz",
+    "TG": "Thurgovie",
+    "TI": "Tessin",
+    "UR": "Uri",
+    "VD": "Vaud",
+    "VS": "Valais",
+    "ZG": "Zoug",
+    "ZH": "Zurich"
+  },
+  "validation": {
+    "cantonRequired": "Veuillez choisir le canton.",
+    "ageOrBirthDate": "Veuillez indiquer la date de naissance ou l’âge.",
+    "invalidDate": "Veuillez saisir une date valide.",
+    "dateAfterReference": "La date ne peut pas être postérieure à la date de référence.",
+    "ageRange": "Veuillez saisir un âge entre 0 et 120 ans.",
+    "vaccineRequired": "Veuillez choisir le vaccin.",
+    "dateRequired": "Veuillez saisir la date."
+  },
+  "sources": {
+    "title": "Sources de référence",
+    "intro": "Toutes les réponses s’appuient sur des sources officielles suisses. La liste avec document, version et date est fournie par le service d’évaluation.",
+    "loading": "Chargement des sources …",
+    "unavailableTitle": "Liste des sources indisponible pour le moment",
+    "unavailableBody": "Le service d’évaluation n’est pas joignable. Les sources s’afficheront dès qu’il sera connecté.",
+    "empty": "Le service d’évaluation n’a signalé aucune source.",
+    "count_one": "{{count}} source",
+    "count_other": "{{count}} sources"
+  },
+  "about": {
+    "title": "À propos de VaxGuide CH",
+    "purpose": "VaxGuide CH aide les pharmaciennes et pharmaciens à clarifier rapidement, sources à l’appui, le statut vaccinal, la possibilité de vacciner en pharmacie et la prise en charge par l’assurance obligatoire des soins (AOS).",
+    "prototypeTitle": "Prototype",
+    "prototype": "Développé lors du START Hack League Zurich 2026 pour le défi GSK. Données de patients fictives uniquement. Ce n’est pas un service officiel. La décision revient toujours au professionnel de santé.",
+    "privacyTitle": "Protection des données",
+    "privacy": "Les données restent uniquement dans la mémoire de cette fenêtre du navigateur. Seule la langue choisie est enregistrée. Aucun service d’analyse ou de suivi.",
+    "translationsTitle": "Traductions",
+    "translations": "Les traductions de l’interface n’ont pas été validées sur le plan clinique.",
+    "rulesTitle": "Règles et sources",
+    "rules": "Les règles médicales et juridiques se trouvent exclusivement dans le service d’évaluation et sont étayées par des sources officielles. L’interface ne prend aucune décision elle-même."
+  }
+}
