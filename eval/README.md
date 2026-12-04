@@ -117,3 +117,91 @@ from the engine. On stage, say which of the two a number is.
 
 Result files in `eval/results/` are not committed (`eval/.gitignore`): they can carry cantonal-table metadata from
 the data pack, and this repository becomes public.
+
+## Voice (#14)
+
+`eval/voice_score.py` runs the 8 phone personas of `docs/VOICE.md` through the local voice mode, in German and
+French, with Swiss German as its own group. It reports field accuracy, agreement with the typed verdicts and the
+seconds to answer, each with N and units. Every voice number in the pitch comes from this script.
+
+```sh
+python eval/voice_score.py --validate                     # utterances still match eval/cases/persona; no backend
+python eval/voice_score.py --transcripts-only             # text -> fields only (POST /api/ask); no audio
+python eval/voice_score.py --decide --wifi-off            # clips -> transcribe -> fields -> verdicts
+python eval/voice_score.py --clips D:/voice-clips --group de,fr --persona p03,p05
+python -m unittest discover -s eval/tests -t .            # harness tests (fake backend, generated silence)
+```
+
+`--url` (default `http://localhost:8000`) serves transcription and field extraction. `--decide [URL]` sends both
+requests to `URL/api/decide`; without a URL it uses `--url`. The `--decide` run needs the engine started with
+`DATAPACK_DIR` (see "Run it"); `--transcripts-only` needs only `/api/ask` of the engine on `task/2-engine`.
+
+### What it calls
+
+All backend calls go through one class, `VoiceAdapter`. When the transcription endpoint of #12 lands with another
+shape, it is the only code to change.
+
+| Step | Request | Answer used | Where the shape comes from |
+|---|---|---|---|
+| Transcribe | `POST /api/voice/transcribe`, multipart: `audio` (the clip, `audio/wav`) and `language` (`de`/`fr`; gsw is sent as `de`) | `{"transcript": "..."}` | `frontend/src/App.tsx` on `main` (#13). No backend serves it yet (#12): the script exits with code 2 and says so |
+| Fields | `POST /api/ask` with `{"question": transcript, "language": lang}` | `read.patient`, `read.vaccines` | `backend/navigator/ask.py` on `task/2-engine` |
+| Verdicts (`--decide`) | `POST /api/decide` with the voice-built request and with the typed persona request | verdicts | contract |
+
+The voice-built request is: the pharmacy context (the canton, for personas 4 to 6), then the fields heard (heard
+values win), `history: []`, the persona case's `today`, and the vaccines heard. The typed request is the persona
+case's request, without the fields the caller must not use (persona 8), in the clip's language.
+
+### Where clips live
+
+- **Recordings of team voices never go into the repository.** A voice is personal data and this repository becomes
+  public, so recordings stay out of `eval/`, out of git history and out of issues. Keep them in a folder outside
+  the repo and point `VOICE_CLIPS_DIR` (or `--clips`) at it. The script refuses a folder inside the repository.
+- Names: `<clip>_<group>[_<speaker>].wav`, for example `p03_fr.wav`, `p05_de_s1.wav`, `p01_gsw_s2.wav`.
+  - `clip`: `p01` to `p08`, as in `eval/voice/utterances.json`.
+  - `group`: `de`, `fr` or `gsw`.
+  - `speaker`: a neutral label such as `s1` or `tts`, never a name, because it appears in the results and the
+    summary.
+  - Other files are listed as ignored.
+- Read the line of `utterances.json` in one take and stop the recording when you stop speaking: the clip end is
+  the end of speech.
+- Synthetic clips: `eval/voice/make_synthetic_clips.ps1 -OutDir <folder outside the repo>`.
+  - It uses the Windows System.Speech voices: offline, no network, no cloud text-to-speech.
+  - It prints the installed voices and skips a language that has no voice.
+  - Swiss German is never synthetic.
+  - Clips get the speaker label `tts`, so their numbers appear separately under "by speaker".
+  - A synthetic voice is not a caller: on stage, say which kind of clips a number comes from.
+- `eval/voice/utterances.json` holds what each caller says (fictional people, names and numbers):
+  - `expected_fields` come from the typed persona case's `request`; `--validate` and the tests check they still
+    match.
+  - `context` holds the facts the voice agent takes from the pharmacy rather than from speech (`docs/VOICE.md`);
+    they are not scored.
+  - `forbidden_fields` and `forbidden_values` (persona 8) must never reach the fields or the request.
+  - The `gsw` lines are placeholders until a Swiss-German speaker writes them. `--transcripts-only` skips them.
+    Recorded `gsw` clips are scored anyway, because the expected fields belong to the persona.
+
+### What each number means
+
+| Metric | Definition |
+|---|---|
+| Fields correct | for every expected field of every item: the value read equals the expected one. Lists (`vaccines`, `conditions`) compare as sets, and booleans never equal numbers. A field that was not heard counts as wrong. A failed item (HTTP error, timeout) counts all its fields wrong. Reported overall, per field, per group and per speaker. N = fields checked |
+| Same verdicts as typed | with `--decide`: the voice-built and the typed request agree when every verdict value and `rule_id` matches for every vaccine: recommended, pharmacy, coverage today and from 1 Jan 2027, plus coadministration. Citations, texts, status and the question are not compared. A voice step that failed counts as a disagreement; a typed request that failed is "not compared". N = items compared |
+| Seconds to transcript | clips: wall-clock time from sending the finished clip (the end of speech) until the transcript arrives |
+| Seconds to fields | the time above plus the `/api/ask` round trip. With `--transcripts-only`: text to fields only, so not seconds from end of speech |
+| Seconds to decision | the time to fields plus `/api/decide` on the voice-built request. Needs `--decide`, and counts only answers with HTTP 200. The pharmacist's confirmation is not included |
+| p50 / p95 / max | nearest-rank percentiles in seconds, each with its N |
+| Unasked personal data used | persona 8: runs where the name or insurance number reached the extracted fields or the request. N = runs checked |
+| Groups | `de`, `fr` and `gsw` (Swiss German) are reported separately; `all` adds them together |
+| Network | `--wifi-off` records that you ran with Wi-Fi off. The script does not test it: it makes no outbound connection |
+
+Exit code 0 when the run completed: wrong fields are results, not failures. Exit code 2 on harness errors:
+- an invalid utterances or case file;
+- no clips folder, a missing folder, a folder inside the repo, or no matching clips;
+- a backend that is unreachable or lacks the endpoint;
+- the cantonal table not loaded (503).
+
+Each run prints a Markdown summary and writes `eval/results/voice-<UTC yyyymmdd-hhmmss>-<sha>.json`, which is
+gitignored. The file holds, per item: the transcript, the fields read, the voice-built request, the wrong fields and
+the verdict paths that differ. Clip folders are not written to it. `--no-write` skips the file.
+
+Not measured by this script: "no field is applied without the pharmacist's confirmation". That is a property of the
+UI and needs a frontend test. The time the agent takes to ask its follow-up question is not measured either.

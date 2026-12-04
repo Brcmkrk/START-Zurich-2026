@@ -1,0 +1,14 @@
+{
+  "today": "2026-12-05",
+  "language": "de",
+  "vaccines": ["influenza", "herpes_zoster"],
+  "patient": {
+    "birth_date": "1971-03-14",
+    "canton": "ZH",
+    "pregnant": false,
+    "immunodeficiency": null,
+    "conditions": null,
+    "vaccination_record_available": true,
+    "history": []
+  }
+}

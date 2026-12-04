@@ -1,0 +1,49 @@
+{
+ "booklet_id": "upload_0001",
+ "entries": [
+  {
+   "id": "e1",
+   "vaccine": "tbe",
+   "section_heading": "Frühsommer-Meningoenzephalitis (FSME)",
+   "date": "2018-03-12",
+   "date_raw": "12.3.18",
+   "product": "FSME vaccine (sticker)",
+   "lot": "XX0000",
+   "expiry_raw": "09.2019",
+   "confidence": 0.93,
+   "unclear": false,
+   "unclear_reason": null,
+   "alternatives": [],
+   "crop": {
+    "x": 0.53,
+    "y": 0.18,
+    "w": 0.37,
+    "h": 0.09
+   }
+  },
+  {
+   "id": "e2",
+   "vaccine": "tbe",
+   "section_heading": "Frühsommer-Meningoenzephalitis (FSME)",
+   "date": null,
+   "date_raw": "4/1.19",
+   "product": "FSME (handwritten)",
+   "lot": null,
+   "expiry_raw": null,
+   "confidence": 0.55,
+   "unclear": true,
+   "unclear_reason": "Handwritten date can be read as 04.01.2019 or 04.11.2019",
+   "alternatives": [
+    "2019-01-04",
+    "2019-11-04"
+   ],
+   "crop": {
+    "x": 0.53,
+    "y": 0.36,
+    "w": 0.37,
+    "h": 0.08
+   }
+  }
+ ],
+ "_note": "Synthetic example. Data pack content never goes into this repo."
+}
