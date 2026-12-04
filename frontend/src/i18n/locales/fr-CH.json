@@ -37,9 +37,7 @@
   },
   "assessment": {
     "title": "Nouvelle évaluation",
-    "intro": "Saisir les données, lancer l’évaluation et conseiller avec les sources. Objectif : environ 30 secondes.",
-    "referenceDate": "Date de référence : {{date}}",
-    "referenceDateHint": "Fixée par l’étude de cas",
+    "intro": "Cinq sections courtes : historique vaccinal, vérification, personne, sécurité, évaluation. Objectif : environ 30 secondes.",
     "clear": "Effacer l’évaluation",
     "submit": "Évaluer",
     "submitting": "Évaluation en cours …",
@@ -51,23 +49,27 @@
       "body": "Toutes les données et tous les résultats de cette évaluation seront supprimés de cette fenêtre du navigateur. Cette action est irréversible.",
       "confirm": "Effacer",
       "cancel": "Annuler"
-    }
+    },
+    "assessmentDateLine": "Date de l’évaluation : {{date}}",
+    "changeDate": "Modifier"
   },
   "patient": {
     "title": "Données de la personne",
-    "description": "Utiliser uniquement des données fictives. Marquer ce qui n’est pas connu comme « Inconnu ».",
+    "description": "Uniquement ce dont l’évaluation a besoin : ni nom, ni adresse, ni numéro d’assuré.",
     "canton": {
       "label": "Canton de la pharmacie",
       "placeholder": "Choisir un canton",
-      "hint": "Les règles cantonales pour la vaccination en pharmacie diffèrent."
+      "hint": "Le canton où la vaccination aurait lieu, pas le canton de domicile de la personne."
     },
     "birthDate": {
       "label": "Date de naissance",
-      "hint": "Ou indiquer seulement l’âge."
+      "hint": "Ou indiquer seulement l’âge.",
+      "fromBooklet": "Repris du carnet de vaccination, pas encore confirmé.",
+      "confirm": "Confirmer la date de naissance"
     },
     "ageYears": {
-      "label": "Âge (années)",
-      "hint": "Seulement si la date de naissance manque."
+      "label": "Âge en années révolues",
+      "hint": "Seulement si la date de naissance n’est pas connue. Aucune date de naissance n’en est déduite."
     },
     "pregnant": {
       "legend": "Grossesse"
@@ -85,6 +87,14 @@
     "vaccines": {
       "legend": "Vaccins souhaités",
       "hint": "Aucune sélection : les 8 vaccins sont évalués."
+    },
+    "assessmentDate": {
+      "label": "Date de l’évaluation",
+      "hint": "Le jour où la vaccination aurait lieu.",
+      "demoBadge": "Date de démonstration",
+      "caseDate": "Date du cas ({{date}})",
+      "demoDate": "Démonstration : {{date}}",
+      "note": "Données à jour au {{dataset}}. Le nouveau cadre de remboursement s’applique dès le {{framework}}. Le service d’évaluation détermine les règles applicables à cette date."
     }
   },
   "history": {
@@ -105,7 +115,33 @@
     },
     "otherVaccine": "{{value}} (selon le carnet de vaccination)",
     "product": "Produit\\ : {{product}}",
-    "unconfirmed": "Pas encore confirmé"
+    "unconfirmed": "Pas encore confirmé",
+    "modeLegend": "Comment l'historique vaccinal est-il saisi ?",
+    "modeHint": "Aucune option n'est obligatoire : vous pouvez saisir des vaccinations manuellement à tout moment.",
+    "modes": {
+      "upload": "Importer le carnet de vaccination",
+      "manual": "Saisir les vaccinations manuellement",
+      "unavailable": "Carnet de vaccination non disponible"
+    },
+    "uploadHeading": "Pages du carnet de vaccination",
+    "manualHeading": "Saisie manuelle",
+    "manualAlsoShow": "Saisir aussi des vaccinations manuellement",
+    "manualAlsoHide": "Masquer la saisie manuelle",
+    "unavailableInfo": "Aucun carnet de vaccination n'est disponible. L'évaluation se poursuit sans doses documentées ; le service d'évaluation décide de ce qui en découle. Veuillez indiquer l'exhaustivité ci-dessous.",
+    "completenessLegend": "Exhaustivité de l'historique vaccinal",
+    "completenessHint": "Une page vide dans le carnet ne signifie pas que la personne n'a jamais été vaccinée.",
+    "completeness": {
+      "complete": "Historique vaccinal complet disponible",
+      "partial": "Historique vaccinal partiel disponible",
+      "none_documented": "Aucun historique vaccinal documenté",
+      "unknown": "Exhaustivité inconnue"
+    },
+    "appliedNew_one": "{{count}} entrée a été ajoutée à la section 2 pour vérification.",
+    "appliedNew_other": "{{count}} entrées ont été ajoutées à la section 2 pour vérification.",
+    "appliedReplaced_one": "La nouvelle lecture a remplacé {{count}} entrée extraite auparavant. Les entrées saisies manuellement ont été conservées.",
+    "appliedReplaced_other": "La nouvelle lecture a remplacé {{count}} entrées extraites auparavant. Les entrées saisies manuellement ont été conservées.",
+    "birthDatePrefilled": "La date de naissance du carnet a été préremplie à la section 3 comme non confirmée. Veuillez la confirmer ou la corriger.",
+    "birthDateInexact": "Le carnet n'indique la date de naissance que sous la forme « {{text}} ». Elle n'a pas été préremplie : saisissez la date de naissance ou l'âge à la section 3."
   },
   "results": {
     "title": "Résultat",
@@ -253,7 +289,14 @@
     "dateAfterReference": "La date ne peut pas être postérieure à la date de référence.",
     "ageRange": "Veuillez saisir un âge entre 0 et 120 ans.",
     "vaccineRequired": "Veuillez choisir le vaccin.",
-    "dateRequired": "Veuillez saisir la date."
+    "dateRequired": "Veuillez saisir la date.",
+    "assessmentDateRequired": "Veuillez saisir la date de l’évaluation.",
+    "dateAfterAssessment": "La date ne peut pas être postérieure à la date de l’évaluation.",
+    "birthDateUnconfirmed": "Veuillez confirmer ou corriger la date de naissance reprise du carnet de vaccination.",
+    "ageMismatch": "L’âge et la date de naissance ne concordent pas à la date de l’évaluation.",
+    "historyStatusRequired": "Veuillez indiquer si l’historique vaccinal est complet (« Inconnu » est possible).",
+    "answerRequired": "Veuillez répondre par Oui, Non ou Inconnu.",
+    "dateUnknownHasValue": "Une date inconnue ne peut pas avoir de valeur."
   },
   "booklet": {
     "title": "Lire le carnet de vaccination",
@@ -355,5 +398,465 @@
     "translations": "Les traductions de l’interface n’ont pas été validées sur le plan clinique.",
     "rulesTitle": "Règles et sources",
     "rules": "Les règles médicales et juridiques se trouvent exclusivement dans le service d’évaluation et sont étayées par des sources officielles. L’interface ne prend aucune décision elle-même."
+  },
+  "catalogue": {
+    "influenza": "Grippe (influenza)",
+    "covid19": "COVID-19",
+    "tbe": "Encéphalite à tiques (FSME)",
+    "herpes_zoster": "Zona (herpès zoster)",
+    "dtap_booster": "Diphtérie, tétanos, coqueluche – rappel (avec ou sans polio)",
+    "pneumococcal": "Pneumocoques",
+    "meningococcal": "Méningocoques",
+    "rsv": "VRS (virus respiratoire syncytial)",
+    "mmr": "Rougeole, oreillons, rubéole (ROR)",
+    "hepatitis_a": "Hépatite A",
+    "hepatitis_b": "Hépatite B",
+    "hpv": "HPV (papillomavirus humains)",
+    "polio": "Poliomyélite",
+    "hib": "Haemophilus influenzae de type b (Hib)",
+    "other": "Autre vaccin ou vaccin non identifié",
+    "group": {
+      "core": "Vaccins évalués",
+      "historical": "Historique vaccinal seulement"
+    }
+  },
+  "antigen": {
+    "diphtheria": "Diphtérie",
+    "tetanus": "Tétanos",
+    "pertussis": "Coqueluche",
+    "polio": "Poliomyélite",
+    "hib": "Hib",
+    "hepatitis_a": "Hépatite A",
+    "hepatitis_b": "Hépatite B",
+    "measles": "Rougeole",
+    "mumps": "Oreillons",
+    "rubella": "Rubéole",
+    "varicella": "Varicelle",
+    "hpv": "HPV",
+    "influenza": "Grippe",
+    "covid19": "COVID-19",
+    "tbe": "Encéphalite à tiques (FSME)",
+    "herpes_zoster": "Zona",
+    "pneumococcal": "Pneumocoques",
+    "meningococcal_acwy": "Méningocoques ACWY",
+    "meningococcal_b": "Méningocoques B",
+    "meningococcal_c": "Méningocoques C",
+    "rsv": "VRS",
+    "other": "Autre"
+  },
+  "datePrecision": {
+    "exact": "Date exacte",
+    "month": "Mois et année",
+    "year": "Année seulement",
+    "unknown": "Date inconnue",
+    "unknownDate": "Date inconnue",
+    "format": {
+      "exact": "JJ.MM.AAAA",
+      "month": "MM.AAAA",
+      "year": "AAAA"
+    }
+  },
+  "demoScenario": {
+    "A": "A : Vaccins combinés historiques",
+    "B": "B : Date et série incomplètes",
+    "C": "C : Note d’allergie incertaine",
+    "D": "D : Documentation FSME incomplète",
+    "E": "E : Vaccins combinés et notes en français",
+    "F": "F : Vaccin sur la mauvaise page",
+    "G": "G : Même page importée deux fois",
+    "synthetic": "Données de démonstration synthétiques, non lues dans un vrai carnet de vaccination."
+  },
+  "unsent": {
+    "title": "Non transmis au service d’évaluation",
+    "reason": {
+      "date_not_exact": "La date n’est pas exacte (mois ou année seulement). Le service d’évaluation exige actuellement une date exacte.",
+      "date_unknown": "Date inconnue.",
+      "not_assessable_category": "Enregistré dans l’historique vaccinal uniquement ; le service d’évaluation n’évalue pas ce vaccin.",
+      "not_identified": "Vaccin non identifié.",
+      "excluded": "Exclu de l’évaluation.",
+      "unreadable": "Illisible.",
+      "information_missing": "Informations manquantes.",
+      "no_contract_field": "Enregistré, mais le service d’évaluation ne peut pas encore recevoir cette réponse."
+    }
+  },
+  "upload": {
+    "dropzone": "Glissez ici les images des pages du carnet ou sélectionnez-les :",
+    "choose": "Choisir des images",
+    "camera": "Prendre une photo",
+    "limits": "JPG ou PNG, jusqu'à {{size}} Mo par image, {{pages}} pages au maximum.",
+    "privacy": "Les images restent dans la mémoire de cette fenêtre du navigateur. Elles ne sont envoyées que lorsque vous choisissez « Lire le carnet », et uniquement au lecteur de carnets de cette application.",
+    "empty": "Aucune page ajoutée pour l'instant.",
+    "pagesList": "Pages du carnet ({{count}})",
+    "pageLabel": "Page {{page}}",
+    "previewAlt": "Carnet de vaccination, page {{page}}",
+    "sizeMb": "{{value}} Mo",
+    "source": {
+      "local": "Fichier",
+      "camera": "Appareil photo",
+      "mobile": "Depuis l'appareil mobile"
+    },
+    "moveUp": "Monter la page {{page}}",
+    "moveDown": "Descendre la page {{page}}",
+    "replace": "Remplacer la page {{page}}",
+    "remove": "Retirer la page {{page}}",
+    "duplicate": "Même contenu que la page {{page}} : peut-être importée deux fois. Ses entrées sont signalées comme doublons possibles.",
+    "duplicateRemove": "Retirer la page {{page}} en double",
+    "rejectedTitle": "Certains fichiers n'ont pas été ajoutés",
+    "rejected": {
+      "type": "{{name}} : seules les images JPG et PNG peuvent être ajoutées.",
+      "size": "{{name}} : plus de {{size}} Mo.",
+      "limit": "{{name}} : {{pages}} pages au maximum peuvent être ajoutées."
+    },
+    "announce": {
+      "added_one": "{{count}} image ajoutée.",
+      "added_other": "{{count}} images ajoutées.",
+      "duplicates_one": "{{count}} image a le même contenu qu'une page précédente.",
+      "duplicates_other": "{{count}} images ont le même contenu que des pages précédentes.",
+      "rejected_one": "{{count}} fichier n'a pas été ajouté.",
+      "rejected_other": "{{count}} fichiers n'ont pas été ajoutés.",
+      "removed": "Page {{page}} retirée.",
+      "moved": "La page {{from}} est maintenant la page {{to}}.",
+      "replaced": "Page {{page}} remplacée."
+    },
+    "status": {
+      "ready": "Prête à être importée",
+      "processing": "Traitement en cours",
+      "complete": "Extraction terminée",
+      "review_required": "Vérification nécessaire",
+      "failed": "Échec de l'extraction"
+    }
+  },
+  "extraction": {
+    "read": "Lire le carnet",
+    "readHint_one": "Envoie {{count}} page au lecteur de carnets de cette application.",
+    "readHint_other": "Envoie {{count}} pages au lecteur de carnets de cette application.",
+    "needImages": "Ajoutez au moins une image de page pour lire le carnet.",
+    "processing": "Lecture des pages du carnet en cours …",
+    "processingDemo": "Chargement du carnet de démonstration …",
+    "failedTitle": "Échec de l'extraction",
+    "unavailable": "Le lecteur de carnets de cette application n'est pas joignable : rien n'a été lu. Aucune donnée synthétique n'a été utilisée à la place.",
+    "rejected": "Le lecteur de carnets n'a pas pu lire les images.",
+    "serviceMessage": "Message du service : {{message}}",
+    "failedNext": "Saisissez les vaccinations manuellement (« Saisir aussi des vaccinations manuellement »), réessayez plus tard ou utilisez explicitement les données de démonstration synthétiques ci-dessous.",
+    "doneTitle": "Extraction terminée : vérification nécessaire",
+    "demoDoneTitle": "Carnet de démonstration chargé : vérification nécessaire",
+    "doneRecords_one": "{{count}} entrée a été lue. Elle reste non vérifiée tant que vous ne l'avez pas confirmée.",
+    "doneRecords_other": "{{count}} entrées ont été lues. Elles restent non vérifiées tant que vous ne les avez pas confirmées.",
+    "demoRecords_one": "{{count}} entrée synthétique chargée. Elle reste non vérifiée tant que vous ne l'avez pas confirmée.",
+    "demoRecords_other": "{{count}} entrées synthétiques chargées. Elles restent non vérifiées tant que vous ne les avez pas confirmées.",
+    "pagesFailed_one": "La page {{pages}} n'a pas pu être lue.",
+    "pagesFailed_other": "Les pages {{pages}} n'ont pas pu être lues.",
+    "notes_one": "{{count}} note du carnet est affichée à la section 4 pour confirmation ou clarification.",
+    "notes_other": "{{count}} notes du carnet sont affichées à la section 4 pour confirmation ou clarification.",
+    "reviewNext": "Vérifiez les entrées à la section 2.",
+    "demoBadge": "Données de démonstration",
+    "demoExplain": "Carnets de démonstration synthétiques pour essayer la vérification (scénarios A–G). Ils ne sont pas lus à partir de vos images et ne contiennent aucune donnée réelle de patient.",
+    "scenarioLabel": "Scénario de démonstration",
+    "scenarioOption": "{{id}} : {{title}}",
+    "useDemo": "Utiliser les données de démonstration (synthétiques)",
+    "demoNotice": "Carnet de démonstration synthétique, scénario {{id}} ({{title}}). Non lu à partir de vos images, aucune donnée réelle de patient.",
+    "demoShow": "Afficher les données de démonstration (synthétiques)",
+    "demoHide": "Masquer les données de démonstration"
+  },
+  "review": {
+    "notAnswered": "Sans réponse",
+    "missing": "Manquant",
+    "ageValue_one": "{{count}} an",
+    "ageValue_other": "{{count}} ans",
+    "unidentified": "Vaccin non identifié",
+    "label": {
+      "historyMode": "Saisie de l’historique vaccinal",
+      "historyStatus": "Disponibilité de l’historique vaccinal",
+      "ageOrBirthDate": "Date de naissance ou âge",
+      "birthDateConfirm": "Confirmer la date de naissance du carnet de vaccination",
+      "immunodeficiencySeverity": "Degré d’immunodéficience",
+      "records": "Vaccinations inscrites",
+      "recordVaccine": "Inscription {{index}} : vaccin",
+      "recordDate": "Inscription {{index}} : date de vaccination",
+      "bookletNotes": "Annotations du carnet de vaccination"
+    },
+    "severity": {
+      "moderate": "Modérée",
+      "severe": "Sévère",
+      "unknown": "Degré inconnu"
+    },
+    "historyStatus": {
+      "complete": "Historique vaccinal complet disponible",
+      "partial": "Historique vaccinal partiel disponible",
+      "none_documented": "Aucun historique vaccinal documenté",
+      "unknown": "Complétude inconnue"
+    },
+    "tag": {
+      "required": "Obligatoire",
+      "conditional": "Obligatoire sous condition",
+      "optional": "Facultatif",
+      "unknown": "Inconnu",
+      "needs_review": "Vérification nécessaire"
+    },
+    "recordCounts": "{{verified}} vérifiées, {{needsReview}} à vérifier",
+    "recordIssues": "{{unresolved}} illisibles ou incomplètes, {{excluded}} exclues, {{duplicates}} doublons possibles",
+    "missingTitle_one": "1 donnée obligatoire manque",
+    "missingTitle_other": "{{count}} données obligatoires manquent",
+    "nothingMissing": "Toutes les données obligatoires sont saisies. Les réponses inconnues et les historiques incomplets sont transmis tels quels.",
+    "unresolvedTitle": "Points non résolus de l’extraction",
+    "unresolvedBody": "{{needsReview}} inscriptions nécessitent une vérification, {{unresolved}} sont illisibles ou incomplètes, {{duplicates}} sont peut-être des doublons. Les inscriptions non vérifiées sont transmises comme non confirmées et ne comptent jamais comme historique vérifié.",
+    "goToRecords": "Aller aux inscriptions",
+    "unsentTitle_one": "1 donnée n’est pas transmise au service d’évaluation",
+    "unsentTitle_other": "{{count}} données ne sont pas transmises au service d’évaluation",
+    "unsentIntro": "Elles restent affichées pour vous. L’interface actuelle du service d’évaluation ne peut pas encore les recevoir ; elles ne sont ni estimées ni converties.",
+    "serviceUnavailableTitle": "Service d’évaluation non connecté",
+    "serviceUnavailableBody": "Aucun résultat n’est affiché, car le service d’évaluation n’a pas répondu. Vos données sont conservées.",
+    "submit": "Évaluer le statut vaccinal",
+    "submitHint": "Les réponses inconnues sont permises : le service d’évaluation demande ce qui compte.",
+    "safety": {
+      "pregnancy": "Grossesse",
+      "immunodeficiency": "Immunodéficience",
+      "immunosuppressive_treatment": "Traitement immunosuppresseur",
+      "severe_vaccine_reaction": "Réaction allergique grave à un vaccin par le passé",
+      "allergies": "Allergies pertinentes",
+      "chronic_conditions": "Maladies chroniques",
+      "recent_infection": "Infection récente",
+      "exposure_risk": "Risques d’exposition pertinents",
+      "occupational_travel": "Vaccination liée au travail ou au voyage",
+      "post_exposure": "Vaccination post-exposition",
+      "wound_tetanus": "Plaie (prophylaxie antitétanique)",
+      "medical_order": "Prescription médicale existante"
+    }
+  },
+  "steps": {
+    "stepNumber": "Section {{step}} :",
+    "askedByService": "Demandé par le service d’évaluation",
+    "status": {
+      "complete": "Complet",
+      "attention": "À compléter",
+      "not_started": "Non commencé",
+      "optional": "Facultatif"
+    },
+    "history": {
+      "title": "Historique vaccinal",
+      "description": "Importer le carnet de vaccination, saisir les vaccinations manuellement ou indiquer qu’aucun document n’est disponible."
+    },
+    "review": {
+      "title": "Vérifier les informations extraites",
+      "description": "Confirmer ou corriger chaque inscription. Seules les inscriptions confirmées comptent comme historique vérifié.",
+      "nothing": "Aucune inscription à vérifier pour l’instant."
+    },
+    "patient": {
+      "title": "Données de la personne",
+      "description": "Uniquement ce dont l’évaluation a besoin : ni nom, ni adresse, ni numéro d’assuré."
+    },
+    "safety": {
+      "title": "Questions de santé et de sécurité",
+      "description": "Répondre par Oui, Non ou Inconnu. Rien n’est présélectionné."
+    },
+    "final": {
+      "title": "Vérifier et évaluer",
+      "description": "Bref contrôle avant de demander l’évaluation."
+    }
+  },
+  "cantonPicker": {
+    "placeholder": "Saisir un nom ou une abréviation, p. ex. ZH",
+    "listLabel": "Cantons",
+    "noMatch": "Aucun canton ne correspond.",
+    "resultCount_one": "1 canton",
+    "resultCount_other": "{{count}} cantons"
+  },
+  "records": {
+    "summary": "{{total}} inscriptions : {{verified}} vérifiées, {{open}} encore ouvertes.",
+    "bulkConfirm": "Confirmer toutes les inscriptions bien lisibles ({{count}})",
+    "bulkConfirmHint": "Uniquement les inscriptions avec un vaccin et une date, que la lecture automatique n’a pas signalées comme peu claires et qui ne sont pas des doublons possibles. Les autres restent ouvertes pour être vérifiées une par une.",
+    "undo": "Annuler la suppression",
+    "removed": "Inscription supprimée : {{record}}.",
+    "empty": "Aucune inscription de vaccination n’a été saisie. Cela ne prouve pas que la personne n’est pas vaccinée.",
+    "captionManual": "Inscriptions de vaccination saisies manuellement",
+    "captionReview": "Inscriptions de vaccination à vérifier",
+    "col": {
+      "date": "Date de vaccination",
+      "recorded": "Vaccin tel qu’inscrit",
+      "category": "Catégorie et composants antigéniques",
+      "dose": "Dose",
+      "page": "Page source",
+      "status": "Statut de vérification",
+      "actions": "Actions"
+    },
+    "asRead": "Lu : « {{text}} »",
+    "notRecorded": "Non inscrit",
+    "notIdentified": "Non identifié",
+    "antigens": "Composants : {{list}}",
+    "page": "Page {{page}}",
+    "manualSource": "Saisie manuelle",
+    "demoBadge": "Données de démonstration synthétiques",
+    "unclear": "Signalé comme peu clair par la lecture automatique",
+    "unclearWithReason": "Peu clair : {{reason}}",
+    "duplicate": "Doublon possible",
+    "duplicateOfPage": "Doublon possible d’une inscription de la page {{page}}",
+    "actions": {
+      "confirm": "Confirmer",
+      "confirmLabel": "Confirmer l’inscription : {{record}}",
+      "edit": "Modifier",
+      "editLabel": "Modifier l’inscription : {{record}}",
+      "details": "Détails",
+      "detailsLabel": "Afficher les détails : {{record}}",
+      "hideDetailsLabel": "Masquer les détails : {{record}}",
+      "include": "Réintégrer dans l’évaluation",
+      "exclude": "Exclure de l’évaluation",
+      "remove": "Supprimer l’inscription",
+      "removeDuplicate": "Supprimer ce doublon"
+    },
+    "origin": {
+      "manual": "Saisi manuellement",
+      "confirmed": "Confirmé par la pharmacie",
+      "automatic": "Lu automatiquement, pas encore confirmé"
+    },
+    "add": "Ajouter une inscription de vaccination",
+    "otherNotes": "Autres notes du carnet de vaccination (telles qu’inscrites)",
+    "announce": {
+      "confirmed": "Inscription confirmée : {{record}}.",
+      "bulkConfirmed": "{{count}} inscriptions confirmées.",
+      "included": "Inscription réintégrée dans l’évaluation : {{record}}.",
+      "excluded": "Inscription exclue de l’évaluation : {{record}}.",
+      "restored": "Inscription rétablie : {{record}}.",
+      "saved": "Inscription enregistrée et confirmée : {{record}}.",
+      "added": "Inscription ajoutée : {{record}}."
+    },
+    "details": {
+      "extractedText": "Texte lu dans le carnet",
+      "originalDate": "Date telle qu’inscrite",
+      "alternatives": "Autres lectures possibles de la date",
+      "expiry": "Date de péremption sur l’étiquette",
+      "expiryValue": "{{text}} (péremption du produit, pas une date de vaccination)",
+      "lot": "Numéro de lot",
+      "confidence": "Fiabilité de la lecture",
+      "confidenceValue": "{{value}}, selon la lecture automatique",
+      "confidenceMissing": "Aucune valeur fournie par la lecture automatique : vérification nécessaire",
+      "sectionHeading": "Titre de la page",
+      "sectionHeadingValue": "« {{text}} » (affiché seulement ; pas utilisé pour identifier le vaccin)",
+      "region": "Position sur la page",
+      "regionValue": "Marquée sur l’image de la page",
+      "note": "Note",
+      "duplicate": "Doublon possible",
+      "duplicateValue": "Même inscription que {{record}} à la page {{page}}. À supprimer seulement s’il s’agit de la même vaccination.",
+      "none": "Aucun autre détail."
+    },
+    "image": {
+      "alt": "Carnet de vaccination, page {{page}}",
+      "enlarge": "Agrandir la page {{page}} du carnet de vaccination",
+      "enlargeShort": "Agrandir",
+      "title": "Carnet de vaccination, page {{page}}",
+      "regionHint": "Le cadre indique où la lecture automatique a trouvé l’inscription."
+    },
+    "editor": {
+      "addTitle": "Ajouter une inscription de vaccination",
+      "editTitle": "Vérifier et corriger l’inscription",
+      "category": "Catégorie de vaccin",
+      "categoryPlaceholder": "Choisir une catégorie",
+      "groupOther": "Autre",
+      "originalName": "Vaccin tel qu’inscrit",
+      "originalNameHint": "Tel qu’écrit dans le carnet, p. ex. un nom de marque ou une abréviation. Non traduit.",
+      "dose": "Indications sur la dose",
+      "doseHint": "Telles qu’inscrites, p. ex. « 1/2 » ou « 1re dose ».",
+      "precisionLegend": "Quelle est la précision de la date ?",
+      "date": "Date de vaccination",
+      "dateHint": "Format : {{format}}. N’ajoutez ni jour ni mois qui ne sont pas inscrits.",
+      "unknownDateNote": "L’inscription est conservée sans date.",
+      "note": "Note",
+      "antigens": "Composants antigéniques",
+      "antigensNone": "Aucun sélectionné",
+      "antigensHide": "Masquer les composants",
+      "antigensChange": "Modifier les composants",
+      "antigensHint": "Pour les vaccins combinés, sélectionnez chaque composant inscrit.",
+      "errors": {
+        "category": "Choisissez une catégorie (en cas de doute, l’option pour un vaccin autre ou non identifié).",
+        "dateRequired": "Saisissez la date ou indiquez qu’elle est inconnue.",
+        "dateFormat": "Saisissez la date au format {{format}} ou modifiez sa précision.",
+        "dateAfterAssessment": "La date est postérieure à la date de l’évaluation.",
+        "summary": "L’inscription n’a pas été enregistrée. Vérifiez les champs signalés."
+      },
+      "add": "Ajouter l’inscription",
+      "save": "Enregistrer et confirmer",
+      "cancel": "Annuler"
+    }
+  },
+  "verification": {
+    "verified": "Vérifié",
+    "needs_review": "Vérification nécessaire",
+    "unreadable": "Illisible",
+    "information_missing": "Informations manquantes",
+    "excluded": "Exclu de l’évaluation"
+  },
+  "safety": {
+    "intro": "Répondez par Oui, Non ou Inconnu. Rien n’est prérempli, et rien n’est déduit de l’âge, du sexe ou du nom. « Inconnu » est une réponse valable.",
+    "required": "Obligatoire",
+    "optional": "Facultatif",
+    "notAnswered": "Sans réponse",
+    "requestedTitle": "Demandé par le service d’évaluation",
+    "requestedReason": "Le service d’évaluation a besoin de cette réponse pour terminer l’évaluation.",
+    "essentialTitle": "Questions de dépistage",
+    "moreShow": "Autres questions ({{count}} avec réponse)",
+    "moreHide": "Masquer les autres questions",
+    "moreIntro": "Répondez seulement si elles s’appliquent. Le service d’évaluation les demande lorsqu’elles modifient un résultat.",
+    "hint": {
+      "pregnancy": "À demander lorsque cela peut s’appliquer. Rien n’est déduit de l’âge ou du sexe enregistré."
+    },
+    "answer": {
+      "yes": "Oui",
+      "no": "Non",
+      "unknown": "Inconnu"
+    },
+    "q": {
+      "pregnancy": "Grossesse : la personne est-elle enceinte ?",
+      "immunodeficiency": "Immunodéficience : la personne présente-t-elle une immunodéficience ?",
+      "immunosuppressive_treatment": "La personne reçoit-elle un traitement immunosuppresseur ?",
+      "severe_vaccine_reaction": "La personne a-t-elle déjà eu une réaction allergique grave à un vaccin ?",
+      "allergies": "La personne a-t-elle des allergies pertinentes ?",
+      "chronic_conditions": "La personne a-t-elle une maladie chronique pertinente ?",
+      "recent_infection": "La personne a-t-elle eu une infection récente ?",
+      "exposure_risk": "La personne a-t-elle des contacts réguliers avec des personnes à risque ou avec des nourrissons de moins de 6 mois ?",
+      "occupational_travel": "La vaccination est-elle nécessaire pour le travail ou pour un voyage ?",
+      "post_exposure": "S’agit-il d’une vaccination après une exposition possible (post-exposition) ?",
+      "wound_tetanus": "Y a-t-il une plaie aujourd’hui (prophylaxie antitétanique) ?",
+      "medical_order": "Existe-t-il déjà une prescription médicale pour cette vaccination ?"
+    },
+    "short": {
+      "pregnancy": "Grossesse",
+      "immunodeficiency": "Immunodéficience",
+      "immunosuppressive_treatment": "Traitement immunosuppresseur",
+      "severe_vaccine_reaction": "Réaction allergique grave à un vaccin",
+      "allergies": "Allergies",
+      "chronic_conditions": "Maladie chronique",
+      "recent_infection": "Infection récente",
+      "exposure_risk": "Contact avec des personnes à risque",
+      "occupational_travel": "Travail ou voyage",
+      "post_exposure": "Vaccination post-exposition",
+      "wound_tetanus": "Plaie (tétanos)",
+      "medical_order": "Prescription médicale"
+    },
+    "options": {
+      "wound_tetanus": {
+        "none": "Pas de plaie",
+        "clean_minor": "Plaie propre et mineure",
+        "other_wound": "Autre plaie",
+        "unknown": "Inconnu"
+      }
+    },
+    "severity": {
+      "legend": "Quel est le degré de l’immunodéficience ?",
+      "moderate": "Modérée",
+      "severe": "Sévère",
+      "unknown": "Inconnu"
+    },
+    "conditions": {
+      "legend": "Quelles maladies ?",
+      "hint": "Liste fournie par le service d’évaluation.",
+      "loading": "Chargement de la liste des maladies …",
+      "unavailable": "La liste des maladies n’est pas disponible, car le service d’évaluation est injoignable. La réponse « Oui » est conservée."
+    },
+    "bookletNote": {
+      "title": "Note dans le carnet de vaccination",
+      "page": "page {{page}}",
+      "body": "Veuillez confirmer ou clarifier avec la personne. La note est affichée telle qu’inscrite et ne compte pas comme réponse."
+    },
+    "demoLabel": "Données de démonstration synthétiques",
+    "notSentYet": "Consigné pour la pharmacie. Le service d’évaluation ne prend pas encore cette réponse en compte."
   }
 }
