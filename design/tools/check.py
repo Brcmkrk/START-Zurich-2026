@@ -124,12 +124,78 @@ async def main():
         check("all 8 vaccines as columns, page does not scroll sideways", cols == 8 and sx == 0, f"cols={cols} scrollX={sx}")
         s8 = await p8.evaluate(BAND)
         check("8 vaccines: every control on screen takes a click in a 44 px band", not s8["bad"], f"{s8['n']} controls; short: {s8['bad'][:6]}")
+        # 8 vaccines, from a pharmacist's run: the page ends at its footer, a scrolled table keeps every reason readable
+        # next to a label column with an edge, and 390 px stacks the cells inside the screen
+        await p8.wait_for_timeout(1500)
+        tail = await p8.evaluate("document.documentElement.scrollHeight - (document.querySelector('footer').getBoundingClientRect().bottom + scrollY)")
+        check("8 vaccines: no blank space below the footer", tail <= 40, f"{tail:.0f}px below")
+        await p8.evaluate("document.querySelector('#matrix-wrap').scrollLeft = 900"); await p8.wait_for_timeout(300)
+        hidden = await p8.evaluate("""() => [...document.querySelectorAll('td[data-key] .r')].filter((r) => r.getBoundingClientRect().width < 20).length""")
+        corner = await p8.evaluate("getComputedStyle(document.querySelector('.matrix .corner')).position")
+        check("scrolled 8-vaccine table: every reason shown, corner and labels stay", hidden == 0 and corner == "sticky", f"{hidden} hidden reasons, corner {corner}")
+        await p8.set_viewport_size({"width": 390, "height": 844}); await p8.wait_for_timeout(400)
+        wide = await p8.evaluate("[...document.querySelectorAll('td[data-key] .r')].filter((r) => r.getBoundingClientRect().right > innerWidth + 1).length")
+        check("390 px with 8 vaccines: every reason inside the screen", wide == 0, f"{wide} past the edge")
+        # same visit names its source
+        check("same-visit line names its source", await pg.query_selector("#coadmin .co-src summary") is not None)
+        # keyboard: an answer leaves focus in the panel, an editor takes focus, Escape closes a source back to its cell
+        kb = await b.new_page(viewport={"width": 1440, "height": 900})
+        await kb.goto(BASE + "?q=" + Q); await ready(kb)
+        await kb.focus(".q-opt >> nth=0"); await kb.keyboard.press("Enter"); await kb.wait_for_timeout(2500)
+        in_panel = await kb.evaluate("document.querySelector('#panel').contains(document.activeElement)")
+        await kb.focus("[data-fact=immunodeficiency]"); await kb.keyboard.press("Enter"); await kb.wait_for_timeout(400)
+        in_editor = await kb.evaluate("document.querySelector('#editor').contains(document.activeElement)")
+        await kb.keyboard.press("Escape"); await kb.wait_for_timeout(300)
+        await kb.focus("td[data-key] .verdict"); await kb.keyboard.press("Enter"); await kb.wait_for_timeout(400)
+        await kb.keyboard.press("Escape"); await kb.wait_for_timeout(400)
+        esc = await kb.evaluate("[document.querySelector('#panel').dataset.mode, document.activeElement.classList.contains('verdict')]")
+        check("keyboard: focus follows the answer and the editor; Escape closes a source", in_panel and in_editor and esc[0] != "evidence" and esc[1], f"panel {in_panel}, editor {in_editor}, after Escape {esc}")
+        # a rule conflict names both sources and the principle, never an empty "gilt vor"
+        ok_cf = False
+        cf = await b.new_page(viewport={"width": 1440, "height": 900})
+        async def wound(route):  # a wound and a booster from 2015: the engine reports a conflict between two sources
+            req = json.loads(route.request.post_data)
+            o = json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8000/api/ask", json.dumps(req).encode(), {"Content-Type": "application/json"})))
+            o["read"]["patient"].update(dt_basic_complete=True, history=[{"vaccine": "dtp_booster", "date": "2015-03-01"}])
+            o["decision"] = engine({"language": o["language"], "vaccines": o["read"]["vaccines"], "patient": o["read"]["patient"]})
+            await route.fulfill(json=o)
+        await cf.route("**/api/ask", wound)
+        await cf.goto(BASE + "?q=" + "Guten Tag, ich bin 50 Jahre alt, wohne in Zürich und habe mich an einem rostigen Nagel verletzt. Brauche ich eine Tetanus-Impfung?")
+        await cf.wait_for_selector("td[data-key]"); await cf.wait_for_timeout(1500)
+        for i in range(await cf.eval_on_selector_all(".vx-head .quiet", "els => els.length")):
+            await cf.click(f".vx-head .quiet >> nth={i}"); await cf.wait_for_timeout(300)
+            for txt in await cf.eval_on_selector_all("#panel .conflict", "els => els.map(e => e.textContent)"):
+                left, right = txt.split("gilt vor")[0].replace("Regelkonflikt", "").strip(": "), txt.split("gilt vor")[-1].split("(")[0].strip()
+                ok_cf = ok_cf or (len(left) > 3 and len(right) > 3)
+            await cf.keyboard.press("Escape")
+        check("a rule conflict names both sources", ok_cf)
+        await cf.close()
+        # entering the age into a case with no table reports the verdicts as new
+        await pa.click("#case-h [data-edit=age]")
+        await pa.fill("#editor input[type=number]", "67"); await pa.press("#editor input[type=number]", "Tab")
+        await pa.wait_for_selector("td[data-key]"); await pa.wait_for_timeout(1500)
+        ptxt = await pa.text_content("#panel")
+        check("first table after the age is reported as new verdicts", "neue Urteile" in ptxt, ptxt[:80])
+        # a dose added under "Weitere Angabe" keeps the dose form open for the next one
+        await pa.click(".fact.add"); await pa.wait_for_selector("#editor .hist select")
+        await pa.select_option("#editor .hist select", "influenza"); await pa.fill("#editor .hist input[type=date] >> nth=-1", "2025-10-15")
+        await pa.click("#editor .hist .btn"); await pa.wait_for_timeout(2000)
+        check("after adding a dose the dose form stays open", await pa.query_selector("#editor .hist select") is not None)
+        # nonsense input says nothing was recognised
+        nn = await b.new_page(viewport={"width": 1440, "height": 900})
+        await nn.goto(BASE + "?q=" + "Blumenkohl Fahrrad Montag"); await nn.wait_for_selector("#read"); await nn.wait_for_timeout(1500)
+        check("a question with no facts says so", "keine Angabe erkannt" in await nn.text_content("#read"))
+        await nn.close()
         # narrow: evidence opens as a sheet; 390 px has no sideways scroll
         await pg.set_viewport_size({"width": 800, "height": 900})
         await pg.click("td[data-key] .verdict >> nth=1")
         check("narrow: a verdict opens the evidence sheet", await pg.evaluate("document.querySelector('#sheet').open"))
         await pg.keyboard.press("Escape")
         await pg.set_viewport_size({"width": 390, "height": 844})
+        await pg.click("td[data-key] .verdict >> nth=1"); await pg.wait_for_timeout(400)
+        sheet = (await pg.text_content("#sheet-body")).strip()
+        check("390 px: the evidence sheet has no stray text", not sheet.startswith("null") and "null" not in sheet[:40], sheet[:40])
+        await pg.keyboard.press("Escape")
         check("390 px: page does not scroll sideways", await pg.evaluate("window.scrollTo(400,0), window.scrollX") == 0)
         # a language switch while an answer is still loading keeps that answer's changes and receipt
         async def watched():
@@ -179,6 +245,7 @@ async def main():
         e2 = await b.new_page()
         await e2.goto(BASE + "?api=http://127.0.0.1:8999")
         await e2.wait_for_timeout(800)
+        check("engine down names the port it tried", "--port 8999" in await e2.text_content("#intro"))
         check("engine down shows a named error with retry", "nicht erreichbar" in await e2.text_content("#intro") or "injoignable" in await e2.text_content("#intro") or "not reachable" in await e2.text_content("#intro"))
         real = [e for e in errors if "8999" not in e and "ERR_CONNECTION" not in e]
         check("no console errors or warnings", not real, "; ".join(real)[:300])

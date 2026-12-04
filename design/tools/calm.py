@@ -16,6 +16,7 @@ MEASURE = r"""() => {
     if (!s) continue;
     const p = n.parentElement;
     if (!p || p.closest(".sr")) continue;
+    if (p.closest("details:not([open])") && !p.closest("summary")) continue; // inside a closed disclosure: not on screen
     const pr = p.getBoundingClientRect();
     if (pr.width <= 1 || pr.height <= 1) continue; // visually hidden text (kept for screen readers) is not read by the eye
     const cs = getComputedStyle(p);

@@ -160,9 +160,12 @@ h1, h2, h3 { text-wrap: balance; }
   border-radius: var(--radius-md); box-shadow: var(--shadow-sm); container-type: inline-size;
 }
 .matrix-wrap:focus-visible { outline-offset: 4px; }
+/* a sideways scroll comes to rest on a column edge, next to the label column, never half a column */
+.matrix-wrap:has(.matrix.many) { scroll-snap-type: x proximity; scroll-padding-inline-start: 11rem; }
+.matrix.many .vx-head { scroll-snap-align: start; }
 table.matrix { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .matrix col.layer { width: 11rem; }
-.matrix.many { min-width: 100%; }
+.matrix.many { min-width: 100%; width: calc(11rem + var(--n) * 16.5rem); }
 .matrix.many .vx-name { font-size: 1.25rem; }
 .matrix th, .matrix td { text-align: left; vertical-align: top; border: 1px solid var(--rule-2); }
 .matrix thead > tr > * { padding: var(--s4) var(--s4) var(--s3); border-top: 0; border-bottom: 1px solid var(--rule); }
@@ -176,6 +179,9 @@ table.matrix { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .vx-status .g { width: 1.125rem; height: 1.125rem; flex: none; }
 .vx-next { font-weight: 400; color: var(--ink-2); }
 .matrix tbody th { padding: var(--s3) var(--s4); font-weight: 400; background: var(--paper); position: sticky; left: 0; z-index: 1; }
+/* in a table that scrolls sideways the label column and its corner stay put, with an edge the columns slide under */
+.matrix.many .corner { position: sticky; left: 0; z-index: 2; background: var(--paper); }
+.matrix.many tbody th, .matrix.many .corner { box-shadow: inset -1px 0 0 var(--rule), 8px 0 8px -8px rgb(32 38 44 / 0.2); }
 .layer-name { display: block; font-size: 1.0625rem; font-weight: 700; line-height: 1.25; }
 .layer-sub { display: block; margin-top: 2px; font-size: 0.875rem; color: var(--ink-3); }
 .matrix tr.reform > * { border-top: 3px solid var(--ink); }
@@ -226,6 +232,7 @@ td.changed.selected { box-shadow: inset 3px 0 0 var(--chg), inset 0 0 0 2px var(
 /* narrow matrix: group by layer, one block per vaccine */
 @container (width < 34rem) {
   table.matrix, .matrix tbody, .matrix tr, .matrix th, .matrix td { display: block; width: auto; }
+  .matrix.many { width: auto; }
   .matrix thead, .matrix colgroup { display: none; }
   .matrix tbody th { position: static; border: 0; border-bottom: 1px solid var(--rule); background: var(--canvas); }
   .matrix td { border: 0; border-bottom: 1px solid var(--rule-2); }
@@ -263,7 +270,7 @@ td.changed.selected { box-shadow: inset 3px 0 0 var(--chg), inset 0 0 0 2px var(
 .q-opt .o-n.zero { color: var(--ink-3); }
 .q-opt:hover, .q-opt:focus-visible { background: var(--act); }
 .q-opt:hover *, .q-opt:focus-visible * { color: var(--paper); }
-.q-opts.many { max-height: 24rem; overflow-y: auto; padding-right: var(--s1); }
+.q-opts.many { max-height: 24rem; overflow-y: auto; padding-right: var(--s1); position: relative; } /* relative: hidden labels inside stay clipped by the scroller */
 .q-opts.many .q-opt { min-height: 48px; }
 .q-input { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .q-hint { margin: var(--s3) 0 0; font-size: 0.875rem; color: var(--ink-3); }
@@ -321,6 +328,11 @@ blockquote mark { background: var(--mark-bg); color: var(--ink); padding: 0 2px;
 .coadmin { margin: var(--s4) 0 0; font-size: 0.9375rem; color: var(--ink-2); max-width: 90ch; }
 .coadmin b { color: var(--ink); }
 .coadmin:empty { display: none; }
+.coadmin p { margin: 0; }
+.co-src summary { display: inline-block; margin-top: var(--s1); cursor: pointer; }
+.co-src blockquote { margin: var(--s2) 0 0; padding-left: var(--s3); border-left: 2px solid var(--rule); }
+.read-none { display: block; margin-top: var(--s1); color: var(--ask); font-weight: 700; }
+.today:has(#today:empty) { display: none; }
 
 /* ---------- empty and error states ---------- */
 .intro { max-width: 56rem; }
@@ -364,7 +376,8 @@ body[aria-busy] .matrix-wrap { opacity: 0.7; transition: opacity 120ms; }
 }
 @media (width < 40rem) {
   .bar { flex-wrap: wrap; }
-  .today { display: none; }
+  .bar-right { flex-wrap: wrap; row-gap: 0; }
+  .today { order: 3; flex-basis: 100%; font-size: 0.875rem; padding-bottom: var(--s1); }
   .fact { margin-right: var(--s4); padding-right: 0; }
   .fact.add { margin-left: 0; }
 }
@@ -377,9 +390,10 @@ body[aria-busy] .matrix-wrap { opacity: 0.7; transition: opacity 120ms; }
 /* no table yet (age or canton missing): the question stands alone at a readable width */
 .board.solo { grid-template-columns: minmax(0, 34rem); }
 .board.solo .bracket { display: none; }
-/* a reason repeated across the whole row is shown once; the copies stay for screen readers */
+/* a reason repeated across the whole row is shown once; the copies stay for screen readers.
+   Not in a table that scrolls sideways: the one shown copy can scroll out of view. */
 @container (width >= 34rem) {
-  .cell .r.dup { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .cell .r.dup + .cites { margin-top: 18px; } /* verdict and source keep separate 44 px bands */
+  .matrix:not(.many) .cell .r.dup { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .matrix:not(.many) .cell .r.dup + .cites { margin-top: 18px; } /* verdict and source keep separate 44 px bands */
 }
 .q-find { width: 100%; margin-bottom: var(--s2); }

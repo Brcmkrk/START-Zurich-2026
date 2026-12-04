@@ -19,7 +19,7 @@ The screen presents results in a matrix of vaccine columns and legal-layer rows 
 | Disclaimer | Footer below the board, alongside data pack and engine version |
 | DE / FR / EN | Language switcher in the top utility line; values stay intact while visible words change |
 
-The verification scripts `design/tools/check.py`, `design/tools/calm.py`, and `design/tools/axe.py` each accept a base URL. They run directly against the frontend dev server once the port keeps the DOM hooks listed in the Verification section. On this revision, `check.py` passes all 28 pharmacist-flow checks, and `axe.py` reports 0 serious or critical violations across eight states.
+The verification scripts `design/tools/check.py`, `design/tools/calm.py`, and `design/tools/axe.py` each accept a base URL. They run directly against the frontend dev server once the port keeps the DOM hooks listed in the Verification section. On this revision, `check.py` passes all 39 pharmacist-flow checks, and `axe.py` reports 0 serious or critical violations across eight states.
 
 ## Pharmacist workflow
 
@@ -102,8 +102,10 @@ Measurements come from `design/tools/calm.py` at 1600 x 1000 on the case `"55, Z
 | State | Words in view | Underlined controls | Tinted cells | Bottom of the 2027 row |
 |---|---|---|---|---|
 | v2, open question | 305 | 13 | 7 | 964 px |
-| v3, open question | 260 | 3 | 0 | 840 px |
-| v3, after the answer | 284 | 3 | 0 | 851 px |
+| v3, open question | 264 | 3 | 0 | 840 px |
+| v3, after the answer | 262 | 3 | 0 | 851 px |
+
+Text inside a closed `<details>` (the same-visit source quote) is not counted, because it is not on screen. After the answer, the disclaimer footer sits just below the 1000 px fold.
 
 The only string shown three times or more is the verdict `"Angabe fehlt"`, which appears 9 times while the question is open and is the state itself.
 
@@ -174,6 +176,19 @@ All choices below are verified in Chrome:
 All verification tools run in Python with Playwright and Chrome, and each accepts the base URL of the page under test.
 
 - **`design/tools/check.py <base>`:** Drives the pharmacist workflow against the local engine. It checks that every `needs_info` cell renders as missing, that the count on `"Nein"` matches the engine's diff, and that Tab focus previews exactly the affected cells. It verifies that answered cells match the preview count with old values visible, that the receipt reports the count and marks deciding words, and that switching to French preserves every verdict state. It also checks that editing a fact in the case line re-decides, negative ages are refused, added vaccines report as new verdicts, the question leaves the URL, and no underlined span cuts a word. For layout, it checks that the panel stays readable without a table, the booklet view scrolls inside the frame only, narrow viewports open the evidence sheet, and phone width has no sideways scroll. It also confirms that an unreachable engine shows a named error. Finally, it asserts that no console errors occur, verifies the spec font and colours, and tests hit targets across every on-screen control at both vaccine counts. Three checks cover engine questions that are easy to drop in a port: a language switch while an answer is still loading keeps that answer's changed cells and receipt; the question about an unconfirmed booklet entry (`history[i].confirmed`) is answered into the `history` list, where "no" removes the entry, never sent as a patient key (the engine rejects unknown keys with 422); and the `due_date` question takes a date input with today as its minimum.
+
+A pharmacist consumer run on this revision added ten more, each failing on the commit before its fix:
+- With eight vaccines the page ends at its footer. A hidden label inside the 24-option list once escaped the list's scroll clipping and added 1150 px of blank page.
+- In a table that scrolls sideways every reason stays visible, and the label column and its corner stay put with an edge. The rule that shows a row's shared reason only once applies only when all columns fit.
+- At 390 px every reason stays inside the screen. The eight-column width is a CSS rule on `--n`, so the stacked layout can drop it.
+- At 390 px the evidence sheet has no stray text. Panels are filled through a helper that drops empty slots, because `replaceChildren(null)` prints the word "null".
+- The same-visit line names its source, which opens in place.
+- Focus survives the panel rebuild when the answer previews arrive. Opening a fact editor moves focus into it, closing it returns focus to the fact, and Escape closes a source or calculation back to the cell that opened it.
+- A rule conflict names both sources and the principle (for example "die speziellere Regel geht vor"). The engine sends `winner` and `loser` as citations, not rule ids.
+- The first table after the age is entered reports its verdicts as new, not "Kein Urteil geändert".
+- After a dose is added under "Weitere Angabe" the dose form stays open, because the editor follows the fact into the strip.
+- A question with no recognised facts says so under the quoted question.
+- With the engine down, the start command names the port the page tried.
 - **`design/tools/calm.py <base>`:** Measures the first-screen counts reported in the table above.
 - **`design/tools/axe.py <base>`:** Runs `axe-core` for WCAG 2.2 A, AA, and best practice across empty, open question, answer preview, changed, evidence, French, the evidence sheet at 800 px, and phone width. It fails on serious or critical issues. On first run it fetches `axe-core` 4.14.1 (MPL-2.0) from the npm registry into `design/tools/vendor/` (not committed) and checks it against a pinned SHA-256.
 - **`design/tools/shoot.py <base> <out-dir>`:** Saves screenshots of nine states for side-by-side comparison. Screenshots stay uncommitted because they show quoted source passages from the data pack.
@@ -201,6 +216,10 @@ The frontend port keeps these ids, classes, and data attributes so the verificat
 | `td.changed` with `.was` | Changed cells and their struck previous value |
 | `.q-opt` with `.o-n` | Answer option buttons and their verdict-change count |
 | `.q-text`, `.q-input input` and `.q-input button` | Question text, and the free-entry field (date or number) with its apply button |
+| `#coadmin .co-src summary` | Source of the same-visit line |
+| `[data-fact=<field>]`, `.fact.add`, `#editor .hist` | Fact strip buttons, "Weitere Angabe", and the dose form |
+| `.matrix .corner`, `.vx-head .quiet`, `#panel .conflict` | Sticky corner, "Berechnung anzeigen", and the rule-conflict box |
+| `footer`, `#sheet-body`, `#read` | Page end, evidence sheet content, and the quoted question |
 | `[data-lang=de]`, `[data-lang=fr]`, `[data-lang=en]` | Language switcher buttons |
 
 ## Run the reference and checks

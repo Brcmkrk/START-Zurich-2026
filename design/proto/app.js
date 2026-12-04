@@ -4,6 +4,8 @@
 const API = new URLSearchParams(location.search).get("api") || "http://127.0.0.1:8000";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// fill a box with nodes; empty slots (null, false) are skipped, since replaceChildren would print them as text
+const fill = (box, ...kids) => box.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
 const el = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -83,6 +85,9 @@ const UI = {
   backToQ: ["← Offene Frage", "← Question ouverte", "← Open question"],
   back: ["← Zurück", "← Retour", "← Back"],
   ruleConflict: ["Regelkonflikt", "Conflit de règles", "Rule conflict"],
+  lex_superior: ["höherrangiges Recht geht vor", "la norme supérieure prime", "the higher-ranking law prevails"],
+  lex_specialis: ["die speziellere Regel geht vor", "la règle spéciale prime", "the more specific rule prevails"],
+  lex_posterior: ["die neuere Regel geht vor", "la règle plus récente prime", "the newer rule prevails"],
   wins: ["gilt vor", "prévaut sur", "applies over"],
   sources: ["Quellen", "Sources", "Sources"],
   calc: ["Berechnung", "Calcul", "Calculation"],
@@ -100,6 +105,8 @@ const UI = {
   needCanton: ["In welchem Kanton wird geimpft?", "Dans quel canton la vaccination a-t-elle lieu ?", "In which canton is the vaccination given?"],
   needAge: ["Wie alt ist die Person?", "Quel âge a la personne ?", "How old is the person?"],
   sameVisit: ["Am gleichen Termin", "Même visite", "Same visit"],
+  choose: ["Bitte wählen", "Choisir", "Choose"],
+  readNothing: ["In der Frage wurde keine Angabe erkannt.", "Aucune donnée reconnue dans la question.", "No facts recognised in the question."],
   ageRange: ["Alter in ganzen Jahren, 0 bis 120", "Âge en années entières, 0 à 120", "Age in whole years, 0 to 120"],
   yearOnly: ["nur Jahr bekannt", "année seulement", "year only"],
   openQ: ["Offene Frage", "Question ouverte", "Open question"],
@@ -312,7 +319,7 @@ async function refresh({ change = null, langOnly = false } = {}) {
     } else if (change) {
       S.changedKeys = prev ? diff(prev, d) : new Map();
       const before = sig(prev);
-      const added = prev ? [...sig(d).keys()].filter((k) => !before.has(k)).length : 0;
+      const added = [...sig(d).keys()].filter((k) => !before.has(k)).length; // with no table before, every verdict is new
       S.lastChange = { ...change, n: S.changedKeys.size, added };
       S.viewReceipt = false;
       S.focusVx = focusVaccine();
@@ -408,6 +415,7 @@ function setFact(field, value, { label = null } = {}) {
   delete S.evidence[field];
   if (field === "age_years" || field === "birth_date") delete S.evidence.age_years;
   S.missing = S.missing.filter((m) => !(m === field || (m === "age" && (field === "age_years" || field === "birth_date"))));
+  if (S.editing === "_more" && shownFacts().includes(field)) S.editing = field;
   refresh({ change: { field, from, fromRaw: structuredClone(before ?? null), to: field === "history" && label ? label : factValue(field, value) } });
   return true;
 }
@@ -511,7 +519,13 @@ const editBtn = (k, text, unknown) => el("button", { type: "button", class: `cas
   (k === "age" && (S.decision?.question?.field === "birth_date" || S.missing.includes("age"))) || (k === "canton" && S.missing.includes("canton")) ? " asked" : ""}`,
   "data-edit": k, "aria-expanded": String(S.editing === k), "aria-label": t("editFact", { k: t(k) }) + `: ${text}`,
   onclick: () => toggleEditor(k), onmouseenter: () => linkHL(k, true), onmouseleave: () => linkHL(k, false) }, text);
-function toggleEditor(k) { S.editing = S.editing === k ? null : k; renderCase(); renderFacts(); renderEditor(); }
+function toggleEditor(k) {
+  S.editing = S.editing === k ? null : k;
+  renderCase(); renderFacts(); renderEditor();
+  // the buttons were rebuilt: put focus in the opened editor, or back on the fact that was closed
+  if (S.editing) $("#editor").querySelector("input, select, button")?.focus({ preventScroll: true });
+  else ($(`[data-fact="${CSS.escape(k)}"]`) || $(`[data-edit="${CSS.escape(k)}"]`))?.focus({ preventScroll: true });
+}
 function linkHL(k, on) {
   const fields = k === "age" ? ["age_years", "birth_date"] : [k];
   for (const m of $$("#read mark")) if (fields.includes(m.dataset.field)) m.classList.toggle("hl", on);
@@ -552,8 +566,9 @@ function renderCase() {
     at = s.end;
   }
   out.push(S.askText.slice(at), "»");
+  if (!spans.length) out.push(el("span", { class: "read-none", text: t("readNothing") }));
   out.push(el("button", { type: "button", class: "link", onclick: () => { S.editingQ = true; render(); $("#ask-input").value = S.askText; $("#ask-input").focus(); } }, t("editQ")));
-  p.replaceChildren(...out);
+  fill(p, out);
 }
 
 /* the fact strip */
@@ -587,7 +602,7 @@ function renderFacts() {
   const remaining = MORE.filter((k) => !shownFacts().includes(k));
   if (remaining.length) items.push(el("button", { type: "button", class: "fact add", "aria-expanded": String(S.editing === "_more"),
     onclick: () => toggleEditor("_more") }, el("span", { class: "v", text: `+ ${t("moreFacts")}` })));
-  box.replaceChildren(...items);
+  fill(box, items);
 }
 
 function renderEditor() {
@@ -621,7 +636,7 @@ function control(k) {
       el("input", { class: "field", type: "date", value: f.birth_date ?? "", max: meta?.today, "aria-label": t("birth_date"),
         onchange: (e) => setFact("birth_date", e.target.value || null) }));
     case "canton": return el("select", { class: "field", "aria-label": t("canton"), onchange: (e) => setFact("canton", e.target.value || null) },
-      el("option", { value: "", text: "—" }),
+      el("option", { value: "", text: t("choose") }),
       ...(meta?.cantons || []).map((c) => el("option", { value: c.code, selected: c.code === f.canton, text: `${c.code} · ${c.name}` })));
     case "vaccines": return el("div", { class: "chips", role: "group", "aria-label": t("vaccines") },
       ...(meta?.vaccines || []).map((v) => el("button", { type: "button", class: "chip", "aria-pressed": String(S.vaccines.includes(v.id)),
@@ -678,7 +693,12 @@ function renderBoard() {
   if (!showPanel || S.error) { $("#matrix-wrap").replaceChildren(); $("#panel").replaceChildren(); return; }
   renderMatrix();
   renderPanel();
-  if (d?.coadministration) $("#coadmin").append(el("b", { text: `${t("sameVisit")}: ` }), d.coadministration.reason);
+  if (d?.coadministration) {
+    const co = d.coadministration, g = citeGroups(co.citations)[0];
+    $("#coadmin").append(el("p", {}, el("b", { text: `${t("sameVisit")}: ` }), co.reason),
+      g ? el("details", { class: "co-src" }, el("summary", { class: "cite" }, g.text),
+        ...(co.citations || []).map((c) => el("blockquote", { lang: quoteLang(c) }, c.quote))) : null);
+  }
   $("#version").textContent = d ? `${d.rules_version} · ${d.decision_id}` : "";
 }
 
@@ -705,7 +725,7 @@ function renderMatrix() {
     el("tbody", {}, ...LAYERS.map((l) => el("tr", { class: l.reform ? "reform" : null, "data-layer": l.key },
       el("th", { scope: "row" }, el("span", { class: "layer-name", text: l.name() }), el("span", { class: "layer-sub", text: l.sub() })),
       ...d.vaccines.map((v, i) => cellTd(v, l, i > 0 && sameReason(d, l)))))));
-  if (many) table.style.width = `calc(11rem + ${d.vaccines.length} * 16.5rem)`;
+  if (many) table.style.setProperty("--n", d.vaccines.length); // the width rule lives in CSS, so the narrow layout can drop it
   wrap.replaceChildren(table);
   // only a frame that scrolls is a focusable, named region (keyboard users must be able to scroll it)
   for (const [a, v] of [["tabindex", "0"], ["role", "region"], ["aria-label", t("boardL")]]) many ? wrap.setAttribute(a, v) : wrap.removeAttribute(a);
@@ -737,7 +757,7 @@ function select(s) {
   for (const td of $$("#matrix-wrap td[data-key]")) td.classList.toggle("selected", !s.calc && td.dataset.key === `${s.vaccine}.${s.layer}`);
   if (matchMedia("(width < 64rem)").matches) {
     const sh = $("#sheet");
-    $("#sheet-body").replaceChildren(...evidenceNodes(true));
+    fill($("#sheet-body"), evidenceNodes(true));
     if (!sh.open) sh.showModal();
     S.selected = null;
     return;
@@ -757,13 +777,17 @@ function renderPanel() {
   const box = $("#panel");
   if (!S.decision && !(S.askText && S.missing.length)) { box.replaceChildren(); return; }
   const mode = panelMode();
+  // the panel is rebuilt when previews arrive; focus inside it must survive, or a keyboard user lands on the page body
+  const a = box.contains(document.activeElement) ? document.activeElement : null;
+  const back = a && (a.id ? `#${a.id}` : a.classList.contains("q-opt") ? [...$$(".q-opt", box)].indexOf(a) : "#panel-h");
   box.className = `panel${mode === "ready" || mode === "evidence" ? " calm" : ""}`;
   box.dataset.mode = mode;
-  if (mode === "evidence") box.replaceChildren(...evidenceNodes(false));
-  else if (mode === "question") box.replaceChildren(...(S.lastChange ? [el("div", { class: "prior" }, ...receiptHead(false),
-    S.lastChange.n ? el("button", { type: "button", class: "quiet show-changes", onclick: () => { S.viewReceipt = true; renderPanel(); } }, t("whatChanged")) : null)] : []), ...questionNodes());
-  else if (mode === "receipt") box.replaceChildren(...receiptNodes());
+  if (mode === "evidence") fill(box, evidenceNodes(false));
+  else if (mode === "question") fill(box, S.lastChange ? el("div", { class: "prior" }, ...receiptHead(false),
+    S.lastChange.n ? el("button", { type: "button", class: "quiet show-changes", onclick: () => { S.viewReceipt = true; renderPanel(); } }, t("whatChanged")) : null) : null, questionNodes());
+  else if (mode === "receipt") fill(box, receiptNodes());
   else box.replaceChildren(el("h2", { id: "panel-h", tabindex: "-1", text: t("readyH") }), el("p", { class: "ready-p", text: t("readyP") }));
+  if (back != null && back !== -1) ((typeof back === "number" ? $$(".q-opt", box)[back] : $(back, box)) || $("#panel-h"))?.focus({ preventScroll: true });
   requestAnimationFrame(drawBracket);
 }
 
@@ -797,7 +821,7 @@ function questionNodes() {
     }
   } else if (q.field === "canton") {
     opts.append(el("select", { class: "field", "aria-labelledby": "panel-h", onchange: (e) => e.target.value && setFact("canton", e.target.value) },
-      el("option", { value: "", text: "—" }), ...(meta?.cantons || []).map((c) => el("option", { value: c.code, text: `${c.code} · ${c.name}` }))));
+      el("option", { value: "", text: t("choose") }), ...(meta?.cantons || []).map((c) => el("option", { value: c.code, text: `${c.code} · ${c.name}` }))));
   } else {
     const hist = /^history\[(\d+)\]\.date$/.exec(q.field);
     const isDate = q.field === "birth_date" || q.field === "due_date" || !!hist;
@@ -876,8 +900,13 @@ function evidenceNodes(inSheet) {
   const hid = inSheet ? null : "panel-h";
   if (s.calc) {
     return [back, el("p", { class: "ev-title", text: v.label }), el("h2", { id: hid, tabindex: "-1", text: t("calc") }),
-      el("dl", { class: "calc" }, ...(v.calculation || []).map((c) => el("div", {}, el("dt", { text: c.step }), el("dd", {}, c.value || "—", c.rule_id ? el("span", { class: "rid", text: c.rule_id }) : null)))),
-      ...(v.conflicts || []).map((cf) => el("div", { class: "conflict" }, el("b", { text: t("ruleConflict") }), `${cf.winner?.rule_id || ""} ${t("wins")} ${cf.loser?.rule_id || ""}`, el("br"), cf.precedence_rule || ""))];
+      el("dl", { class: "calc" }, ...(v.calculation || []).map((c) => el("div", {}, el("dt", { text: c.step }), el("dd", {}, c.value || null, c.rule_id ? el("span", { class: "rid", text: c.rule_id }) : null)))),
+      ...(v.conflicts || []).map((cf) => {
+        // winner and loser are the two sources in conflict; name each by document and page
+        const name = (c) => [c?.title, c?.page != null ? `${t("page")} ${c.page}` : null, c?.section].filter(Boolean).join(" · ");
+        return el("div", { class: "conflict" }, el("b", { text: `${t("ruleConflict")}: ` }), `${name(cf.winner)} ${t("wins")} ${name(cf.loser)}`,
+          cf.precedence_rule ? el("span", { class: "why", text: ` (${t(cf.precedence_rule)})` }) : null);
+      })];
   }
   const l = layerOf(s.layer), p = l.get(v), st = vState(p.value);
   const fields = [S.lastChange?.field, s.layer === "pharmacy" ? "canton" : null, s.layer === "recommended" || s.layer.startsWith("coverage") ? "age" : null,
@@ -945,7 +974,7 @@ function renderIntro() {
   if (S.error) {
     const down = S.error.code === "network";
     box.append(el("h2", { text: down ? t("apiDown") : t("inputErr") }));
-    if (down) box.append(el("p", { text: t("apiDownP", { api: API }) }), el("pre", {}, el("code", { text: "cd backend && DATAPACK_DIR=… python3 -m navigator.server --port 8000" })));
+    if (down) box.append(el("p", { text: t("apiDownP", { api: API }) }), el("pre", {}, el("code", { text: `cd backend && DATAPACK_DIR=… python3 -m navigator.server --port ${new URL(API, location.href).port || 8000}` })));
     else box.append(el("p", { text: S.error.message }));
     box.append(el("button", { type: "button", class: "btn", onclick: () => (meta ? refresh() : boot()) }, t("retry")));
     return;
@@ -980,7 +1009,14 @@ $("#sheet").addEventListener("click", (e) => { if (e.target === e.currentTarget)
 $("#ask-form").addEventListener("submit", (e) => { e.preventDefault(); readQuestion($("#ask-input").value, { fromForm: true }); });
 $("#ask-input").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); readQuestion(e.target.value, { fromForm: true }); } });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && S.editing) toggleEditor(S.editing);
+  if (e.key !== "Escape") return;
+  if (S.editing) toggleEditor(S.editing);
+  else if (S.selected && !$("#sheet").open) { // close the source or calculation in the panel, back to the cell that opened it
+    const s = S.selected;
+    S.selected = null; renderMatrix(); renderPanel();
+    const i = S.decision.vaccines.findIndex((v) => v.vaccine === s.vaccine);
+    (s.calc ? $$(".vx-head .quiet")[i] : $(`td[data-key="${CSS.escape(`${s.vaccine}.${s.layer}`)}"] .verdict`))?.focus({ preventScroll: true });
+  }
 });
 
 async function boot() {
