@@ -55,7 +55,7 @@ the examples and both sides together.
   with `due_later` on the 65th birthday, `dtp.table4.16_24_six_doses`. Values and statuses are unchanged.
 
 
-## Changes in v0.4 (5 Dec, engine b042f94)
+## Changes in v0.4 (5 Dec, engine 766d373)
 
 - New endpoint `POST /api/ask` (`AskRequest`, `AskResponse`; `examples/ask.request.json`, `examples/ask.success.json`).
   It reads a counter question in German, French or English into patient facts, with the words each fact came from
@@ -79,6 +79,12 @@ the examples and both sides together.
 - Open cells from the reader carry `rule_id` `unknown.condition_grade`, `unknown.injury_kind`,
   `unknown.history_date` or `unknown.birth_date`. New engine `rule_id` `men.rec.teen_done` (MenACWY dose from age 11 already given:
   `not_recommended` with a "done" reason, like PCV and RSV). Values and statuses are unchanged.
+- A T01 citation quote is the cantonal table row's own cells under the sheet's column names
+  (`Pharmacist may vaccinate: ...; Min. age: ...; Prescription needed: ...; Vaccine-specific note: ...`); the table is
+  an English summary that the pack provides, so label it as the table, not as the law's wording. The cantonal min-age
+  reason is in the request language and no longer carries the table's English note (it is in the quote).
+- When a verdict was evaluated both ways for an unknown fact, `calculation` lists only the steps both readings share,
+  plus one `unknown.*` step per open fact; it never shows one reading's value as a fact.
 - `/api/meta` adds the condition code `asthma` (bronchial asthma, influenza risk, D01 p25 / D02 p7). Read the list
   from `/api/meta`.
 - `Citation.url` is the original document from the pack's source metadata, and PDF links end in `#page=N`, the cited
