@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ShieldCheck, RotateCcw } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ShieldCheck, RotateCcw, Mic, MicOff } from 'lucide-react';
 import { UI_TEXT } from './i18n';
 import { CANTONS, MOCK_BOOKLET, getMockDecision } from './mockData';
 import { BookletRead, Decision, Lang, Patient, VaccineDecision } from './types';
@@ -47,6 +47,9 @@ export function App() {
   const [usingMock, setUsingMock] = useState(true);
   const [openCalc, setOpenCalc] = useState<Record<string, boolean>>({});
   const [openSources, setOpenSources] = useState<Record<string, boolean>>({});
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
 
   const t = UI_TEXT[lang];
 
@@ -90,6 +93,64 @@ export function App() {
     setOpenSources({});
     setTab('assessment');
     runDecide(INITIAL_PATIENT, lang);
+  }
+
+  function applyVoiceTranscript(transcript: string) {
+    const lower = transcript.toLowerCase();
+    const next: Patient = { ...patient };
+    const matchedCanton = CANTONS.find((c) => new RegExp(`\\b${c.toLowerCase()}\\b`).test(lower));
+    if (matchedCanton) next.canton = matchedCanton;
+    if (/schwanger|enceinte|pregnant/.test(lower)) next.pregnant = true;
+    if (/immunschwäche|immunodéficience|immunodeficiency/.test(lower)) next.immunodeficiency = 'moderate';
+    setPatient(next);
+    runDecide(next, lang);
+  }
+
+  function handleVoiceToggle() {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const w = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+        stop: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+        stop: () => void;
+      };
+    };
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceNote(t.voiceUnsupported);
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = lang === 'fr' ? 'fr-CH' : lang === 'en' ? 'en-GB' : 'de-CH';
+    rec.interimResults = false;
+    rec.onresult = (e) => {
+      const text = e.results[0]?.[0]?.transcript ?? '';
+      setVoiceNote(text);
+      if (text) applyVoiceTranscript(text);
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    setVoiceNote(null);
+    rec.start();
   }
 
   function handleQuestionAnswer(field: string, value: string) {
@@ -230,7 +291,20 @@ export function App() {
         <main className="grid">
           <section className="left-col">
             <div className="card">
-              <h2>{t.patientTitle}</h2>
+              <div className="vaccine-header">
+                <h2>{t.patientTitle}</h2>
+                <button
+                  type="button"
+                  className={listening ? 'secondary-btn' : 'secondary-btn'}
+                  style={listening ? { borderColor: '#B42318', color: '#B42318' } : undefined}
+                  onClick={handleVoiceToggle}
+                  aria-pressed={listening}
+                >
+                  {listening ? <MicOff size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}{' '}
+                  {listening ? t.voiceListening : t.voiceInputBtn}
+                </button>
+              </div>
+              {voiceNote && <p className="muted small">“{voiceNote}”</p>}
               <div className="form-grid">
                 <label>
                   {t.canton}
