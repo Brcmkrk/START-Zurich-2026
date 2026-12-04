@@ -37,9 +37,7 @@
   },
   "assessment": {
     "title": "New assessment",
-    "intro": "Enter the facts, run the assessment and advise with sources. Target: about 30 seconds.",
-    "referenceDate": "Reference date: {{date}}",
-    "referenceDateHint": "Set by the case study",
+    "intro": "Five short sections: vaccination history, review, patient, safety, assess. Target: about 30 seconds.",
     "clear": "Clear assessment",
     "submit": "Assess",
     "submitting": "Assessing …",
@@ -51,23 +49,27 @@
       "body": "All entries and results of this assessment will be removed from this browser window. This cannot be undone.",
       "confirm": "Clear",
       "cancel": "Cancel"
-    }
+    },
+    "assessmentDateLine": "Assessment date: {{date}}",
+    "changeDate": "Change"
   },
   "patient": {
     "title": "Patient information",
-    "description": "Use fictional data only. Mark anything not known as “Unknown”.",
+    "description": "Only what the assessment needs: no name, address or insurance number.",
     "canton": {
-      "label": "Canton of the pharmacy",
+      "label": "Pharmacy canton",
       "placeholder": "Choose a canton",
-      "hint": "Cantonal rules for vaccination in pharmacies differ."
+      "hint": "The canton where the vaccination would be given, not the canton the person lives in."
     },
     "birthDate": {
       "label": "Date of birth",
-      "hint": "Or give the age only."
+      "hint": "Or give the age only.",
+      "fromBooklet": "Prefilled from the vaccination booklet, not confirmed yet.",
+      "confirm": "Confirm date of birth"
     },
     "ageYears": {
-      "label": "Age in years",
-      "hint": "Only needed if the date of birth is missing."
+      "label": "Age in completed years",
+      "hint": "Only if the date of birth is not known. No date of birth is derived from it."
     },
     "pregnant": {
       "legend": "Pregnancy"
@@ -85,6 +87,14 @@
     "vaccines": {
       "legend": "Vaccines requested",
       "hint": "No selection: all 8 vaccines are assessed."
+    },
+    "assessmentDate": {
+      "label": "Assessment date",
+      "hint": "The day the vaccination would be given.",
+      "demoBadge": "Demonstration date",
+      "caseDate": "Case date ({{date}})",
+      "demoDate": "Demonstration: {{date}}",
+      "note": "Source data as of {{dataset}}. The new reimbursement framework applies from {{framework}}. The assessment service decides which rules apply to this date."
     }
   },
   "history": {
@@ -105,7 +115,33 @@
     },
     "otherVaccine": "{{value}} (from the vaccination booklet)",
     "product": "Product: {{product}}",
-    "unconfirmed": "Not confirmed yet"
+    "unconfirmed": "Not confirmed yet",
+    "modeLegend": "How is the vaccination history given?",
+    "modeHint": "None of the options is mandatory: you can enter records manually at any time.",
+    "modes": {
+      "upload": "Upload vaccination booklet",
+      "manual": "Enter vaccination records manually",
+      "unavailable": "Vaccination record unavailable"
+    },
+    "uploadHeading": "Vaccination booklet pages",
+    "manualHeading": "Manual entry",
+    "manualAlsoShow": "Enter records manually as well",
+    "manualAlsoHide": "Hide manual entry",
+    "unavailableInfo": "No vaccination record is available. The assessment continues without documented doses; the assessment service decides what follows from this. Please record the completeness below.",
+    "completenessLegend": "Completeness of the vaccination history",
+    "completenessHint": "An empty page in the booklet does not mean that the person was never vaccinated.",
+    "completeness": {
+      "complete": "Complete vaccination history available",
+      "partial": "Partial vaccination history available",
+      "none_documented": "No documented vaccination history",
+      "unknown": "Unknown completeness"
+    },
+    "appliedNew_one": "{{count}} record was added to section 2 for review.",
+    "appliedNew_other": "{{count}} records were added to section 2 for review.",
+    "appliedReplaced_one": "The new reading replaced {{count}} previously extracted record. Manually entered records were kept.",
+    "appliedReplaced_other": "The new reading replaced {{count}} previously extracted records. Manually entered records were kept.",
+    "birthDatePrefilled": "The date of birth from the booklet was prefilled in section 3 as not confirmed. Please confirm or correct it there.",
+    "birthDateInexact": "The booklet shows the date of birth only as “{{text}}”. It was not prefilled: enter the date of birth or the age in section 3."
   },
   "results": {
     "title": "Assessment results",
@@ -253,7 +289,14 @@
     "dateAfterReference": "The date cannot be after the reference date.",
     "ageRange": "Please enter an age between 0 and 120 years.",
     "vaccineRequired": "Please choose the vaccine.",
-    "dateRequired": "Please enter the date."
+    "dateRequired": "Please enter the date.",
+    "assessmentDateRequired": "Please enter the assessment date.",
+    "dateAfterAssessment": "The date cannot be after the assessment date.",
+    "birthDateUnconfirmed": "Please confirm or correct the date of birth taken from the booklet.",
+    "ageMismatch": "Age and date of birth do not match on the assessment date.",
+    "historyStatusRequired": "Please say how complete the vaccination history is (Unknown is allowed).",
+    "answerRequired": "Please answer Yes, No or Unknown.",
+    "dateUnknownHasValue": "An unknown date cannot have a value."
   },
   "booklet": {
     "title": "Read vaccination booklet",
@@ -355,5 +398,465 @@
     "translations": "The interface translations have not been clinically validated.",
     "rulesTitle": "Rules and sources",
     "rules": "Medical and legal rules live only in the assessment service and are backed by official sources. The interface makes no decisions of its own."
+  },
+  "catalogue": {
+    "influenza": "Influenza (flu)",
+    "covid19": "COVID-19",
+    "tbe": "Tick-borne encephalitis (TBE)",
+    "herpes_zoster": "Herpes zoster (shingles)",
+    "dtap_booster": "Diphtheria, tetanus, pertussis booster (with or without polio)",
+    "pneumococcal": "Pneumococcal",
+    "meningococcal": "Meningococcal",
+    "rsv": "RSV (respiratory syncytial virus)",
+    "mmr": "Measles, mumps, rubella (MMR)",
+    "hepatitis_a": "Hepatitis A",
+    "hepatitis_b": "Hepatitis B",
+    "hpv": "HPV (human papillomavirus)",
+    "polio": "Poliomyelitis",
+    "hib": "Haemophilus influenzae type b (Hib)",
+    "other": "Other or unidentified vaccine",
+    "group": {
+      "core": "Assessed vaccines",
+      "historical": "Vaccination history only"
+    }
+  },
+  "antigen": {
+    "diphtheria": "Diphtheria",
+    "tetanus": "Tetanus",
+    "pertussis": "Pertussis (whooping cough)",
+    "polio": "Poliomyelitis",
+    "hib": "Hib",
+    "hepatitis_a": "Hepatitis A",
+    "hepatitis_b": "Hepatitis B",
+    "measles": "Measles",
+    "mumps": "Mumps",
+    "rubella": "Rubella",
+    "varicella": "Varicella (chickenpox)",
+    "hpv": "HPV",
+    "influenza": "Influenza",
+    "covid19": "COVID-19",
+    "tbe": "TBE",
+    "herpes_zoster": "Herpes zoster",
+    "pneumococcal": "Pneumococcal",
+    "meningococcal_acwy": "Meningococcal ACWY",
+    "meningococcal_b": "Meningococcal B",
+    "meningococcal_c": "Meningococcal C",
+    "rsv": "RSV",
+    "other": "Other"
+  },
+  "datePrecision": {
+    "exact": "Exact date",
+    "month": "Month and year",
+    "year": "Year only",
+    "unknown": "Unknown date",
+    "unknownDate": "Date unknown",
+    "format": {
+      "exact": "DD.MM.YYYY",
+      "month": "MM.YYYY",
+      "year": "YYYY"
+    }
+  },
+  "demoScenario": {
+    "A": "A: Historical combination vaccines",
+    "B": "B: Incomplete date and series",
+    "C": "C: Uncertain allergy note",
+    "D": "D: Incomplete TBE documentation",
+    "E": "E: Combination vaccines and French notes",
+    "F": "F: Vaccine on the wrong page",
+    "G": "G: Same page uploaded twice",
+    "synthetic": "Synthetic demonstration data, not read from a real vaccination booklet."
+  },
+  "unsent": {
+    "title": "Not sent to the assessment service",
+    "reason": {
+      "date_not_exact": "The date is not exact (month or year only). The assessment service currently needs an exact date.",
+      "date_unknown": "Date unknown.",
+      "not_assessable_category": "Recorded in the vaccination history only; the assessment service does not assess this vaccine.",
+      "not_identified": "Vaccine not identified.",
+      "excluded": "Excluded from the assessment.",
+      "unreadable": "Unreadable.",
+      "information_missing": "Information missing.",
+      "no_contract_field": "Recorded, but the assessment service cannot receive this answer yet."
+    }
+  },
+  "upload": {
+    "dropzone": "Drag images of the booklet pages here, or choose them:",
+    "choose": "Choose images",
+    "camera": "Take photo",
+    "limits": "JPG or PNG, up to {{size}} MB per image, at most {{pages}} pages.",
+    "privacy": "The images stay in the memory of this browser window. They are sent only when you press “Read booklet”, and only to the booklet reader of this application.",
+    "empty": "No page added yet.",
+    "pagesList": "Booklet pages ({{count}})",
+    "pageLabel": "Page {{page}}",
+    "previewAlt": "Vaccination booklet, page {{page}}",
+    "sizeMb": "{{value}} MB",
+    "source": {
+      "local": "File",
+      "camera": "Camera",
+      "mobile": "From the mobile device"
+    },
+    "moveUp": "Move page {{page}} up",
+    "moveDown": "Move page {{page}} down",
+    "replace": "Replace page {{page}}",
+    "remove": "Remove page {{page}}",
+    "duplicate": "Same content as page {{page}}: possibly uploaded twice. Entries from it are marked as possible duplicates.",
+    "duplicateRemove": "Remove duplicate page {{page}}",
+    "rejectedTitle": "Some files were not added",
+    "rejected": {
+      "type": "{{name}}: only JPG and PNG images can be added.",
+      "size": "{{name}}: larger than {{size}} MB.",
+      "limit": "{{name}}: at most {{pages}} pages can be added."
+    },
+    "announce": {
+      "added_one": "{{count}} image added.",
+      "added_other": "{{count}} images added.",
+      "duplicates_one": "{{count}} image has the same content as an earlier page.",
+      "duplicates_other": "{{count}} images have the same content as earlier pages.",
+      "rejected_one": "{{count}} file was not added.",
+      "rejected_other": "{{count}} files were not added.",
+      "removed": "Page {{page}} removed.",
+      "moved": "Page {{from}} is now page {{to}}.",
+      "replaced": "Page {{page}} replaced."
+    },
+    "status": {
+      "ready": "Ready to upload",
+      "processing": "Processing",
+      "complete": "Extraction complete",
+      "review_required": "Review required",
+      "failed": "Extraction failed"
+    }
+  },
+  "extraction": {
+    "read": "Read booklet",
+    "readHint_one": "Sends {{count}} page to the booklet reader of this application.",
+    "readHint_other": "Sends {{count}} pages to the booklet reader of this application.",
+    "needImages": "Add at least one page image to read the booklet.",
+    "processing": "Reading the booklet pages …",
+    "processingDemo": "Loading the demonstration booklet …",
+    "failedTitle": "Extraction failed",
+    "unavailable": "The booklet reader of this application is not reachable, so nothing was read. No synthetic data was used instead.",
+    "rejected": "The booklet reader could not read the images.",
+    "serviceMessage": "Message from the service: {{message}}",
+    "failedNext": "Enter the records manually (“Enter records manually as well”), try again later, or explicitly use the synthetic demonstration data below.",
+    "doneTitle": "Extraction complete: review required",
+    "demoDoneTitle": "Demonstration booklet loaded: review required",
+    "doneRecords_one": "{{count}} entry was read from the booklet. It stays unverified until you confirm it.",
+    "doneRecords_other": "{{count}} entries were read from the booklet. They stay unverified until you confirm them.",
+    "demoRecords_one": "{{count}} synthetic entry loaded. It stays unverified until you confirm it.",
+    "demoRecords_other": "{{count}} synthetic entries loaded. They stay unverified until you confirm them.",
+    "pagesFailed_one": "Page {{pages}} could not be read.",
+    "pagesFailed_other": "Pages {{pages}} could not be read.",
+    "notes_one": "{{count}} note from the booklet is shown in section 4 for you to confirm or clarify.",
+    "notes_other": "{{count}} notes from the booklet are shown in section 4 for you to confirm or clarify.",
+    "reviewNext": "Check the entries in section 2.",
+    "demoBadge": "Demonstration data",
+    "demoExplain": "Synthetic demonstration booklets for trying the review (scenarios A–G). They are not read from your images and contain no real patient data.",
+    "scenarioLabel": "Demonstration scenario",
+    "scenarioOption": "{{id}}: {{title}}",
+    "useDemo": "Use demonstration data (synthetic)",
+    "demoNotice": "Synthetic demonstration booklet, scenario {{id}} ({{title}}). Not read from your images, not real patient data.",
+    "demoShow": "Show demonstration data (synthetic)",
+    "demoHide": "Hide demonstration data"
+  },
+  "review": {
+    "notAnswered": "Not answered",
+    "missing": "Missing",
+    "ageValue_one": "{{count}} year",
+    "ageValue_other": "{{count}} years",
+    "unidentified": "Unidentified vaccine",
+    "label": {
+      "historyMode": "How the vaccination history is entered",
+      "historyStatus": "Vaccination history availability",
+      "ageOrBirthDate": "Date of birth or age",
+      "birthDateConfirm": "Confirm the date of birth from the booklet",
+      "immunodeficiencySeverity": "Degree of immunodeficiency",
+      "records": "Vaccination records",
+      "recordVaccine": "Record {{index}}: vaccine",
+      "recordDate": "Record {{index}}: administration date",
+      "bookletNotes": "Notes in the booklet"
+    },
+    "severity": {
+      "moderate": "Moderate",
+      "severe": "Severe",
+      "unknown": "Degree unknown"
+    },
+    "historyStatus": {
+      "complete": "Complete vaccination history available",
+      "partial": "Partial vaccination history available",
+      "none_documented": "No documented vaccination history",
+      "unknown": "Completeness unknown"
+    },
+    "tag": {
+      "required": "Required",
+      "conditional": "Conditionally required",
+      "optional": "Optional",
+      "unknown": "Unknown",
+      "needs_review": "Needs review"
+    },
+    "recordCounts": "{{verified}} verified, {{needsReview}} needing review",
+    "recordIssues": "{{unresolved}} unreadable or incomplete, {{excluded}} excluded, {{duplicates}} possible duplicates",
+    "missingTitle_one": "1 required entry is missing",
+    "missingTitle_other": "{{count}} required entries are missing",
+    "nothingMissing": "All required information is entered. Unknown answers and incomplete histories are sent as such.",
+    "unresolvedTitle": "Unresolved extraction issues",
+    "unresolvedBody": "{{needsReview}} records need review, {{unresolved}} are unreadable or incomplete, {{duplicates}} may be duplicates. Unverified records are sent as unconfirmed; they never count as verified history.",
+    "goToRecords": "Go to the records",
+    "unsentTitle_one": "1 entry is not sent to the assessment service",
+    "unsentTitle_other": "{{count}} entries are not sent to the assessment service",
+    "unsentIntro": "They stay on screen for you. The current interface of the assessment service cannot carry them yet, so they are neither guessed nor converted.",
+    "serviceUnavailableTitle": "Assessment service not connected",
+    "serviceUnavailableBody": "No result is shown because the assessment service did not answer. Your entries are kept.",
+    "submit": "Assess vaccination status",
+    "submitHint": "Unknown answers are allowed: the assessment service asks for what matters.",
+    "safety": {
+      "pregnancy": "Pregnancy",
+      "immunodeficiency": "Immunodeficiency",
+      "immunosuppressive_treatment": "Immunosuppressive treatment",
+      "severe_vaccine_reaction": "Previous severe allergic reaction to a vaccine",
+      "allergies": "Relevant allergies",
+      "chronic_conditions": "Chronic medical conditions",
+      "recent_infection": "Recent infection",
+      "exposure_risk": "Relevant exposure risks",
+      "occupational_travel": "Occupational or travel-related vaccination",
+      "post_exposure": "Post-exposure vaccination",
+      "wound_tetanus": "Wound (tetanus prophylaxis)",
+      "medical_order": "Existing medical order"
+    }
+  },
+  "steps": {
+    "stepNumber": "Section {{step}}:",
+    "askedByService": "Asked by the assessment service",
+    "status": {
+      "complete": "Complete",
+      "attention": "Needs attention",
+      "not_started": "Not started",
+      "optional": "Optional"
+    },
+    "history": {
+      "title": "Vaccination history",
+      "description": "Upload the vaccination booklet, enter records manually, or note that no record is available."
+    },
+    "review": {
+      "title": "Review extracted information",
+      "description": "Confirm or correct each record. Only confirmed records count as verified history.",
+      "nothing": "No records to review yet."
+    },
+    "patient": {
+      "title": "Patient information",
+      "description": "Only what the assessment needs: no name, address or insurance number."
+    },
+    "safety": {
+      "title": "Health and safety questions",
+      "description": "Answer Yes, No or Unknown. Nothing is preselected."
+    },
+    "final": {
+      "title": "Review and assess",
+      "description": "A short check before the assessment is requested."
+    }
+  },
+  "cantonPicker": {
+    "placeholder": "Type a name or code, e.g. ZH",
+    "listLabel": "Cantons",
+    "noMatch": "No canton matches.",
+    "resultCount_one": "1 canton",
+    "resultCount_other": "{{count}} cantons"
+  },
+  "records": {
+    "summary": "{{total}} records: {{verified}} verified, {{open}} still open.",
+    "bulkConfirm": "Confirm all clearly readable records ({{count}})",
+    "bulkConfirmHint": "Only records with a vaccine and a date that the automatic reading did not mark as unclear and that are not possible duplicates. All others stay open to be reviewed one by one.",
+    "undo": "Undo",
+    "removed": "Record removed: {{record}}.",
+    "empty": "No vaccination records have been entered. This does not establish that the patient is unvaccinated.",
+    "captionManual": "Vaccination records entered manually",
+    "captionReview": "Vaccination records to review",
+    "col": {
+      "date": "Administration date",
+      "recorded": "Vaccine as recorded",
+      "category": "Category and antigen components",
+      "dose": "Dose",
+      "page": "Source page",
+      "status": "Verification status",
+      "actions": "Actions"
+    },
+    "asRead": "As read: “{{text}}”",
+    "notRecorded": "Not recorded",
+    "notIdentified": "Not identified",
+    "antigens": "Components: {{list}}",
+    "page": "Page {{page}}",
+    "manualSource": "Manual entry",
+    "demoBadge": "Synthetic demo data",
+    "unclear": "Marked as unclear by the automatic reading",
+    "unclearWithReason": "Unclear: {{reason}}",
+    "duplicate": "Possible duplicate",
+    "duplicateOfPage": "Possible duplicate of a record on page {{page}}",
+    "actions": {
+      "confirm": "Confirm",
+      "confirmLabel": "Confirm record: {{record}}",
+      "edit": "Edit",
+      "editLabel": "Edit record: {{record}}",
+      "details": "Details",
+      "detailsLabel": "Show details: {{record}}",
+      "hideDetailsLabel": "Hide details: {{record}}",
+      "include": "Include in the assessment again",
+      "exclude": "Exclude from assessment",
+      "remove": "Remove record",
+      "removeDuplicate": "Remove this duplicate"
+    },
+    "origin": {
+      "manual": "Entered manually",
+      "confirmed": "Confirmed by the pharmacy",
+      "automatic": "Read automatically, not yet confirmed"
+    },
+    "add": "Add vaccination record",
+    "otherNotes": "Other notes in the vaccination booklet (as written)",
+    "announce": {
+      "confirmed": "Record confirmed: {{record}}.",
+      "bulkConfirmed": "{{count}} records confirmed.",
+      "included": "Record included in the assessment again: {{record}}.",
+      "excluded": "Record excluded from the assessment: {{record}}.",
+      "restored": "Record restored: {{record}}.",
+      "saved": "Record saved and confirmed: {{record}}.",
+      "added": "Record added: {{record}}."
+    },
+    "details": {
+      "extractedText": "Text read from the booklet",
+      "originalDate": "Date as written",
+      "alternatives": "Other possible readings of the date",
+      "expiry": "Expiry date on the sticker",
+      "expiryValue": "{{text}} (product expiry, not a vaccination date)",
+      "lot": "Batch or lot number",
+      "confidence": "Reading confidence",
+      "confidenceValue": "{{value}}, as reported by the automatic reading",
+      "confidenceMissing": "No value supplied by the automatic reading: review required",
+      "sectionHeading": "Page heading",
+      "sectionHeadingValue": "“{{text}}” (shown only; not used to identify the vaccine)",
+      "region": "Position on the page",
+      "regionValue": "Marked on the page image",
+      "note": "Note",
+      "duplicate": "Possible duplicate",
+      "duplicateValue": "Same entry as {{record}} on page {{page}}. Remove it only if it is the same vaccination.",
+      "none": "No further details."
+    },
+    "image": {
+      "alt": "Vaccination booklet, page {{page}}",
+      "enlarge": "Enlarge vaccination booklet page {{page}}",
+      "enlargeShort": "Enlarge",
+      "title": "Vaccination booklet, page {{page}}",
+      "regionHint": "The outline marks where the automatic reading found the entry."
+    },
+    "editor": {
+      "addTitle": "Add vaccination record",
+      "editTitle": "Check and correct the record",
+      "category": "Vaccine category",
+      "categoryPlaceholder": "Choose a category",
+      "groupOther": "Other",
+      "originalName": "Vaccine name as recorded",
+      "originalNameHint": "As written in the booklet, for example a brand name or an abbreviation. Not translated.",
+      "dose": "Dose information",
+      "doseHint": "As recorded, for example “1/2” or “1st dose”.",
+      "precisionLegend": "How precise is the date?",
+      "date": "Administration date",
+      "dateHint": "Format: {{format}}. Do not add a day or month that is not recorded.",
+      "unknownDateNote": "The record is kept without a date.",
+      "note": "Note",
+      "antigens": "Antigen components",
+      "antigensNone": "None selected",
+      "antigensHide": "Hide components",
+      "antigensChange": "Change components",
+      "antigensHint": "For combination vaccines, select every component that is recorded.",
+      "errors": {
+        "category": "Choose a category (if unsure, the option for another or unidentified vaccine).",
+        "dateRequired": "Enter the date, or mark it as unknown.",
+        "dateFormat": "Enter the date as {{format}}, or change how precise it is.",
+        "dateAfterAssessment": "The date is after the assessment date.",
+        "summary": "The record was not saved. Check the marked fields."
+      },
+      "add": "Add record",
+      "save": "Save and confirm",
+      "cancel": "Cancel"
+    }
+  },
+  "verification": {
+    "verified": "Verified",
+    "needs_review": "Needs review",
+    "unreadable": "Unreadable",
+    "information_missing": "Information missing",
+    "excluded": "Excluded from assessment"
+  },
+  "safety": {
+    "intro": "Answer Yes, No or Unknown. Nothing is pre-filled, and nothing is inferred from age, sex or name. “Unknown” is a valid answer.",
+    "required": "Required",
+    "optional": "Optional",
+    "notAnswered": "Not answered",
+    "requestedTitle": "Asked by the assessment service",
+    "requestedReason": "The assessment service needs this answer to complete the assessment.",
+    "essentialTitle": "Screening questions",
+    "moreShow": "More questions ({{count}} answered)",
+    "moreHide": "Hide more questions",
+    "moreIntro": "Answer these only when they apply. The assessment service asks for them when they change a result.",
+    "hint": {
+      "pregnancy": "Ask wherever it may apply. Nothing is inferred from age or recorded sex."
+    },
+    "answer": {
+      "yes": "Yes",
+      "no": "No",
+      "unknown": "Unknown"
+    },
+    "q": {
+      "pregnancy": "Pregnancy: is the person pregnant?",
+      "immunodeficiency": "Immunodeficiency: does the person have an immunodeficiency?",
+      "immunosuppressive_treatment": "Is the person receiving immunosuppressive treatment?",
+      "severe_vaccine_reaction": "Has the person ever had a severe allergic reaction to a vaccine?",
+      "allergies": "Does the person have relevant allergies?",
+      "chronic_conditions": "Does the person have a relevant chronic medical condition?",
+      "recent_infection": "Has the person had a recent infection?",
+      "exposure_risk": "Does the person have regular contact with people at risk or with infants under 6 months?",
+      "occupational_travel": "Is the vaccination needed for work or travel?",
+      "post_exposure": "Is this a vaccination after a possible exposure (post-exposure)?",
+      "wound_tetanus": "Is there a wound today (tetanus prophylaxis)?",
+      "medical_order": "Is there already a medical order for this vaccination?"
+    },
+    "short": {
+      "pregnancy": "Pregnancy",
+      "immunodeficiency": "Immunodeficiency",
+      "immunosuppressive_treatment": "Immunosuppressive treatment",
+      "severe_vaccine_reaction": "Severe allergic reaction to a vaccine",
+      "allergies": "Allergies",
+      "chronic_conditions": "Chronic medical condition",
+      "recent_infection": "Recent infection",
+      "exposure_risk": "Contact with people at risk",
+      "occupational_travel": "Work or travel",
+      "post_exposure": "Post-exposure vaccination",
+      "wound_tetanus": "Wound (tetanus)",
+      "medical_order": "Medical order"
+    },
+    "options": {
+      "wound_tetanus": {
+        "none": "No wound",
+        "clean_minor": "Clean, minor wound",
+        "other_wound": "Other wound",
+        "unknown": "Unknown"
+      }
+    },
+    "severity": {
+      "legend": "How severe is the immunodeficiency?",
+      "moderate": "Moderate",
+      "severe": "Severe",
+      "unknown": "Unknown"
+    },
+    "conditions": {
+      "legend": "Which conditions?",
+      "hint": "List provided by the assessment service.",
+      "loading": "Loading the list of conditions …",
+      "unavailable": "The list of conditions is not available because the assessment service cannot be reached. The answer “Yes” is kept."
+    },
+    "bookletNote": {
+      "title": "Note in the vaccination booklet",
+      "page": "page {{page}}",
+      "body": "Please confirm or clarify with the patient. The note is shown as written and does not count as an answer."
+    },
+    "demoLabel": "Synthetic demo data",
+    "notSentYet": "Recorded for the pharmacy. The assessment service does not evaluate this answer yet."
   }
 }

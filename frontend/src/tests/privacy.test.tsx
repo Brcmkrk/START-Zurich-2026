@@ -1,8 +1,8 @@
 /**
  * Privacy guard for the whole app: nothing about the patient may reach browser storage or the URL.
  *
- * NOTE: this renders the real <App/>, so it needs AssessmentPage, SourcesPage and AboutPage to exist (forks 2/3
- * of #31). Until they are merged this file fails at import time; that is expected and not a reason to skip it.
+ * It renders the real <App/> and goes through the STEP 2 form (history availability, canton, age, essential
+ * safety questions) up to a request that fails like an unreachable service.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
@@ -10,6 +10,8 @@ import userEvent from '@testing-library/user-event';
 import { App } from '../app/App';
 import { AppProviders } from '../app/providers';
 import i18n, { setLocale } from '../i18n';
+import { fieldDomId } from '../features/assessment/factMapping';
+import { ESSENTIAL_SAFETY_QUESTIONS } from '../features/assessment/model';
 
 const t = (key: string) => i18n.t(key);
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -54,9 +56,16 @@ describe('privacy: the app keeps patient data in memory only', () => {
     // Opens directly on the assessment.
     expect(await screen.findByRole('heading', { level: 1, name: t('assessment.title') })).toBeInTheDocument();
 
-    // Fill in patient facts.
-    await user.selectOptions(screen.getByLabelText(label('patient.canton.label')), 'ZH');
+    // Fill in what is required: history availability, canton, age and the essential safety questions ("Unknown").
+    await user.click(screen.getByRole('radio', { name: t('history.completeness.unknown') }));
+    await user.type(screen.getByRole('combobox', { name: label('patient.canton.label') }), 'Zürich');
+    await user.keyboard('{Enter}');
     await user.type(screen.getByLabelText(label('patient.ageYears.label')), '55');
+    for (const id of ESSENTIAL_SAFETY_QUESTIONS) {
+      const radio = document.querySelector<HTMLInputElement>(`input[name="${fieldDomId(`safety.${id}`)}-radio"][value="unknown"]`);
+      expect(radio, id).not.toBeNull();
+      await user.click(radio!);
+    }
 
     // Switch language and visit every view.
     await user.click(screen.getByRole('button', { name: 'Français (FR)' }));
@@ -68,7 +77,7 @@ describe('privacy: the app keeps patient data in memory only', () => {
     expect(screen.getByLabelText(label('patient.ageYears.label'))).toHaveValue('55');
 
     // Submit: the backend is unreachable, which must not leak anything either.
-    await user.click(screen.getByRole('button', { name: t('assessment.submit') }));
+    await user.click(screen.getByRole('button', { name: t('review.submit') }));
     // Wait for the "not reachable" state so the failed request has fully settled.
     expect(await screen.findByText(t('results.notConnectedTitle'))).toBeInTheDocument();
 
@@ -80,5 +89,5 @@ describe('privacy: the app keeps patient data in memory only', () => {
     expect(window.location.hash).toBe('');
     expect(pushState).not.toHaveBeenCalled();
     expect(document.cookie).toBe('');
-  });
+  }, 20_000); // the whole app, five sections: slower than a unit test under a parallel run
 });
