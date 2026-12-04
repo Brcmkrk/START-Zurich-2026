@@ -55,7 +55,7 @@ the examples and both sides together.
   with `due_later` on the 65th birthday, `dtp.table4.16_24_six_doses`. Values and statuses are unchanged.
 
 
-## Changes in v0.4 (5 Dec, engine 6b15588)
+## Changes in v0.4 (5 Dec, engine b042f94)
 
 - New endpoint `POST /api/ask` (`AskRequest`, `AskResponse`; `examples/ask.request.json`, `examples/ask.success.json`).
   It reads a counter question in German, French or English into patient facts, with the words each fact came from
@@ -69,11 +69,15 @@ the examples and both sides together.
   `read.patient.conditions` unchanged; for any other option, add its code.
 - A dose date stated as a year, a month, "vor 12 Jahren" or "mit 25" is a period in `read.dates`; when its two ends
   give different verdicts, the question is `history[i].date` (free date input).
+- A birth year without its day ("Jahrgang 1961", "née en 1961", "born in 1961") is `read.birth_year`
+  ([first day, last day]); `read.patient.birth_date` holds 1 January. When the two ends give different verdicts, those
+  cells are `needs_info` (`rule_id: unknown.birth_date`) and the question is `birth_date` (free date input). A stated
+  age wins over the year.
 - `read.out_of_scope` names vaccines outside the eight (yellow fever, hepatitis, HPV, MMR, MenB, travel vaccines); the
   answer says the tool does not cover them. `recognised: false` means nothing in the text was a vaccine, a patient fact
   or a vaccination question; `decision` is null.
-- Open cells from the reader carry `rule_id` `unknown.condition_grade`, `unknown.injury_kind` or
-  `unknown.history_date`. New engine `rule_id` `men.rec.teen_done` (MenACWY dose from age 11 already given:
+- Open cells from the reader carry `rule_id` `unknown.condition_grade`, `unknown.injury_kind`,
+  `unknown.history_date` or `unknown.birth_date`. New engine `rule_id` `men.rec.teen_done` (MenACWY dose from age 11 already given:
   `not_recommended` with a "done" reason, like PCV and RSV). Values and statuses are unchanged.
 - `/api/meta` adds the condition code `asthma` (bronchial asthma, influenza risk, D01 p25 / D02 p7). Read the list
   from `/api/meta`.

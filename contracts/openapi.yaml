@@ -43,6 +43,9 @@ paths:
         needs_info (rule_id unknown.condition_grade or unknown.injury_kind) and the question asks for the grade or
         the kind. A dose date given only as a year, a month, "12 years ago" or "at age 25" is evaluated at both ends;
         differing verdicts are needs_info (rule_id unknown.history_date) and the question is history[i].date.
+        A birth year alone ("Jahrgang 1961", "née en 1961") is read as patient.birth_date on 1 January and evaluated
+        on 31 December too; differing verdicts are needs_info (rule_id unknown.birth_date) and the question is
+        birth_date.
         To answer the question, send the same `question` again with the answered fact in `patient` (a fact in
         `patient` wins over the text and closes that overlay).
       requestBody:
@@ -143,7 +146,7 @@ components:
       required: [value, rule_id, reason, citations]
       properties:
         value: {type: string}
-        rule_id: {type: string, description: "Stable id of the rule that decided the value. Open cells use unknown.* ids (for example unknown.pregnant, unknown.history_confirmed, and from /api/ask unknown.condition_grade, unknown.injury_kind, unknown.history_date)"}
+        rule_id: {type: string, description: "Stable id of the rule that decided the value. Open cells use unknown.* ids (for example unknown.pregnant, unknown.history_confirmed, and from /api/ask unknown.condition_grade, unknown.injury_kind, unknown.history_date, unknown.birth_date)"}
         reason: {type: string, description: One sentence in the requested language}
         citations: {type: array, items: {$ref: "#/components/schemas/Citation"}}
     VaccineDecision:
@@ -247,6 +250,10 @@ components:
           type: array
           description: "Dose dates read as a period: [i, first day, last day], i indexes patient.history"
           items: {type: array, prefixItems: [{type: integer}, {type: string, format: date}, {type: string, format: date}]}
+        birth_year:
+          type: [array, "null"]
+          description: "A birth year read without its day: [first day, last day]. patient.birth_date holds the first day; the question is birth_date when the two ends differ"
+          items: {type: string, format: date}
         recognised: {type: boolean}
     AskResponse:
       type: object
