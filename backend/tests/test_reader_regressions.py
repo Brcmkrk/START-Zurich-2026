@@ -285,3 +285,15 @@ def test_answer_lists_the_options_of_its_question(synth_table):
     r = ask({"question": "Patientin, 55, Basel, Diabetes, Grippe?", "language": "de"}, synth_table)
     last = r["answer"].splitlines()[-1]
     assert all(o["label"] in last for o in r["decision"]["question"]["options"])
+
+
+def test_open_cells_from_the_reader_carry_an_unknown_rule_id(synth_table):
+    for q, rule in (("Patientin, 55, Basel, Diabetes, Grippe?", "unknown.condition_grade"),
+                    ("BS, Mann, 43, frische Wunde, letzte Tetanus 2014, Grundimmunisierung vollständig. Auffrischen?",
+                     "unknown.injury_kind"),
+                    ("60 ans, Bâle, tétanos il y a 20 ans, rappel ?", "unknown.history_date")):
+        dec = ask({"question": q}, synth_table)["decision"]
+        cells = [(v["vaccine"], part) for v in dec["vaccines"] for part in
+                 (v["recommended"], v["pharmacy"], v["coverage"]["today"], v["coverage"]["from_2027_01_01"])]
+        open_rules = {part["rule_id"] for _, part in cells if part["value"] == "needs_info"}
+        assert rule in open_rules, (q, open_rules)

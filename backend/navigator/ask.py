@@ -739,6 +739,11 @@ def _diff(a: dict, b: dict) -> list:
     return sorted(k for k in a if a[k] != b[k])
 
 
+# a cell the reader leaves open carries an unknown.* rule id, like the engine's own open cells
+BLANK_RULE = {"need_exact_date": "unknown.history_date", "need_condition_detail": "unknown.condition_grade",
+              "need_injury_kind": "unknown.injury_kind"}
+
+
 def _blank_changed(o: dict, keys, reason_key: str, lang: str) -> dict:
     """Verdicts that depend on the open fact are shown as open, never as one reading's guess."""
     for v in o["vaccines"]:
@@ -748,7 +753,8 @@ def _blank_changed(o: dict, keys, reason_key: str, lang: str) -> dict:
                 tgt = v
                 for p in path[:-1]:
                     tgt = tgt[p]
-                tgt[path[-1]] = {**tgt[path[-1]], "value": "needs_info", "reason": text(reason_key, lang)}
+                tgt[path[-1]] = {**tgt[path[-1]], "value": "needs_info", "reason": text(reason_key, lang),
+                                 "rule_id": BLANK_RULE[reason_key]}
                 v["status"] = "info_missing"
     return o
 
