@@ -3,7 +3,7 @@
 pitch comes from this script (AGENTS.md section 7, docs/PITCH.md section 4).
 
     python eval/score.py --validate                      # check the case files only, no engine needed
-    python eval/score.py --url http://localhost:8000     # run all ready cases over HTTP
+    python eval/score.py --url http://127.0.0.1:8000     # run all ready cases over HTTP
     python eval/score.py --languages de,fr               # run each case in DE and FR and compare the answers
     python eval/score.py --inprocess --backend ../START-Zurich-2026-engine/backend   # no server, import the engine
 
@@ -41,7 +41,7 @@ def parse_args(argv=None):
     ap = argparse.ArgumentParser(description="Score the navigator engine against eval/cases.")
     ap.add_argument("--cases", type=Path, default=EVAL_DIR / "cases", help="folder with case files (default eval/cases)")
     ap.add_argument("--validate", action="store_true", help="only validate the case files; no engine needed")
-    ap.add_argument("--url", default="http://localhost:8000", help="engine base URL (default http://localhost:8000)")
+    ap.add_argument("--url", default="http://127.0.0.1:8000", help="engine base URL (default http://127.0.0.1:8000)")
     ap.add_argument("--inprocess", action="store_true", help="import the engine instead of calling it over HTTP")
     ap.add_argument("--backend", type=Path, default=EVAL_DIR.parent / "backend",
                     help="backend folder with navigator/ for --inprocess (default ./backend)")

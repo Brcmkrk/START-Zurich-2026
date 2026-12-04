@@ -717,8 +717,8 @@ def parse_args(argv=None):
     ap.add_argument("--transcripts-only", action="store_true",
                     help="send each utterance text straight to field extraction (no audio, no speech recognition)")
     ap.add_argument("--clips", type=Path, help=f"folder with the clips, outside the repo (default: ${CLIPS_ENV})")
-    ap.add_argument("--url", default="http://localhost:8000",
-                    help="backend base URL for transcription and field extraction (default http://localhost:8000)")
+    ap.add_argument("--url", default="http://127.0.0.1:8000",
+                    help="backend base URL for transcription and field extraction (default http://127.0.0.1:8000)")
     ap.add_argument("--transcribe-path", default="/api/voice/transcribe",
                     help="transcribe endpoint (default /api/voice/transcribe, as the frontend calls it)")
     ap.add_argument("--ask-path", default="/api/ask", help="text-to-fields endpoint (default /api/ask)")
