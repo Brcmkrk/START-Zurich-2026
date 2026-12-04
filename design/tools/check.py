@@ -128,7 +128,7 @@ async def main():
         # next to a label column with an edge, and 390 px stacks the cells inside the screen
         await p8.wait_for_timeout(1500)
         tail = await p8.evaluate("document.documentElement.scrollHeight - (document.querySelector('footer').getBoundingClientRect().bottom + scrollY)")
-        check("8 vaccines: no blank space below the footer", tail <= 40, f"{tail:.0f}px below")
+        check("8 vaccines: no blank space below the footer", tail <= 1, f"{tail:.1f}px below")
         await p8.evaluate("document.querySelector('#matrix-wrap').scrollLeft = 900"); await p8.wait_for_timeout(300)
         hidden = await p8.evaluate("""() => [...document.querySelectorAll('td[data-key] .r')].filter((r) => r.getBoundingClientRect().width < 20).length""")
         corner = await p8.evaluate("getComputedStyle(document.querySelector('.matrix .corner')).position")
@@ -142,33 +142,41 @@ async def main():
         kb = await b.new_page(viewport={"width": 1440, "height": 900})
         await kb.goto(BASE + "?q=" + Q); await ready(kb)
         await kb.focus(".q-opt >> nth=0"); await kb.keyboard.press("Enter"); await kb.wait_for_timeout(2500)
-        in_panel = await kb.evaluate("document.querySelector('#panel').contains(document.activeElement)")
+        on_head = await kb.evaluate("document.activeElement.id")  # the panel heading: the next question or the receipt
         await kb.focus("[data-fact=immunodeficiency]"); await kb.keyboard.press("Enter"); await kb.wait_for_timeout(400)
-        in_editor = await kb.evaluate("document.querySelector('#editor').contains(document.activeElement)")
+        first_ctl = await kb.evaluate("document.activeElement === document.querySelector('#editor').querySelector('input, select, button')")
         await kb.keyboard.press("Escape"); await kb.wait_for_timeout(300)
-        await kb.focus("td[data-key] .verdict"); await kb.keyboard.press("Enter"); await kb.wait_for_timeout(400)
+        back_fact = await kb.evaluate("document.activeElement.dataset.fact")
+        key = await kb.evaluate("document.querySelectorAll('td[data-key]')[5].dataset.key")
+        await kb.focus(f'td[data-key="{key}"] .verdict'); await kb.keyboard.press("Enter"); await kb.wait_for_timeout(400)
+        opened = await kb.evaluate("document.querySelector('#panel').dataset.mode")
         await kb.keyboard.press("Escape"); await kb.wait_for_timeout(400)
-        esc = await kb.evaluate("[document.querySelector('#panel').dataset.mode, document.activeElement.classList.contains('verdict')]")
-        check("keyboard: focus follows the answer and the editor; Escape closes a source", in_panel and in_editor and esc[0] != "evidence" and esc[1], f"panel {in_panel}, editor {in_editor}, after Escape {esc}")
+        esc = await kb.evaluate("[document.querySelector('#panel').dataset.mode, document.activeElement.closest('td')?.dataset.key, document.activeElement.classList.contains('verdict')]")
+        kb_ok = on_head == "panel-h" and first_ctl and back_fact == "immunodeficiency" and opened == "evidence" and esc[0] != "evidence" and esc[1] == key and esc[2]
+        check("keyboard: focus follows the answer and the editor; Escape closes a source", kb_ok,
+              f"answer->{on_head}, editor first control {first_ctl}, closed->{back_fact}, source {opened}, Escape {esc} want {key}")
         # a rule conflict names both sources and the principle, never an empty "gilt vor"
-        ok_cf = False
+        cf_found, cf_want = [], None
         cf = await b.new_page(viewport={"width": 1440, "height": 900})
         async def wound(route):  # a wound and a booster from 2015: the engine reports a conflict between two sources
             req = json.loads(route.request.post_data)
             o = json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8000/api/ask", json.dumps(req).encode(), {"Content-Type": "application/json"})))
             o["read"]["patient"].update(dt_basic_complete=True, history=[{"vaccine": "dtp_booster", "date": "2015-03-01"}])
             o["decision"] = engine({"language": o["language"], "vaccines": o["read"]["vaccines"], "patient": o["read"]["patient"]})
+            nonlocal cf_want
+            cf_want = [(c["winner"]["title"], c["loser"]["title"], c["precedence_rule"]) for v in o["decision"]["vaccines"] for c in v["conflicts"]]
             await route.fulfill(json=o)
         await cf.route("**/api/ask", wound)
         await cf.goto(BASE + "?q=" + "Guten Tag, ich bin 50 Jahre alt, wohne in Zürich und habe mich an einem rostigen Nagel verletzt. Brauche ich eine Tetanus-Impfung?")
         await cf.wait_for_selector("td[data-key]"); await cf.wait_for_timeout(1500)
         for i in range(await cf.eval_on_selector_all(".vx-head .quiet", "els => els.length")):
             await cf.click(f".vx-head .quiet >> nth={i}"); await cf.wait_for_timeout(300)
-            for txt in await cf.eval_on_selector_all("#panel .conflict", "els => els.map(e => e.textContent)"):
-                left, right = txt.split("gilt vor")[0].replace("Regelkonflikt", "").strip(": "), txt.split("gilt vor")[-1].split("(")[0].strip()
-                ok_cf = ok_cf or (len(left) > 3 and len(right) > 3)
+            cf_found += await cf.eval_on_selector_all("#panel .conflict", "els => els.map(e => e.textContent)")
             await cf.keyboard.press("Escape")
-        check("a rule conflict names both sources", ok_cf)
+        PRINCIPLE = {"lex_superior": "höherrangiges Recht geht vor", "lex_specialis": "die speziellere Regel geht vor", "lex_posterior": "die neuere Regel geht vor"}
+        def shows(w, l, r): return any(re.fullmatch(rf"Regelkonflikt: {re.escape(w)}.* gilt vor {re.escape(l)}.* \({re.escape(PRINCIPLE[r])}\)", t.strip()) for t in cf_found)
+        check("a rule conflict names both sources", bool(cf_want) and all(shows(*c) for c in cf_want) and len(cf_found) == len(cf_want),
+              f"engine {cf_want}; shown {cf_found}")
         await cf.close()
         # entering the age into a case with no table reports the verdicts as new
         await pa.click("#case-h [data-edit=age]")
@@ -193,8 +201,10 @@ async def main():
         await pg.keyboard.press("Escape")
         await pg.set_viewport_size({"width": 390, "height": 844})
         await pg.click("td[data-key] .verdict >> nth=1"); await pg.wait_for_timeout(400)
-        sheet = (await pg.text_content("#sheet-body")).strip()
-        check("390 px: the evidence sheet has no stray text", not sheet.startswith("null") and "null" not in sheet[:40], sheet[:40])
+        sheet = await pg.evaluate("""() => ({ open: document.querySelector('#sheet').open, text: document.querySelector('#sheet-body').innerText,
+          verdict: document.querySelectorAll('td[data-key] .verdict')[1].textContent.trim() })""")
+        check("390 px: the evidence sheet has no stray text", sheet["open"] and sheet["verdict"] in sheet["text"] and not re.search(r"\b(null|undefined)\b", sheet["text"]),
+              sheet["text"][:60].replace("\n", " | "))
         await pg.keyboard.press("Escape")
         check("390 px: page does not scroll sideways", await pg.evaluate("window.scrollTo(400,0), window.scrollX") == 0)
         # a language switch while an answer is still loading keeps that answer's changes and receipt
@@ -209,8 +219,12 @@ async def main():
         await rc.route("**/api/decide", slow)
         await rc.click(".q-opt >> nth=1"); await rc.wait_for_timeout(200)
         await rc.click("[data-lang=fr]"); await rc.wait_for_timeout(3500)
-        n_rc = await rc.eval_on_selector_all("td.changed", "els => els.length")
-        check("language switch during an answer keeps its changes", n_rc > 0 and "→" in await rc.text_content("#panel"), f"{n_rc} changed cells")
+        got = set(await rc.eval_on_selector_all("td.changed", "els => els.map(e => e.dataset.key)"))
+        want_rc = {k for k, v in sigof(engine({**base, "patient": {**base["patient"], "immunodeficiency": "moderate"}})).items() if want[k] != v}
+        rtxt = await rc.text_content("#panel")
+        check("language switch during an answer keeps its changes", got == want_rc and f"{len(want_rc)} verdicts modifiés" in rtxt and "inconnu" in rtxt and "offen" not in rtxt and "Oui" in rtxt and not re.search(r"\bJa\b", rtxt)
+              and await rc.evaluate("document.documentElement.lang") == "fr",
+              f"{len(got)} changed, engine {len(want_rc)}; receipt {rtxt[:50]!r}")
         await rc.close()
         # booklet entry not yet confirmed (what a booklet read gives): the engine asks history[i].confirmed; the answer must reach it as a fact
         bk = await watched()
@@ -222,13 +236,26 @@ async def main():
             o["read"]["year_only"] = []
             o["decision"] = engine({"language": o["language"], "vaccines": o["read"]["vaccines"], "patient": pat})
             await route.fulfill(json=o)
-        await bk.route("**/api/ask", booklet)
-        await bk.goto(BASE + "?q=" + Q.replace("55 Jahre", "66 Jahre")); await ready(bk)
-        bad = []
-        bk.on("response", lambda r: r.status >= 400 and bad.append(r.url))
-        q_bk = await bk.text_content(".q-text")
-        await bk.click(".q-opt >> nth=0"); await bk.wait_for_timeout(2500)
-        check("an unconfirmed booklet entry can be answered", "Shingrix" in q_bk and not bad and "→" in await bk.text_content("#panel"), f"{q_bk!r}; failed requests {len(bad)}")
+        bk_res = []
+        try:
+          for nth, want_hist in ((0, [True]), (1, [])):  # "Ja, Eintrag stimmt" keeps the entry confirmed; "Nein" removes it
+            await bk.route("**/api/ask", booklet)
+            await bk.goto(BASE + "?q=" + Q.replace("55 Jahre", "66 Jahre"))
+            await ready(bk)  # the answer counts must load: they are /api/decide calls with each answer applied
+            bad, sent = [], []
+            bk.on("response", lambda r: r.status >= 400 and bad.append(r.url))
+            bk.on("request", lambda r: r.url.endswith("/api/decide") and sent.append(json.loads(r.post_data)))
+            q_bk = await bk.text_content(".q-text")
+            label = (await bk.text_content(f".q-opt >> nth={nth} >> .o-h")).strip()
+            sent.clear()
+            await bk.click(f".q-opt >> nth={nth}"); await bk.wait_for_timeout(2500)
+            hist = [h.get("confirmed", True) for h in sent[0]["patient"].get("history", [])] if sent else None
+            bk_res.append(("history[0].confirmed" not in json.dumps(sent[0]["patient"]) if sent else False) and hist == want_hist
+                          and "Impfausweis" in q_bk and not bad and label in await bk.text_content("#panel"))
+            bk_res.append(f"{label}: sent history {hist}, failed {len(bad)}")
+          check("an unconfirmed booklet entry can be answered", bk_res[0] and bk_res[2], f"{bk_res[1]}; {bk_res[3]}")
+        except Exception as e:
+          check("an unconfirmed booklet entry can be answered", False, f"did not get through the flow: {str(e).splitlines()[0][:120]}")
         await bk.close()
         # the due date question takes a date, not a number
         dd = await watched()
@@ -251,4 +278,5 @@ async def main():
         check("no console errors or warnings", not real, "; ".join(real)[:300])
         await b.close()
     print(f"{sum(ok for _, ok in results)}/{len(results)} passed")
-asyncio.run(main())
+    return all(ok for _, ok in results)
+sys.exit(0 if asyncio.run(main()) else 1)
