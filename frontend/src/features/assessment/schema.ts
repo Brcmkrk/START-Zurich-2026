@@ -25,6 +25,10 @@ const doseSchema = z.object({
     .refine(isIsoDate, 'validation.invalidDate')
     .refine((d) => !isAfter(d, REFERENCE_DATE), 'validation.dateAfterReference'),
   source: z.enum(DOSE_SOURCES),
+  /** Product name as read from the booklet (optional, passed through to the engine). */
+  product: z.string().optional(),
+  /** false = read by the booklet reader and not confirmed yet (contract Dose.confirmed). Missing = confirmed. */
+  confirmed: z.boolean().optional(),
 });
 
 export const assessmentSchema = z

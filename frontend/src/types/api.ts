@@ -1,7 +1,8 @@
 /**
- * Types mirrored from the API contract draft: contracts/openapi.yaml on branch task/contract (agreed by jr and
- * merouane, issue #2). Do not add fields here that the contract does not have: change the contract first
- * (AGENTS.md section 6). All clinical and regulatory logic stays in the FastAPI backend.
+ * Types mirrored from the API contract: contracts/openapi.yaml on branch task/contract (f55f17e, JR), which is newer
+ * than the copy on main (it drops `it`, adds product_has_ipv, heart_failure_covid_criterion and the on_request
+ * status). Do not add fields here that the contract does not have: change the contract first (AGENTS.md section 6).
+ * All clinical and regulatory logic stays in the FastAPI backend.
  */
 
 export const VACCINE_IDS = [
@@ -16,8 +17,8 @@ export const VACCINE_IDS = [
 ] as const;
 export type VaccineId = (typeof VACCINE_IDS)[number];
 
-/** Languages the backend answers in. The UI locales de-CH, fr-CH and en-CH map to de, fr and en. */
-export type ApiLang = 'de' | 'fr' | 'en' | 'it';
+/** Languages the backend answers in (contract Lang). The UI locales de-CH, fr-CH and en-CH map to de, fr and en. */
+export type ApiLang = 'de' | 'fr' | 'en';
 
 export type DoseSource = 'booklet' | 'patient' | 'pharmacist';
 export type Immunodeficiency = 'none' | 'moderate' | 'severe';
@@ -29,6 +30,7 @@ export interface Dose {
   /** ISO date YYYY-MM-DD. */
   date: string;
   product?: string | null;
+  /** patient = said by the patient: counts for the medical history, not as a vaccination record for OKP. */
   source: DoseSource;
   /** false = read by the booklet reader and not yet confirmed. */
   confirmed: boolean;
@@ -50,6 +52,8 @@ export interface Patient {
   contact_with_risk_persons?: boolean | null;
   stays_in_tbe_area?: boolean | null;
   dt_basic_complete?: boolean | null;
+  /** Only with heart failure: NT-proBNP above 125 pg/ml or a cardiomyopathy (COVID-19 criterion). */
+  heart_failure_covid_criterion?: boolean | null;
   history: Dose[];
 }
 

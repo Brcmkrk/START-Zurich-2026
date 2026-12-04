@@ -1,0 +1,183 @@
+# VaxGuide CH: frontend
+
+The pharmacist's screen for VaxGuide CH. It collects the facts about one person, sends them to the FastAPI
+decision engine and shows what the engine answers: for each vaccine, whether it is recommended, whether the pharmacy
+may give it in this canton, and whether compulsory health insurance pays today and from 1 January 2027, each with
+its sources and calculation. The frontend contains **no medical, cantonal or insurance rules**. Every verdict comes
+from the backend.
+
+Stack: React 19, Vite 6, TypeScript (strict), Tailwind CSS 4, React Hook Form + Zod, react-i18next,
+TanStack Query, Vitest + Testing Library, Playwright.
+
+## Commands
+
+Run everything from `frontend/` (Node 20 or newer).
+
+| Task | Command | Notes |
+|---|---|---|
+| Install | `npm ci` | |
+| Dev server | `npm run dev` | http://localhost:5173, proxies `/api` to the backend |
+| Type check | `npm run typecheck` | app (`tsconfig.json`) and config + e2e (`tsconfig.node.json`) |
+| Build | `npm run build` | runs the type check first, writes `dist/` |
+| Preview the build | `npm run preview` | http://localhost:4173, same `/api` proxy |
+| Unit and component tests | `npm test` | Vitest in jsdom, files in `src/**/*.test.ts(x)` |
+| Tests in watch mode | `npm run test:watch` | |
+| End-to-end tests | `npm run build && npm run e2e` | see below |
+
+`npm run e2e` does **not** build. Playwright serves the existing `dist/` with `vite preview` on port 4173 (or reuses a
+server already running there), so build first, or you will test an old build. Each test runs twice: `desktop`
+(1440×900) and `phone` (Pixel 7). The e2e tests never need the backend: they answer `/api/**` with the contract
+examples in `../contracts/examples/` or refuse the connection. If Chromium is missing: `npx playwright install chromium`.
+
+## Backend connection
+
+The browser only ever calls relative paths under `/api`. Vite forwards them to the backend in dev and preview:
+
+```sh
+# default target: http://localhost:8000
+VITE_API_PROXY_TARGET=http://localhost:8001 npm run dev     # macOS / Linux / Git Bash
+$env:VITE_API_PROXY_TARGET='http://localhost:8001'; npm run dev   # PowerShell
+```
+
+`VITE_API_BASE` (default `/api`) changes the path prefix the app calls, for a deployment where the API sits elsewhere
+behind the same origin. No API keys or other secrets belong in the frontend: everything under `src/` ships to the
+browser.
+
+When the backend cannot be reached, the app says so, keeps every entered value and offers an **offline replay**: one
+recorded engine answer for a fixed fictional person (ZH, born 1971, influenza and shingles), always shown with a
+"demo" badge. It is never presented as a live result.
+
+## Folder structure
+
+```
+frontend/
+  index.html               app shell, manifest link, no inline scripts
+  public/                  manifest.webmanifest, icon.svg
+  src/
+    main.tsx               mounts <AppProviders><App/></AppProviders>
+    app/                   App shell, providers, in-memory session (one assessment), view switching
+    components/
+      layout/              header, main nav, language switcher, skip link, footer
+      ui/                  UI kit: Button, Field, TextInput, Select, ChoiceGroup, CheckboxGroup, Dialog,
+                           Disclosure, Alert, Panel, StatusBadge, DemoBadge, CitationList, LoadingState, ...
+    features/
+      assessment/          the form (patient facts, vaccination history), Zod schema, error mapping
+      results/             verdict cards, calculation, the decisive question, decision runner
+      replay/              offline replay of a recorded engine answer
+      booklet/             vaccination booklet photo -> candidate entries for the pharmacist to confirm
+      voice/               voice input: transcription request + local field extraction
+      patient-export/      plain-language explanation for the person
+      sources/             reference sources view (from /api/meta)
+      about/               about this prototype
+    i18n/                  i18next setup and locales/de-CH.json, fr-CH.json, en-CH.json
+    lib/
+      api/                 fetch client and one module per endpoint
+      security/            preferences.ts: the only code allowed to touch localStorage
+      config.ts            reference date (2026-12-05), canton codes, API base
+      date.ts              ISO date checks and timezone-safe formatting
+    styles/index.css       Tailwind 4 theme tokens (colours, type, focus ring)
+    types/api.ts           TypeScript types for the contract
+    tests/                 unit, component and privacy tests (+ setup.ts)
+  e2e/
+    app.spec.ts            end-to-end flows (this team)
+    visual.spec.ts         visual checks and screenshots (owned separately)
+  legacy-src/              earlier screens kept only for porting; not built or tested
+```
+
+## Privacy architecture
+
+The app handles health facts about a real person at the counter, so it is built to forget them.
+
+- **Memory only.** The assessment (form values, history rows, answers, results) lives in React state. Closing or
+  reloading the tab, or **Clear assessment**, removes it. TanStack Query keeps no cache on disk and has no persistence
+  plugin.
+- **One stored value.** `localStorage` holds exactly one key, `vaxguide.language` (`de-CH`, `fr-CH` or `en-CH`).
+  `src/lib/security/preferences.ts` enforces an allow-list: writing any other key throws, and a blocked storage
+  (private mode) is ignored. Nothing uses `sessionStorage`, IndexedDB or cookies.
+- **No data in the URL.** Views switch in state, never through the router, query string or hash. The skip link
+  moves focus without changing the hash.
+- **No third parties.** Fonts and icons are bundled (Source Sans 3 via `@fontsource`, Lucide). There is no analytics,
+  CDN or external request. API calls go to the same origin with `cache: 'no-store'`.
+- **No real patient data in the repo.** Examples and the replay recording are fictional.
+- **Checked by tests.** `src/tests/privacy.test.tsx` renders the whole app, fills the form, switches language and
+  views and submits, then asserts that only `vaxguide.language` was written. `e2e/app.spec.ts` repeats this in a
+  real browser after a full flow and also asserts that the URL stays bare, no history entries are added and no
+  request leaves localhost.
+
+## Languages (i18n)
+
+German (`de-CH`, default), French (`fr-CH`) and English (`en-CH`). The switcher changes only the interface language:
+entered values stay. `<html lang>` follows the choice, and the choice is the only thing stored.
+
+To add or change text:
+
+1. Add the key to **all three** files in `src/i18n/locales/`. `src/tests/i18n.test.ts` fails if the key sets differ,
+   a string is empty, or the `{{variables}}` differ between languages.
+2. Use it with `const { t } = useTranslation(); t('section.key')`. For counts, add `key_one` and `key_other`
+   and call `t('key', { count })`.
+3. Validation messages are stored as keys (for example `validation.cantonRequired`) and translated when shown, so
+   they switch language with the rest of the page.
+4. Text that comes from the engine (reasons, quotes, question text) is shown as the engine sent it, in the language
+   sent with the request.
+
+Swiss conventions the tests check or reviewers expect:
+
+- Swiss German spelling: **"ss", never "ß"** (for example "Schliessen", "mässig"). Tested.
+- Compulsory health insurance is **"Grundversicherung (OKP)"** in German, **"Assurance obligatoire des soins (AOS)"**
+  in French and **"Compulsory health insurance"** in English. Tested.
+- Dates show as `05.12.2026` in all three languages and are formatted in UTC, so the day never shifts with the
+  computer's timezone.
+- French uses the typographic apostrophe (’) and guillemets « ».
+- The translations have not been validated by clinicians; the About page says so.
+
+## Integration dependencies
+
+The frontend follows the API contract in `../contracts/` (`openapi.yaml` plus `examples/`), maintained on the
+`task/contract` branch. Changing it is a team decision on the contract issue, then one PR that updates the contract
+and both sides.
+
+| Endpoint | Used by | Status |
+|---|---|---|
+| `GET /api/meta` | Reference sources view (cantons, vaccines, conditions, sources) | in the contract; no example file yet |
+| `POST /api/decide` | Assessment results, the decisive question | in the contract (`decide.request.json`, `decide.success.json`, `error.json`) |
+| `POST /api/booklet/read` | Booklet photo reader | in the contract (`booklet.success.json`) |
+| `POST /api/voice/transcribe` | Voice input | **not in the contract yet**: shape assumed from the voice PR, see `src/lib/api/voice.ts` |
+
+Error handling: a JSON body `{ "error": { "code", "message", "field" } }` becomes an `ApiError` and, when `field`
+names a form field, an inline error. A network failure, a proxy HTML page (502) or an empty body becomes "service not
+reachable".
+
+What the frontend deliberately does **not** do: decide eligibility, apply cantonal permissions, compute insurance
+coverage or quote official documents. Anything that needs source documents belongs to the backend.
+
+## PWA
+
+The app is prepared to be installed: `public/manifest.webmanifest`, an SVG icon and a theme colour are in place.
+There is **no service worker**: nothing is cached for offline use, which also keeps old builds and responses out of
+the browser.
+
+## Licences
+
+The frontend code is part of this repository. Third-party code and assets it ships or builds with:
+
+| Package | Licence | Use |
+|---|---|---|
+| `@fontsource/source-sans-3` (Source Sans 3, Adobe) | SIL Open Font License 1.1 | bundled typeface |
+| `lucide-react` | ISC | icons |
+| `react`, `react-dom` | MIT | UI |
+| `react-hook-form`, `@hookform/resolvers` | MIT | forms |
+| `zod` | MIT | validation |
+| `i18next`, `react-i18next` | MIT | translations |
+| `@tanstack/react-query` | MIT | request state |
+| `tailwindcss`, `@tailwindcss/vite` | MIT | styling |
+| `vite`, `@vitejs/plugin-react` | MIT | build (dev only) |
+| `typescript` | Apache-2.0 | type checking (dev only) |
+| `vitest`, `jsdom`, `@testing-library/*` | MIT | tests (dev only) |
+| `@playwright/test` | Apache-2.0 | end-to-end tests (dev only) |
+| `@axe-core/playwright` | MPL-2.0 | accessibility checks (dev only) |
+
+Licences were read from each package's `package.json` in `node_modules`. Re-check after upgrading:
+
+```sh
+node -e "const p=require('./package.json');for(const n of Object.keys({...p.dependencies,...p.devDependencies}))console.log(n,require('./node_modules/'+n+'/package.json').license)"
+```

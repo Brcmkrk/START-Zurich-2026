@@ -38,6 +38,7 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false }, // React escapes already.
   returnNull: false,
   initAsync: false,
+  showSupportNotice: false, // no promotional console line
 });
 
 function syncDocument(lng: string) {
