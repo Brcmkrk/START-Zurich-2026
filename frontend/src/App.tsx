@@ -398,7 +398,7 @@ export function App() {
               {bookletPreviewUrl && (
                 <img
                   src={bookletPreviewUrl}
-                  alt="Booklet preview"
+                  alt={t.bookletPreviewAlt}
                   style={{ maxWidth: '100%', borderRadius: '6px', marginBottom: '0.75rem' }}
                 />
               )}
@@ -501,8 +501,16 @@ export function App() {
                               <div key={idx} className="citation">
                                 <div className="citation-meta">
                                   <strong>{c.doc_id}</strong> — {c.title} ({c.version}
-                                  {c.page ? `, S. ${c.page}` : ''}
+                                  {c.page ? `, ${t.pageLabel} ${c.page}` : ''}
                                   {c.section ? `, ${c.section}` : ''})
+                                  {c.url && (
+                                    <>
+                                      {' '}
+                                      <a href={c.url} target="_blank" rel="noreferrer">
+                                        ↗
+                                      </a>
+                                    </>
+                                  )}
                                 </div>
                                 <blockquote>“{c.quote}”</blockquote>
                               </div>
