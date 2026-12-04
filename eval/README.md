@@ -12,7 +12,7 @@ Standard library only, Python 3.9+. On Windows use `python`; on Linux and in CI 
 
 ```sh
 python eval/score.py --validate                       # check the case files only; no engine needed
-python eval/score.py                                  # all ready cases against http://localhost:8000
+python eval/score.py                                  # all ready cases against http://127.0.0.1:8000
 python eval/score.py --languages de,fr                # every case in DE and FR, and compare the two answers
 python eval/score.py --group trap --id trap-01-x      # filters (repeat or comma-separate)
 python eval/score.py --inprocess --backend PATH       # import the engine from a backend folder, no server
@@ -28,6 +28,10 @@ $env:DATAPACK_DIR='C:\path\to\GSK_Data_pack'; python -m navigator.server --port 
 
 `--inprocess` calls the same routing function as the HTTP server (`navigator.server.handle`) and also needs
 `DATAPACK_DIR`; it needs Python 3.10+ because of the backend's type annotations.
+
+Use `127.0.0.1`, not `localhost`, in `--url`: on Windows `localhost` tries IPv6 first and the engine listens on
+IPv4 only, which added about 2 s to every request on our laptop (one request: 2.075 s vs 0.018 s) and would
+inflate the time-to-answer numbers.
 
 Exit code 0 when the run completed: mismatches are results, not failures. Exit code 2 on harness errors: invalid
 case files, engine unreachable, cantonal table not loaded (HTTP 503), bad `--backend` path. A case the engine rejects
@@ -117,6 +121,9 @@ from the engine. On stage, say which of the two a number is.
 
 Result files in `eval/results/` are not committed (`eval/.gitignore`): they can carry cantonal-table metadata from
 the data pack, and this repository becomes public.
+The one exception is a dated baseline made with `eval/public_results.py`, which copies only an allow-list (metrics,
+case ids, expected vs got codes, commits, command lines) and drops every citation and message text. The first one
+is `eval/results/2026-12-05-baseline.json`, explained in `eval/results/2026-12-05-baseline.md` (#38).
 
 ## Voice (#14)
 
@@ -132,7 +139,7 @@ python eval/voice_score.py --clips D:/voice-clips --group de,fr --persona p03,p0
 python -m unittest discover -s eval/tests -t .            # harness tests (fake backend, generated silence)
 ```
 
-`--url` (default `http://localhost:8000`) serves transcription and field extraction. `--decide [URL]` sends both
+`--url` (default `http://127.0.0.1:8000`) serves transcription and field extraction. `--decide [URL]` sends both
 requests to `URL/api/decide`; without a URL it uses `--url`. The `--decide` run needs the engine started with
 `DATAPACK_DIR` (see "Run it"); `--transcripts-only` needs only `/api/ask` of the engine on `task/2-engine`.
 

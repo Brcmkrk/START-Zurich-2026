@@ -1,0 +1,624 @@
+{
+  "engine": {
+    "branch": "task/2-engine",
+    "commit": "b3f683d4088e995946fc5170fd652e45fbc31bc0",
+    "data": "data pack read by the engine from DATAPACK_DIR outside the repo; nothing copied"
+  },
+  "runs": [
+    {
+      "run": {
+        "when": "2026-12-04T23:10:06Z",
+        "version": "2024bb4",
+        "transport": "http http://127.0.0.1:8000",
+        "languages": "de",
+        "filters": {
+          "group": [],
+          "id": []
+        },
+        "engine_today": "2026-12-05",
+        "python": "3.11.0",
+        "command": "python eval/score.py --url http://127.0.0.1:8000 --languages de --out <folder outside the repo>"
+      },
+      "metrics": {
+        "cases": {
+          "total": 101,
+          "ready": 97,
+          "needs_source": 4,
+          "selected_ready": 97,
+          "by_group": {
+            "counter": {
+              "ready": 68,
+              "needs_source": 0
+            },
+            "language": {
+              "ready": 5,
+              "needs_source": 0
+            },
+            "persona": {
+              "ready": 6,
+              "needs_source": 2
+            },
+            "trap": {
+              "ready": 18,
+              "needs_source": 2
+            }
+          }
+        },
+        "runs": {
+          "total": 97,
+          "errors": 0
+        },
+        "accuracy": {
+          "overall": {
+            "checked": 337,
+            "correct": 333,
+            "rate": 0.9881
+          },
+          "by_field": {
+            "status": {
+              "checked": 13,
+              "correct": 12,
+              "rate": 0.9231
+            },
+            "recommended": {
+              "checked": 112,
+              "correct": 110,
+              "rate": 0.9821
+            },
+            "pharmacy": {
+              "checked": 72,
+              "correct": 72,
+              "rate": 1.0
+            },
+            "coverage_today": {
+              "checked": 67,
+              "correct": 67,
+              "rate": 1.0
+            },
+            "coverage_2027": {
+              "checked": 73,
+              "correct": 72,
+              "rate": 0.9863
+            }
+          },
+          "by_language": {
+            "de": {
+              "checked": 337,
+              "correct": 333,
+              "rate": 0.9881
+            }
+          },
+          "by_group": {
+            "counter": {
+              "checked": 218,
+              "correct": 214,
+              "rate": 0.9817
+            },
+            "language": {
+              "checked": 29,
+              "correct": 29,
+              "rate": 1.0
+            },
+            "persona": {
+              "checked": 12,
+              "correct": 12,
+              "rate": 1.0
+            },
+            "trap": {
+              "checked": 78,
+              "correct": 78,
+              "rate": 1.0
+            }
+          }
+        },
+        "runs_fully_correct": {
+          "runs": 97,
+          "fully_correct": 95,
+          "rate": 0.9794
+        },
+        "question": {
+          "checked": 65,
+          "correct": 64,
+          "rate": 0.9846
+        },
+        "must_ask": {
+          "checked": 27,
+          "asked": 27,
+          "rate": 1.0
+        },
+        "citations": {
+          "verdicts": 528,
+          "with_citation": 528,
+          "rate": 1.0
+        },
+        "agreement": {
+          "compared": 6,
+          "identical": 6,
+          "rate": 1.0,
+          "differences": []
+        },
+        "time_seconds": {
+          "n": 97,
+          "p50": 0.014,
+          "p95": 0.033,
+          "max": 0.048,
+          "target": 30.0,
+          "over_target": 0,
+          "timeouts": 0
+        },
+        "errors": [],
+        "mismatches": [
+          {
+            "case": "counter-engine-covid-50-nyha-iii-bs",
+            "language": "de",
+            "vaccine": "covid19",
+            "field": "recommended",
+            "expected": "not_recommended",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "de",
+            "vaccine": "covid19",
+            "field": "status",
+            "expected": "not_recommended",
+            "got": "info_missing"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "de",
+            "vaccine": "covid19",
+            "field": "recommended",
+            "expected": "not_recommended",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "de",
+            "vaccine": "covid19",
+            "field": "coverage_2027",
+            "expected": "not_covered",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "de",
+            "vaccine": null,
+            "field": "question",
+            "expected": null,
+            "got": "heart_failure_covid_criterion"
+          }
+        ]
+      },
+      "failing_case_ids": [
+        "counter-engine-covid-50-nyha-iii-bs",
+        "counter-source-25-covid-50-nyha-ii-normal-bnp"
+      ]
+    },
+    {
+      "run": {
+        "when": "2026-12-04T23:10:07Z",
+        "version": "2024bb4",
+        "transport": "http http://127.0.0.1:8000",
+        "languages": "fr",
+        "filters": {
+          "group": [],
+          "id": []
+        },
+        "engine_today": "2026-12-05",
+        "python": "3.11.0",
+        "command": "python eval/score.py --url http://127.0.0.1:8000 --languages fr --out <folder outside the repo>"
+      },
+      "metrics": {
+        "cases": {
+          "total": 101,
+          "ready": 97,
+          "needs_source": 4,
+          "selected_ready": 97,
+          "by_group": {
+            "counter": {
+              "ready": 68,
+              "needs_source": 0
+            },
+            "language": {
+              "ready": 5,
+              "needs_source": 0
+            },
+            "persona": {
+              "ready": 6,
+              "needs_source": 2
+            },
+            "trap": {
+              "ready": 18,
+              "needs_source": 2
+            }
+          }
+        },
+        "runs": {
+          "total": 97,
+          "errors": 0
+        },
+        "accuracy": {
+          "overall": {
+            "checked": 337,
+            "correct": 333,
+            "rate": 0.9881
+          },
+          "by_field": {
+            "status": {
+              "checked": 13,
+              "correct": 12,
+              "rate": 0.9231
+            },
+            "recommended": {
+              "checked": 112,
+              "correct": 110,
+              "rate": 0.9821
+            },
+            "pharmacy": {
+              "checked": 72,
+              "correct": 72,
+              "rate": 1.0
+            },
+            "coverage_today": {
+              "checked": 67,
+              "correct": 67,
+              "rate": 1.0
+            },
+            "coverage_2027": {
+              "checked": 73,
+              "correct": 72,
+              "rate": 0.9863
+            }
+          },
+          "by_language": {
+            "fr": {
+              "checked": 337,
+              "correct": 333,
+              "rate": 0.9881
+            }
+          },
+          "by_group": {
+            "counter": {
+              "checked": 218,
+              "correct": 214,
+              "rate": 0.9817
+            },
+            "language": {
+              "checked": 29,
+              "correct": 29,
+              "rate": 1.0
+            },
+            "persona": {
+              "checked": 12,
+              "correct": 12,
+              "rate": 1.0
+            },
+            "trap": {
+              "checked": 78,
+              "correct": 78,
+              "rate": 1.0
+            }
+          }
+        },
+        "runs_fully_correct": {
+          "runs": 97,
+          "fully_correct": 95,
+          "rate": 0.9794
+        },
+        "question": {
+          "checked": 65,
+          "correct": 64,
+          "rate": 0.9846
+        },
+        "must_ask": {
+          "checked": 27,
+          "asked": 27,
+          "rate": 1.0
+        },
+        "citations": {
+          "verdicts": 528,
+          "with_citation": 528,
+          "rate": 1.0
+        },
+        "agreement": {
+          "compared": 6,
+          "identical": 6,
+          "rate": 1.0,
+          "differences": []
+        },
+        "time_seconds": {
+          "n": 97,
+          "p50": 0.014,
+          "p95": 0.03,
+          "max": 0.053,
+          "target": 30.0,
+          "over_target": 0,
+          "timeouts": 0
+        },
+        "errors": [],
+        "mismatches": [
+          {
+            "case": "counter-engine-covid-50-nyha-iii-bs",
+            "language": "fr",
+            "vaccine": "covid19",
+            "field": "recommended",
+            "expected": "not_recommended",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "fr",
+            "vaccine": "covid19",
+            "field": "status",
+            "expected": "not_recommended",
+            "got": "info_missing"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "fr",
+            "vaccine": "covid19",
+            "field": "recommended",
+            "expected": "not_recommended",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "fr",
+            "vaccine": "covid19",
+            "field": "coverage_2027",
+            "expected": "not_covered",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "fr",
+            "vaccine": null,
+            "field": "question",
+            "expected": null,
+            "got": "heart_failure_covid_criterion"
+          }
+        ]
+      },
+      "failing_case_ids": [
+        "counter-engine-covid-50-nyha-iii-bs",
+        "counter-source-25-covid-50-nyha-ii-normal-bnp"
+      ]
+    },
+    {
+      "run": {
+        "when": "2026-12-04T23:10:10Z",
+        "version": "2024bb4",
+        "transport": "http http://127.0.0.1:8000",
+        "languages": "de,fr",
+        "filters": {
+          "group": [],
+          "id": []
+        },
+        "engine_today": "2026-12-05",
+        "python": "3.11.0",
+        "command": "python eval/score.py --url http://127.0.0.1:8000 --languages de,fr --out <folder outside the repo>"
+      },
+      "metrics": {
+        "cases": {
+          "total": 101,
+          "ready": 97,
+          "needs_source": 4,
+          "selected_ready": 97,
+          "by_group": {
+            "counter": {
+              "ready": 68,
+              "needs_source": 0
+            },
+            "language": {
+              "ready": 5,
+              "needs_source": 0
+            },
+            "persona": {
+              "ready": 6,
+              "needs_source": 2
+            },
+            "trap": {
+              "ready": 18,
+              "needs_source": 2
+            }
+          }
+        },
+        "runs": {
+          "total": 194,
+          "errors": 0
+        },
+        "accuracy": {
+          "overall": {
+            "checked": 674,
+            "correct": 666,
+            "rate": 0.9881
+          },
+          "by_field": {
+            "status": {
+              "checked": 26,
+              "correct": 24,
+              "rate": 0.9231
+            },
+            "recommended": {
+              "checked": 224,
+              "correct": 220,
+              "rate": 0.9821
+            },
+            "pharmacy": {
+              "checked": 144,
+              "correct": 144,
+              "rate": 1.0
+            },
+            "coverage_today": {
+              "checked": 134,
+              "correct": 134,
+              "rate": 1.0
+            },
+            "coverage_2027": {
+              "checked": 146,
+              "correct": 144,
+              "rate": 0.9863
+            }
+          },
+          "by_language": {
+            "de": {
+              "checked": 337,
+              "correct": 333,
+              "rate": 0.9881
+            },
+            "fr": {
+              "checked": 337,
+              "correct": 333,
+              "rate": 0.9881
+            }
+          },
+          "by_group": {
+            "counter": {
+              "checked": 436,
+              "correct": 428,
+              "rate": 0.9817
+            },
+            "language": {
+              "checked": 58,
+              "correct": 58,
+              "rate": 1.0
+            },
+            "persona": {
+              "checked": 24,
+              "correct": 24,
+              "rate": 1.0
+            },
+            "trap": {
+              "checked": 156,
+              "correct": 156,
+              "rate": 1.0
+            }
+          }
+        },
+        "runs_fully_correct": {
+          "runs": 194,
+          "fully_correct": 190,
+          "rate": 0.9794
+        },
+        "question": {
+          "checked": 130,
+          "correct": 128,
+          "rate": 0.9846
+        },
+        "must_ask": {
+          "checked": 54,
+          "asked": 54,
+          "rate": 1.0
+        },
+        "citations": {
+          "verdicts": 1056,
+          "with_citation": 1056,
+          "rate": 1.0
+        },
+        "agreement": {
+          "compared": 103,
+          "identical": 103,
+          "rate": 1.0,
+          "differences": []
+        },
+        "time_seconds": {
+          "n": 194,
+          "p50": 0.007,
+          "p95": 0.028,
+          "max": 0.037,
+          "target": 30.0,
+          "over_target": 0,
+          "timeouts": 0
+        },
+        "errors": [],
+        "mismatches": [
+          {
+            "case": "counter-engine-covid-50-nyha-iii-bs",
+            "language": "de",
+            "vaccine": "covid19",
+            "field": "recommended",
+            "expected": "not_recommended",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-engine-covid-50-nyha-iii-bs",
+            "language": "fr",
+            "vaccine": "covid19",
+            "field": "recommended",
+            "expected": "not_recommended",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "de",
+            "vaccine": "covid19",
+            "field": "status",
+            "expected": "not_recommended",
+            "got": "info_missing"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "de",
+            "vaccine": "covid19",
+            "field": "recommended",
+            "expected": "not_recommended",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "de",
+            "vaccine": "covid19",
+            "field": "coverage_2027",
+            "expected": "not_covered",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "de",
+            "vaccine": null,
+            "field": "question",
+            "expected": null,
+            "got": "heart_failure_covid_criterion"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "fr",
+            "vaccine": "covid19",
+            "field": "status",
+            "expected": "not_recommended",
+            "got": "info_missing"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "fr",
+            "vaccine": "covid19",
+            "field": "recommended",
+            "expected": "not_recommended",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "fr",
+            "vaccine": "covid19",
+            "field": "coverage_2027",
+            "expected": "not_covered",
+            "got": "needs_info"
+          },
+          {
+            "case": "counter-source-25-covid-50-nyha-ii-normal-bnp",
+            "language": "fr",
+            "vaccine": null,
+            "field": "question",
+            "expected": null,
+            "got": "heart_failure_covid_criterion"
+          }
+        ]
+      },
+      "failing_case_ids": [
+        "counter-engine-covid-50-nyha-iii-bs",
+        "counter-source-25-covid-50-nyha-ii-normal-bnp"
+      ]
+    }
+  ]
+}
