@@ -40,7 +40,15 @@ def log_decision(req: dict, out: dict) -> None:
 
 
 def handle(method: str, path: str, body: bytes | None) -> tuple[int, dict]:
-    """Pure routing function, so tests can call it without a socket."""
+    """Pure routing function, so tests can call it without a socket. Any unexpected error still answers in the
+    contract's error shape (500), so a client never sees a dropped connection."""
+    try:
+        return _route(method, path, body)
+    except Exception as e:  # noqa: BLE001 - the last line of defence for the HTTP thread
+        return 500, {"error": {"code": "internal_error", "message": f"{type(e).__name__}: {e}", "field": None}}
+
+
+def _route(method: str, path: str, body: bytes | None) -> tuple[int, dict]:
     path = path.split("?", 1)[0].rstrip("/")
     if method == "GET" and path == "/api/meta":
         return 200, meta(_table())

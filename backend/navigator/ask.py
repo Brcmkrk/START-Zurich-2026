@@ -7,7 +7,7 @@ date is asked."""
 import re
 from datetime import date
 
-from .engine import decide
+from .engine import InputError, decide
 from .facts import VACCINES, TODAY
 from .i18n import LANG_IX, text
 
@@ -27,8 +27,8 @@ CANTON_NAMES = {
 CODES = set(CANTON_NAMES)
 
 VACCINE_WORDS = {
-    "influenza": ["influenza", "flu", "grippe", "grippeimpfung"],
-    "covid19": ["covid", "corona", "sars-cov-2", "comirnaty", "spikevax"],
+    "influenza": ["influenza", "flu", "grippe", "antigrippal", "antigrippale"],
+    "covid19": ["covid", "covid19", "corona", "sars-cov-2", "comirnaty", "spikevax"],
     "tbe": ["fsme", "tbe", "tick", "zecke", "zecken", "tique", "tiques", "encéphalite", "encephalitis"],
     "herpes_zoster": ["shingles", "zoster", "gürtelrose", "guertelrose", "zona", "shingrix"],
     "dtp_booster": ["tetanus", "tétanos", "tetanos", "diphtheria", "diphtherie", "diphtérie", "pertussis", "keuchhusten",
@@ -39,7 +39,7 @@ VACCINE_WORDS = {
 }
 CONDITION_WORDS = [
     ("autoimmune_immunosuppressed", r"rheumato|polyarthrite|arthrite rhumato|morbus crohn|crohn|colitis|lupus|psoria"),
-    ("immunosuppressive_therapy", r"methotrex|méthotrex|\bmtx\b|biologi|immunosuppress|immunsuppress|kortison|cortison|prednis"),
+    ("immunosuppressive_therapy", r"methotrex|méthotrex|\bmtx\b|\bbiologi(?:ka|kum|cs?)\b|biothérap|immunosuppress|immunsuppress|kortison|cortison|prednis"),
     ("cancer_treatment", r"chemo|chimio|krebs|cancer"),
     ("hematologic_cancer", r"leuk|lymphom|myelom|myélome"),
     ("transplant", r"transplant|greffe"),
@@ -64,9 +64,17 @@ CONDITION_WORDS = [
     ("neuromuscular_breathing", r"myasthen|muskeldystroph|myotone|neuromusk|neuromusc"),
     ("obesity_40", r"bmi\s*(?:of\s*)?(4\d|5\d)|imc\s*(4\d|5\d)"),
     ("frailty", r"gebrechlich|frail|fragile"),
-    ("complement_deficiency", r"komplement|complement|eculizumab"),
+    ("complement_deficiency", r"komplement(?:defekt|mangel|defizienz)|complement (?:component )?defic\w*|déficit en complément|eculizumab"),
     ("trisomy21", r"trisom|down.?syndrom"),
 ]
+# German compounds: "Gürtelroseimpfung", "Zeckenschutz", "Tetanusauffrischung" read as the vaccine they start with
+GERMAN_SUFFIX = r"(?:impf\w*|schutz\w*|spritze\w*|auffrisch\w*|vakzin\w*)?"
+INJURY = re.compile(r"\b(?:wounds?|wounded|cuts?|bites?|bitten|lacerations?|injur(?:y|ies|ed)|verletz\w*|\w*wunden?|"
+                    r"schnittverletz\w*|geschnitten|(?:hunde|katzen|tier)?biss(?:e|es)?|gebissen|plaies?|blessures?|"
+                    r"blessée?s?|coupures?|morsures?|mordue?s?)\b")
+DIRTY = re.compile(r"\b(?:dirty|verschmutzt\w*|schmutzig\w*|souill\w*|sales?|rusty|rostig\w*|rouill\w*|soil|erde|"
+                   r"terre|deep|tiefe?[nrs]?|profonde?s?|(?:\w*)biss(?:e|es|wunden?)?|gebissen|bites?|bitten|morsures?|"
+                   r"mordue?s?)\b")
 HEALTHY = r"\b(healthy|gesund|en bonne santé|bonne santé|no (chronic )?(disease|conditions|illness)|keine vorerkrankung|keine krankheit|aucune maladie)\b"
 LANG_HINTS = {"de": r"\b(und|jahre|jährig|möchte|will|heute|impfung|darf|ich|bezahlt|zusammen|patientin)\b",
               "fr": r"\b(ans|et|veut|aujourd'hui|vaccin|peut|je|remboursé|ensemble|patiente|enceinte|une|est)\b",
@@ -132,23 +140,24 @@ def extract(question: str) -> dict:
     # vaccines asked about, in order of mention
     found = []
     for v, words in VACCINE_WORDS.items():
-        pos = [mm.start() for w in words for mm in re.finditer(r"(?<![\w-])" + re.escape(w) + r"(?![\w])", t)]
-        if pos:
-            found.append((min(pos), v))
-    vaccines = [v for _, v in sorted(found)]
+        hits = [mm for w in words for mm in re.finditer(r"(?<![\w-])" + re.escape(w) + GERMAN_SUFFIX + r"(?![\w])", t)]
+        if hits:
+            first = min(hits, key=lambda mm: mm.start())
+            found.append((first.start(), v, _span(first)))
+    vaccines = [v for _, v, _ in sorted(found)]
     if vaccines:
-        ev["vaccines"] = ", ".join(vaccines)
+        ev["vaccines"] = " + ".join(w for _, _, w in sorted(found))
     # pregnancy
     m = re.search(r"pregnan\w*|schwanger\w*|enceinte|grossesse", t)
     if m:
         neg = re.search(r"(not|nicht|pas|keine?)\s+(\w+\s+)?" + re.escape(m.group(0)), t)
         patient["pregnant"] = not neg
         ev["pregnant"] = _span(neg or m)
-        w = re.search(r"(?:week|woche|ssw|semaine|sa|sg)\s*(\d{1,2})|(\d{1,2})\s*(?:\.\s*)?(?:weeks?|wochen?|ssw|semaines?)", t)
+        w = re.search(r"\b(?:week|woche|ssw|semaine|sa|sg)\s*(\d{1,2})|(\d{1,2})\s*(?:\.\s*)?(?:weeks?|wochen?|ssw|semaines?)", t)
         if w and patient["pregnant"]:
             patient["pregnancy_week"] = int(w.group(1) or w.group(2))
             ev["pregnancy_week"] = _span(w)
-        d = re.search(r"(?:due|termin|terme|et|geburtstermin)\D{0,12}(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t)
+        d = re.search(r"\b(?:due|termin|terme|et|geburtstermin)\D{0,12}(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t)
         dd = _date_from(d.group(1)) if d else None
         if d and dd:
             patient["due_date"] = dd.isoformat()
@@ -192,21 +201,22 @@ def extract(question: str) -> dict:
             patient["immunodeficiency"] = "none"
             ev["conditions"] = [_span(m)]
     # record
-    m = re.search(r"(no|kein\w*|sans|without|ohne)\s+(\w+\s+)?(vaccination )?(booklet|impfausweis|impfbüchlein|carnet|record|dokumentation)", t)
+    m = re.search(r"\b(no|kein\w*|sans|without|ohne)\s+(\w+\s+)?(vaccination )?(booklet|impfausweis|impfbüchlein|carnet|record|dokumentation)", t)
     if m:
         patient["vaccination_record_available"] = False
         ev["vaccination_record_available"] = _span(m)
     elif re.search(r"booklet|impfausweis|carnet", t):
         patient["vaccination_record_available"] = True
     # contacts
-    m = re.search(r"(baby|säugling|nourrisson|newborn|neugeboren|grandchild|enkel|petit-enfant|works? in (a )?(hospital|care)|pflegefach|infirmi)", t)
+    m = re.search(r"\b(bab(?:y|ies)|säugling\w*|nourrissons?|newborns?|neugeboren\w*|grandchild\w*|enkel\w*|"
+                  r"petits?-enfants?|works? in (a )?(hospital|care)|pflegefach\w*|infirmi\w*)", t)
     if m:
         patient["contact_with_risk_persons"] = True
         ev["contact_with_risk_persons"] = _span(m)
     # injury
-    m = re.search(r"wound|wunde|verletz|plaie|blessure|cut\b|schnitt|biss|bite|morsure", t)
+    m = INJURY.search(t)
     if m:
-        dirty = re.search(r"dirty|verschmutz|souill|sale|rusty|rostig|rouill|soil|erde|terre|biss|bite|morsure|deep|tief|profonde", t)
+        dirty = DIRTY.search(t)
         patient["injury"] = "other_wound" if dirty else "clean_minor"
         ev["injury"] = _span(m) + (f" + {_span(dirty)}" if dirty else "")
     # history: "<vaccine word> ... <date or year>" within a short window, e.g. "last tetanus 2016", "FSME 3x, letzte 2015"
@@ -246,6 +256,10 @@ def extract(question: str) -> dict:
 def ask(req: dict, table=None) -> dict:
     """req: {"question": str, "language"?: de|fr|en, "patient"?: facts from earlier turns, "vaccines"?: [...]}.
     Facts in req["patient"] (the pharmacist's answers and confirmations) win over facts read from the text."""
+    if not isinstance(req, dict) or not isinstance(req.get("question", ""), str):
+        raise InputError('Send {"question": "..."}.', "question")
+    if req.get("patient") is not None and not isinstance(req["patient"], dict):
+        raise InputError("patient must be an object of facts.", "patient")
     q = req.get("question") or ""
     x = extract(q)
     lang = req.get("language") or x["language"]

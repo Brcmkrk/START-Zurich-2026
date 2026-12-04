@@ -30,20 +30,63 @@ class InputError(ValueError):
 
 
 def _date(v, field):
-    if v in (None, ""):
+    if v is None or v == "":
         return None
+    if isinstance(v, date):
+        return v
     try:
-        return date.fromisoformat(v) if isinstance(v, str) else v
-    except ValueError:
+        if not isinstance(v, str):
+            raise TypeError
+        return date.fromisoformat(v)
+    except (ValueError, TypeError):
         raise InputError(f"Invalid date '{v}', use YYYY-MM-DD.", field)
 
 
+def _int(d: dict, key: str, lo: int, hi: int, field: str):
+    v = d.get(key)
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise InputError(f"{key} must be a whole number from {lo} to {hi}, or null.", field)
+    return v
+
+
+BOOL_FIELDS = ("pregnant", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
+               "stays_in_tbe_area", "dt_basic_complete")
+DOSE_SOURCES = ("booklet", "patient", "pharmacist")
+
+
+def _dose(h, i: int) -> Dose:
+    f = f"patient.history[{i}]"
+    if not isinstance(h, dict) or not isinstance(h.get("vaccine"), str) or not h.get("date"):
+        raise InputError("Each history entry needs vaccine (a string) and date (YYYY-MM-DD).", f)
+    src, conf = h.get("source", "booklet"), h.get("confirmed", True)
+    if src not in DOSE_SOURCES:
+        raise InputError(f"source must be one of {', '.join(DOSE_SOURCES)}.", f + ".source")
+    if not isinstance(conf, bool):
+        raise InputError("confirmed must be true or false.", f + ".confirmed")
+    product = h.get("product")
+    if product is not None and not isinstance(product, str):
+        raise InputError("product must be a string or null.", f + ".product")
+    return Dose(h["vaccine"], _date(h["date"], f + ".date"), product, src, conf)
+
+
 def parse_patient(d: dict) -> Patient:
-    canton = (d.get("canton") or "").upper()
+    if not isinstance(d, dict):
+        raise InputError("patient must be an object.", "patient")
+    canton = d.get("canton")
+    canton = canton.upper() if isinstance(canton, str) else ""
     if canton not in CANTONS:
         raise InputError(f"Unknown canton code '{d.get('canton')}'. Use one of the 26 two-letter codes from /api/meta.",
                          "patient.canton")
+    for k in BOOL_FIELDS:
+        if d.get(k) is not None and not isinstance(d[k], bool):
+            raise InputError(f"{k} must be true, false or null.", f"patient.{k}")
+    age = _int(d, "age_years", 0, 120, "patient.age_years")
+    week = _int(d, "pregnancy_week", 1, 42, "patient.pregnancy_week")
     conds = d.get("conditions")
+    if conds is not None and (not isinstance(conds, list) or not all(isinstance(c, str) for c in conds)):
+        raise InputError("conditions must be a list of codes from /api/meta, or null.", "patient.conditions")
     if conds is not None:
         bad = [c for c in conds if c not in CONDITIONS]
         if bad:
@@ -52,10 +95,11 @@ def parse_patient(d: dict) -> Patient:
     imm = d.get("immunodeficiency")
     if imm not in (None, "none", "moderate", "severe"):
         raise InputError("immunodeficiency must be none, moderate, severe or null.", "patient.immunodeficiency")
-    hist = tuple(Dose(h["vaccine"], _date(h["date"], "patient.history.date"), h.get("product"),
-                      h.get("source", "booklet"), h.get("confirmed", True)) for h in d.get("history") or [])
-    p = Patient(canton=canton, birth_date=_date(d.get("birth_date"), "patient.birth_date"), age_years=d.get("age_years"),
-                pregnant=d.get("pregnant"), pregnancy_week=d.get("pregnancy_week"),
+    if d.get("history") is not None and not isinstance(d["history"], list):
+        raise InputError("history must be a list of doses.", "patient.history")
+    hist = tuple(_dose(h, i) for i, h in enumerate(d.get("history") or []))
+    p = Patient(canton=canton, birth_date=_date(d.get("birth_date"), "patient.birth_date"), age_years=age,
+                pregnant=d.get("pregnant"), pregnancy_week=week,
                 due_date=_date(d.get("due_date"), "patient.due_date"), immunodeficiency=imm, conditions=conds,
                 nursing_home_resident=d.get("nursing_home_resident"),
                 vaccination_record_available=d.get("vaccination_record_available"),
@@ -233,6 +277,8 @@ def render_calc(r: Result, lang: str) -> list:
 
 def decide(req: dict, table=None) -> dict:
     table = table or default_table()
+    if not isinstance(req, dict):
+        raise InputError("Send a JSON object with patient (and optionally vaccines, language).", None)
     lang = req.get("language") or "de"
     if lang not in LANG_IX:
         raise InputError("language must be de, fr or en.", "language")
@@ -240,7 +286,9 @@ def decide(req: dict, table=None) -> dict:
     if today != TODAY.isoformat():
         raise InputError("This prototype evaluates the case date 2026-12-05 only.", "today")
     vaccines = req.get("vaccines") or VACCINES
-    bad = [v for v in vaccines if v not in VACCINES]
+    if not isinstance(vaccines, list):
+        raise InputError("vaccines must be a list of vaccine ids from /api/meta.", "vaccines")
+    bad = [v for v in vaccines if not isinstance(v, str) or v not in VACCINES]
     if bad:
         raise InputError(f"Unknown vaccines {bad}.", "vaccines")
     ipv = bool(req.get("product_has_ipv"))

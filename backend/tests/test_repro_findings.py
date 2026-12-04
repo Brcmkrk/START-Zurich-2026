@@ -263,3 +263,93 @@ def test_question_invariant_on_boundary_grid(synth_table, canton):
                 if cur[k] != "needs_info":
                     bad.append((p, vs, o["question"]["field"], k, cur[k]))
     assert not bad, bad[:3]
+
+
+# Reports from the UI prototype session, 4 Dec. The counter reader must not invent a fact from an ordinary word, and
+# must not drop a vaccine the pharmacist named in a German compound.
+from navigator.ask import extract  # noqa: E402
+
+
+@pytest.mark.parametrize("text", [
+    "J'habite à Genève, 70 ans, grippe?",
+    "Ich bin ein bisschen unsicher, 70 Jahre, Zürich, Grippe?",
+    "Im Durchschnitt werde ich jedes Jahr geimpft, 70 Jahre, Zürich, Grippe?",
+    "Elle revient d'Angleterre, salle d'attente pleine, 70 ans, Vaud, grippe?",
+    "Schmerzen im Oberschenkel, 70 Jahre, Bern, Grippe?",
+    "En complément, 70 ans, Vaud, vaccin contre la grippe?",
+])
+def test_ordinary_words_are_not_facts(text):
+    x = extract(text)
+    assert "injury" not in x["patient"], x["evidence"]
+    assert "contact_with_risk_persons" not in x["patient"], x["evidence"]
+    assert "conditions" not in x["patient"], x["evidence"]
+    assert x["patient"]["age_years"] == 70
+
+
+@pytest.mark.parametrize("text,injury", [
+    ("Hundebiss gestern, 40 Jahre, Zürich, Tetanus?", "other_wound"),
+    ("Ich habe mich geschnitten, saubere kleine Wunde, 40 Jahre, Zürich", "clean_minor"),
+    ("Schürfwunde mit Erde, 40 Jahre, Zürich", "other_wound"),
+    ("Morsure de chien, 40 ans, Vaud, tétanos?", "other_wound"),
+    ("Plaie profonde, 40 ans, Genève", "other_wound"),
+    ("Dog bite yesterday, 40 years old, Zurich", "other_wound"),
+    ("Small clean cut on the finger, 40 years old, Zurich", "clean_minor"),
+])
+def test_real_wounds_are_still_read(text, injury):
+    assert extract(text)["patient"]["injury"] == injury
+
+
+@pytest.mark.parametrize("text,vaccines", [
+    ("Kann ich die Grippe- und die Gürtelroseimpfung machen? 67, Zürich", ["influenza", "herpes_zoster"]),
+    ("Grippeimpfung und Zeckenimpfung, 67 Jahre, Zürich", ["influenza", "tbe"]),
+    ("Pneumokokkenimpfung und Tetanusauffrischung, 67 Jahre, Bern", ["pneumococcal", "dtp_booster"]),
+    ("Keuchhustenimpfung in der Schwangerschaft, 30 Jahre, Basel", ["dtp_booster"]),
+    ("Meningokokkenimpfung, 17 Jahre, Zürich", ["meningococcal_acwy"]),
+    ("COVID19 und vaccin antigrippal, 70 ans, Vaud", ["covid19", "influenza"]),
+])
+def test_compound_vaccine_names_are_read(text, vaccines):
+    x = extract(text)
+    assert x["vaccines"] == vaccines
+    for word in x["evidence"]["vaccines"].split(" + "):  # the words that were read, for underlining in the question
+        assert word in text.lower()
+
+
+# /api/decide and /api/ask answer every malformed body with the 422 error shape, never a dropped connection.
+@pytest.mark.parametrize("body", [
+    {"vaccines": ["influenza"], "patient": {"canton": "ZH", "age_years": -3}},
+    {"vaccines": ["influenza"], "patient": {"canton": "ZH", "age_years": "abc"}},
+    {"vaccines": ["influenza"], "patient": {"canton": "ZH", "age_years": 130}},
+    {"vaccines": ["influenza"], "patient": {"canton": "ZH", "age_years": True}},
+    {"vaccines": ["influenza"], "patient": {"canton": "ZH", "age_years": 40.5}},
+    {"patient": {"canton": "ZH", "age_years": 30, "pregnant": True, "pregnancy_week": 50}},
+    {"patient": {"canton": "ZH", "age_years": 30, "pregnant": True, "pregnancy_week": "x"}},
+    {"patient": {"canton": "ZH", "age_years": 30, "pregnant": "yes"}},
+    {"patient": {"canton": "ZH", "age_years": 30, "conditions": "copd"}},
+    {"patient": {"canton": "ZH", "age_years": 30, "history": [{"date": "2020-01-01"}]}},
+    {"patient": {"canton": "ZH", "age_years": 30, "history": [{"vaccine": "dT", "date": "2020-01-01", "source": "x"}]}},
+    {"patient": {"canton": "ZH", "age_years": 30, "history": "dT 2020"}},
+    {"patient": {"canton": 5, "age_years": 30}},
+    {"patient": "ZH, 30"},
+    {"vaccines": 3, "patient": {"canton": "ZH", "age_years": 30}},
+    {"vaccines": "influenza", "patient": {"canton": "ZH", "age_years": 30}},
+    [1, 2],
+])
+def test_bad_decide_body_is_422(synth_table, monkeypatch, body):
+    monkeypatch.setattr(server, "TABLE", synth_table)
+    code, out = handle("POST", "/api/decide", json.dumps(body).encode())
+    assert code == 422 and set(out["error"]) == {"code", "message", "field"}, (code, out)
+
+
+@pytest.mark.parametrize("body", [{"question": "70 Jahre, Zürich, Grippe", "patient": "x"}, {"question": 5}, ["x"],
+                                  {"question": "70 Jahre, Zürich", "vaccines": "influenza"}])
+def test_bad_ask_body_is_422(synth_table, monkeypatch, body):
+    monkeypatch.setattr(server, "TABLE", synth_table)
+    code, out = handle("POST", "/api/ask", json.dumps(body).encode())
+    assert code == 422 and set(out["error"]) == {"code", "message", "field"}, (code, out)
+
+
+def test_unexpected_error_is_500_in_the_error_shape(synth_table, monkeypatch):
+    monkeypatch.setattr(server, "TABLE", synth_table)
+    monkeypatch.setattr(server, "decide", lambda *a, **k: 1 / 0)
+    code, out = handle("POST", "/api/decide", json.dumps({"patient": {"canton": "ZH", "age_years": 40}}).encode())
+    assert code == 500 and out["error"]["code"] == "internal_error"
