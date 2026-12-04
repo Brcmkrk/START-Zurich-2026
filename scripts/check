@@ -1,9 +1,29 @@
 #!/usr/bin/env bash
-# Run before every push. Add the backend and frontend checks here as those parts appear.
+# Run before every push, and in CI on every PR. Each part runs only once its folder exists on the branch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-python3 -m py_compile tools/team.py
-if python3 -c "import pytest" 2>/dev/null; then python3 -m pytest -q tests; else python3 tests/test_team.py; fi
-if [ -d backend ] && [ -f backend/pyproject.toml ]; then (cd backend && python3 -m pytest -q); fi
-if [ -d frontend ] && [ -f frontend/package.json ]; then (cd frontend && npm run --if-present build); fi
+
+# Python: on Windows laptops python3 is often the Microsoft Store stub, so fall back to python.
+PY=python3
+"$PY" -c "" 2>/dev/null || PY=python
+has_pytest() { "$PY" -c "import pytest" 2>/dev/null; }
+
+# Team tool
+"$PY" -m py_compile tools/team.py
+if has_pytest; then "$PY" -m pytest -q tests; else "$PY" tests/test_team.py; fi
+
+# Backend (jr): pytest tests in backend/tests
+if [ -f backend/pyproject.toml ]; then
+  if has_pytest; then (cd backend && "$PY" -m pytest -q)
+  else echo "check: backend tests SKIPPED locally (pip install pytest); CI runs them"; fi
+fi
+
+# Eval (cem): stdlib unittest tests in eval/tests
+if [ -d eval/tests ]; then "$PY" -m unittest discover -s eval/tests -t .; fi
+
+# Frontend (merouane): install from the lockfile, then type-check/build and unit tests
+if [ -f frontend/package.json ]; then
+  (cd frontend && npm ci --no-audit --no-fund && npm run build && npm test --if-present)
+fi
+
 echo "check: OK"
