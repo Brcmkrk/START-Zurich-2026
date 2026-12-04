@@ -72,7 +72,8 @@ class Patient:
     vaccination_record_available: bool | None = None
     contact_with_risk_persons: bool | None = None
     stays_in_tbe_area: bool | None = None
-    injury: str | None = None  # none | clean_minor | other_wound
+    injury: str | None = None  # none | clean_minor | other_wound (D01 Table 10)
+    dt_basic_complete: bool | None = None  # tetanus basic series complete (D01 Table 4); history can establish it
     history: tuple[Dose, ...] = field(default_factory=tuple)
 
     def with_(self, **kw) -> "Patient":
@@ -82,7 +83,7 @@ class Patient:
         if self.birth_date:
             b = self.birth_date
             return on.year - b.year - ((on.month, on.day) < (b.month, b.day))
-        return self.age_years if on == TODAY else None
+        return self.age_years  # without a birth date the age is taken as constant; the engine asks for the date when a birthday decides
 
     def birthday(self, n: int) -> date | None:
         return add_years(self.birth_date, n) if self.birth_date else None

@@ -52,13 +52,13 @@ def cantonal_cite(rule: CantonRule | None, general=None) -> list[Cite]:
 
 # ---------------------------------------------------------------- pharmacy (canton) ---------------------------------
 def pharmacy(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bool | None,
-             product_has_ipv: bool = False) -> V:
+             product_has_ipv: bool = False, on: date = TODAY) -> V:
     if table is None:
         return V("needs_info", "canton.table_missing", "table_missing")
     rule = table.rule(p.canton, vaccine)
     gen = table.general.get(p.canton)
     cites = cantonal_cite(rule, gen) + [S.D03_CANTON]
-    age = p.age()
+    age = p.age(on)
     if rule is None:
         return V("needs_info", "canton.unknown", "canton_unknown", {"canton": p.canton}, cites)
     if rule.permission == "doctor_needed":
@@ -80,6 +80,11 @@ def pharmacy(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bo
             if p.pregnant and gen.excludes_pregnancy:
                 key = "canton_pregnancy_rx" if gen.pregnancy_with_prescription else "canton_pregnancy"
                 return V("doctor_needed", f"canton.{p.canton}.pregnancy", key, {"canton": p.canton}, cites)
+            if p.pregnant and gen.healthy_only:
+                # "healthy / without particular risk" does not say whether pregnancy is included: the safe reading
+                # is a doctor's order, which OKP also requires in pregnancy from 2027 (D03).
+                return V("doctor_needed", f"canton.{p.canton}.pregnancy_unclear", "canton_pregnancy_unclear",
+                         {"canton": p.canton}, cites + [S.D03_EX_PREG])
         immuno_excluded = gen.excludes_immunodeficiency or gen.healthy_only or "immunocompetent" in note
         if immuno_excluded:
             if imm is None:
@@ -93,8 +98,6 @@ def pharmacy(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bo
                 return V("needs_info", f"canton.{p.canton}.healthy_only", "need_conditions_canton", {"canton": p.canton}, cites)
             if p.conditions:
                 return V("doctor_needed", f"canton.{p.canton}.healthy_only", "canton_healthy_only", {"canton": p.canton}, cites)
-        if p.pregnant and vaccine in ("rsv", "dtp_booster", "influenza", "covid19") and not gen.excludes_pregnancy:
-            pass  # canton does not exclude pregnancy; OKP still needs a medical order from 2027 (handled in coverage)
     if rule.permission == "followup_doses_only":
         if first_dose is None:
             return V("needs_info", f"canton.{p.canton}.{vaccine}.followup", "need_history_followup", {"canton": p.canton}, cites)
@@ -102,12 +105,16 @@ def pharmacy(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bo
             return V("followup_doses_only", f"canton.{p.canton}.{vaccine}.followup", "canton_followup_first",
                      {"canton": p.canton}, cites)
         return V("allowed", f"canton.{p.canton}.{vaccine}.followup", "canton_followup_ok", {"canton": p.canton}, cites)
+    if gen and gen.side_effect_risk_only:
+        return V("allowed", f"canton.{p.canton}.{vaccine}", "canton_allowed_side_effects",
+                 {"canton": p.canton, "min_age": min_age}, cites)
     return V("allowed", f"canton.{p.canton}.{vaccine}", "canton_allowed", {"canton": p.canton, "min_age": min_age}, cites)
 
 
 # ---------------------------------------------------------------- coverage (OKP) ------------------------------------
 def coverage(p: Patient, indication: bool | None, ind_cites: list, pharm: V, catchup_basic: bool = False,
-             not_covered_key: str = "okp_no_indication", extra_today: list | None = None) -> tuple[V, V]:
+             not_covered_key: str = "okp_no_indication", extra_today: list | None = None,
+             on: date = TODAY, post_exposure: bool = False) -> tuple[V, V]:
     """indication: does D02 list this person's indication? Then: today (before 1 Jan 2027) only via a doctor;
     from 1 Jan 2027 the pharmacist bills OKP unless an Art. 4a para 1bis exception or the canton stops it."""
     if indication is None:
@@ -130,13 +137,15 @@ def coverage(p: Patient, indication: bool | None, ind_cites: list, pharm: V, cat
         exceptions.append(("exc_unknown_status", S.D03_EX_UNKNOWN))
     if catchup_basic:
         exceptions.append(("exc_catchup", S.D03_EX_CATCHUP))
+    if post_exposure:
+        exceptions.append(("exc_post_exposure", S.D03_EX_POSTEXP))
     if exceptions:
         key, cite = exceptions[0]
         new = V("covered_with_medical_order", "okp.art4a_1bis." + key[4:], "okp_medical_order_" + key, {},
                 ind_cites + [cite])
     elif imm is None:
         new = V("needs_info", "okp.art4a_1bis.immuno", "okp_need_immuno", {}, ind_cites + [S.D03_EX_IMMUNO])
-    elif (p.age() or 0) < 16:
+    elif (p.age(on) or 0) < 16:
         new = V("covered_with_medical_order", "okp.pharmacy_min_age", "okp_under16", {}, ind_cites + [S.D03_PHARMACY])
     elif pharm.value == "allowed":
         new = V("covered_pharmacy", "okp.pharmacy_2027", "okp_pharmacy", {}, ind_cites + [S.D03_PHARMACY])
@@ -168,24 +177,44 @@ def _status(rec: V, pharm: V, due: str | None) -> str:
     return {"booster": "booster_due", "catch_up": "catch_up"}.get(due, "due_now")
 
 
-def _young(p: Patient, vaccine: str, table) -> Result:
+def _young(p: Patient, vaccine: str, table, on: date = TODAY) -> Result:
     v = V("needs_info", "scope.under16", "under16", {}, [S.D03_PHARMACY])
     ph = V("doctor_needed", "canton.min_age", "canton_min_age", {"canton": p.canton, "min_age": 16, "note": ""}, [S.D03_PHARMACY])
     return Result(vaccine, v, ph, v, v, "doctor_needed")
 
 
+def reaches(p: Patient, n: int, on: date) -> tuple[str, date | None]:
+    """Is the person at least n years old on `on`? Returns (state, n-th birthday):
+    yes; soon = the birthday falls after `on` and no later than 1 Jan 2027 (the end of the case's decision horizon);
+    no; unknown = no birth date and the birthday could fall inside that horizon. Ages count from the birthday (D02 3)."""
+    a = p.age(on)
+    if a is None:
+        return "unknown", None
+    if a >= n:
+        return "yes", None
+    b = p.birthday(n)
+    if b is not None:
+        return ("soon" if b <= REFORM else "no"), b
+    return ("unknown" if a == n - 1 and on < REFORM else "no"), None
+
+
+def _imm_any(imm) -> bool:
+    return imm is not None and IMMUNO_RANK[imm] >= 1
+
+
 # ---------------------------------------------------------------- vaccines ------------------------------------------
-def influenza(p: Patient, table) -> Result:
-    age = p.age()
+def influenza(p: Patient, table, on: date = TODAY) -> Result:
+    age = p.age(on)
     calc = [("age", {"age": age, "birth": p.birth_date}, None)]
     flu_risk = has(p.conditions, "flu")
     imm = immuno_level(p)
+    r65, b65 = reaches(p, 65, on)
     reasons = []
-    if age is not None and age >= 65:
+    if r65 == "yes":
         reasons.append(("flu_age65", S.D01_FLU_65))
     if p.pregnant:
         reasons.append(("flu_pregnant", S.D01_FLU_PREG))
-    if flu_risk or (imm is not None and IMMUNO_RANK[imm] >= 1):
+    if flu_risk or _imm_any(imm):
         reasons.append(("flu_chronic", S.D01_FLU_CHRONIC))
     if p.nursing_home_resident:
         reasons.append(("flu_nursing", S.D01_FLU_NURSING))
@@ -193,15 +222,17 @@ def influenza(p: Patient, table) -> Result:
         rec = V("recommended", "flu.rec." + reasons[0][0][4:], reasons[0][0], {}, [c for _, c in reasons])
     elif p.contact_with_risk_persons:
         rec = V("recommended", "flu.rec.contact", "flu_contact", {}, [S.D01_FLU_CONTACT])
+    elif r65 == "soon":
+        rec = V("due_later", "flu.rec.age65", "flu_due_65", {"date": b65}, [S.D01_FLU_65, S.D02_AGE_DEF])
+    elif r65 == "unknown" and age is not None:
+        rec = V("needs_info", "flu.rec.age65", "need_birthdate", {}, [S.D01_FLU_65, S.D02_AGE_DEF])
     else:
         rec = V("optional_on_request", "flu.rec.on_request", "flu_on_request", {}, [S.D01_FLU_WISH])
-    calc.append(("flu_basis", {"basis": rec.key}, rec.rule_id))
     # OKP indication (D02 4.6): age 65+, pregnancy, risk list, nursing home. Contacts and wish are not covered.
-    ind_parts = [age is not None and age >= 65, bool(p.pregnant), bool(flu_risk),
-                 imm is not None and IMMUNO_RANK[imm] >= 1, bool(p.nursing_home_resident)]
-    if any(ind_parts):
+    if reasons:
         ind = True
-    elif age is None or p.conditions is None or imm is None or p.nursing_home_resident is None or (p.pregnant is None and age < 50):
+    elif (age is None or p.conditions is None or imm is None or p.nursing_home_resident is None
+          or (p.pregnant is None and age < 50) or r65 == "unknown"):
         ind = None
     else:
         ind = False
@@ -210,58 +241,52 @@ def influenza(p: Patient, table) -> Result:
     this_season = [d for d in p.doses("influenza") if d.date >= season_start]
     due = "up_to_date" if this_season else "due"
     calc.append(("flu_season", {"season_start": season_start, "done": bool(this_season)}, "flu.season"))
-    ph = pharmacy(p, "influenza", table, first_dose=None)
-    today, new = coverage(p, ind, ind_cites, ph)
-    return Result("influenza", rec, ph, today, new, _status(rec, ph, due), None, calc, indication=ind)
+    ph = pharmacy(p, "influenza", table, first_dose=None, on=on)
+    today, new = coverage(p, ind, ind_cites, ph, on=on)
+    return Result("influenza", rec, ph, today, new, _status(rec, ph, due), b65 if rec.value == "due_later" else None,
+                  calc, indication=ind)
 
 
-def covid19(p: Patient, table) -> Result:
-    age = p.age()
+def covid19(p: Patient, table, on: date = TODAY) -> Result:
+    age = p.age(on)
     calc = [("age", {"age": age, "birth": p.birth_date}, None)]
     risk = has(p.conditions, "covid")
     imm = immuno_level(p)
-    sev = imm is not None and IMMUNO_RANK[imm] >= 1
+    r65, b65 = reaches(p, 65, on)
     preg_ok = None
     if p.pregnant:
         preg_ok = None if p.pregnancy_week is None else p.pregnancy_week >= 13
-    if age is not None and age >= 65:
+    if r65 == "yes":
         rec = V("recommended", "covid.rec.age65", "covid_age65", {}, [S.D01_COVID_65])
-    elif risk or sev:
+    elif risk or _imm_any(imm):
         rec = V("recommended", "covid.rec.risk", "covid_risk", {}, [S.D01_COVID_RISK])
     elif p.pregnant and preg_ok:
         rec = V("recommended", "covid.rec.pregnant", "covid_pregnant", {}, [S.D01_COVID_PREG])
     elif p.pregnant and preg_ok is None:
         rec = V("needs_info", "covid.rec.pregnant", "need_pregnancy_week", {}, [S.D01_COVID_PREG])
     elif age is None or p.conditions is None or imm is None or (p.pregnant is None and age < 50):
-        turns65 = p.birthday(65)
         rec = V("needs_info", "covid.rec.risk", "covid_need_risk", {}, [S.D01_COVID_65, S.D01_COVID_RISK])
+    elif r65 == "soon":
+        rec = V("due_later", "covid.rec.age65", "covid_due_65", {"date": b65}, [S.D01_COVID_65, S.D02_AGE_DEF])
+    elif r65 == "unknown":
+        rec = V("needs_info", "covid.rec.age65", "need_birthdate", {}, [S.D01_COVID_65, S.D02_AGE_DEF])
     else:
-        turns65 = p.birthday(65)
-        if turns65 and turns65 > TODAY and (turns65 - TODAY).days <= 120:
-            rec = V("due_later", "covid.rec.age65", "covid_due_65", {"date": turns65}, [S.D01_COVID_65, S.D02_AGE_DEF])
-        else:
-            rec = V("not_recommended", "covid.rec.none", "covid_not_rec", {}, [S.D01_COVID_65, S.D01_COVID_RISK])
+        rec = V("not_recommended", "covid.rec.none", "covid_not_rec", {}, [S.D01_COVID_65, S.D01_COVID_RISK])
     last = p.doses("covid19")
     due, nd = "due", None
     if last:
         nd = add_months(last[-1].date, 6)
-        if nd > TODAY:
+        if nd > on:
             due = "due_later"
         calc.append(("covid_6m", {"last": last[-1].date, "next": nd}, "covid.interval6m"))
-    ind = rec.value == "recommended" if rec.value != "needs_info" else None
-    if rec.value == "due_later":
-        ind = False
-    ph = pharmacy(p, "covid19", table, first_dose=None)
-    today, new = coverage(p, ind, [S.D02_COVID_65, S.D02_COVID_RISK, S.D02_COVID_PREG], ph)
-    if rec.value == "due_later":
-        new = V("covered_pharmacy" if ph.value == "allowed" else "covered_with_medical_order", "okp.age65_on_birthday",
-                "okp_from_birthday", {"date": rec.params["date"]}, [S.D02_COVID_65, S.D02_AGE_DEF, S.D03_PHARMACY])
-    return Result("covid19", rec, ph, today, new, _status(rec, ph, due), nd if due == "due_later" else rec.params.get("date"),
-                  calc, indication=ind)
+    ind = {"recommended": True, "needs_info": None}.get(rec.value, False)
+    ph = pharmacy(p, "covid19", table, first_dose=None, on=on)
+    today, new = coverage(p, ind, [S.D02_COVID_65, S.D02_COVID_RISK, S.D02_COVID_PREG], ph, on=on)
+    return Result("covid19", rec, ph, today, new, _status(rec, ph, due),
+                  nd if due == "due_later" else (b65 if rec.value == "due_later" else None), calc, indication=ind)
 
 
-def tbe(p: Patient, table) -> Result:
-    age = p.age()
+def tbe(p: Patient, table, on: date = TODAY) -> Result:
     calc = []
     if p.canton == "TI":
         if p.stays_in_tbe_area is None:
@@ -279,44 +304,52 @@ def tbe(p: Patient, table) -> Result:
         if p.vaccination_record_available is None and not p.history:
             due = "needs_info"
         else:
-            due, nd = "catch_up", TODAY
+            due, nd = "catch_up", on
     elif n == 1:
         due, nd = "catch_up", add_months(doses[0].date, 1)
     elif n == 2:
         due, nd = "catch_up", add_months(doses[0].date, 6)
     else:
         nd = add_years(doses[-1].date, 10)
-        due = "booster" if nd <= TODAY else "up_to_date"
+        due = "booster" if nd <= on else "up_to_date"
     calc.append(("tbe_doses", {"n": n, "last": doses[-1].date if doses else None, "next": nd}, "tbe.schedule"))
-    if due in ("catch_up",) and nd and nd > TODAY:
+    if due == "catch_up" and nd and nd > on:
         due = "due_later"
     ind = {"recommended": True, "not_recommended": False}.get(rec.value)
-    ph = pharmacy(p, "tbe", table, first_dose=(n == 0) if due != "needs_info" else None)
-    today, new = coverage(p, ind, [S.D02_TBE, S.D02_TBE_BOOST], ph)
-    if due == "up_to_date":
-        new_note = None
+    ph = pharmacy(p, "tbe", table, first_dose=(n == 0) if due != "needs_info" else None, on=on)
+    today, new = coverage(p, ind, [S.D02_TBE, S.D02_TBE_BOOST], ph, on=on)
     return Result("tbe", rec, ph, today, new, _status(rec, ph, due), nd, calc, indication=ind)
 
 
-def herpes_zoster(p: Patient, table) -> Result:
-    age = p.age()
+def herpes_zoster(p: Patient, table, on: date = TODAY) -> Result:
+    age = p.age(on)
     imm = immuno_level(p)
     calc = [("age", {"age": age, "birth": p.birth_date}, None)]
-    t65 = p.birthday(65)
+    r65, b65 = reaches(p, 65, on)
+    r50, b50 = reaches(p, 50, on)
     if age is None:
         rec = V("needs_info", "hz.rec.age", "need_age", {}, [S.D01_HZ_65])
-    elif age >= 65:
+    elif r65 == "yes":
         rec = V("recommended", "hz.rec.age65", "hz_age65", {}, [S.D01_HZ_65, S.D01_HZ_SCHEME])
     elif imm == "severe" and age >= 18:
         rec = V("recommended", "hz.rec.age18_severe", "hz_severe", {}, [S.D01_HZ_18])
-    elif imm == "moderate" and age >= 50:
+    elif imm == "moderate" and r50 == "yes":
         rec = V("recommended", "hz.rec.age50_immunodeficiency", "hz_age50", {}, [S.D01_HZ_50])
     elif imm is None and age >= 18:
-        rec = V("needs_info", "hz.rec.age50_immunodeficiency", "hz_need_immuno",
-                {"t65": t65}, [S.D01_HZ_50, S.D01_HZ_18, S.D01_HZ_65])
+        rec = V("needs_info", "hz.rec.age50_immunodeficiency", "hz_need_immuno", {}, [S.D01_HZ_50, S.D01_HZ_18, S.D01_HZ_65])
+    elif imm == "moderate" and r50 == "soon":
+        rec = V("due_later", "hz.rec.age50_immunodeficiency", "hz_due_50", {"date": b50}, [S.D01_HZ_50, S.D02_AGE_DEF])
+    elif imm == "moderate" and r50 == "unknown":
+        rec = V("needs_info", "hz.rec.age50_immunodeficiency", "need_birthdate", {}, [S.D01_HZ_50, S.D02_AGE_DEF])
+    elif imm == "moderate":
+        rec = V("not_recommended", "hz.rec.age50_immunodeficiency", "hz_from_50", {"date": b50}, [S.D01_HZ_50])
+    elif r65 == "soon":
+        rec = V("due_later", "hz.rec.age65", "hz_due_65", {"date": b65}, [S.D01_HZ_65, S.D02_AGE_DEF])
+    elif r65 == "unknown":
+        rec = V("needs_info", "hz.rec.age65", "need_birthdate", {}, [S.D01_HZ_65, S.D02_AGE_DEF])
     else:
-        rec = V("due_later", "hz.rec.age65", "hz_due_65", {"date": t65}, [S.D01_HZ_65])
-    calc.append(("hz_rule", {"t65": t65, "imm": imm}, rec.rule_id))
+        rec = V("not_recommended", "hz.rec.age65", "hz_from_65", {"date": b65}, [S.D01_HZ_65, S.D01_HZ_50])
+    calc.append(("hz_rule", {"t65": b65 or p.birthday(65), "imm": imm}, rec.rule_id))
     doses = p.doses("herpes_zoster")
     live = [d for d in p.history if d.counts_for == "zoster_live"]
     nd, due = None, None
@@ -324,128 +357,203 @@ def herpes_zoster(p: Patient, table) -> Result:
         due = "up_to_date"
     elif len(doses) == 1:
         nd = add_months(doses[0].date, 2)
-        due = "catch_up" if nd <= TODAY else "due_later"
+        due = "catch_up" if nd <= on else "due_later"
     else:
         due = "due"
         if live:
             nd = add_months(live[-1].date, 2)
-            if nd > TODAY:
+            if nd > on:
                 due = "due_later"
     calc.append(("hz_doses", {"n": len(doses), "next": nd}, "hz.schedule"))
-    ind = {"recommended": True, "not_recommended": False, "due_later": False}.get(rec.value)
-    ph = pharmacy(p, "herpes_zoster", table, first_dose=len(doses) == 0)
-    today, new = coverage(p, ind, [S.D02_HZ_65, S.D02_HZ_50, S.D02_HZ_LIMIT], ph)
-    if rec.value == "due_later" and t65 and (t65 - TODAY).days <= 31:
-        new = V("covered_pharmacy" if ph.value == "allowed" else "covered_with_medical_order", "okp.age65_on_birthday",
-                "okp_from_birthday", {"date": t65}, [S.D02_HZ_65, S.D02_AGE_DEF, S.D03_PHARMACY])
+    ind = {"recommended": True, "needs_info": None}.get(rec.value, False)
+    ph = pharmacy(p, "herpes_zoster", table, first_dose=len(doses) == 0, on=on)
+    today, new = coverage(p, ind, [S.D02_HZ_65, S.D02_HZ_50, S.D02_HZ_LIMIT], ph, on=on)
     return Result("herpes_zoster", rec, ph, today, new, _status(rec, ph, due),
                   nd or (rec.params.get("date") if rec.value == "due_later" else None), calc, indication=ind)
 
 
-def dtp_booster(p: Patient, table, product_has_ipv: bool = False) -> Result:
-    age = p.age()
+def _dt_series(p: Patient) -> tuple[bool | None, int, int | None]:
+    """Is the tetanus basic series complete (D01 Table 4 rows that lead to boosters only)?
+    Complete: at least 5 doses if the first was before age 1, 4 if at 1 to 6, 3 if after 6. The documented history
+    can show completeness; it cannot show incompleteness, because a pharmacist may type only the last dose, so
+    otherwise the dt_basic_complete fact decides (None = unknown)."""
+    docs = p.doses("dtp_booster")
+    n = len(docs)
+    first_age = p.age_at(docs[0].date) if docs and p.birth_date else None
+    need = 3 if first_age is None else (5 if first_age < 1 else 4 if first_age <= 6 else 3)
+    if (first_age is not None and n >= need) or n >= 5:
+        return True, n, first_age
+    return p.dt_basic_complete, n, first_age
+
+
+def _merge(a: Result, b: Result, key: str, cites: list, field: str) -> Result:
+    """Keep what two readings of an unknown fact agree on; the rest becomes needs_info naming that fact."""
+    def m(x: V, y: V) -> V:
+        return x if x.value == y.value else V("needs_info", f"unknown.{field}", key, {}, cites)
+    same = all(getattr(a, k).value == getattr(b, k).value for k in ("recommended", "pharmacy", "today", "from_2027"))
+    return Result(a.vaccine, m(a.recommended, b.recommended), m(a.pharmacy, b.pharmacy), m(a.today, b.today),
+                  m(a.from_2027, b.from_2027), a.status if a.status == b.status else "info_missing",
+                  a.next_due if a.next_due == b.next_due else None, a.calc + [(f"unknown_{field}", {}, f"unknown.{field}")],
+                  a.conflicts, a.indication if same else None)
+
+
+def dtp_booster(p: Patient, table, product_has_ipv: bool = False, on: date = TODAY) -> Result:
+    age = p.age(on)
     imm = immuno_level(p)
     calc = [("age", {"age": age, "birth": p.birth_date}, None)]
-    doses = p.doses("dtp_booster")
+    docs = p.doses("dtp_booster")
     conflicts = []
-    if p.injury == "other_wound":
-        conflicts.append((S.D03_TETANUS_OK, S.D02_DT_INJURY, "lex_superior"))
+    wound = p.injury in ("clean_minor", "other_wound")
     if p.pregnant:
         rec = V("recommended", "dtp.rec.pregnancy", "dtp_pregnancy", {}, [S.D02_PERT_PREG, S.D01_PERT_PREG])
-        ph = pharmacy(p, "dtp_booster", table, first_dose=len(doses) == 0, product_has_ipv=product_has_ipv)
-        today, new = coverage(p, True, [S.D02_PERT_PREG], ph)
+        ph = pharmacy(p, "dtp_booster", table, first_dose=len(docs) == 0, product_has_ipv=product_has_ipv, on=on)
+        today, new = coverage(p, True, [S.D02_PERT_PREG], ph, on=on)
         return Result("dtp_booster", rec, ph, today, new, _status(rec, ph, "booster"), None, calc, conflicts, True)
-    if not doses:
-        if p.vaccination_record_available is None:
-            rec = V("needs_info", "dtp.rec.last_dose", "dtp_need_last", {}, [S.D01_DT_ADULT])
-            ph = pharmacy(p, "dtp_booster", table, first_dose=None, product_has_ipv=product_has_ipv)
-            v = V("needs_info", "okp.indication", "okp_need_info", {}, [S.D02_DT_25_64])
-            return Result("dtp_booster", rec, ph, v, v, "info_missing", None, calc, conflicts, None)
-        # no documented dose: unknown status, catch-up of basic immunisation needs a medical assessment
-        rec = V("recommended", "dtp.rec.unknown_status", "dtp_unknown_status", {}, [S.D01_DT_ADULT, S.D03_EX_UNKNOWN])
-        ph = pharmacy(p, "dtp_booster", table, first_dose=True, product_has_ipv=product_has_ipv)
-        ph = V("doctor_needed", "dtp.catchup_doctor", "dtp_catchup_doctor", {}, ph.cites + [S.D03_EX_CATCHUP])
-        today, new = coverage(p, True, [S.D02_DT_25_64], ph, catchup_basic=True)
+    if not docs and p.vaccination_record_available is None:
+        rec = V("needs_info", "dtp.rec.last_dose", "dtp_need_last", {}, [S.D01_DT_ADULT])
+        ph = pharmacy(p, "dtp_booster", table, first_dose=None, product_has_ipv=product_has_ipv, on=on)
+        v = V("needs_info", "okp.indication", "okp_need_info", {}, [S.D02_DT_25_64])
+        return Result("dtp_booster", rec, ph, v, v, "info_missing", None, calc, conflicts, None)
+    if not docs and p.vaccination_record_available is False:
+        # unknown status (Table 4, note 3): one dT(pa)-IPV dose, then a tetanus antibody test to plan further doses
+        rec = V("recommended", "dtp.rec.unknown_status", "dtp_unknown_status", {}, [S.D01_DT_T4, S.D01_DT_T4_SERO])
+        ph = pharmacy(p, "dtp_booster", table, first_dose=True, product_has_ipv=True, on=on)
+        ph = V("doctor_needed", "dtp.unknown_status.serology", "dtp_serology_doctor", {}, ph.cites + [S.D01_DT_T4_SERO])
+        today, new = coverage(p, True, [S.D02_DT_25_64], ph, catchup_basic=True, on=on)
         return Result("dtp_booster", rec, ph, today, new, "doctor_needed", None, calc, conflicts, True)
-    last = doses[-1].date
+    complete, n, first_age = _dt_series(p)
+    if not docs:
+        complete = False  # the record is there and shows no tetanus dose
+    if complete is None:
+        r1 = dtp_booster(p.with_(dt_basic_complete=True), table, product_has_ipv, on)
+        r0 = dtp_booster(p.with_(dt_basic_complete=False), table, product_has_ipv, on)
+        return _merge(r1, r0, "dtp_need_basic", [S.D01_DT_T4, S.D03_EX_CATCHUP], "dt_basic_complete")
+    calc.append(("dtp_series", {"n": n, "first_age": first_age, "complete": complete}, "dtp.table4"))
+    if not complete:
+        # Table 4: catch-up of the basic series with dT-IPV; with a wound, also a medical tetanus assessment
+        rec = V("recommended", "dtp.rec.catchup", "dtp_catchup", {"n": n}, [S.D01_DT_T4, S.D01_DT_NO_CATCHUP])
+        ph = pharmacy(p, "dtp_booster", table, first_dose=(n == 0), product_has_ipv=True, on=on)
+        if wound:
+            ph = V("doctor_needed", "dtp.wound.incomplete", "dtp_wound_incomplete", {}, ph.cites + [S.D01_TET_INCOMPLETE])
+        today, new = coverage(p, True, [S.D02_DT_25_64, S.D01_DT_T4], ph, catchup_basic=True, on=on)
+        return Result("dtp_booster", rec, ph, today, new, _status(rec, ph, "catch_up"), None, calc, conflicts, True)
+    last = docs[-1].date
     age_last = p.age_at(last)
+    if wound and age is not None:
+        # Table 10: thresholds by wound and age band; the short intervals apply below 26, from 65 and with immunodeficiency
+        dirty = p.injury == "other_wound"
+        short = age < 26 or age >= 65 or _imm_any(imm)
+        yrs = (5 if dirty else 10) if short else (10 if dirty else 20)
+        wd = add_years(last, yrs)
+        calc.append(("dtp_wound", {"last": last, "years": yrs, "due": wd}, "dtp.wound"))
+        if wd <= on:
+            rec = V("recommended", "dtp.wound." + ("high_risk" if dirty else "low_risk"), "dtp_wound_due",
+                    {"last": last, "years": yrs}, [S.D01_TET_T10, S.D01_TET_SHORT if short else S.D01_TET_DOUBLE])
+            ph = pharmacy(p, "dtp_booster", table, first_dose=False, product_has_ipv=product_has_ipv, on=on)
+            conflicts.append((S.D03_TETANUS_OK, S.D02_DT_INJURY, "lex_superior"))
+            today, new = coverage(p, True, [S.D02_DT_INJURY], ph, extra_today=[S.D01_TET_SUVA], on=on)
+            return Result("dtp_booster", rec, ph, today, new, _status(rec, ph, "booster"), wd, calc, conflicts, True)
+    t25 = p.birthday(25)
+    cites_extra = []
     if age is None:
-        interval, rule, cite = None, "dtp.rec.age", S.D01_DT_ADULT
+        nd, rule, cite, interval = None, "dtp.rec.age", S.D01_DT_ADULT, None
     elif age < 25:
-        interval, rule, cite = 10, "dtp.rec.16_24", S.D02_DT_16_24
+        rule, cite, interval = "dtp.rec.16_24", S.D02_DT_16_24, 10
+        nd = add_years(last, 10)
+        if nd <= on:
+            if first_age is not None and first_age < 1 and n >= 6:
+                nd, rule, cites_extra = t25, "dtp.table4.16_24_six_doses", [S.D01_DT_T4, S.D01_DT_T4_25]
+            elif first_age is None:
+                rec = V("needs_info", "dtp.table4.16_24", "dtp_need_count", {}, [S.D01_DT_T4, S.D01_DT_T4_25])
+                ph = pharmacy(p, "dtp_booster", table, first_dose=False, product_has_ipv=product_has_ipv, on=on)
+                v = V("needs_info", "okp.indication", "okp_need_info", {}, [S.D02_DT_16_24, S.D01_DT_T4])
+                return Result("dtp_booster", rec, ph, v, v, "info_missing", None, calc, conflicts, None)
+        elif t25 and t25 < nd:
+            nd = t25
+    elif age == 25:
+        rule, cite, interval = "dtp.rec.age25_dtpa", S.D02_PERT_25, 2
+        nd = add_years(last, 2)
+        if nd > on:
+            interval = 10 if (age_last or 0) < 25 else 20
+            nd = add_years(last, interval)
+        cites_extra = [S.D01_DT_T4_25]
     elif age < 65:
-        if imm is not None and IMMUNO_RANK[imm] >= 1:
+        if _imm_any(imm):
             interval, rule, cite = 10, "dtp.rec.immuno", S.D02_DT_IMMUNO
         else:
             interval, rule, cite = 20, "dtp.rec.25_64", S.D02_DT_25_64
+        nd = add_years(last, interval)
+        cites_extra = [S.D01_DT_NO_CATCHUP]
     else:
         if age_last is not None and age_last >= 65:
             interval, rule, cite = 10, "dtp.rec.65plus", S.D02_DT_65
         else:
             interval, rule, cite = 20, "dtp.rec.65_after_pre65_dose", S.D01_DT_65
-    nd = add_years(last, interval) if interval else None
-    # the once-only dTpa at 25: due if no dose on or after the 25th birthday and the person is 25 or older
-    t25 = p.birthday(25)
-    if age is not None and age >= 25 and t25 and last < t25 and age < 65:
-        nd = min(nd, t25) if nd else t25
-        rule = "dtp.rec.age25_dtpa"
+        nd = add_years(last, interval)
     calc.append(("dtp_interval", {"last": last, "age_last": age_last, "interval": interval, "next": nd}, rule))
     if nd is None:
         rec = V("needs_info", rule, "need_age", {}, [cite])
         due = "needs_info"
-    elif nd <= TODAY:
-        rec = V("recommended", rule, "dtp_due", {"last": last, "interval": interval, "next": nd}, [cite, S.D01_DT_ADULT])
+    elif nd <= on:
+        rec = V("recommended", rule, "dtp_due", {"last": last, "interval": interval, "next": nd},
+                [cite, S.D01_DT_ADULT] + cites_extra)
         due = "booster"
     else:
-        rec = V("due_later", rule, "dtp_due_later", {"last": last, "interval": interval, "next": nd}, [cite, S.D01_DT_ADULT])
+        rec = V("due_later", rule, "dtp_due_later", {"last": last, "next": nd}, [cite, S.D01_DT_ADULT] + cites_extra)
         due = "up_to_date"
-    ph = pharmacy(p, "dtp_booster", table, first_dose=False, product_has_ipv=product_has_ipv)
-    ind = rec.value == "recommended" if rec.value != "needs_info" else None
-    today, new = coverage(p, ind, [cite], ph)
+    ph = pharmacy(p, "dtp_booster", table, first_dose=False, product_has_ipv=product_has_ipv, on=on)
+    ind = {"recommended": True, "needs_info": None}.get(rec.value, False)
+    today, new = coverage(p, ind, [cite], ph, on=on)
     return Result("dtp_booster", rec, ph, today, new, _status(rec, ph, due), nd, calc, conflicts, ind)
 
 
-def pneumococcal(p: Patient, table) -> Result:
-    age = p.age()
+def pneumococcal(p: Patient, table, on: date = TODAY) -> Result:
+    age = p.age(on)
     calc = [("age", {"age": age, "birth": p.birth_date}, None)]
-    risk = has(p.conditions, "pcv")
     imm = immuno_level(p)
-    risk = risk or (imm is not None and IMMUNO_RANK[imm] >= 1) if risk is not None else (True if imm and IMMUNO_RANK[imm] >= 1 else None)
+    risk = has(p.conditions, "pcv")
+    if _imm_any(imm):
+        risk = True
+    r65, b65 = reaches(p, 65, on)
     pcv = [d for d in p.history if d.counts_for == "pneumococcal" and d.confirmed]
     ppv = [d for d in p.history if d.counts_for == "ppv23" and d.confirmed]
     kinds = {d.kind for d in pcv}
     extra_ind = False
-    if age is not None and age >= 65:
+    if r65 == "yes" or (age is not None and age >= 18 and risk):
+        base = ("pcv.rec.age65", "pcv_age65", [S.D01_PCV_65]) if r65 == "yes" else \
+               ("pcv.rec.risk", "pcv_risk", [S.D01_PCV_65, S.D02_PCV_RISK])
         if kinds & {"pcv20", "pcv21"}:
             rec = V("not_recommended", "pcv.rec.done", "pcv_done", {}, [S.D01_PCV_65])
         elif kinds & {"pcv13", "pcv15"}:
             last = max(d.date for d in pcv)
-            ok = add_years(last, 1) <= TODAY
+            ok = add_years(last, 1) <= on
             rec = V("recommended" if ok else "due_later", "pcv.rec.supplement", "pcv_supplement",
                     {"date": add_years(last, 1)}, [S.D01_PCV_65])
             extra_ind = any(date(2023, 1, 1) <= d.date <= date(2025, 12, 31) for d in pcv)
-        elif ppv and add_years(max(d.date for d in ppv), 1) > TODAY:
-            rec = V("due_later", "pcv.rec.after_ppv23", "pcv_after_ppv23", {"date": add_years(max(d.date for d in ppv), 1)}, [S.D01_PCV_PPV23])
-        elif not pcv and p.vaccination_record_available is None and not p.history:
-            rec = V("recommended", "pcv.rec.age65", "pcv_age65", {}, [S.D01_PCV_65])
+        elif ppv and add_years(max(d.date for d in ppv), 1) > on:
+            rec = V("due_later", "pcv.rec.after_ppv23", "pcv_after_ppv23", {"date": add_years(max(d.date for d in ppv), 1)},
+                    [S.D01_PCV_PPV23])
         else:
-            rec = V("recommended", "pcv.rec.age65", "pcv_age65", {}, [S.D01_PCV_65])
-    elif age is not None and age >= 18 and risk:
-        rec = V("recommended", "pcv.rec.risk", "pcv_risk", {}, [S.D01_PCV_65, S.D02_PCV_RISK])
+            rec = V("recommended", base[0], base[1], {}, base[2])
     elif age is None or risk is None:
         rec = V("needs_info", "pcv.rec.risk", "pcv_need_risk", {}, [S.D01_PCV_65, S.D02_PCV_RISK])
+    elif r65 == "soon":
+        rec = V("due_later", "pcv.rec.age65", "pcv_due_65", {"date": b65}, [S.D01_PCV_65, S.D02_AGE_DEF])
+    elif r65 == "unknown":
+        rec = V("needs_info", "pcv.rec.age65", "need_birthdate", {}, [S.D01_PCV_65, S.D02_AGE_DEF])
     else:
-        rec = V("not_recommended", "pcv.rec.none", "pcv_not_rec", {"t65": p.birthday(65)}, [S.D01_PCV_65])
-    ind = {"recommended": True, "not_recommended": False, "due_later": False}.get(rec.value)
+        rec = V("not_recommended", "pcv.rec.none", "pcv_not_rec", {"date": b65}, [S.D01_PCV_65])
+    ind = {"recommended": True, "needs_info": None}.get(rec.value, False)
     if rec.rule_id == "pcv.rec.supplement" and rec.value == "recommended":
         ind = extra_ind
-    ph = pharmacy(p, "pneumococcal", table, first_dose=not pcv)
-    today, new = coverage(p, ind, [S.D02_PCV_65, S.D02_PCV_RISK, S.D02_PCV_EXTRA], ph)
-    return Result("pneumococcal", rec, ph, today, new, _status(rec, ph, "due"), rec.params.get("date"), calc, indication=ind)
+    ph = pharmacy(p, "pneumococcal", table, first_dose=not pcv, on=on)
+    today, new = coverage(p, ind, [S.D02_PCV_65, S.D02_PCV_RISK, S.D02_PCV_EXTRA], ph, on=on)
+    return Result("pneumococcal", rec, ph, today, new, _status(rec, ph, "due"), rec.params.get("date") if rec.value == "due_later" else None,
+                  calc, indication=ind)
 
 
-def meningococcal_acwy(p: Patient, table) -> Result:
-    age = p.age()
+def meningococcal_acwy(p: Patient, table, on: date = TODAY) -> Result:
+    age = p.age(on)
     risk = has(p.conditions, "men")
     acwy = p.doses("meningococcal_acwy")
     if age is not None and 11 <= age < 20 and not acwy:
@@ -458,61 +566,77 @@ def meningococcal_acwy(p: Patient, table) -> Result:
         rec = V("not_recommended", "men.rec.none", "men_not_rec", {}, [S.D01_MEN_RISK])
     calc = [("men_doses", {"n": len(acwy), "menc": any(d.counts_for == "menc" for d in p.history)}, "men.menc_not_acwy")]
     ind = {"recommended": True, "not_recommended": False}.get(rec.value)
-    ph = pharmacy(p, "meningococcal_acwy", table, first_dose=not acwy)
-    today, new = coverage(p, ind, [S.D02_MEN_TEEN, S.D02_MEN_RISK], ph)
+    ph = pharmacy(p, "meningococcal_acwy", table, first_dose=not acwy, on=on)
+    today, new = coverage(p, ind, [S.D02_MEN_TEEN, S.D02_MEN_RISK], ph, on=on)
     return Result("meningococcal_acwy", rec, ph, today, new, _status(rec, ph, "due"), None, calc, indication=ind)
 
 
-def rsv(p: Patient, table) -> Result:
-    age = p.age()
+def rsv(p: Patient, table, on: date = TODAY) -> Result:
+    age = p.age(on)
     done = p.doses("rsv")
-    high = has(p.conditions, "rsv_high")
     very_high = has(p.conditions, "rsv_very_high")
+    high = has(p.conditions, "rsv_high")
+    if very_high:
+        high = True  # D05 Table 3: every very-high-risk entry is also in the high-risk column
     if p.nursing_home_resident:
         high = True
-    imm = immuno_level(p)
-    if imm == "severe":
-        very_high = True
+    elif high is False and p.nursing_home_resident is None:
+        high = None
+    if immuno_level(p) == "severe" and not very_high:
+        very_high = None  # only some severe forms are in Table 3: ask which condition
     calc = [("age", {"age": age, "birth": p.birth_date}, None)]
+    t3 = [S.D05_TABLE3]
     maternal = False
     if p.pregnant:
-        wk = p.pregnancy_week
-        dd = p.due_date
-        if wk is None or dd is None:
+        wk, dd = p.pregnancy_week, p.due_date
+        if done:
+            rec = V("not_recommended", "rsv.rec.maternal_once", "rsv_maternal_prior", {}, [S.D05_MAT_ONCE])
+        elif age is not None and age < 18:
+            rec = V("not_recommended", "rsv.rec.maternal_age", "rsv_maternal_under18", {}, [S.D05_MAT_18])
+        elif wk is None or dd is None:
             rec = V("needs_info", "rsv.rec.maternal", "rsv_need_maternal", {}, [S.D02_RSV_PREG])
-        elif 32 <= wk <= 36 and dd.month in (10, 11, 12, 1, 2, 3):
-            rec = V("recommended", "rsv.rec.maternal", "rsv_maternal", {"week": wk}, [S.D02_RSV_PREG])
-            maternal = True
-        elif wk < 32 and dd.month in (10, 11, 12, 1, 2, 3):
-            rec = V("due_later", "rsv.rec.maternal", "rsv_maternal_later", {"week": wk}, [S.D02_RSV_PREG])
-        else:
+        elif dd.month not in (10, 11, 12, 1, 2, 3):
             rec = V("not_recommended", "rsv.rec.maternal_window", "rsv_maternal_window", {"week": wk}, [S.D02_RSV_PREG])
+        elif wk < 32:
+            rec = V("due_later", "rsv.rec.maternal", "rsv_maternal_later", {"week": wk}, [S.D02_RSV_PREG])
+        elif wk > 36 or (dd - on).days < 14:
+            rec = V("not_recommended", "rsv.rec.maternal_window", "rsv_maternal_window", {"week": wk},
+                    [S.D02_RSV_PREG, S.D05_MAT_14D])
+        else:
+            rec = V("recommended", "rsv.rec.maternal", "rsv_maternal", {"week": wk},
+                    [S.D02_RSV_PREG, S.D05_MAT_MAB, S.D05_MAT_14D])
+            maternal = True
     elif done:
         rec = V("not_recommended", "rsv.rec.done", "rsv_done", {}, [S.D05_ONE])
     elif age is None:
         rec = V("needs_info", "rsv.rec.age", "need_age", {}, [S.D05_75])
-    elif age >= 75:
-        rec = V("recommended", "rsv.rec.age75", "rsv_age75", {}, [S.D05_75, S.D05_ONE])
-    elif age >= 65 and high:
-        rec = V("recommended", "rsv.rec.65_high", "rsv_65_high", {}, [S.D05_65, S.D01_RSV_FRAIL])
-    elif age >= 18 and very_high:
-        rec = V("recommended", "rsv.rec.18_very_high", "rsv_18_very_high", {}, [S.D05_18])
-    elif (age >= 65 and high is None) or (age >= 18 and very_high is None):
-        rec = V("needs_info", "rsv.rec.risk", "rsv_need_risk", {}, [S.D05_65, S.D05_18])
     else:
-        rec = V("not_recommended", "rsv.rec.none", "rsv_not_rec", {"t75": p.birthday(75)}, [S.D05_75])
-    ph = pharmacy(p, "rsv", table, first_dose=True)
+        r75, b75 = reaches(p, 75, on)
+        if r75 == "yes":
+            rec = V("recommended", "rsv.rec.age75", "rsv_age75", {}, [S.D05_75, S.D05_ONE])
+        elif age >= 65 and high:
+            rec = V("recommended", "rsv.rec.65_high", "rsv_65_high", {}, [S.D05_65] + t3 + [S.D01_RSV_FRAIL])
+        elif age >= 18 and very_high:
+            rec = V("recommended", "rsv.rec.18_very_high", "rsv_18_very_high", {}, [S.D05_18] + t3)
+        elif (age >= 65 and high is None) or (18 <= age < 65 and very_high is None):
+            rec = V("needs_info", "rsv.rec.risk", "rsv_need_risk", {}, [S.D05_65, S.D05_18] + t3 + [S.D01_RSV_FRAIL])
+        elif r75 == "soon":
+            rec = V("due_later", "rsv.rec.age75", "rsv_due_75", {"date": b75}, [S.D05_75, S.D02_AGE_DEF])
+        elif r75 == "unknown":
+            rec = V("needs_info", "rsv.rec.age75", "need_birthdate", {}, [S.D05_75, S.D02_AGE_DEF])
+        else:
+            rec = V("not_recommended", "rsv.rec.none", "rsv_not_rec", {"date": b75}, [S.D05_75] + t3)
+    ph = pharmacy(p, "rsv", table, first_dose=True, on=on)
     if maternal:
-        today, new = coverage(p, True, [S.D02_RSV_PREG, S.D02_RSV_LIMIT], ph)
-        # by 1 Jan 2027 this pregnancy is past week 36+0 if it is beyond week 32 today
-        if p.pregnancy_week is not None and p.pregnancy_week + 4 > 36:
-            new = V("not_covered", "okp.rsv.window_passed", "okp_rsv_window_passed", {}, [S.D02_RSV_PREG])
+        today, new = coverage(p, True, [S.D02_RSV_PREG, S.D02_RSV_LIMIT], ph, on=on)
     elif p.pregnant:
-        today, new = coverage(p, None if rec.value == "needs_info" else False, [S.D02_RSV_PREG, S.D02_RSV_LIMIT], ph)
+        today, new = coverage(p, None if rec.value == "needs_info" else False, [S.D02_RSV_PREG, S.D02_RSV_LIMIT], ph,
+                              not_covered_key="okp_rsv_window", on=on)
     else:
         v = V("not_covered", "okp.rsv.adults", "okp_rsv_adults", {}, [S.D02_RSV_LIMIT, S.D05_NOT_PAID])
         today, new = v, v
-    return Result("rsv", rec, ph, today, new, _status(rec, ph, "due"), None, calc, indication=maternal)
+    return Result("rsv", rec, ph, today, new, _status(rec, ph, "due"), rec.params.get("date") if rec.value == "due_later" else None,
+                  calc, indication=maternal)
 
 
 RULES = {"influenza": influenza, "covid19": covid19, "tbe": tbe, "herpes_zoster": herpes_zoster,

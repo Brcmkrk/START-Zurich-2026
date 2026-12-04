@@ -71,7 +71,7 @@ T = {
     "dtp_unknown_status": ("Keine dokumentierte Dosis: unbekannter Status, Nachholimpfung nach ärztlicher Beurteilung.", "Aucune dose documentée : statut inconnu, rattrapage après évaluation médicale.", "No documented dose: unknown status, catch-up after a medical assessment."),
     "dtp_catchup_doctor": ("Nachholen der Grundimmunisierung: Arzt.", "Rattrapage de la primovaccination : médecin.", "Catch-up of basic immunisation: doctor."),
     "dtp_due": ("Letzte Dosis {last}, Intervall {interval} Jahre: fällig seit {next}.", "Dernière dose {last}, intervalle {interval} ans : due depuis le {next}.", "Last dose {last}, interval {interval} years: due since {next}."),
-    "dtp_due_later": ("Letzte Dosis {last}, Intervall {interval} Jahre: nächste am {next}.", "Dernière dose {last}, intervalle {interval} ans : prochaine le {next}.", "Last dose {last}, interval {interval} years: next on {next}."),
+    "dtp_due_later": ("Letzte Dosis {last}: nächste Auffrischung am {next}.", "Dernière dose {last} : prochain rappel le {next}.", "Last dose {last}: next booster on {next}."),
     # --- pneumococcal
     "pcv_done": ("Bereits PCV20/PCV21: keine weitere Dosis.", "Déjà PCV20/PCV21 : pas d'autre dose.", "Already PCV20/PCV21: no further dose."),
     "pcv_supplement": ("Nach PCV13/PCV15: einmalige Ergänzungsdosis ab {date}.", "Après PCV13/PCV15 : dose complémentaire unique dès le {date}.", "After PCV13/PCV15: one supplementary dose from {date}."),
@@ -79,7 +79,7 @@ T = {
     "pcv_age65": ("Ab 65 einmalig 1 Dosis PCV empfohlen.", "Dès 65 ans, 1 dose unique de PCV recommandée.", "From 65 one single PCV dose recommended."),
     "pcv_risk": ("Risikoperson ab 18: 1 Dosis PCV empfohlen.", "Personne à risque dès 18 ans : 1 dose PCV recommandée.", "Risk person from 18: one PCV dose recommended."),
     "pcv_need_risk": ("Unter 65 nur bei Risikoerkrankung: klären.", "Avant 65 ans seulement avec maladie à risque : clarifier.", "Under 65 only with a risk condition: ask."),
-    "pcv_not_rec": ("Unter 65 ohne Risiko nicht empfohlen.", "Pas recommandé avant 65 ans sans risque.", "Not recommended under 65 without risk."),
+    "pcv_not_rec": ("Ohne Risiko erst ab 65 empfohlen ({date}).", "Sans risque recommandé seulement dès 65 ans ({date}).", "Without risk recommended only from 65 ({date})."),
     # --- meningococcal
     "men_teen": ("11 bis 19 Jahre: MenACWY empfohlen (Nachholen bis zum 20. Geburtstag).", "11 à 19 ans : MenACWY recommandé (rattrapage jusqu'à 20 ans).", "Age 11 to 19: MenACWY recommended (catch-up until 20th birthday)."),
     "men_risk": ("Medizinisches Risiko (z. B. Asplenie, Komplementdefekt): empfohlen, Auffrischung alle 5 Jahre.", "Risque médical (p. ex. asplénie) : recommandé, rappel tous les 5 ans.", "Medical risk (e.g. asplenia): recommended, booster every 5 years."),
@@ -87,15 +87,36 @@ T = {
     "men_not_rec": ("Ohne Risiko nicht empfohlen (Reise/Beruf: empfohlen, aber nicht OKP).", "Sans risque pas recommandé (voyage/profession : recommandé mais non remboursé).", "Not recommended without risk (travel/work: recommended but not OKP)."),
     # --- rsv
     "rsv_need_maternal": ("Schwangerschaftswoche und Geburtstermin fehlen.", "Semaine de grossesse et terme manquants.", "Pregnancy week and due date missing."),
-    "rsv_maternal": ("Woche {week}, Termin Oktober bis März: 1 Dosis für den Schutz des Neugeborenen (Alternative: Antikörper nach Geburt).", "Semaine {week}, terme octobre à mars : 1 dose pour protéger le nouveau-né (alternative : anticorps après la naissance).", "Week {week}, due Oct to Mar: one dose to protect the newborn (alternative: antibody after birth)."),
+    "rsv_maternal": ("Woche {week}, Termin Oktober bis März: 1 Dosis Abrysvo, mind. 14 Tage vor Termin, sofern das Neugeborene nicht den Antikörper erhalten soll (gleichwertige Alternative).", "Semaine {week}, terme octobre à mars : 1 dose d'Abrysvo, au moins 14 jours avant le terme, sauf si le nouveau-né doit recevoir l'anticorps (alternative équivalente).", "Week {week}, due Oct to Mar: one Abrysvo dose at least 14 days before term, unless the newborn is to get the antibody (equivalent alternative)."),
     "rsv_maternal_later": ("Woche {week}: ab Woche 32 empfohlen.", "Semaine {week} : recommandé dès la 32e semaine.", "Week {week}: recommended from week 32."),
-    "rsv_maternal_window": ("Ausserhalb von Woche 32 bis 36 oder Termin nicht Oktober bis März.", "Hors semaines 32 à 36 ou terme hors octobre à mars.", "Outside weeks 32 to 36 or due date not October to March."),
+    "rsv_maternal_window": ("Ausserhalb von Woche 32+0 bis 36+0, weniger als 14 Tage vor Termin oder Termin nicht Oktober bis März.", "Hors semaines 32+0 à 36+0, moins de 14 jours avant le terme ou terme hors octobre à mars.", "Outside weeks 32+0 to 36+0, under 14 days before term, or due date not October to March."),
     "rsv_done": ("Bereits geimpft: Schutz mindestens 3 Jahre.", "Déjà vacciné : protection d'au moins 3 ans.", "Already vaccinated: protection at least 3 years."),
     "rsv_age75": ("Ab 75 einmalig empfohlen.", "Recommandé une fois dès 75 ans.", "Recommended once from 75."),
     "rsv_65_high": ("65 bis 74 mit hohem Risiko (z. B. Pflegeheim, Herz/Lunge): empfohlen.", "65 à 74 ans à haut risque (p. ex. EMS) : recommandé.", "65 to 74 with high risk (e.g. nursing home): recommended."),
     "rsv_18_very_high": ("18 bis 64 mit sehr hohem Risiko: empfohlen.", "18 à 64 ans à très haut risque : recommandé.", "18 to 64 with very high risk: recommended."),
     "rsv_need_risk": ("Unter 75 nur mit (sehr) hohem Risiko: klären.", "Avant 75 ans seulement à (très) haut risque : clarifier.", "Under 75 only with (very) high risk: ask."),
-    "rsv_not_rec": ("Nicht empfohlen (ab 75: {t75}).", "Pas recommandé (dès 75 ans : {t75}).", "Not recommended (from 75: {t75})."),
+    "rsv_not_rec": ("Ohne (sehr) hohes Risiko erst ab 75 empfohlen ({date}).", "Sans risque (très) élevé recommandé seulement dès 75 ans ({date}).", "Without (very) high risk recommended only from 75 ({date})."),
+    # --- added with the Table 3 / Table 4 / Table 10 rules and the 1 Jan 2027 evaluation
+    "need_birthdate": ("Geburtsdatum nötig: ein Geburtstag vor dem 1.1.2027 ändert die Antwort.", "Date de naissance nécessaire : un anniversaire avant le 1.1.2027 change la réponse.", "Birth date needed: a birthday before 1 Jan 2027 changes the answer."),
+    "okp_need_birthdate": ("Ab 2027 abhängig vom Geburtsdatum (Geburtstag vor dem 1.1.2027?).", "Dès 2027 selon la date de naissance (anniversaire avant le 1.1.2027 ?).", "From 2027 depends on the birth date (birthday before 1 Jan 2027?)."),
+    "canton_pregnancy_unclear": ("{canton} erlaubt die Apothekenimpfung nur gesunden Personen ohne besonderes Risiko; Schwangerschaft ist nicht geregelt: sichere Lesart, ärztliche Verordnung.", "{canton} limite la vaccination en pharmacie aux personnes sans risque particulier ; la grossesse n'est pas réglée : lecture prudente, ordonnance médicale.", "{canton} limits pharmacy vaccination to persons without particular risk and does not address pregnancy: safe reading, doctor's order."),
+    "canton_allowed_side_effects": ("{canton} erlaubt diese Impfung in der Apotheke ab {min_age} Jahren, für Personen ohne besonderes Nebenwirkungsrisiko: Impf-Checkliste prüfen.", "{canton} autorise ce vaccin en pharmacie dès {min_age} ans pour les personnes sans risque particulier d'effets indésirables : vérifier la check-list.", "{canton} allows this vaccine in pharmacies from age {min_age} for persons without a particular risk of side effects: check the pre-vaccination checklist."),
+    "okp_medical_order_exc_post_exposure": ("Nach Exposition nur auf ärztliche Anordnung.", "Après exposition seulement sur ordre médical.", "After exposure only on a doctor's order."),
+    "okp_rsv_window": ("Bezahlt nur in Woche 32+0 bis 36+0 bei Termin Oktober bis März.", "Remboursé seulement semaines 32+0 à 36+0 avec terme d'octobre à mars.", "Covered only in weeks 32+0 to 36+0 with a due date October to March."),
+    "flu_due_65": ("Ab dem 65. Geburtstag ({date}) empfohlen und bezahlt; vorher auf Wunsch möglich.", "Recommandé et remboursé dès le 65e anniversaire ({date}) ; avant, possible sur demande.", "Recommended and covered from the 65th birthday ({date}); before that, possible on request."),
+    "hz_due_50": ("Mit Immunschwäche ab dem 50. Geburtstag ({date}).", "Avec immunodéficience dès le 50e anniversaire ({date}).", "With immunodeficiency from the 50th birthday ({date})."),
+    "hz_from_50": ("Mit Immunschwäche erst ab 50 empfohlen ({date}).", "Avec immunodéficience recommandé seulement dès 50 ans ({date}).", "With immunodeficiency recommended only from 50 ({date})."),
+    "hz_from_65": ("Ohne Immunschwäche erst ab 65 empfohlen ({date}).", "Sans immunodéficience recommandé seulement dès 65 ans ({date}).", "Without immunodeficiency recommended only from 65 ({date})."),
+    "dtp_serology_doctor": ("Unbekannter Status: 1 Dosis dT(pa)-IPV, dann Tetanus-Antikörper nach 4 Wochen: ärztlich.", "Statut inconnu : 1 dose dT(pa)-IPV, puis anticorps antitétaniques après 4 semaines : par le médecin.", "Unknown status: one dT(pa)-IPV dose, then a tetanus antibody test after 4 weeks: via a doctor."),
+    "dtp_need_basic": ("Grundimmunisierung (mind. 3 Tetanus-Dosen) vollständig? Davon hängt Auffrischung oder Nachholimpfung ab.", "Primovaccination (au moins 3 doses tétanos) complète ? Rappel ou rattrapage en dépend.", "Is the basic series (at least 3 tetanus doses) complete? Booster or catch-up depends on it."),
+    "dtp_catchup": ("Grundimmunisierung unvollständig ({n} Dosen dokumentiert): Nachholimpfung mit dT-IPV nach Tabelle 4.", "Primovaccination incomplète ({n} doses documentées) : rattrapage dT-IPV selon le tableau 4.", "Basic series incomplete ({n} documented doses): catch-up with dT-IPV per Table 4."),
+    "dtp_wound_incomplete": ("Verletzung ohne vollständige Grundimmunisierung: Arzt (eventuell Immunglobulin).", "Blessure sans primovaccination complète : médecin (éventuellement immunoglobulines).", "Wound without a complete basic series: doctor (immunoglobulin may be needed)."),
+    "dtp_wound_due": ("Verletzung: letzte Dosis {last}, Schwelle {years} Jahre erreicht: Auffrischung jetzt (Tabelle 10).", "Blessure : dernière dose {last}, seuil de {years} ans atteint : rappel maintenant (tableau 10).", "Wound: last dose {last}, {years}-year threshold reached: booster now (Table 10)."),
+    "dtp_need_count": ("16 bis 24 Jahre, letzte Dosis vor ≥ 10 Jahren: ab 6 Säuglingsdosen keine Dosis bis 25, bei 5 Dosen 1× dT. Anzahl Dosen?", "16 à 24 ans, dernière dose il y a ≥ 10 ans : dès 6 doses depuis la petite enfance aucune dose avant 25 ans, avec 5 doses 1× dT. Nombre de doses ?", "Age 16 to 24, last dose ≥ 10 years ago: with 6+ doses from infancy none until 25, with 5 doses one dT. How many doses?"),
+    "pcv_due_65": ("Ab dem 65. Geburtstag ({date}) empfohlen.", "Recommandé dès le 65e anniversaire ({date}).", "Recommended from the 65th birthday ({date})."),
+    "rsv_maternal_prior": ("Bereits in einer früheren Schwangerschaft geimpft: keine erneute Dosis, das Neugeborene erhält den Antikörper.", "Déjà vaccinée lors d'une grossesse précédente : pas de nouvelle dose, le nouveau-né reçoit l'anticorps.", "Vaccinated in an earlier pregnancy: no new dose; the newborn gets the antibody."),
+    "rsv_maternal_under18": ("Maternale RSV-Impfung ab 18 Jahren.", "Vaccination VRS maternelle dès 18 ans.", "Maternal RSV vaccination from age 18."),
+    "rsv_due_75": ("Ab dem 75. Geburtstag ({date}) empfohlen.", "Recommandé dès le 75e anniversaire ({date}).", "Recommended from the 75th birthday ({date})."),
     # --- co-administration and disclaimer
     "coadmin_ok": ("Gleichzeitig möglich: zwischen inaktivierten Impfstoffen ist kein Abstand nötig (verschiedene Injektionsstellen).", "Possible le même jour : aucun intervalle nécessaire entre vaccins inactivés (sites d'injection différents).", "Can be given together: no interval needed between inactivated vaccines (separate sites)."),
     "disclaimer": ("Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet.", "Information générale issue de sources officielles (état 02.12.2026). Le/la pharmacien·ne décide.", "General information from official sources (data frozen 2 Dec 2026). The pharmacist decides."),
@@ -122,6 +143,32 @@ CALC = {
     "hz_doses": ("Shingrix-Dosen, nächste", "Doses Shingrix, prochaine", "Shingrix doses, next"),
     "dtp_interval": ("Letzte Dosis, Alter damals, Intervall, nächste fällig", "Dernière dose, âge alors, intervalle, prochaine", "Last dose, age then, interval, next due"),
     "men_doses": ("MenACWY-Dosen (MenC zählt nicht)", "Doses MenACWY (MenC ne compte pas)", "MenACWY doses (MenC does not count)"),
+    "dtp_series": ("Tetanus-Grundimmunisierung (Tabelle 4)", "Primovaccination tétanos (tableau 4)", "Tetanus basic series (Table 4)"),
+    "dtp_wound": ("Verletzung: Schwelle nach Tabelle 10", "Blessure : seuil selon le tableau 10", "Wound: threshold per Table 10"),
+    "unknown_dt_basic_complete": ("Grundimmunisierung offen: Auffrischung und Nachholimpfung beide geprüft", "Primovaccination inconnue : rappel et rattrapage vérifiés", "Basic series unknown: booster and catch-up both checked"),
+}
+
+# Names of calculation parameters, so the calculation reads in the chosen language.
+PARAM = {
+    "age": ("Alter", "âge", "age"), "birth": ("geboren", "né le", "born"), "basis": ("Regel", "règle", "rule"),
+    "season_start": ("Saisonbeginn", "début de saison", "season start"), "done": ("erledigt", "fait", "done"),
+    "last": ("letzte Dosis", "dernière dose", "last dose"), "next": ("nächste", "prochaine", "next"),
+    "n": ("Dosen", "doses", "doses"), "t65": ("65. Geburtstag", "65e anniversaire", "65th birthday"),
+    "imm": ("Immunstatus", "statut immunitaire", "immune status"), "age_last": ("Alter damals", "âge alors", "age then"),
+    "interval": ("Intervall (Jahre)", "intervalle (ans)", "interval (years)"), "menc": ("MenC erhalten", "MenC reçu", "MenC received"),
+    "first_age": ("Alter bei 1. Dosis", "âge à la 1re dose", "age at first dose"), "complete": ("vollständig", "complète", "complete"),
+    "years": ("Schwelle (Jahre)", "seuil (ans)", "threshold (years)"), "due": ("fällig ab", "due dès", "due from"),
+    "fact": ("Angabe", "information", "fact"),
+}
+VALUE = {True: ("ja", "oui", "yes"), False: ("nein", "non", "no"), "none": ("keine", "aucune", "none"),
+         "moderate": ("mässig", "modérée", "moderate"), "severe": ("schwer", "sévère", "severe")}
+
+STATUS = {
+    "due_now": ("jetzt fällig", "à faire maintenant", "due now"), "booster_due": ("Auffrischung fällig", "rappel dû", "booster due"),
+    "catch_up": ("nachholen", "rattrapage", "catch-up"), "up_to_date": ("aktuell geschützt", "à jour", "up to date"),
+    "due_later": ("später fällig", "plus tard", "due later"), "not_recommended": ("nicht empfohlen", "non recommandé", "not recommended"),
+    "info_missing": ("Angabe fehlt", "information manquante", "information missing"),
+    "doctor_needed": ("über den Arzt", "via le médecin", "doctor needed"), "on_request": ("auf Wunsch", "sur demande", "on request"),
 }
 
 QUESTIONS = {
@@ -144,6 +191,13 @@ QUESTIONS = {
     "contact_with_risk_persons": (("Regelmässiger Kontakt mit Risikopersonen oder Säuglingen unter 6 Monaten?", "Contact régulier avec personnes à risque ou nourrissons de moins de 6 mois ?", "Regular contact with risk persons or infants under 6 months?"),
                                   {True: ("Ja", "Oui", "Yes"), False: ("Nein", "Non", "No")}),
     "pregnancy_week": (("In welcher Schwangerschaftswoche?", "À quelle semaine de grossesse ?", "Which week of pregnancy?"), None),
+    "dt_basic_complete": (("Ist die Tetanus-Grundimmunisierung vollständig (mindestens 3 Dosen, als Kind meist 5 bis 6)?",
+                           "La primovaccination contre le tétanos est-elle complète (au moins 3 doses, enfant en général 5 à 6) ?",
+                           "Is the tetanus basic series complete (at least 3 doses; 5 to 6 if given in childhood)?"),
+                          {True: ("Ja", "Oui", "Yes"), False: ("Nein oder unvollständig", "Non ou incomplète", "No or incomplete")}),
+    "birth_date": (("Wie lautet das Geburtsdatum? Ein Geburtstag vor dem 1.1.2027 ändert die Antwort.",
+                    "Quelle est la date de naissance ? Un anniversaire avant le 1.1.2027 change la réponse.",
+                    "What is the birth date? A birthday before 1 Jan 2027 changes the answer."), None),
 }
 
 LANG_IX = {"de": 0, "fr": 1, "en": 2, "it": 0}
@@ -160,7 +214,10 @@ def text(key: str, lang: str, params: dict | None = None) -> str:
     if tpl is None:
         return key
     s = tpl[LANG_IX.get(lang, 0)]
-    p = {k: fmt_date(v, lang) for k, v in (params or {}).items()}
+    for k, v in (params or {}).items():
+        if v is None:
+            s = s.replace(f" ({{{k}}})", "").replace(f"({{{k}}})", "").replace(f"{{{k}}}", "")
+    p = {k: fmt_date(v, lang) for k, v in (params or {}).items() if v is not None}
     try:
         return s.format(**p).strip()
     except (KeyError, IndexError):
