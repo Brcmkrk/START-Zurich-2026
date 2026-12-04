@@ -272,3 +272,16 @@ def test_confirm_question_names_the_vaccine_not_its_id(synth_table):
                             "history": [{"vaccine": "herpes_zoster", "date": "2026-10-01", "confirmed": False}]}}, synth_table)
     assert o["question"]["field"] == "history[0].confirmed"
     assert "herpes_zoster" not in o["question"]["text"] and "Gürtelrose" in o["question"]["text"]
+
+
+@pytest.mark.parametrize("lang", ["de", "fr", "en"])
+def test_answer_does_not_repeat_the_date_label(synth_table, lang):
+    r = ask({"question": "67, Basel, Grippe?", "language": lang}, synth_table)
+    for doubled in ("Ab 1.1.2027: Ab", "Dès le 1.1.2027 : Dès", "From 1 Jan 2027: From"):
+        assert doubled not in r["answer"]
+
+
+def test_answer_lists_the_options_of_its_question(synth_table):
+    r = ask({"question": "Patientin, 55, Basel, Diabetes, Grippe?", "language": "de"}, synth_table)
+    last = r["answer"].splitlines()[-1]
+    assert all(o["label"] in last for o in r["decision"]["question"]["options"])

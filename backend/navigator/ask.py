@@ -755,13 +755,21 @@ def _blank_changed(o: dict, keys, reason_key: str, lang: str) -> dict:
 
 def compose(o: dict, lang: str) -> str:
     """Short counter answer built only from the verdict reasons (no generated facts)."""
+    def dated(key: str, reason: str) -> str:
+        # a reason that already names its date ("Ab 1.1.2027 ...", "Dès 2027 ...") is not labelled a second time
+        if re.match(r"(?:ab|dès|des|from|vor dem|avant|before|heute|aujourd'hui|today)\b", reason.lower()):
+            return reason
+        return f"{text(key, lang)} {reason}"
+
     lines = []
     for v in o["vaccines"]:
         lines.append(f"{v['label']}: {v['recommended']['reason']} {v['pharmacy']['reason']} "
-                     f"{text('ans_today', lang)} {v['coverage']['today']['reason']} "
-                     f"{text('ans_2027', lang)} {v['coverage']['from_2027_01_01']['reason']}")
+                     f"{dated('ans_today', v['coverage']['today']['reason'])} "
+                     f"{dated('ans_2027', v['coverage']['from_2027_01_01']['reason'])}")
     if o.get("coadministration"):
         lines.append(o["coadministration"]["reason"])
     if o.get("question"):
-        lines.append(text("ans_question", lang) + " " + o["question"]["text"])
+        q = o["question"]
+        opts = " / ".join(str(x["label"]) for x in q.get("options") or [])
+        lines.append(text("ans_question", lang) + " " + q["text"] + (f" ({opts})" if opts else ""))
     return "\n".join(lines)
