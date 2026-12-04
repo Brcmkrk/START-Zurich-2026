@@ -4,6 +4,25 @@ Source: GSK case slides presented at the opening, 4 Dec 2026 ("GSK case framewor
 3 December 2026), photographed by JR. Ranking of cases closes Friday evening; this file describes the case we plan
 to rank first. It becomes our case only once the app shows the allocation.
 
+## Corrections from the official case page (app, read 4 Dec 19:05)
+
+The app page is the primary source and wins where it differs from the slides:
+- **Core vaccines (status and calculation mandatory): 6**: influenza, COVID-19, FSME/TBE, shingles, diphtheria-tetanus
+  boosters (with or without pertussis), pneumococcal. Other vaccines from the booklet are a bonus. "Final list
+  confirmed at the kick-off."
+- **"Show calculation"** is mandatory for at least two vaccines.
+- **Counter assistant input:** age, canton, health conditions, vaccination history. Output: due or not, which vaccine,
+  allowed in this pharmacy or doctor needed, and why.
+- **Doctor needed** cases named by GSK: pregnancy, immunodeficiency, unknown vaccination status.
+- **"Plain RAG on PDFs is not enough."** Age limits, intervals, cantonal permissions and insurance rules must be
+  coded as explicit rules.
+- **Data pack, frozen 2 Dec 2026:** official documents as published (BAG vaccination plan, the federal reference
+  document for insured vaccinations from 1 Jan 2027, related texts) with a metadata file of version and date per
+  document; a cantonal Excel table for 26 cantons x 6 core vaccines (pharmacist may vaccinate, minimum age,
+  prescription needed, conditions, source; some cantonal texts contradict each other on purpose); fictional booklet
+  scans; a list of approved links. Resources unlock after allocation.
+- Context number from GSK: only 37% of people aged 65+ were vaccinated against flu in winter 2023/24.
+
 ## The one sentence
 
 A pharmacist at the counter gets a sourced, correct answer to a patient's vaccination question in under 30 seconds,
@@ -75,7 +94,7 @@ schedule rules must be explicit, not left to the model.
 
 ## Open questions for GSK (ask at their table)
 
-1. Where is the data pack, and in which format (PDF, HTML, spreadsheet)? Which version and date of the cantonal table?
+1. (Answered by the app: the data pack is frozen on 2 Dec and uses the 2027 reference document.)
 2. "Nothing leaves the device": is a cloud LLM call acceptable when only fictional data is sent, or do they want a
    model that runs locally?
 3. Do the unseen test booklets look like the 5 fictional ones (same layout, handwriting, stickers)?
