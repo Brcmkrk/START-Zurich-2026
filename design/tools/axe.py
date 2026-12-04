@@ -1,12 +1,22 @@
 """Run axe-core (WCAG 2.2 A and AA rules) on every state of the counter screen and fail on serious or critical issues.
 States: empty, open question, answer preview, changed, evidence, French, the evidence sheet at 800 px, phone at 390 px.
-Needs axe.min.js next to this file in vendor/ (MPL-2.0; not committed):
-  cd design/tools/vendor && npm pack axe-core@4.14.1 && tar -xzf axe-core-4.14.1.tgz package/axe.min.js && mv package/axe.min.js .
+On first run it fetches axe-core 4.14.1 (MPL-2.0) from the npm registry into vendor/ (not committed) and checks its
+SHA-256, so a fresh clone needs no setup step.
 Run: <python with playwright> axe.py [base-url]   (default http://localhost:5179/)"""
-import asyncio, pathlib, sys
+import asyncio, hashlib, io, pathlib, sys, tarfile, urllib.request
 from playwright.async_api import async_playwright
 
 AXE = pathlib.Path(__file__).with_name("vendor") / "axe.min.js"
+AXE_URL = "https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz"
+AXE_SHA256 = "29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c"
+
+def fetch_axe():
+    """Download the pinned axe-core once; refuse a file whose hash differs from the pinned one."""
+    tgz = urllib.request.urlopen(AXE_URL, timeout=60).read()
+    with tarfile.open(fileobj=io.BytesIO(tgz)) as t:
+        js = t.extractfile("package/axe.min.js").read()
+    if hashlib.sha256(js).hexdigest() != AXE_SHA256: sys.exit(f"axe.min.js from {AXE_URL} does not match the pinned SHA-256")
+    AXE.parent.mkdir(exist_ok=True); AXE.write_bytes(js)
 from common import BASE, Q, launch, ready
 RUN = """async () => {
   const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
@@ -22,7 +32,7 @@ async def scan(pg, name, bad):
         if serious: bad.append((name, v["id"]))
 
 async def main():
-    if not AXE.exists(): sys.exit(f"missing {AXE}; see the docstring")
+    if not AXE.exists(): fetch_axe()
     bad = []
     async with async_playwright() as p:
         b = await launch(p)

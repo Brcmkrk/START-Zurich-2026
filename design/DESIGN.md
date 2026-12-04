@@ -19,7 +19,7 @@ The screen presents results in a matrix of vaccine columns and legal-layer rows 
 | Disclaimer | Footer below the board, alongside data pack and engine version |
 | DE / FR / EN | Language switcher in the top utility line; values stay intact while visible words change |
 
-The verification scripts `design/tools/check.py`, `design/tools/calm.py`, and `design/tools/axe.py` each accept a base URL. They run directly against the frontend dev server once the port keeps the DOM hooks listed in the Verification section. On this revision, `check.py` passes all 25 pharmacist-flow checks, and `axe.py` reports 0 serious or critical violations across eight states.
+The verification scripts `design/tools/check.py`, `design/tools/calm.py`, and `design/tools/axe.py` each accept a base URL. They run directly against the frontend dev server once the port keeps the DOM hooks listed in the Verification section. On this revision, `check.py` passes all 28 pharmacist-flow checks, and `axe.py` reports 0 serious or critical violations across eight states.
 
 ## Pharmacist workflow
 
@@ -173,9 +173,9 @@ All choices below are verified in Chrome:
 
 All verification tools run in Python with Playwright and Chrome, and each accepts the base URL of the page under test.
 
-- **`design/tools/check.py <base>`:** Drives the pharmacist workflow against the local engine. It checks that every `needs_info` cell renders as missing, that the count on `"Nein"` matches the engine's diff, and that Tab focus previews exactly the affected cells. It verifies that answered cells match the preview count with old values visible, that the receipt reports the count and marks deciding words, and that switching to French preserves every verdict state. It also checks that editing a fact in the case line re-decides, negative ages are refused, added vaccines report as new verdicts, the question leaves the URL, and no underlined span cuts a word. For layout, it checks that the panel stays readable without a table, the booklet view scrolls inside the frame only, narrow viewports open the evidence sheet, and phone width has no sideways scroll. It also confirms that an unreachable engine shows a named error. Finally, it asserts that no console errors occur, verifies the spec font and colours, and tests hit targets across every on-screen control at both vaccine counts.
+- **`design/tools/check.py <base>`:** Drives the pharmacist workflow against the local engine. It checks that every `needs_info` cell renders as missing, that the count on `"Nein"` matches the engine's diff, and that Tab focus previews exactly the affected cells. It verifies that answered cells match the preview count with old values visible, that the receipt reports the count and marks deciding words, and that switching to French preserves every verdict state. It also checks that editing a fact in the case line re-decides, negative ages are refused, added vaccines report as new verdicts, the question leaves the URL, and no underlined span cuts a word. For layout, it checks that the panel stays readable without a table, the booklet view scrolls inside the frame only, narrow viewports open the evidence sheet, and phone width has no sideways scroll. It also confirms that an unreachable engine shows a named error. Finally, it asserts that no console errors occur, verifies the spec font and colours, and tests hit targets across every on-screen control at both vaccine counts. Three checks cover engine questions that are easy to drop in a port: a language switch while an answer is still loading keeps that answer's changed cells and receipt; the question about an unconfirmed booklet entry (`history[i].confirmed`) is answered into the `history` list, where "no" removes the entry, never sent as a patient key (the engine rejects unknown keys with 422); and the `due_date` question takes a date input with today as its minimum.
 - **`design/tools/calm.py <base>`:** Measures the first-screen counts reported in the table above.
-- **`design/tools/axe.py <base>`:** Runs `axe-core` for WCAG 2.2 A, AA, and best practice across empty, open question, answer preview, changed, evidence, French, the evidence sheet at 800 px, and phone width. It fails on serious or critical issues and requires `design/tools/vendor/axe.min.js` (`axe-core` 4.14.1, MPL-2.0, not committed; see the fetch command in the file's docstring).
+- **`design/tools/axe.py <base>`:** Runs `axe-core` for WCAG 2.2 A, AA, and best practice across empty, open question, answer preview, changed, evidence, French, the evidence sheet at 800 px, and phone width. It fails on serious or critical issues. On first run it fetches `axe-core` 4.14.1 (MPL-2.0) from the npm registry into `design/tools/vendor/` (not committed) and checks it against a pinned SHA-256.
 - **`design/tools/shoot.py <base> <out-dir>`:** Saves screenshots of nine states for side-by-side comparison. Screenshots stay uncommitted because they show quoted source passages from the data pack.
 
 ### DOM hooks required by the checks
@@ -200,6 +200,7 @@ The frontend port keeps these ids, classes, and data attributes so the verificat
 | `td.previewing` | Cells affected by the focused or hovered answer option |
 | `td.changed` with `.was` | Changed cells and their struck previous value |
 | `.q-opt` with `.o-n` | Answer option buttons and their verdict-change count |
+| `.q-text`, `.q-input input` and `.q-input button` | Question text, and the free-entry field (date or number) with its apply button |
 | `[data-lang=de]`, `[data-lang=fr]`, `[data-lang=en]` | Language switcher buttons |
 
 ## Run the reference and checks
