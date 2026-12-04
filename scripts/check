@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Run before every push. Add the backend and frontend checks here as those parts appear.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python3 -m py_compile tools/team.py
+if python3 -c "import pytest" 2>/dev/null; then python3 -m pytest -q tests; else echo "pytest missing: pip install pytest"; exit 1; fi
+if [ -d backend ] && [ -f backend/pyproject.toml ]; then (cd backend && python3 -m pytest -q); fi
+if [ -d frontend ] && [ -f frontend/package.json ]; then (cd frontend && npm run --if-present build); fi
+echo "check: OK"
