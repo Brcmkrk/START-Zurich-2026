@@ -72,10 +72,10 @@ async function mockApi(
   return decideBodies;
 }
 
-/** The app lands on the five-section assessment; the counter screen is the navigation item "Schalter". */
+/** The app lands on the Impfberatung: step 1 the booklet, step 2 the question. */
 async function openCounter(page: Page) {
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Schalter', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Was fragt die Person?' })).toBeVisible();
 }
 
 async function askExample(page: Page, question = QUESTION) {
@@ -184,7 +184,8 @@ test.describe('counter screen', () => {
   test('accessibility and layout: compose and case, desktop and phone', async ({ page }) => {
     await mockApi(page);
     await openCounter(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Was fragt die Person?' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Impfberatung' })).toBeAttached();
+    await expect(page.getByRole('heading', { level: 2, name: 'Was fragt die Person?' })).toBeVisible();
     await noSevereA11y(page, 'compose');
     await noHorizontalScroll(page, 'compose');
     await askExample(page);
@@ -209,6 +210,121 @@ test.describe('counter screen', () => {
     await expect(page.getByRole('heading', { level: 1 }).getByRole('button', { name: 'Methotrexat' })).toBeVisible();
     await expect(page.locator('mark.cx-token--read', { hasText: 'Tetanus 2013' })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test('Return sends the question, Shift+Return adds a line, an empty box sends nothing', async ({ page }) => {
+    await mockApi(page);
+    let asks = 0;
+    page.on('request', (r) => {
+      if (r.url().includes('/api/ask')) asks += 1;
+    });
+    await openCounter(page);
+    const box = page.getByRole('textbox', { name: 'Was fragt die Person?' });
+    await box.focus();
+    await page.keyboard.press('Enter');
+    expect(asks).toBe(0);
+    await box.fill('Guten Tag, ich bin 55 und wohne in Zürich.');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('Kann ich heute die Grippe- und die Gürtelrose-Impfung haben?');
+    await expect(box).toHaveValue(/Zürich\.\nKann ich/);
+    expect(asks).toBe(0);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+    expect(asks).toBe(1);
+  });
+
+  test('the source sheet never covers the answer it explains, from tablet to projector', async ({ page }) => {
+    test.skip(test.info().project.name === 'phone', 'tablet and desktop widths; the phone keeps the full-screen sheet');
+    test.setTimeout(180_000);
+    await mockApi(page);
+    await askExample(page);
+    for (const width of [800, 961, 1024, 1100, 1215, 1216, 1280, 1440, 1700]) {
+      await page.setViewportSize({ width, height: 900 });
+      // Both vaccine columns are fully visible: the answer grid never scrolls sideways.
+      const grid = await page.locator('.cx-sheet-wrap').evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(grid, `${width} px: the answer grid scrolls sideways`).toBe(0);
+      for (const key of DECIDE.vaccines.flatMap((v: any) => ['recommended', 'pharmacy', 'coverage.today', 'coverage.from_2027_01_01'].map((r) => `${v.vaccine}.${r}`))) {
+        const answer = page.locator(`[data-key="${key}"] .cx-answer`);
+        await answer.click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+        const overlap = await page.evaluate((k) => {
+          const c = document.querySelector(`[data-key="${k}"]`)!.getBoundingClientRect();
+          const d = document.querySelector('dialog[open]')!.getBoundingClientRect();
+          const x = Math.max(0, Math.min(c.right, d.right) - Math.max(c.left, d.left));
+          const y = Math.max(0, Math.min(c.bottom, d.bottom) - Math.max(c.top, d.top));
+          const inView = c.top >= 0 && c.bottom <= window.innerHeight && c.left >= 0 && c.right <= window.innerWidth;
+          return { covered: x * y, inView, width: d.width };
+        }, key);
+        expect(overlap.covered, `${width} px, ${key}`).toBe(0);
+        expect(overlap.inView, `${width} px, ${key} in view`).toBe(true);
+        expect(overlap.width, `${width} px, ${key} sheet width`).toBeGreaterThanOrEqual(360);
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(answer).toBeFocused();
+        expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px');
+      }
+    }
+  });
+
+  test('a click that does not focus the answer (Safari, Firefox on macOS) docks the sheet as a focused click does', async ({ page }) => {
+    test.skip(test.info().project.name === 'phone', 'tablet and desktop widths');
+    await mockApi(page);
+    await askExample(page);
+    for (const width of [1024, 1216, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const v of DECIDE.vaccines as { vaccine: string }[]) {
+        const key = `${v.vaccine}.recommended`;
+        // Safari does not move focus to a button on a mouse click: the page's focus stays where it was.
+        await page.locator(`[data-key="${key}"] .cx-answer`).evaluate((el: HTMLElement) => {
+          (document.activeElement as HTMLElement | null)?.blur();
+          el.click();
+        });
+        await expect(page.getByRole('dialog')).toBeVisible();
+        const r = await page.evaluate((k) => {
+          const c = document.querySelector(`[data-key="${k}"]`)!.getBoundingClientRect();
+          const d = document.querySelector('dialog[open]')!.getBoundingClientRect();
+          const x = Math.max(0, Math.min(c.right, d.right) - Math.max(c.left, d.left));
+          const y = Math.max(0, Math.min(c.bottom, d.bottom) - Math.max(c.top, d.top));
+          return { covered: x * y, dock: (document.querySelector('dialog[open]') as HTMLElement).dataset.dock };
+        }, key);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toBeHidden();
+        // The same dock as a click that focuses the answer (Chromium, keyboard users).
+        await page.locator(`[data-key="${key}"] .cx-answer`).click();
+        const focused = await page.evaluate(() => (document.querySelector('dialog[open]') as HTMLElement).dataset.dock);
+        expect(r.covered, `${width} px, ${key}`).toBe(0);
+        expect(r.dock, `${width} px, ${key} dock`).toBe(focused);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toBeHidden();
+      }
+    }
+  });
+
+  test('phone: the source sheet fills the screen', async ({ page }) => {
+    test.skip(test.info().project.name !== 'phone', 'phone layout only');
+    await mockApi(page);
+    await askExample(page);
+    // Checked while the open question is still sliding in: nothing may stick out sideways even then.
+    const wide = await page.evaluate(() => {
+      const cw = document.documentElement.clientWidth;
+      return Array.from(document.querySelectorAll('body *')).filter((e) => e.getBoundingClientRect().right > cw + 0.5 && getComputedStyle(e).position !== 'fixed').slice(0, 8).map((e) => `${e.tagName}.${(e.className || '').toString().slice(0, 40)} r=${Math.round(e.getBoundingClientRect().right)}`);
+    });
+    expect(wide, 'elements wider than the phone').toEqual([]);
+    await page.locator('[data-key="herpes_zoster.pharmacy"] .cx-answer').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const box = await dialog.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return { left: r.left, right: r.right, width: window.innerWidth, dbg: JSON.stringify({ r: [r.left, r.right], iw: window.innerWidth, cw: document.documentElement.clientWidth, w: cs.width, maxw: cs.maxWidth, room: el.style.getPropertyValue("--sheet-room"), m: cs.margin, dock: (el as HTMLElement).dataset.dock }) };
+    });
+    expect(box.left, box.dbg).toBe(0);
+    // The phone's page was never widened: the layout viewport is still the screen width.
+    expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth), box.dbg).toBe(0);
+    expect(box.right).toBe(box.width);
   });
 
   test('engine unreachable: says so and offers a retry', async ({ page }) => {
@@ -398,5 +514,210 @@ test.describe('counter screen', () => {
     expect(manifest.id).toBe('/');
     for (const icon of manifest.icons) expect((await page.request.get(icon.src)).ok(), icon.src).toBe(true);
     expect(manifest.icons.some((i: any) => i.sizes === '512x512' && i.purpose === 'maskable')).toBe(true);
+  });
+});
+
+test.describe('booklet first on the Impfberatung', () => {
+  test('lands on the Impfberatung: one main navigation with clear names, the booklet asked first', async ({ page }) => {
+    await openCounter(page);
+    const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
+    await expect(nav).toHaveCount(1);
+    await expect(nav.getByRole('button')).toHaveText(['Impfberatung', 'Ausführliche Anamnese', 'Referenzquellen', 'Über VaxGuide CH']);
+    await expect(nav.getByRole('button', { name: 'Impfberatung' })).toHaveAttribute('aria-current', 'page');
+    const steps = page.getByRole('heading', { level: 2 });
+    await expect(steps.nth(0)).toHaveText(/Impfausweis/);
+    await expect(steps.nth(1)).toHaveText(/Was fragt die Person\?/);
+    // the same navigation on every view, and the case stays while the pharmacist looks elsewhere
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('Grippe?');
+    for (const view of ['Ausführliche Anamnese', 'Referenzquellen', 'Über VaxGuide CH', 'Impfberatung']) {
+      await nav.getByRole('button', { name: view, exact: true }).click();
+      await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(1);
+      await expect(nav.getByRole('button', { name: view, exact: true })).toHaveAttribute('aria-current', 'page');
+    }
+    await expect(page.getByRole('textbox', { name: 'Was fragt die Person?' })).toHaveValue('Grippe?');
+  });
+
+  test('"Kein Impfausweis" folds the booklet step to one line and moves to the question', async ({ page }) => {
+    await openCounter(page);
+    await page.getByRole('button', { name: 'Kein Impfausweis' }).click();
+    await expect(page.getByText('Ohne Impfausweis.')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Was fragt die Person?' })).toBeFocused();
+    await page.getByRole('button', { name: 'Doch Fotos hinzufügen' }).click();
+    await expect(page.getByRole('button', { name: 'Fotos wählen' })).toBeVisible();
+  });
+});
+
+/**
+ * A made-up booklet page as the reader answers it: one dose the reader is sure of, one unclear date with two
+ * readings, one other vaccine.
+ */
+const BOOKLET = {
+  person: { birth_date: '1958-03-02', birth_date_raw: '02.03.58', canton: 'ZH' },
+  entries: [
+    { id: 'e1', vaccine: 'herpes_zoster', section_heading: 'Herpes zoster', date: '2025-11-10', date_raw: '10.11.25',
+      product: 'Shingrix', lot: null, expiry_raw: null, confidence: 0.9, unclear: false, unclear_reason: null,
+      alternatives: [], counts_for: 'herpes_zoster' },
+    { id: 'e2', vaccine: 'tbe', section_heading: 'FSME', date: '2019-06-14', date_raw: '14.6.19?', product: 'Encepur',
+      lot: null, expiry_raw: null, confidence: 0.4, unclear: true,
+      unclear_reason: 'another reading of the date is 11.6.19', alternatives: ['2019-06-11'], counts_for: 'tbe' },
+    { id: 'e3', vaccine: null, section_heading: 'Andere', date: '2001-01-01', date_raw: '2001', product: 'Typhim',
+      lot: null, expiry_raw: null, confidence: 0.8, unclear: false, unclear_reason: null, alternatives: [],
+      counts_for: 'other' },
+  ],
+};
+const SCAN = { name: 'seite-1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) };
+const SUMMARY = '1 Seite(n) gelesen: 1 Impfung mit Datum. 1 Eintrag ist zu bestätigen.';
+
+test.describe('booklet scans on the Impfberatung', () => {
+  test('a scan alone starts the case: the sure dose counts, the unsure date is asked first and sent only once kept', async ({
+    page,
+  }) => {
+    const bodies = await mockApi(page);
+    let reads = 0;
+    await page.route('**/api/booklet/read', (r) => {
+      reads += 1;
+      return r.fulfill({ json: BOOKLET });
+    });
+    await openCounter(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    // read at once, before the question
+    await expect(page.getByText(SUMMARY)).toBeVisible();
+    expect(reads).toBe(1);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+
+    const panel = page.getByRole('region', { name: 'Impfausweis' });
+    await expect(panel.getByText('Shingrix')).toBeVisible();
+    await expect(panel.getByText('gelesen', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Typhim')).toHaveCount(0);
+    await expect(page.getByText('Vorläufig: 1 Eintrag im Impfausweis ist noch zu bestätigen. Er zählt erst danach.')).toBeVisible();
+
+    // the unsure entry is not sent: only the sure dose, as documented
+    const sent = bodies.at(-1);
+    expect(sent.patient.birth_date).toBe('1958-03-02');
+    expect(sent.patient.canton).toBe('ZH');
+    expect(sent.patient.history).toEqual([
+      { vaccine: 'herpes_zoster', date: '2025-11-10', product: 'Shingrix', source: 'booklet', confirmed: true },
+    ]);
+    await expect(page.getByRole('button', { name: /Geburtsdatum/ })).toContainText('02.03.1958');
+
+    // the rail asks about it before the engine's question: the two readings, another date, or strike
+    const check = page.getByRole('region', { name: /FSME|tbe/i });
+    await expect(page.getByText('Im Impfausweis nachsehen')).toBeVisible();
+    await expect(check.getByText('Welches Datum steht im Ausweis?')).toBeVisible();
+    await check.getByRole('button', { name: '11.06.2019' }).click();
+    await expect.poll(() => bodies.at(-1)?.patient.history?.length).toBe(2);
+    expect(bodies.at(-1).patient.history[1]).toEqual({
+      vaccine: 'tbe', date: '2019-06-11', product: 'Encepur', source: 'booklet', confirmed: true,
+    });
+    await expect(panel.getByText('bestätigt')).toBeVisible();
+    await expect(page.getByText(/übernommen/)).toBeVisible();
+    await expect(page.getByText('Im Impfausweis nachsehen')).toHaveCount(0);
+    await expect(page.getByText(/^Vorläufig/)).toHaveCount(0);
+  });
+
+  test('scan first, then the question: the question is read, the dose joins it, and survives an edited question', async ({
+    page,
+  }) => {
+    const bodies = await mockApi(page);
+    await page.route('**/api/booklet/read', (r) => r.fulfill({ json: BOOKLET }));
+    await openCounter(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await expect(page.getByText(SUMMARY)).toBeVisible();
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+    await expect(page.getByRole('region', { name: 'Impfausweis' }).getByText('Shingrix')).toBeVisible();
+    // the typed age wins over the booklet's birth date
+    await expect.poll(() => bodies.at(-1)?.patient.age_years).toBe(55);
+    expect(bodies.at(-1).patient.birth_date ?? null).toBeNull();
+
+    await page.getByRole('button', { name: 'Frage ändern' }).click();
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(`${QUESTION} Und Covid?`);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByRole('region', { name: 'Impfausweis' }).getByText('Shingrix')).toBeVisible();
+    await expect.poll(() => bodies.at(-1)?.patient.history?.length).toBe(1);
+  });
+
+  test('a question sent while the photos are still read keeps both: the read joins the question, never replaces it', async ({
+    page,
+  }) => {
+    const bodies = await mockApi(page);
+    // the page takes a moment; the question takes longer, so the read ends while the question is in flight
+    await page.route('**/api/booklet/read', async (r) => {
+      await new Promise((ok) => setTimeout(ok, 600));
+      await r.fulfill({ json: BOOKLET });
+    });
+    await page.route('**/api/ask', async (r) => {
+      await new Promise((ok) => setTimeout(ok, 1800));
+      await r.fallback();
+    });
+    await openCounter(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+    await expect(page.getByRole('region', { name: 'Impfausweis' }).getByText('Shingrix')).toBeVisible();
+    await expect.poll(() => bodies.at(-1)?.patient.age_years).toBe(55);
+    expect(bodies.at(-1).patient.history).toHaveLength(1);
+  });
+
+  test('Streichen takes a sure dose out of what the engine sees; striking an unsure entry sends nothing', async ({ page }) => {
+    const bodies = await mockApi(page);
+    await page.route('**/api/booklet/read', (r) => r.fulfill({ json: BOOKLET }));
+    await openCounter(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await expect(page.getByText(SUMMARY)).toBeVisible();
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    const panel = page.getByRole('region', { name: 'Impfausweis' });
+    await expect(panel.getByText('Shingrix')).toBeVisible();
+
+    // the same page read again adds no dose and asks nothing twice
+    await panel.locator('input[name="counter-scans"]').setInputFiles({ ...SCAN, name: 'seite-2.jpg' });
+    await expect(panel.getByText('2 Seite(n) gelesen: 1 Impfung mit Datum. 1 Eintrag ist zu bestätigen.')).toBeVisible();
+
+    const before = bodies.length;
+    await page.getByRole('button', { name: 'Streichen, keine gültige Impfung' }).click();
+    await expect(page.getByText('Im Impfausweis nachsehen')).toHaveCount(0);
+    expect(bodies.length).toBe(before);
+
+    await panel.getByRole('button', { name: 'Streichen' }).click();
+    await expect.poll(() => bodies.at(-1)?.patient.history ?? []).toEqual([]);
+    await expect(panel.getByText('Shingrix')).toHaveCount(0);
+  });
+
+  test('New case stops a read still running: its doses never appear in the next case', async ({ page }) => {
+    await mockApi(page);
+    let release!: () => void;
+    const held = new Promise<void>((ok) => (release = ok));
+    await page.route('**/api/booklet/read', async (r) => {
+      await held;
+      await r.fulfill({ json: BOOKLET }).catch(() => undefined);
+    });
+    await openCounter(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await expect(page.getByText('Seite 1 von 1 wird gelesen, lokal auf diesem Gerät.')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+    await page.getByRole('button', { name: 'Neuer Fall' }).click();
+    release();
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+    await expect(page.getByText('Shingrix')).toHaveCount(0);
+    await expect(page.getByText('Im Impfausweis nachsehen')).toHaveCount(0);
+  });
+
+  test('a page the reader cannot read is counted, and the case still answers', async ({ page }) => {
+    await mockApi(page);
+    await page.route('**/api/booklet/read', (r) =>
+      r.fulfill({ status: 502, json: { error: { code: 'reader_unavailable', message: 'x', field: null } } }),
+    );
+    await openCounter(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await expect(page.getByText(/1 Seite konnte nicht gelesen werden\./)).toBeVisible();
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
   });
 });

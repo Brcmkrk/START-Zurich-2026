@@ -292,7 +292,17 @@ export function nav(page: Page, locale: Locale): Locator {
   return page.getByRole('navigation', { name: tr(locale, 'nav.label') });
 }
 
-export async function goTo(page: Page, locale: Locale, view: 'assessment' | 'sources' | 'about') {
+/**
+ * Opens the app and goes to the five-section form ("Ausführliche Anamnese"). The app lands on the Impfberatung
+ * (Bora's DECISION on #55, 5 Dec 13:08), so form tests navigate there explicitly, in German, the opening language.
+ */
+export async function openForm(page: Page) {
+  await page.goto('/');
+  await goTo(page, 'de-CH', 'assessment');
+  await expect(h1(page, 'de-CH', 'assessment.title')).toBeVisible();
+}
+
+export async function goTo(page: Page, locale: Locale, view: 'counter' | 'assessment' | 'sources' | 'about') {
   await nav(page, locale).getByRole('button', { name: tr(locale, `nav.${view}`), exact: true }).click();
 }
 

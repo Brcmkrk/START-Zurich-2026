@@ -32,9 +32,10 @@ def test_unknown_status_sends_the_dt_booster_to_a_doctor(synth_table):
                                "45 ans, Lucerne, 3 vaccins FSME, le dernier le 12.04.2015.",
                                "45, Lucerne, 3 TBE shots, the last one on 12.04.2015."])
 def test_a_tbe_series_named_before_its_last_date_is_read(q):
-    h = [d for d in extract(q)["patient"].get("history", []) if d["vaccine"] == "tbe"]
-    assert len(h) == 3, h
-    assert h[-1]["date"] == "2015-04-12"
+    patient = extract(q)["patient"]
+    h = [d for d in patient.get("history", []) if d["vaccine"] == "tbe"]
+    assert patient["tbe_dose_count"] == 3
+    assert [dose["date"] for dose in h] == ["2015-04-12"]
 
 
 def test_merged_calculation_states_only_what_both_readings_share(synth_table):

@@ -12,10 +12,10 @@
   },
   "nav": {
     "label": "Navigation principale",
-    "counter": "Comptoir",
-    "assessment": "Nouvelle évaluation",
+    "counter": "Conseil en vaccination",
+    "assessment": "Anamnèse détaillée",
     "sources": "Sources de référence",
-    "about": "À propos",
+    "about": "À propos de VaxGuide CH",
     "voice": "Agent vocal"
   },
   "language": {
@@ -26,8 +26,8 @@
     "current": "Langue actuelle : {{language}}"
   },
   "footer": {
-    "disclaimer": "Prototype de hackathon d’aide à la décision, avec des données de patients fictives. Ce n’est pas un service officiel de la Confédération ou des cantons.",
-    "privacy": "Les données restent uniquement dans cette fenêtre du navigateur et ne sont pas enregistrées."
+    "disclaimer": "Prototype de hackathon, pas un service officiel de la Confédération ou des cantons. Information générale tirée de sources officielles : le pharmacien ou la pharmacienne décide.",
+    "privacy": "Données fictives. Rien n’est enregistré, rien ne quitte l’appareil."
   },
   "common": {
     "optional": "facultatif",
@@ -43,17 +43,17 @@
     "hide": "Masquer"
   },
   "assessment": {
-    "title": "Nouvelle évaluation",
+    "title": "Anamnèse détaillée",
     "intro": "Cinq sections courtes : historique vaccinal, vérification, personne, sécurité, évaluation.",
-    "clear": "Effacer l’évaluation",
+    "clear": "Effacer l’anamnèse",
     "submit": "Évaluer",
     "submitting": "Évaluation en cours …",
-    "cleared": "L’évaluation a été effacée. Vous pouvez recommencer.",
+    "cleared": "L’anamnèse a été effacée. Vous pouvez recommencer.",
     "errorSummary_one": "Veuillez vérifier 1 donnée signalée.",
     "errorSummary_other": "Veuillez vérifier {{count}} données signalées.",
     "clearDialog": {
-      "title": "Effacer l’évaluation ?",
-      "body": "Toutes les données et tous les résultats de cette évaluation seront supprimés de cette fenêtre du navigateur. Cette action est irréversible.",
+      "title": "Effacer l’anamnèse ?",
+      "body": "Toutes les données et tous les résultats de cette anamnèse seront supprimés de cette fenêtre du navigateur. Cette action est irréversible.",
       "confirm": "Effacer",
       "cancel": "Annuler"
     },
@@ -255,7 +255,7 @@
     },
     "actions": {
       "edit": "Modifier l’évaluation",
-      "new": "Nouvelle évaluation",
+      "new": "Nouvelle anamnèse",
       "reassess": "Évaluer à nouveau",
       "expandAll": "Tout déplier",
       "collapseAll": "Tout replier"

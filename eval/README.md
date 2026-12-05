@@ -245,3 +245,43 @@ python eval/voice_compare.py eval/results/voice-<16k>.json eval/results/voice-<t
 
 Not measured by this script: "no field is applied without the pharmacist's confirmation". That is a property of the
 UI and needs a frontend test. The time the agent takes to ask its follow-up question is not measured either.
+
+## Booklet crop box audit (#82)
+
+`booklet_boxes.py` audits saved `/api/booklet/read` response JSON (`entries[].id` and `entries[].crop`,
+normalized `{x,y,w,h}`). It uses only the standard library and makes no model or network calls.
+Keep responses, truth and reports outside the repository; Codex's tests use generated synthetic data only.
+
+```sh
+python eval/booklet_boxes.py C:/private/reads --out C:/private/reports/boxes
+python eval/booklet_boxes.py C:/private/reads --truth C:/private/truth.json --out C:/private/reports/boxes-truth
+python -m unittest discover -s eval/tests -t .
+```
+
+Pass one or more files/folders. Folders include immediate `*.json` children only; repeated resolved files count
+once and the supplied truth file is excluded. Keep the output prefix separate from the input folder.
+`--out PREFIX` is required: it writes `PREFIX.json` and `PREFIX.md` and prints the Markdown table.
+Only `--synthetic` (your assertion that **all** input is synthetic) permits output inside this worktree's
+`eval/results/`; other paths inside this repository or its linked worktrees are refused. The script does not
+verify that assertion. It refuses to overwrite an input. Exit 0 means completed; exit 2 means invalid input,
+unsafe output or an I/O error. Reports and errors contain no paths, ids, coordinates or entry text.
+
+The classifier mirrors the lens adapter/`geometry.ts`: missing/null/all-zero crop is `none`; otherwise reject
+non-numeric/non-finite values, then non-positive sizes, then overshoot beyond 2%. Clamp smaller overshoots,
+rejecting any box left with no area. The table reports `none`/`invalid`/`usable` and invalid reasons as counts
+and shares of **all entries**. Overlap counts each usable box once if another box in that same response has
+IoU **> 0.5**; its denominator is usable boxes. Usable geometry does not establish correct row localization;
+EXIF orientation and actual visibility in the lens are not measured.
+
+Optional truth is keyed by unique response **basename**, then entry id. A generated example:
+
+```json
+{"synthetic-response.json": {"e1": {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.1}}}
+```
+
+Truth boxes use the same validation/clamping rule; unusable truth, duplicate response basenames or ambiguous
+response entry ids are errors. An unknown response basename is an error reporting only the number of unmatched
+truth entries. A missing entry id in a known response scores IoU 0, as do `none`/`invalid` predictions.
+The report gives N, median IoU, the share with IoU **>= 0.5**, and counts of IoU-zero predictions due to
+missing/none/invalid. Unannotated entries are excluded from truth scoring. No localization accuracy is claimed
+without truth; even with truth this is localization of supplied rows, not booklet transcription/extraction accuracy.

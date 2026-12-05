@@ -1,23 +1,20 @@
-import { InstallButton } from '../../components/layout/InstallButton';
 import { IncomingCallsPanel } from '../calls/IncomingCallsPanel';
-import { VoiceNavBadge } from '../voice-agent/VoiceNavBadge';
 import { viewHeadingId } from '../../app/views';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { Verdict } from '../../types/api';
 import { currentLocale, LOCALE_TO_API, setLocale, type Locale } from '../../i18n';
-import { LanguageSwitcher } from '../../components/layout/LanguageSwitcher';
 import { REFERENCE_DATE } from '../../lib/config';
-import type { View } from '../../app/views';
 import { AnswerSheet, type Selection } from './AnswerSheet';
 import { PatientSheet } from './PatientSheet';
 import { EvidenceSheet } from './EvidenceSheet';
 import { FactBar } from './FactBar';
 import { OpenQuestion } from './OpenQuestion';
 import { Glyph } from './Glyph';
-import { Mark } from './Mark';
 import { AnswerReel } from './AnswerReel';
+import { BookletPanel, BookletPick, BookletStatus } from './BookletPanel';
+import { BookletCheck } from './BookletCheck';
 import { factName, factText, fmtDate, type Lang, keepPunct } from './format';
 import { groupCitations, ROWS, toneOf, verdictOf, type RowKey } from './model';
 import { COUNTER_NS, EXAMPLES } from './strings';
@@ -33,26 +30,33 @@ const API_LOCALE: Record<Lang, Locale> = {
 };
 
 /**
- * The counter screen: the pharmacist types what the person asks, the engine reads it, and the screen answers the
- * case's own questions per vaccine (recommended, here at the pharmacy, paid today, paid from 2027) with the one
- * missing fact that can still change them. Every value and citation comes from the engine.
+ * The Impfberatung view, where the app opens: first the booklet photos (read at once, on this device) or "no
+ * booklet", then what the person asks. The engine reads the question, the booklet entries the reader is not sure of
+ * are asked first, and the screen answers the case's own questions per vaccine (recommended, here at the pharmacy,
+ * paid today, paid from 2027) with the one missing fact that can still change them. Every value and citation comes
+ * from the engine.
  */
-export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) {
+export function CounterPage() {
   const { t, i18n } = useTranslation(COUNTER_NS);
   const { t: tApp } = useTranslation();
   const lang = LOCALE_TO_API[currentLocale()] as Lang;
   const meta = useMeta();
-  const { s, ask, setFact, answer, reset, retry } = useCounter(lang);
+  const { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose } = useCounter(lang);
   const [composing, setComposing] = useState(true);
   const [draft, setDraft] = useState('');
+  /** The pharmacist said there is no booklet: the booklet step folds to one line and the question takes focus. */
+  const [noBookletChosen, setNoBookletChosen] = useState(false);
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const askId = useId();
+  const stepBookletId = useId();
+  const draftRef = useRef<HTMLTextAreaElement>(null);
   void i18n.language; // re-render on language change
 
-  const hasCase = !!s.askText && !composing;
+  const started = !!s.askText || s.booklet.pages > 0 || s.booklet.reading;
+  const hasCase = started && !composing;
   const q = s.decision?.question ?? null;
   const openCount = s.decision
     ? s.decision.vaccines.reduce(
@@ -84,10 +88,25 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
     vt.finished.catch(() => undefined).then(focusHeading);
   }
 
+  const hasScans = s.booklet.pages > 0 || s.booklet.reading;
+  const canSend = (draft.trim() !== '' || hasScans) && !s.busy;
+  const booklet = s.facts.history.filter((h) => h.source === 'booklet').length;
+
+  /** Starts the case from the typed question, the booklet read so far, or both; a read still running joins the case. */
   async function submit(text: string) {
-    const qlang = await ask(text);
-    if (qlang && qlang !== lang) await setLocale(API_LOCALE[qlang]);
-    if (qlang !== undefined) show(false);
+    if (text.trim()) {
+      const qlang = await ask(text);
+      if (qlang === undefined) return;
+      if (qlang !== lang) await setLocale(API_LOCALE[qlang]);
+    }
+    show(false);
+  }
+
+  function newCase() {
+    reset();
+    setDraft('');
+    setNoBookletChosen(false);
+    show(true);
   }
 
   function open(sel: Selection) {
@@ -110,89 +129,113 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
 
   return (
     <div className="cx" data-state={hasCase ? 'case' : 'compose'}>
-      <header className="cx-top">
-        <p className="cx-brand">
-          <Mark />
-          {tApp('app.name')}
-        </p>
+      <div className="cx-casebar">
         <p className="cx-refdate">{t('refDate', { date: fmtDate(REFERENCE_DATE, lang) })}</p>
-        {onNavigate ? (
-          <nav className="cx-views" aria-label={t('otherViews')}>
-            <button type="button" className="cx-link" onClick={() => onNavigate('assessment')}>
-              {t('formView')}
-            </button>
-            <button type="button" className="cx-link" onClick={() => onNavigate('sources')}>
-              {tApp('nav.sources')}
-            </button>
-            <button type="button" className="cx-link" onClick={() => onNavigate('about')}>
-              {tApp('nav.about')}
-            </button>
-            <button type="button" className="cx-link" onClick={() => onNavigate('voice')}>
-              {tApp('nav.voice')}
-              <VoiceNavBadge />
-            </button>
-          </nav>
-        ) : null}
-        <InstallButton />
-        <LanguageSwitcher />
         {hasCase ? (
-          <button
-            type="button"
-            className="cx-btn cx-btn--primary"
-            onClick={() => {
-              reset();
-              setDraft('');
-              show(true);
-            }}
-          >
+          <button type="button" className="cx-btn cx-btn--primary" onClick={newCase}>
             {t('newCase')}
           </button>
         ) : null}
-      </header>
+      </div>
       {/* the callback queue of the voice agent; hidden when the voice loop is not running */}
       <IncomingCallsPanel />
       {!hasCase ? (
         <div className="cx-compose-grid">
           <section className="cx-compose" aria-labelledby={viewHeadingId('counter')}>
-            <h1 id={viewHeadingId('counter')} className="cx-compose-h" tabIndex={-1}>
-              <label htmlFor={askId}>{t('askLabel')}</label>
+            <h1 id={viewHeadingId('counter')} className="cx-visually-hidden" tabIndex={-1}>
+              {t('title')}
             </h1>
-            <form
-              className="cx-compose-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submit(draft);
-              }}
-            >
-              <textarea
-                id={askId}
-                className="cx-compose-input"
-                rows={3}
-                value={draft}
-                placeholder={t('askPlaceholder')}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    void submit(draft);
-                  }
-                }}
-                aria-describedby={`${askId}-hint`}
-              />
-              <div className="cx-compose-row">
-                <p id={`${askId}-hint`} className="cx-hint">
-                  {t('askHint')}
-                </p>
-                {s.askText ? (
-                  <button type="button" className="cx-btn cx-btn--quiet" onClick={() => show(false)}>
-                    {t('cancel')}
+            <section className="cx-step" aria-labelledby={stepBookletId}>
+              <h2 id={stepBookletId} className="cx-step-h">
+                <span className="cx-step-n" aria-hidden="true">
+                  1
+                </span>
+                {t('bookletHeading')}
+              </h2>
+              {noBookletChosen && !hasScans ? (
+                <p className="cx-step-line">
+                  {t('bookletNoneChosen')}{' '}
+                  <button type="button" className="cx-link" onClick={() => setNoBookletChosen(false)}>
+                    {t('bookletUndoNone')}
                   </button>
-                ) : null}
-                <button type="submit" className="cx-btn cx-btn--primary" disabled={!draft.trim() || s.busy}>
-                  {s.busy ? t('reading') : t('read')}
-                </button>
-              </div>
-            </form>
+                </p>
+              ) : (
+                <>
+                  {!hasScans ? <p className="cx-step-hint">{t('bookletStep')}</p> : null}
+                  <BookletStatus booklet={s.booklet} counted={booklet} />
+                  <div className="cx-inline">
+                    <BookletPick
+                      busy={s.booklet.reading}
+                      primary={!hasScans}
+                      label={hasScans ? t('bookletAddMore') : t('bookletChoose')}
+                      onFiles={(files) => void addBooklet(files)}
+                    />
+                    {hasScans ? (
+                      <button type="button" className="cx-link" onClick={newCase}>
+                        {t('bookletDiscard')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="cx-btn cx-btn--quiet"
+                        onClick={() => {
+                          setNoBookletChosen(true);
+                          draftRef.current?.focus();
+                        }}
+                      >
+                        {t('bookletNone')}
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+            <section className="cx-step cx-step--ask">
+              <h2 className="cx-step-h cx-compose-h">
+                <span className="cx-step-n" aria-hidden="true">
+                  2
+                </span>
+                <label htmlFor={askId}>{t('askLabel')}</label>
+              </h2>
+              <form
+                className="cx-compose-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submit(draft);
+                }}
+              >
+                <textarea
+                  ref={draftRef}
+                  id={askId}
+                  className="cx-compose-input"
+                  rows={3}
+                  value={draft}
+                  placeholder={t('askPlaceholder')}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Return sends, Shift+Return adds a line; never while an IME is composing (Safari reports the
+                    // composition's closing Enter with keyCode 229 and isComposing false).
+                    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    e.preventDefault();
+                    if (canSend) void submit(draft);
+                  }}
+                  aria-describedby={`${askId}-hint`}
+                />
+                <div className="cx-compose-row">
+                  <p id={`${askId}-hint`} className="cx-hint">
+                    {t('askHint')}
+                  </p>
+                  {started ? (
+                    <button type="button" className="cx-btn cx-btn--quiet" onClick={() => show(false)}>
+                      {t('cancel')}
+                    </button>
+                  ) : null}
+                  <button type="submit" className="cx-btn cx-btn--primary" disabled={!canSend}>
+                    {s.busy ? t('reading') : t('read')}
+                  </button>
+                </div>
+              </form>
+            </section>
             {s.error ? <ErrorNote error={s.error} onRetry={retry} /> : null}
             <div className="cx-examples">
               <h2 className="cx-examples-h">{t('examples')}</h2>
@@ -246,6 +289,11 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
           <div className="cx-body">
             <div className="cx-main">
               <ReceiptLine s={s} lang={lang} meta={meta} />
+              {s.booklet.toCheck.length ? (
+                <p className="cx-provisional" role="status">
+                  {t('provisional', { count: s.booklet.toCheck.length })}
+                </p>
+              ) : null}
               {s.decision ? (
                 <>
                   <AnswerSheet
@@ -281,8 +329,27 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                   ) : null}
                 </>
               ) : null}
+              <BookletPanel
+                history={s.facts.history}
+                booklet={s.booklet}
+                lang={lang}
+                meta={meta}
+                busy={s.busy}
+                onFiles={(files) => void addBooklet(files)}
+                onDose={(i, keep) => answer(`history[${i}].confirmed`, keep)}
+                onDrop={dropDose}
+              />
             </div>
             <aside className="cx-rail" aria-label={t('oneQuestion')}>
+              {s.booklet.toCheck.length ? (
+                <BookletCheck
+                  entries={s.booklet.toCheck}
+                  lang={lang}
+                  meta={meta}
+                  busy={s.busy}
+                  onResolve={resolveCheck}
+                />
+              ) : (
               <OpenQuestion
                 question={q}
                 openCount={openCount}
@@ -294,6 +361,7 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                 onSetFact={setFact}
                 onPreview={setPreviewIdx}
               />
+              )}
               {preview ? (
                 <p className="cx-preview-note" aria-live="polite">
                   {t('previewing')}
@@ -306,10 +374,6 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
           ) : null}
         </>
       )}
-      <footer className="cx-foot">
-        <span>{t('privacy')}</span>
-        <span>{t('disclaimer')}</span>
-      </footer>
     </div>
   );
 }
@@ -330,11 +394,18 @@ function ReceiptLine({
       {r && r.field !== '_ask' ? (
         <>
           <span className="cx-receipt-fact">
-            {t('receipt', {
-              fact: factName(r.field, t),
-              from: factText(r.field.startsWith('history[') ? '_' : r.field, r.from, t, lang, meta),
-              to: factText(r.field.startsWith('history[') ? '_' : r.field, r.to, t, lang, meta),
-            })}
+            {r.field === '_booklet'
+              ? t('bookletReceipt', { count: Number(r.to) })
+              : r.field === '_check' || r.field === '_drop'
+                ? t(r.field === '_drop' ? 'doseDropped' : r.to ? 'checkKept' : 'checkStruck', {
+                    vaccine: meta?.vaccineLabel(String(r.from), lang) ?? String(r.from),
+                    date: r.to ? fmtDate(String(r.to), lang) : '',
+                  })
+                : t('receipt', {
+                  fact: factName(r.field, t),
+                  from: factText(r.field.startsWith('history[') ? '_' : r.field, r.from, t, lang, meta),
+                  to: factText(r.field.startsWith('history[') ? '_' : r.field, r.to, t, lang, meta),
+                })}
           </span>
           <span className="cx-receipt-n" data-zero={r.changed === 0 || undefined}>
             {r.changed

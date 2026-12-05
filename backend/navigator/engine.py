@@ -48,14 +48,16 @@ def _int(d: dict, key: str, lo: int, hi: int, field: str):
     v = d.get(key)
     if v is None:
         return None
-    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
-        raise InputError(f"{key} must be a whole number from {lo} to {hi}, or null.", field)
+    if isinstance(v, bool) or not isinstance(v, int) or v < lo or (hi is not None and v > hi):
+        bounds = f"from {lo} to {hi}" if hi is not None else f"at least {lo}"
+        raise InputError(f"{key} must be a whole number {bounds}, or null.", field)
     return v
 
 
 BOOL_FIELDS = ("pregnant", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
                "stays_in_tbe_area", "dt_basic_complete", "heart_failure_covid_criterion",
-               "immunodeficiency_present", "pertussis_this_pregnancy")
+               "immunodeficiency_present", "pertussis_this_pregnancy", "rsv_previous_dose", "infant_rsv_antibody",
+               "tbe_last_only")
 DOSE_SOURCES = ("booklet", "patient", "pharmacist")
 # A misspelt key ("pregnent") would otherwise drop a fact without a trace, so unknown keys are refused.
 REQUEST_FIELDS = ("patient", "vaccines", "language", "today", "product_has_ipv")
@@ -63,7 +65,8 @@ PATIENT_FIELDS = ("canton", "birth_date", "age_years", "pregnant", "pregnancy_we
                   "conditions", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
                   "stays_in_tbe_area", "injury", "dt_basic_complete", "history", "heart_failure_covid_criterion",
                   "covid19_infection", "immunodeficiency_present", "pertussis_this_pregnancy",
-                  "birth_month", "pregnancy_day")
+                  "birth_month", "pregnancy_day", "delivery_date", "rsv_previous_dose", "infant_rsv_antibody",
+                  "tbe_last_only", "tbe_dose_count", "zoster_dose_count")
 DOSE_FIELDS = ("vaccine", "date", "product", "source", "confirmed")
 
 
@@ -159,7 +162,15 @@ def parse_patient(d: dict) -> Patient:
                 dt_basic_complete=d.get("dt_basic_complete"), history=hist,
                 heart_failure_covid_criterion=d.get("heart_failure_covid_criterion"),
                 immunodeficiency_present=d.get("immunodeficiency_present"),
-                pertussis_this_pregnancy=d.get("pertussis_this_pregnancy"))
+                pertussis_this_pregnancy=d.get("pertussis_this_pregnancy"),
+                delivery_date=_date(d.get("delivery_date"), "patient.delivery_date"),
+                rsv_previous_dose=d.get("rsv_previous_dose"),
+                infant_rsv_antibody=d.get("infant_rsv_antibody"),
+                tbe_last_only=d.get("tbe_last_only"),
+                tbe_dose_count=_int(d, "tbe_dose_count", 1, None, "patient.tbe_dose_count"),
+                zoster_dose_count=_int(d, "zoster_dose_count", 1, None, "patient.zoster_dose_count"))
+    if p.delivery_date and p.delivery_date > TODAY:
+        raise InputError("The delivery date cannot be after today.", "patient.delivery_date")
     if p.injury not in INJURY:
         raise InputError("injury must be none, clean_minor, other_wound or null.", "patient.injury")
     if p.birth_date is None and p.age_years is None:
@@ -338,6 +349,10 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
                 codes.append(code)
         if changed and (best is None or len(changed) > len(best[1])):
             best = ("conditions", changed, codes)
+    if "tbe" in vaccines and (field := p.tbe_series_open()):
+        changed = {k for k in base_sig if k.startswith("tbe.") and base_sig[k] == "needs_info"}
+        if changed:
+            return field, changed, [1, 2, 3] if field == "tbe_dose_count" else None
     if best is None and p.pregnant and p.due_date is None:
         # the due date fixes the gestational day; try every day the reported week allows (or the RSV window)
         ga = p.ga_days(TODAY)

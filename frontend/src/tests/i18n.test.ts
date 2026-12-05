@@ -29,6 +29,29 @@ describe('locale files', () => {
     for (const map of Object.values(flat)) for (const v of VIEWS) expect(map.get(`nav.${v}`)).toBeTruthy();
   });
 
+  it('give every view one distinct tab name that no button repeats', async () => {
+    // JR 2026-12-05: tab names "clear and unambiguous". A tab names a place; an action that reused a tab's words
+    // ("Neue Beurteilung" was a tab, the form's heading and a delete button) made one string mean three things.
+    await import('../features/counter/strings');
+    const buttons = ['newCase', 'read', 'bookletChoose', 'bookletNone', 'checkStrike'];
+    for (const locale of SUPPORTED_LOCALES) {
+      const map = flat[locale];
+      const tabs = VIEWS.map((v) => map.get(`nav.${v}`)!.toLowerCase());
+      expect(new Set(tabs).size, locale).toBe(VIEWS.length);
+      const actions = [
+        map.get('assessment.clear')!,
+        map.get('results.actions.new')!,
+        map.get('review.submit')!,
+        ...buttons.map((k) => i18n.getFixedT(locale, 'counter')(k)),
+      ].map((a) => a.toLowerCase());
+      for (const tab of tabs) for (const a of actions) expect(a.includes(tab) || tab.includes(a), `${locale}: ${tab} / ${a}`).toBe(false);
+      // buttons that sit on one screen have distinct names, so a screen reader and a test can tell them apart
+      expect(new Set(actions).size, `${locale}: ${actions.join(' | ')}`).toBe(actions.length);
+      // the counter's own bundle no longer carries a second navigation label
+      expect(i18n.getResourceBundle(locale, 'counter')).not.toHaveProperty('formView');
+    }
+  });
+
   it('have identical key sets in de-CH, fr-CH and en-CH', () => {
     const de = [...flat['de-CH'].keys()].sort();
     expect([...flat['fr-CH'].keys()].sort()).toEqual(de);

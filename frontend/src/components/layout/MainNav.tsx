@@ -7,8 +7,8 @@ export interface MainNavProps {
   onNavigate: (view: View) => void;
 }
 
-/** New assessment / Reference sources / About / Counter / Voice agent (with its badge). In-memory navigation: nothing is
- * written to the URL. */
+/** Impfberatung / Sprachagent (with its badge) / Ausführliche Anamnese / Referenzquellen / Über VaxGuide CH, in VIEWS
+ * order. In-memory navigation: nothing is written to the URL. */
 export function MainNav({ view, onNavigate }: MainNavProps) {
   const { t } = useTranslation();
   return (

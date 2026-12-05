@@ -240,6 +240,8 @@ def influenza(p: Patient, table, on: date = TODAY) -> Result:
         reasons.append(("flu_age65", S.D01_FLU_65))
     if p.pregnant:
         reasons.append(("flu_pregnant", S.D01_FLU_PREG))
+    elif p.delivery_date and 0 <= (on - p.delivery_date).days <= 28:
+        reasons.append(("flu_postpartum", S.D01_FLU_PREG))
     if flu_risk or _imm_any(imm):
         reasons.append(("flu_chronic", S.D01_FLU_CHRONIC))
     if p.nursing_home_resident:
@@ -369,9 +371,13 @@ def tbe(p: Patient, table, on: date = TODAY) -> Result:
         rec = V("recommended", "tbe.rec.resident", "tbe_resident", {"canton": p.canton},
                 [S.D01_TBE_AREA, S.D01_TBE_WHO] + ([S.D01_TBE_AGE] if (p.age(on) or 99) < 16 else []))
     doses = p.doses("tbe")
-    n = len(doses)
+    n = max(len(doses), p.tbe_dose_count or 0) if doses else 0
     nd, due = None, None
-    if n == 0:
+    if p.tbe_series_open():
+        due = "needs_info"
+        if rec.value == "recommended":
+            rec = V("needs_info", "tbe.schedule", "tbe_need_series", {}, rec.cites)
+    elif n == 0:
         if p.record() is None:
             due = "needs_info"
         else:
@@ -397,6 +403,8 @@ def tbe(p: Patient, table, on: date = TODAY) -> Result:
 def herpes_zoster(p: Patient, table, on: date = TODAY) -> Result:
     age = p.age(on)
     imm = immuno_level(p)
+    hz_risk = has(p.conditions, "hz")
+    moderate_or_risk = imm == "moderate" or hz_risk
     calc = [("age", {"age": age, "birth": p.birth_date}, None)]
     r65, b65 = reaches(p, 65, on)
     r50, b50 = reaches(p, 50, on)
@@ -406,13 +414,15 @@ def herpes_zoster(p: Patient, table, on: date = TODAY) -> Result:
         rec = V("recommended", "hz.rec.age65", "hz_age65", {}, [S.D01_HZ_65, S.D01_HZ_SCHEME])
     elif imm == "severe" and age >= 18:
         rec = V("recommended", "hz.rec.age18_severe", "hz_severe", {}, [S.D01_HZ_18])
-    elif imm == "moderate" and r50 == "yes":
-        rec = V("recommended", "hz.rec.age50_immunodeficiency", "hz_age50", {}, [S.D01_HZ_50])
+    elif moderate_or_risk and r50 == "yes":
+        rec = V("recommended", "hz.rec.age50_immunodeficiency", "hz_age50_risk" if hz_risk else "hz_age50", {}, [S.D01_HZ_50])
+    elif r50 in ("yes", "soon") and hz_risk is None:
+        rec = V("needs_info", "hz.rec.age50_immunodeficiency", "hz_need_risk", {}, [S.D01_HZ_50])
     elif imm is None and age >= 18:
         rec = V("needs_info", "hz.rec.age50_immunodeficiency", "hz_need_immuno", {}, [S.D01_HZ_50, S.D01_HZ_18, S.D01_HZ_65])
-    elif imm == "moderate" and r50 == "soon":
+    elif moderate_or_risk and r50 == "soon":
         rec = V("due_later", "hz.rec.age50_immunodeficiency", "hz_due_50", {"date": b50}, [S.D01_HZ_50, S.D02_AGE_DEF])
-    elif imm == "moderate":
+    elif moderate_or_risk:
         rec = V("not_recommended", "hz.rec.age50_immunodeficiency", "hz_from_50", {"date": b50}, [S.D01_HZ_50])
     elif r65 == "soon":
         rec = V("due_later", "hz.rec.age65", "hz_due_65", {"date": b65}, [S.D01_HZ_65, S.D02_AGE_DEF])
@@ -422,7 +432,7 @@ def herpes_zoster(p: Patient, table, on: date = TODAY) -> Result:
     doses = p.doses("herpes_zoster")
     live = [d for d in p.history if d.counts_for == "zoster_live"]
     nd, due = None, None
-    if len(doses) >= 2:
+    if max(len(doses), p.zoster_dose_count or 0) >= 2:
         due = "up_to_date"
     elif len(doses) == 1:
         nd = add_months(doses[0].date, 2)
@@ -761,8 +771,10 @@ def rsv(p: Patient, table, on: date = TODAY) -> Result:
         # completed weeks plus days (29+3); with only the week known the day is open: 29+x, i.e. the 30th week
         wk = None if ga is None else f"{ga[0] // 7}+{ga[0] % 7}" if ga[0] == ga[1] else f"{ga[0] // 7}+x"
         calc.append(("rsv_ga", {"term": dd, "ga": wk}, "rsv.maternal.window"))
-        if done:
+        if done or p.rsv_previous_dose:
             rec = V("not_recommended", "rsv.rec.maternal_once", "rsv_maternal_prior", {}, [S.D05_MAT_ONCE])
+        elif p.infant_rsv_antibody:
+            rec = V("not_recommended", "rsv.rec.infant_antibody", "rsv_infant_antibody", {}, [S.D05_MAT_MAB])
         elif age is not None and age < 18:
             rec = V("not_recommended", "rsv.rec.maternal_age", "rsv_maternal_under18", {}, [S.D05_MAT_18])
         elif ga is None:
@@ -778,7 +790,7 @@ def rsv(p: Patient, table, on: date = TODAY) -> Result:
         else:
             rec = V("recommended", "rsv.rec.maternal", "rsv_maternal", {"week": wk}, win + [S.D05_MAT_MAB, S.D05_MAT_14D])
             maternal = True
-    elif done:
+    elif done or p.rsv_previous_dose:
         rec = V("not_recommended", "rsv.rec.done", "rsv_done", {}, [S.D05_ONE])
     elif p.pregnant is None and age is not None and 18 <= age < 50:
         # maternal RSV (D05 p4) depends on pregnancy, and is the only RSV dose OKP pays for adults (D02 p21)

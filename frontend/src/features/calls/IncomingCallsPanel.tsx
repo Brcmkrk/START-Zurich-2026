@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PhoneCall, PhoneOff, ArrowRight } from 'lucide-react';
 import { Button, Panel } from '../../components/ui';
@@ -6,6 +6,7 @@ import { fetchIncomingCalls, markCallDone, type IncomingCallEntry } from '../../
 import { useOptionalVoiceDesk } from '../voice-agent/VoiceDeskProvider';
 
 const POLL_INTERVAL_MS = 5000;
+const BACKOFF_MS = [5000, 15000, 60000] as const;
 
 function formatCallTime(iso: string, locale: string): string {
   const date = new Date(iso);
@@ -63,28 +64,50 @@ export function IncomingCallsPanel({
   const calls = desk ? (desk.state.connected ? desk.state.calls : null) : polled;
   const open = onOpenCall ?? desk?.openCall;
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const next = await fetchIncomingCalls(signal);
-      setCalls(next);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setCalls(null);
-    }
-  }, []);
-
   useEffect(() => {
     if (hasDesk) return undefined;
     const controller = new AbortController();
-    void load(controller.signal);
-    const id = window.setInterval(() => {
-      void load(controller.signal);
-    }, pollIntervalMs);
+    let timerId: number | undefined;
+    let failCount = 0;
+
+    const schedule = () => {
+      const delay =
+        failCount === 0
+          ? pollIntervalMs
+          : Math.max(pollIntervalMs, BACKOFF_MS[Math.min(failCount - 1, BACKOFF_MS.length - 1)]!);
+      timerId = window.setTimeout(async () => {
+        if (controller.signal.aborted) return;
+        try {
+          const next = await fetchIncomingCalls(controller.signal);
+          failCount = next === null ? failCount + 1 : 0;
+          setCalls(next);
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+          failCount += 1;
+          setCalls(null);
+        }
+        if (!controller.signal.aborted) schedule();
+      }, delay);
+    };
+
+    void (async () => {
+      try {
+        const next = await fetchIncomingCalls(controller.signal);
+        failCount = next === null ? 1 : 0;
+        setCalls(next);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        failCount = 1;
+        setCalls(null);
+      }
+      if (!controller.signal.aborted) schedule();
+    })();
+
     return () => {
       controller.abort();
-      window.clearInterval(id);
+      if (timerId !== undefined) window.clearTimeout(timerId);
     };
-  }, [load, pollIntervalMs, hasDesk]);
+  }, [pollIntervalMs, hasDesk]);
 
   async function handleDone(id: string) {
     setBusyId(id);
