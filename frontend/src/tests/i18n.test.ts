@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import deCH from '../i18n/locales/de-CH.json';
 import frCH from '../i18n/locales/fr-CH.json';
 import enCH from '../i18n/locales/en-CH.json';
+import { VIEWS } from '../app/views';
 import i18n, { DEFAULT_LOCALE, LOCALE_TO_API, SUPPORTED_LOCALES, setLocale } from '../i18n';
 
 type Tree = { [key: string]: string | Tree };
@@ -24,6 +25,10 @@ const flat = Object.fromEntries(Object.entries(locales).map(([k, v]) => [k, flat
 >;
 
 describe('locale files', () => {
+  it('label every view in the main navigation', () => {
+    for (const map of Object.values(flat)) for (const v of VIEWS) expect(map.get(`nav.${v}`)).toBeTruthy();
+  });
+
   it('have identical key sets in de-CH, fr-CH and en-CH', () => {
     const de = [...flat['de-CH'].keys()].sort();
     expect([...flat['fr-CH'].keys()].sort()).toEqual(de);
