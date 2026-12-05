@@ -68,6 +68,7 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
       const dock = place(d, cell);
       d.showModal();
       if (dock === 'bottom' && cell) keepAbove(d, cell);
+      else cell?.scrollIntoView({ block: 'nearest' });
     }
     if (!selection && d.open) d.close();
   }, [selection]);

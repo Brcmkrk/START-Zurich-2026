@@ -234,12 +234,15 @@ test.describe('counter screen', () => {
 
   test('the source sheet never covers the answer it explains, from tablet to projector', async ({ page }) => {
     test.skip(test.info().project.name === 'phone', 'tablet and desktop widths; the phone keeps the full-screen sheet');
-    test.setTimeout(90_000);
+    test.setTimeout(180_000);
     await mockApi(page);
     await askExample(page);
-    for (const width of [800, 1024, 1100, 1280, 1440, 1700]) {
-      await page.setViewportSize({ width, height: 1000 });
-      for (const key of ['influenza.pharmacy', 'herpes_zoster.pharmacy', 'herpes_zoster.coverage.from_2027_01_01']) {
+    for (const width of [800, 961, 1024, 1100, 1215, 1216, 1280, 1440, 1700]) {
+      await page.setViewportSize({ width, height: 900 });
+      // Both vaccine columns are fully visible: the answer grid never scrolls sideways.
+      const grid = await page.locator('.cx-sheet-wrap').evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(grid, `${width} px: the answer grid scrolls sideways`).toBe(0);
+      for (const key of DECIDE.vaccines.flatMap((v: any) => ['recommended', 'pharmacy', 'coverage.today', 'coverage.from_2027_01_01'].map((r) => `${v.vaccine}.${r}`))) {
         const answer = page.locator(`[data-key="${key}"] .cx-answer`);
         await answer.click();
         const dialog = page.getByRole('dialog');
@@ -250,7 +253,7 @@ test.describe('counter screen', () => {
           const d = document.querySelector('dialog[open]')!.getBoundingClientRect();
           const x = Math.max(0, Math.min(c.right, d.right) - Math.max(c.left, d.left));
           const y = Math.max(0, Math.min(c.bottom, d.bottom) - Math.max(c.top, d.top));
-          const inView = c.top >= 0 && c.bottom <= window.innerHeight;
+          const inView = c.top >= 0 && c.bottom <= window.innerHeight && c.left >= 0 && c.right <= window.innerWidth;
           return { covered: x * y, inView, width: d.width };
         }, key);
         expect(overlap.covered, `${width} px, ${key}`).toBe(0);
@@ -262,6 +265,31 @@ test.describe('counter screen', () => {
         expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px');
       }
     }
+  });
+
+  test('phone: the source sheet fills the screen', async ({ page }) => {
+    test.skip(test.info().project.name !== 'phone', 'phone layout only');
+    await mockApi(page);
+    await askExample(page);
+    // Checked while the open question is still sliding in: nothing may stick out sideways even then.
+    const wide = await page.evaluate(() => {
+      const cw = document.documentElement.clientWidth;
+      return Array.from(document.querySelectorAll('body *')).filter((e) => e.getBoundingClientRect().right > cw + 0.5 && getComputedStyle(e).position !== 'fixed').slice(0, 8).map((e) => `${e.tagName}.${(e.className || '').toString().slice(0, 40)} r=${Math.round(e.getBoundingClientRect().right)}`);
+    });
+    expect(wide, 'elements wider than the phone').toEqual([]);
+    await page.locator('[data-key="herpes_zoster.pharmacy"] .cx-answer').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const box = await dialog.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return { left: r.left, right: r.right, width: window.innerWidth, dbg: JSON.stringify({ r: [r.left, r.right], iw: window.innerWidth, cw: document.documentElement.clientWidth, w: cs.width, maxw: cs.maxWidth, room: el.style.getPropertyValue("--sheet-room"), m: cs.margin, dock: (el as HTMLElement).dataset.dock }) };
+    });
+    expect(box.left, box.dbg).toBe(0);
+    // The phone's page was never widened: the layout viewport is still the screen width.
+    expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth), box.dbg).toBe(0);
+    expect(box.right).toBe(box.width);
   });
 
   test('engine unreachable: says so and offers a retry', async ({ page }) => {

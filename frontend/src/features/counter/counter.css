@@ -950,7 +950,7 @@ main:has(> div:not([hidden]) > .cx) {
 @keyframes cx-rail-in {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: var(--rail-from, translateX(24px));
   }
 }
 
@@ -1241,6 +1241,7 @@ main:has(> div:not([hidden]) > .cx) {
   height: 100dvh;
   max-height: 100dvh;
   width: min(580px, var(--sheet-room, 100vw));
+  max-width: 100vw;
   border: 0;
   border-left: 2px solid var(--ink);
   padding: 0;
@@ -1508,17 +1509,23 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
 }
 
 /* ---------- narrow screens: the question first, one block per vaccine ---------- */
-@media (max-width: 960px) {
-  .cx-compose-grid {
-    grid-template-columns: 1fr;
-    gap: 28px;
-  }
+/* The open question moves above the answers before the answer grid would scroll sideways: two vaccine columns and
+   their labels need 736 px, beside a rail of 400 px, a 32 px gap and 48 px page padding (1216 px). */
+@media (max-width: 1215px) {
   .cx-body {
     grid-template-columns: 1fr;
   }
   .cx-rail {
     position: static;
     order: -1;
+    /* Above the answers it slides in from below: a sideways start would widen a phone's page while it moves. */
+    --rail-from: translateY(12px);
+  }
+}
+@media (max-width: 960px) {
+  .cx-compose-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
   }
   .cx-views {
     margin-left: 0;
