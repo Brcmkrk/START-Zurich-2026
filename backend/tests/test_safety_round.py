@@ -780,3 +780,701 @@ def test_reader_round_thirteen_vaccines_and_relatives():
     p = extract("Her dad, who is 80, has COPD. My patient lives in Sion and has asthma. Flu?")["patient"]
     assert p.get("conditions") == ["asthma"]
     assert extract("Cliente de Sion. Elle a reçu un rein de sa sœur. Pneumocoques ?")["patient"].get("conditions") == ["transplant"]
+
+
+# --- round 14: pharmacist shorthand at the counter ---------------------------------------------------------------
+from navigator.ask import extract as _x14
+
+
+def test_shorthand_leading_age_before_canton():
+    assert _x14("55 ZH Grippe + Gürtelrose bezahlt?")["patient"]["age_years"] == 55
+    assert _x14("F 32 VD, 24 SA, coqueluche + VRS ?")["patient"]["age_years"] == 32
+    assert _x14("Herzinfarkt vor 3 Jahren, 60 ZH Covid")["patient"]["age_years"] == 60
+
+
+def test_shorthand_pregnancy_week_is_not_an_age():
+    p = _x14("Frau, 30, BS, 34. SSW, RSV, bezahlt?")["patient"]
+    assert p["age_years"] == 30 and p["pregnancy_week"] == 33
+
+
+def test_shorthand_birth_date_is_not_a_dose():
+    p = _x14("geb. 01.06.1982 BS Starrkrampf-Auffrischung Td 01.03.2007 bezahlt?")["patient"]
+    assert p["birth_date"] == "1982-06-01"
+    assert [h["date"] for h in p["history"]] == ["2007-03-01"]
+
+
+def test_shorthand_symptomatic_khk():
+    assert "ischemic_heart_symptomatic" in _x14("Mann 50 BS, Covid? sympt. KHK")["patient"]["conditions"]
+    assert "ischemic_heart_symptomatic" in _x14("50 BS Covid symptomatische KHK")["patient"]["conditions"]
+    assert "ischemic_heart_symptomatic" not in _x14("KHK, 70 BE Grippe")["patient"].get("conditions", [])
+
+
+def test_recent_infarct_in_relative_time():
+    assert _x14("geb. 18.11.1976 BS Covid Herzinfarkt vor 4 Monaten")["patient"]["conditions"] == ["mi_last_12_months"]
+    assert _x14("Herzinfarkt vor 3 Jahren, 60 ZH Covid")["patient"]["conditions"] == ["post_mi"]
+
+
+def test_bnp_short_and_long_forms():
+    assert _x14("50 BS Covid Herzinsuffizienz NYHA II, BNP erhöht")["patient"]["heart_failure_covid_criterion"] is True
+    assert _x14("50 BS Covid Herzinsuffizienz NYHA II, NT-proBNP 300")["patient"]["heart_failure_covid_criterion"] is True
+
+
+def test_named_pneumococcal_conjugate_keeps_its_product():
+    h = _x14("70 ZH Pneumokokken, Prevenar 13 02.06.2024")["patient"]["history"]
+    assert h == [{"vaccine": "PCV13", "date": "2024-06-02", "source": "patient"}]
+    assert _x14("70 ZH Pneumokokken Prevenar 02.06.2024")["patient"]["history"][0]["vaccine"] == "pneumococcal"
+
+
+def test_round14_shorthand_language():
+    """Pharmacist shorthand has no function words; the answer still comes back in the language it was typed in."""
+    from navigator.ask import ask
+    cases = {"34 weeks pregnant, Bern, BE, whooping cough + RSV, here?": "en",
+             "Woman, 67, ZH, flu + shingles, covered?": "en",
+             "Frau, 67, ZH, Grippe + Gürtelrose, bezahlt?": "de",
+             "Mann, 70, BE, Grippe, Covid": "de",
+             "Femme, 67, VD, grippe + zona, remboursé ?": "fr",
+             "Homme, 70, GE, grippe, covid": "fr"}
+    for q, lang in cases.items():
+        assert ask({"question": q})["language"] == lang, q
+
+
+# Confirmed reader findings from the pharmacist replay.
+def _counter_result(question, vaccine, table, patient=None):
+    result = ask({"question": question, "vaccines": [vaccine], "patient": patient or {}}, table)
+    return result, _vaccine(result["decision"], vaccine)
+
+
+def _assert_no_dose_now(result, status):
+    assert result["status"] == status
+    assert result["coverage"]["today"]["value"] == "not_covered"
+
+
+@pytest.mark.parametrize("question", [
+    "Patientin 31, 32+0 SSW, ET 28.01.2027, in der letzten Schwangerschaft 2025 Abrysvo bekommen, ZH",
+    "Femme 30 ans, enceinte 34 SA, terme 15.01.2027, a reçu Abrysvo lors de sa précédente grossesse, Genève",
+    "Pregnant 34 weeks, had Abrysvo in her first pregnancy in 2024, due Feb 2 2027, wants RSV, 30 yo, Bern",
+])
+def test_r14_00_prior_maternal_rsv(question, pack_table):
+    _, v = _counter_result(question, "rsv", pack_table)
+    assert v["recommended"]["rule_id"] == "rsv.rec.maternal_once"
+    _assert_no_dose_now(v, "not_recommended")
+    _, v = _counter_result("Frau 31, SSW 34, ET 16.01.2027, Abrysvo? ZH", "rsv", pack_table)
+    assert v["recommended"]["value"] == "recommended"
+    old_pregnancy = extract("Frau 31, Abrysvo in der letzten Schwangerschaft bekommen, Grippe? ZH")
+    assert old_pregnancy["patient"].get("pregnant") is not True
+
+
+@pytest.mark.parametrize("question", [
+    "Frau 31, SSW 35, ET Mitte Januar, Boostrix schon in SSW 22 bekommen, Abrysvo? ZH",
+    "Mme 31 ans, 26e semaine, coqueluche déjà faite à 20 SA, grippe ? Valais",
+    "Frau 31, SSW 35, Boostrix am 3.9.2026, Abrysvo? ZH",
+])
+def test_r14_01_pertussis_already_given_this_pregnancy(question, pack_table):
+    r, v = _counter_result(question, "dtp_booster", pack_table)
+    assert r["read"]["patient"]["pertussis_this_pregnancy"] is True
+    _assert_no_dose_now(v, "up_to_date")
+
+
+def test_r14_02_pertussis_needs_gestational_week(pack_table):
+    for q in ("Frau 31, im 2. Monat schwanger, Keuchhusten-Impfung, BE",
+              "Frau 30, schwanger, Boostrix? ZH"):
+        r, v = _counter_result(q, "dtp_booster", pack_table)
+        assert r["decision"]["question"]["field"] == "pregnancy_week"
+        assert v["recommended"]["value"] == v["coverage"]["today"]["value"] == "needs_info"
+    _, v = _counter_result("Frau 30, SSW 8, Boostrix? ZH", "dtp_booster", pack_table)
+    _assert_no_dose_now(v, "due_later")
+    _, v = _counter_result("Frau 30, SSW 20, Boostrix? ZH", "dtp_booster", pack_table)
+    assert v["recommended"]["value"] == "recommended"
+
+
+def test_r14_03_postpartum_is_not_current_pregnancy(pack_table):
+    base = "Frau 29, gestern Kaiserschnitt, Grippe und Keuchhusten? ZH"
+    for q in (base + ", in der Schwangerschaft nicht geimpft", base):
+        r = ask({"question": q}, pack_table)
+        assert r["read"]["patient"]["pregnant"] is False
+        assert _vaccine(r["decision"], "influenza")["recommended"]["rule_id"] == "flu.rec.postpartum"
+        assert _vaccine(r["decision"], "dtp_booster")["recommended"]["value"] == "needs_info"
+
+
+def test_r14_04_daughters_gestation_is_not_the_askers(pack_table):
+    q = "Meine Tochter ist 26 und in der 33. SSW, ich bin 58, kann ich mich gegen Grippe und Keuchhusten impfen lassen? ZH"
+    for text in (q, q.replace("SSW, ich", "SSW. Ich"), q.replace("in der 33. SSW", "schwanger")):
+        r = ask({"question": text}, pack_table)
+        assert r["read"]["patient"]["age_years"] == 58
+        assert r["read"]["patient"].get("pregnant") is not True
+        assert _vaccine(r["decision"], "influenza")["recommended"]["rule_id"] != "flu.rec.pregnant"
+        assert _vaccine(r["decision"], "dtp_booster")["recommended"]["value"] == "needs_info"
+    _, v = _counter_result("Ich bin 26, in der 33. SSW, Grippeimpfung? ZH", "influenza", pack_table)
+    assert v["recommended"]["rule_id"] == "flu.rec.pregnant"
+
+
+def test_r14_05_planned_infant_antibody_blocks_maternal_rsv(pack_table):
+    q = "Frau 31, SSW 33, ET 1.2.2027, Neugeborenes soll Beyfortus bekommen, Abrysvo trotzdem? ZH"
+    r, v = _counter_result(q, "rsv", pack_table)
+    assert r["read"]["patient"]["infant_rsv_antibody"] is True
+    assert v["recommended"]["rule_id"] == "rsv.rec.infant_antibody"
+    _assert_no_dose_now(v, "not_recommended")
+    control = "Frau 31, SSW 33, ET 22.1.2027, Neugeborenes soll kein Beyfortus bekommen, Abrysvo? ZH"
+    r, v = _counter_result(control, "rsv", pack_table)
+    assert not r["read"]["patient"].get("infant_rsv_antibody")
+    assert v["recommended"]["value"] == "recommended"
+
+
+@pytest.mark.parametrize("intro,history,plan,prompt", [
+    ("Frau 30, TI, heute SSW 32+0, Termin 30. Januar.",
+     "Noch nie Abrysvo", "kein RSV-Antikörper fürs Baby geplant", "RSV jetzt?"),
+    ("Femme 30 ans, au Tessin, enceinte à 32+0, terme le 30 janvier.",
+     "Jamais reçu Abrysvo", "pas d’anticorps anti-VRS prévu pour le bébé", "Vaccin VRS ?"),
+    ("Woman 30, Ticino, 32+0 weeks pregnant, due 30 January.",
+     "Never had Abrysvo", "no antibody planned for the baby", "RSV shot today?"),
+    ("Frau 30, TI, heute 32+0 SSW, Termin 30. Januar.",
+     "Abrysvo habe ich noch nie bekommen", "Beyfortus ist nicht fürs Kind geplant", "RSV jetzt?"),
+    ("Femme 30 ans, au Tessin, enceinte à 32+0, terme le 30 janvier.",
+     "Je n’ai jamais reçu Abrysvo", "le Beyfortus n’est pas prévu pour le bébé", "Vaccin VRS ?"),
+    ("Woman 30, Ticino, 32+0 weeks pregnant, due 30 January.",
+     "I haven't received Abrysvo", "Beyfortus for the baby isn't planned", "RSV shot today?"),
+])
+def test_denied_rsv_history_and_infant_plan(intro, history, plan, prompt, pack_table):
+    r, v = _counter_result(f"{intro} {history}, {plan}. {prompt}", "rsv", pack_table)
+    assert r["read"]["patient"]["rsv_previous_dose"] is False
+    assert r["read"]["patient"]["infant_rsv_antibody"] is False
+    assert v["recommended"]["rule_id"] == "rsv.rec.maternal"
+    assert r["decision"]["question"] is None
+
+
+@pytest.mark.parametrize("intro,record,week_text,prompt", [
+    ("Frau 30, TI, schwanger, heute 32+0, Termin 30. Januar.",
+     "Boostrix steht für die 22. Woche dieser Schwangerschaft im Heft.", "22. Woche", "RSV und dTpa heute?"),
+    ("Femme 30 ans, au Tessin, enceinte à 32+0, terme le 30 janvier.",
+     "Le carnet indique Boostrix à la 22e semaine de cette grossesse.", "22e semaine", "VRS et coqueluche ?"),
+    ("Woman 30, Ticino, 32+0 weeks pregnant, due 30 January.",
+     "The booklet shows Boostrix at the 22nd week of this pregnancy.", "22nd week", "RSV and Tdap today?"),
+])
+def test_documented_pertussis_week_is_dose_timing(intro, record, week_text, prompt, pack_table):
+    r = ask({"question": f"{intro} {record} {prompt}"}, pack_table)
+    read = r["read"]
+    assert (read["patient"]["pregnancy_week"], read["patient"]["pregnancy_day"]) == (32, 0)
+    assert read["patient"]["pertussis_this_pregnancy"] is True
+    assert week_text in read["evidence"]["pertussis_this_pregnancy"]
+    _assert_no_dose_now(_vaccine(r["decision"], "dtp_booster"), "up_to_date")
+    assert _vaccine(r["decision"], "rsv")["recommended"]["rule_id"] == "rsv.rec.maternal"
+    assert r["decision"]["question"] is None
+
+
+@pytest.mark.parametrize("question", [
+    "Frau 71 ZH, Shingrix am 01.11.2026 erhalten. Shingrix 2 Dosen nicht erhalten. Gürtelrose nochmal?",
+    "Femme 71 ans GE, Shingrix reçu le 1er novembre 2026. Shingrix 2 doses jamais reçues. Zona ?",
+    "Woman 71 Zurich, received Shingrix on 1 November 2026. Shingrix 2 doses not received. Shingles booster?",
+])
+def test_denied_series_count_does_not_complete_series(question, pack_table):
+    r, v = _counter_result(question, "herpes_zoster", pack_table)
+    assert "zoster_dose_count" not in r["read"]["patient"]
+    _assert_no_dose_now(v, "due_later")
+
+
+@pytest.mark.parametrize("intro,conjunction,second,negative", [
+    ("Frau 64 BE, Spikevax am 14.10.2025 erhalten", "und", "die Grippeimpfung am selben Tag",
+     "die Grippeimpfung am selben Tag nicht erhalten"),
+    ("Femme 64 ans à Berne, a reçu Spikevax le 14 octobre 2025", "et", "le vaccin contre la grippe le même jour",
+     "pas de vaccin contre la grippe le même jour"),
+    ("Woman 64 Bern, received Spikevax on 14 October 2025", "and", "the flu shot on the same day",
+     "no flu shot on the same day"),
+])
+def test_second_vaccine_inherits_explicit_same_day(intro, conjunction, second, negative, pack_table):
+    for words, expected in ((second, ["covid19", "influenza"]), (negative, ["covid19"])):
+        result = ask({"question": f"{intro}, {conjunction} {words}. RSV?"}, pack_table)
+        history = result["read"]["patient"]["history"]
+        assert [(d["vaccine"], d["date"]) for d in history] == [(v, "2025-10-14") for v in expected]
+
+
+@pytest.mark.parametrize("intro,dose,denial,prompt", [
+    ("Mann, seit Mai 25, Bern, Grundserie komplett", "letzte dTpa mit 14, seither nichts",
+     "nie dTpa mit 14 bekommen", "dTpa heute?"),
+    ("Homme de 25 ans depuis mai à Berne, primovaccination complète", "dernier dTpa à 14 ans, aucune dose depuis",
+     "jamais reçu le dTpa à 14 ans", "Rappel dTpa ?"),
+    ("Man, 25 years old since May, Bern, primary series complete", "last Tdap at 14, none since",
+     "never received Tdap at 14", "Tdap now?"),
+])
+def test_dose_at_age_has_its_own_clause(intro, dose, denial, prompt, pack_table):
+    for words, expected in ((dose, [("dT", "2014-12-05")]), (denial, [])):
+        r = ask({"question": f"{intro}, {words}. {prompt}"}, pack_table)
+        history = r["read"]["patient"].get("history", [])
+        assert [(d["vaccine"], d["date"]) for d in history] == expected
+
+
+@pytest.mark.parametrize("question", [
+    "Frau 27, vor 2 Wochen entbunden, stillt, Grippeimpfung, LU, bezahlt?",
+    "Frau 29, hat vor 3 Wochen geboren, stillt, Grippeimpfung? ZH",
+    "Femme 32 ans, a accouché il y a 10 jours, allaite, vaccin grippe, Vaud",
+])
+def test_r14_06_recent_delivery_languages(question, pack_table):
+    r, v = _counter_result(question, "influenza", pack_table)
+    assert r["read"]["patient"]["pregnant"] is False
+    assert v["recommended"]["rule_id"] == "flu.rec.postpartum"
+
+
+def test_r14_07_named_relative_can_be_patient(pack_table):
+    r, v = _counter_result("Ma fille de 30 ans est enceinte de 33 semaines, terme fin janvier, peut-elle avoir le vaccin RSV ? Genève",
+                           "rsv", pack_table)
+    assert r["read"]["patient"]["pregnant"] is True
+    assert r["read"]["patient"]["pregnancy_week"] == 33
+    assert v["recommended"]["rule_id"].startswith(("rsv.rec.maternal", "unknown.gestation_conflict"))
+
+
+def test_r14_08_spouses_pregnancy_is_not_the_patients(pack_table):
+    q = "Herr 38, ZH, seine Frau ist in der 30. SSW, er möchte Keuchhusten-Impfung, letzte Tetanus 2012"
+    r, v = _counter_result(q, "dtp_booster", pack_table)
+    assert r["read"]["patient"]["pregnant"] is False
+    assert "pregnancy_week" not in r["read"]["patient"]
+    assert not v["recommended"]["rule_id"].startswith("dtp.rec.pregnancy")
+
+
+def test_r14_09_dialect_age_and_gestational_week(pack_table):
+    q = "Si isch schwanger, 33. Wuche, ET im Februar, chas RSV gä? ZH, 30 Jahr alt"
+    r, v = _counter_result(q, "rsv", pack_table)
+    assert r["read"]["patient"]["age_years"] == 30
+    assert r["read"]["patient"]["pregnancy_week"] == 32
+    assert v["recommended"]["value"] == "needs_info"
+
+
+@pytest.mark.parametrize("question", [
+    "Frau 40, Zwillingsschwangerschaft 31+5, ET 5.2.2027, wann RSV? ZH",
+    "Frau 30, schwanger 36+3, Abrysvo noch möglich? ET 15.12.2026 ZH",
+    "Frau 31, SSW 33, ET 1.2.2027, Abrysvo? ZH",
+])
+def test_r14_10_conflicting_gestation_does_not_authorise_a_dose(question, pack_table):
+    r, v = _counter_result(question, "rsv", pack_table)
+    assert r["read"]["patient"]["pregnancy_week"] is not None
+    assert r["decision"]["question"]["field"] == "due_date"
+    assert v["recommended"]["value"] == "needs_info"
+    assert v["coverage"]["today"]["value"] in ("not_covered", "needs_info")
+    _, corrected = _counter_result(question, "rsv", pack_table, {"due_date": "2027-01-16"})
+    assert corrected["recommended"]["value"] == "recommended"
+
+
+@pytest.mark.parametrize("negative", ["pas immunodéprimée", "pas immunosupprimée"])
+def test_r14_11_french_adjective_negation(negative, pack_table):
+    q = f"Patiente 63 ans, VD, {negative}, pas de maladie chronique, zona remboursé?"
+    r, v = _counter_result(q, "herpes_zoster", pack_table)
+    assert r["read"]["patient"]["immunodeficiency"] == "none"
+    _assert_no_dose_now(v, "not_recommended")
+    _, v = _counter_result("Patiente 63 ans VD, immunodéprimée, zona?", "herpes_zoster", pack_table)
+    assert v["recommended"]["value"] == "recommended"
+
+
+def test_r14_12_swiss_german_negation(pack_table):
+    for wording in ("kei Asthma, kei COPD, gsund", "kein Asthma, keine COPD, gesund"):
+        r, v = _counter_result(f"Mann 40, ZH, {wording}, Grippe?", "influenza", pack_table)
+        assert r["read"]["patient"]["conditions"] == []
+        assert v["recommended"]["value"] == "optional_on_request"
+
+
+def test_r14_13_inhaled_steroid_is_not_oral_steroid(pack_table):
+    q = "Frau 45, ZH, nicht schwanger, keine Immunschwäche, Asthma {}, Pneumokokken?"
+    r, v = _counter_result(q.format("mit Inhalationskortison täglich"), "pneumococcal", pack_table)
+    assert r["read"]["patient"]["conditions"] == ["asthma"]
+    assert v["recommended"]["value"] == "not_recommended"
+    _, v = _counter_result(q.format(""), "pneumococcal", pack_table)
+    assert v["recommended"]["value"] == "needs_info"
+
+
+@pytest.mark.parametrize("wording", ["mit Diabetes Typ 2 und Herzinsuffizienz NYHA II",
+                                     "Diabetes Typ 2, Herzinsuffizienz NYHA II"])
+def test_r14_14_separate_diagnoses_are_not_organ_damage(wording, pack_table):
+    q = f"Mann 55, ZH, {wording}, keine Immunschwäche, Pneumokokken?"
+    r, v = _counter_result(q, "pneumococcal", pack_table)
+    assert "diabetes_organ" not in r["read"]["patient"]["conditions"]
+    assert v["recommended"]["value"] == "needs_info"
+    assert v["coverage"]["today"]["value"] == "needs_info"
+
+
+@pytest.mark.parametrize("question", ["Mann 58, BS, COPD GOLD 4, keine Immunsuppression, Shingrix?",
+                                     "Frau 55, ZH, schweres Asthma, keine Immunschwäche, Gürtelrose?"])
+def test_r14_15_severe_lung_disease_supports_zoster(question, pack_table):
+    r, v = _counter_result(question, "herpes_zoster", pack_table)
+    assert r["read"]["patient"]["immunodeficiency"] == "none"
+    assert v["recommended"]["value"] == "recommended"
+    assert v["coverage"]["today"]["value"] == "covered_with_medical_order"
+
+
+@pytest.mark.parametrize("contact", ["Mein Mann hat COPD", "Ich wohne mit meinem Enkel"])
+def test_r14_16_household_contact_retains_own_health(contact, pack_table):
+    r, v = _counter_result(f"{contact}, ich bin 40, gesund, nicht schwanger, ZH, Grippeimpfung?", "influenza", pack_table)
+    assert r["read"]["patient"]["conditions"] == []
+    assert v["recommended"]["rule_id"] == "flu.rec.contact"
+
+
+def test_r14_17_splenectomy_spellings(pack_table):
+    for q in ("Herr 35, Splenektomie nach Unfall, LU, Meningokokken und Pneumokokken?",
+              "Homme 35 ans, splénectomisé, LU, pneumocoques ?"):
+        r, v = _counter_result(q, "pneumococcal", pack_table)
+        assert "asplenia" in r["read"]["patient"]["conditions"]
+        assert v["recommended"]["rule_id"] == "pcv.rec.risk"
+
+
+def test_r14_18_diabetes_shorthand_with_organ_effect(pack_table):
+    for diagnosis in ("DM2", "Diabetes Typ 2"):
+        r = ask({"question": f"Frau 45 ZH, {diagnosis} mit Nephropathie, Grippe- und Covid-Impfung möglich?"}, pack_table)
+        assert "diabetes_organ" in r["read"]["patient"]["conditions"]
+        assert _vaccine(r["decision"], "influenza")["recommended"]["value"] == "recommended"
+
+
+def test_r14_19_asthma_biologics_are_rsv_risk(pack_table):
+    q = "Mann 60, ZH, keine Immunschwäche, Asthma unter Biologika (Mepolizumab), RSV?"
+    r, v = _counter_result(q, "rsv", pack_table)
+    assert "asthma_rsv_risk" in r["read"]["patient"]["conditions"]
+    assert v["recommended"]["value"] == "recommended"
+
+
+def test_r14_20_sustained_prednisone_dose(pack_table):
+    q = "Frau 48, ZH, nicht schwanger, Prednison 30 mg täglich seit 2 Monaten, Shingrix?"
+    r, v = _counter_result(q, "herpes_zoster", pack_table)
+    assert r["read"]["patient"]["immunodeficiency"] == "severe"
+    assert v["recommended"]["rule_id"] == "hz.rec.age18_severe"
+
+
+def test_r14_21_relative_clause_does_not_replace_patient_sex(pack_table):
+    q = "Mann 40, AG, gesund, aber seine Frau hat COPD und Herzinsuffizienz, Grippeimpfung?"
+    r, v = _counter_result(q, "influenza", pack_table)
+    assert r["read"]["patient"]["pregnant"] is False
+    assert r["read"]["patient"]["conditions"] == []
+    assert v["recommended"]["rule_id"] == "flu.rec.contact"
+
+
+def test_r14_22_stated_severe_copd(pack_table):
+    for grade in ("sévère", "GOLD 3"):
+        r, v = _counter_result(f"Patient 60, GE, BPCO {grade}, vaccin VRS remboursé?", "rsv", pack_table)
+        assert r["read"]["patient"]["conditions"] == ["copd_severe"]
+        assert v["recommended"]["rule_id"] == "rsv.rec.18_very_high"
+    r = ask({"question": "Herr 53, ZG, Diabetes Typ 2 gut eingestellt HbA1c 6.5, keine Komplikationen, Grippe und Pneumokokken?"}, pack_table)
+    assert not any(item["item"] == "diabetes" for item in r["read"]["open"])
+    _, v = _counter_result("Patientin 44, VS, keine Immunsuppression, Asthma leicht, Pneumokokken?",
+                           "pneumococcal", pack_table)
+    assert v["recommended"]["value"] == "not_recommended"
+
+
+@pytest.mark.parametrize("question", [
+    "Frau fast 65 J., Zürich, gesund, keine Immunschwäche, Impfausweis vorhanden, Gürtelrose, zahlt die Kasse ab 2027?",
+    "Femme presque 65 ans, Genève, zona?",
+    "Woman almost 65 years old, Geneva, shingles?",
+])
+def test_r14_23_approximate_age_does_not_cross_threshold(question, pack_table):
+    r = ask({"question": question}, pack_table)
+    assert r["missing"] == ["age"] and r["decision"] is None
+    for age, expected in ((64, "not_recommended"), (65, "recommended")):
+        _, v = _counter_result(f"Frau {age} J., Zürich, gesund, Gürtelrose?", "herpes_zoster", pack_table)
+        assert v["recommended"]["value"] == expected
+
+
+def test_r14_24_month_only_first_dose(pack_table):
+    q = "Femme, 70 ans, Lausanne, rappel zona deuxième dose, première dose en octobre 2026"
+    r, v = _counter_result(q, "herpes_zoster", pack_table)
+    assert r["read"]["dates"][0][1:] == ("2026-10-01", "2026-10-31")
+    assert v["coverage"]["today"]["value"] == "needs_info"
+    _, v = _counter_result(q.replace("en octobre 2026", "le 10.10.2026"), "herpes_zoster", pack_table)
+    _assert_no_dose_now(v, "due_later")
+
+
+@pytest.mark.parametrize("question", [
+    "Grüezi, d Frau isch 67i, us Fribourg, wett Grippe und Gürteliros, zahlt d Kasse?",
+    "Frau 67, Zürich, Gürtelrosä-Impfig?",
+])
+def test_r14_25_dialect_vaccine_name(question, pack_table):
+    r = ask({"question": question}, pack_table)
+    assert "herpes_zoster" in r["read"]["vaccines"]
+    assert _vaccine(r["decision"], "herpes_zoster")["recommended"]["value"] == "recommended"
+
+
+def test_r14_27_birth_year_shorthand(pack_table):
+    r, v = _counter_result("Patientin *1959, Davos, Pneumokokken bei uns?", "pneumococcal", pack_table)
+    assert r["read"]["birth_year"] == ["1959-01-01", "1959-12-31"]
+    assert v["recommended"]["rule_id"] == "pcv.rec.age65"
+
+
+def test_r14_30_poorly_controlled_type_one(pack_table):
+    r, v = _counter_result("Frau 55 J., Bern, Diabetes Typ 1 schlecht eingestellt, Gürtelrose?", "herpes_zoster", pack_table)
+    assert "diabetes_type1_uncontrolled" in r["read"]["patient"]["conditions"]
+    assert v["recommended"]["value"] == "recommended"
+
+
+def test_r14_31_dialect_canton(pack_table):
+    r, v = _counter_result("Grosi, 82i, us Lozärn, Grippe, zahlt d Kasse?", "influenza", pack_table)
+    assert r["read"]["patient"]["canton"] == "LU"
+    assert v["recommended"]["rule_id"] == "flu.rec.age65"
+
+
+def test_r14_32_masculine_age_form(pack_table):
+    q = "16-jähriger aus Winterthur, FSME Auffrischung, letzte Dosis 2014"
+    r, v = _counter_result(q, "tbe", pack_table)
+    assert r["read"]["patient"]["age_years"] == 16
+    assert r["read"]["patient"]["pregnant"] is False
+    assert v["pharmacy"]["rule_id"] != "unknown.pregnant"
+
+
+@pytest.mark.parametrize("question", [
+    "Herr 69 TI, PPV23 im Februar 2026, PCV20 heute?",
+    "Frau 69 ZH, PPV23 am 10.02.2026 erhalten, Pneumokokken heute?",
+    "Frau 69 ZH, Pneumovax am 10.02.2026, Pneumokokken heute?",
+])
+def test_r14_33_ppv23_partial_and_exact_dates(question, pack_table):
+    r, v = _counter_result(question, "pneumococcal", pack_table, {"immunodeficiency": "none"})
+    assert r["read"]["patient"]["history"][0]["vaccine"] == "ppv23"
+    if "Februar" in question:
+        assert r["decision"]["question"]["field"] == "history[0].date"
+        assert v["recommended"]["value"] == "needs_info"
+        assert v["coverage"]["today"]["value"] == "not_covered"
+    else:
+        assert v["recommended"]["rule_id"] == "pcv.rec.after_ppv23"
+        _assert_no_dose_now(v, "due_later")
+
+
+@pytest.mark.parametrize("history", ["Shingrix 2x 2023", "Shingrix 2 Dosen 2023 erhalten",
+                                    "Shingrix am 03.03.2023 und 05.05.2023 erhalten"])
+def test_r14_34_zoster_dose_count_and_dated_control(history, pack_table):
+    r, v = _counter_result(f"Frau 71 ZH, {history}, Gürtelrose nochmal?", "herpes_zoster", pack_table)
+    _assert_no_dose_now(v, "up_to_date")
+    assert not extract("Ich möchte 2 Dosen Shingrix, bin 71 ZH")["patient"].get("zoster_dose_count")
+
+
+@pytest.mark.parametrize("when", ["had PCV20 in 2024", "received PCV20 on 12.03.2024"])
+def test_r14_35_pcv20_year_or_day(when, pack_table):
+    _, v = _counter_result(f"Woman 70, Geneva, {when}, does she need pneumococcal again?", "pneumococcal", pack_table)
+    assert v["recommended"]["rule_id"] == "pcv.rec.done"
+    _assert_no_dose_now(v, "not_recommended")
+
+
+@pytest.mark.parametrize("infection", ["Covid vor 2 Monaten durchgemacht", "Covid-Infektion vor 2 Monaten",
+                                       "positiver Covid-Test am 05.10.2026"])
+def test_r14_36_covid_relative_date(infection, pack_table):
+    r, v = _counter_result(f"Mann 66 BS, {infection}, Covid-Impfung heute?", "covid19", pack_table, {"immunodeficiency": "none"})
+    assert r["read"]["patient"]["covid19_infection"].startswith("2026-10")
+    _assert_no_dose_now(v, "due_later")
+
+
+@pytest.mark.parametrize("question", [
+    "Femme 70 GE, déjà vaccinée contre la grippe en octobre 2026, encore une dose ?",
+    "Frau 70 GE, Grippeimpfung am 15.10.2026 erhalten, keine Immunschwäche, noch eine Dosis?",
+])
+def test_r14_37_flu_month_only_and_dated_control(question, pack_table):
+    _, v = _counter_result(question, "influenza", pack_table)
+    _assert_no_dose_now(v, "up_to_date")
+
+
+@pytest.mark.parametrize("dose", ["Shingrix 1. Dosis 03.11.2026", "Shingrix Dosis 1 am 03.11.2026"])
+def test_r14_38_ordinal_is_not_sentence_end(dose, pack_table):
+    _, v = _counter_result(f"Frau, 68, AG, {dose}, 2. Dosis heute möglich?", "herpes_zoster", pack_table)
+    _assert_no_dose_now(v, "due_later")
+    assert v["next_due"] == "2027-01-03"
+
+
+def test_r14_39_flu_season_and_tetanus_year_shorthand(pack_table):
+    q = "Herr 80 ZH, Tetanus 2016, Grippe 2026 bereits erhalten, Pneumokokken nie, was ist fällig?"
+    r = ask({"question": q}, pack_table)
+    assert {d["vaccine"] for d in r["read"]["patient"]["history"]} == {"dT", "influenza"}
+    flu = _vaccine(r["decision"], "influenza")
+    assert flu["recommended"]["value"] == flu["coverage"]["today"]["value"] == "needs_info"
+    _, v = _counter_result(q.replace("Grippe 2026 bereits erhalten", "Grippe am 20.10.2026"), "influenza", pack_table)
+    _assert_no_dose_now(v, "up_to_date")
+
+
+@pytest.mark.parametrize("dose", ["PPV23", "Pneumovax"])
+def test_r14_40_requested_product_does_not_relabel_history(dose, pack_table):
+    q = f"Herr 69 TI, {dose} am 10.02.2026 erhalten, PCV20 heute?"
+    for text in (q, q.replace("erhalten, PCV20", "erhalten. PCV20")):
+        r, v = _counter_result(text, "pneumococcal", pack_table)
+        assert [(h["vaccine"], h["date"]) for h in r["read"]["patient"]["history"]] == [("ppv23", "2026-02-10")]
+        assert v["next_due"] == "2027-02-10"
+        _assert_no_dose_now(v, "due_later")
+
+
+@pytest.mark.parametrize("q", ["Mann 30 ZH, dTpa 2023, Keuchhusten nochmal?",
+                              "Frau 47 BE, letzte dTpa 2021, braucht sie Auffrischung?"])
+def test_r14_41_bare_dtpa_year(q, pack_table):
+    r, v = _counter_result(q, "dtp_booster", pack_table,
+                           {"dt_basic_complete": True, "immunodeficiency": "none", "pregnant": False})
+    assert r["read"]["patient"]["history"][0]["product"] == "dtpa"
+    _assert_no_dose_now(v, "due_later")
+
+
+@pytest.mark.parametrize("when", ["Tetanus zuletzt 2002", "letzte Tetanusimpfung 2002"])
+def test_r14_42_zuletzt_date_is_retained(when, pack_table):
+    r, v = _counter_result(f"Mann 66 LU, {when}, jetzt fällig?", "dtp_booster", pack_table,
+                           {"dt_basic_complete": True, "immunodeficiency": "none"})
+    assert r["read"]["patient"]["history"][0]["date"] == "2002-01-01"
+    assert v["recommended"]["rule_id"] == "dtp.rec.65_after_pre65_dose"
+
+
+def test_r14_43_preserves_own_dose_beside_spouses(pack_table):
+    q = "Mann 70 LU, seine Frau hatte letztes Jahr Tetanus, er selbst letzte Tetanus 2010, dT?"
+    r, v = _counter_result(q, "dtp_booster", pack_table, {"dt_basic_complete": True, "immunodeficiency": "none"})
+    assert [h["date"] for h in r["read"]["patient"]["history"]] == ["2010-01-01"]
+    _assert_no_dose_now(v, "due_later")
+
+
+def test_r14_44_future_administration_date_requires_clarification(pack_table):
+    r, v = _counter_result("Herr 72 BE, Shingrix Dosis 1 am 10.01.2027, Dosis 2?", "herpes_zoster", pack_table)
+    assert r["decision"]["question"]["field"] == "history"
+    assert v["recommended"]["value"] == v["coverage"]["today"]["value"] == "needs_info"
+
+
+@pytest.mark.parametrize("when", ["il y a 2 mois", "en octobre"])
+def test_r14_45_french_relative_infection(when, pack_table):
+    q = f"Herr 66 GE, a eu le covid {when}, vaccin covid aujourd'hui?"
+    r, v = _counter_result(q, "covid19", pack_table)
+    assert r["read"]["patient"]["covid19_infection"] == "2026-10"
+    _assert_no_dose_now(v, "due_later")
+
+
+@pytest.mark.parametrize("question", [
+    "Shingrix: Mann 72, Luzern, 1. Dosis erhalten am 10.10.2026, kann er heute die zweite haben?",
+    "Mann 72 LU, Shingrix am 10.10.2026, zweite Dosis heute?",
+    "Shingrix 2. Dosis, Mann 72 aus Luzern, erste Dosis am 10.10.2026",
+])
+def test_r14_46_ordinal_date_in_separate_clause(question, pack_table):
+    _, v = _counter_result(question, "herpes_zoster", pack_table)
+    _assert_no_dose_now(v, "due_later")
+    assert v["next_due"] == "2026-12-10"
+
+
+def test_r14_47_last_tbe_dose_does_not_establish_count(pack_table):
+    q = "letzte FSME Impfung 2022, Frau 50, keine Immunschwäche, St. Gallen"
+    r, v = _counter_result(q, "tbe", pack_table)
+    assert r["decision"]["question"]["field"] == "tbe_dose_count"
+    assert v["recommended"]["value"] == v["coverage"]["today"]["value"] == "needs_info"
+    for control in (q, "Frau 50, St. Gallen, FSME, 3 Dosen erhalten, letzte Dosis 2022, keine Immunschwäche",
+                    "3 Dosen erhalten, letzte Dosis 2022, FSME, Frau 50, St. Gallen, keine Immunschwäche"):
+        r, v = _counter_result(control, "tbe", pack_table, {"tbe_dose_count": 3} if control == q else None)
+        assert [h["date"] for h in r["read"]["patient"]["history"]] == ["2022-01-01"]
+        _assert_no_dose_now(v, "up_to_date")
+
+
+def test_r14_52_ordinal_week_is_not_second_age(pack_table):
+    q = "Si isch schwanger, 34. Wuche, 30i, wohnt z Basel, RSV Impfig?"
+    r, v = _counter_result(q, "rsv", pack_table)
+    assert r["read"]["patient"]["age_years"] == 30
+    assert r["read"]["patient"]["pregnancy_week"] == 33
+    assert v["recommended"]["value"] == "needs_info"
+
+
+def test_r14_53_age_after_patient_role(pack_table):
+    r, v = _counter_result("Menveo für Studentin 19 aus Zug, geht in Apotheke?", "meningococcal_acwy", pack_table)
+    assert r["read"]["patient"]["age_years"] == 19
+    assert v["recommended"]["rule_id"] == "men.rec.teen_catchup"
+
+
+def test_r14_54_vaccine_first_shorthand(pack_table):
+    r = ask({"question": "grippe 70 GE"}, pack_table)
+    assert r["read"]["patient"]["age_years"] == 70
+    assert _vaccine(r["decision"], "influenza")["recommended"]["rule_id"] == "flu.rec.age65"
+
+
+def test_r14_56_last_dose_year_in_separate_clause(pack_table):
+    q = "FSME Encepur 3. Dosis, Frau 50, St. Gallen, letzte Dosis 2016"
+    r, v = _counter_result(q, "tbe", pack_table)
+    assert [h["date"] for h in r["read"]["patient"]["history"]] == ["2016-01-01"]
+    assert r["decision"]["question"]["field"] == "tbe_dose_count"
+    assert v["coverage"]["today"]["value"] == "needs_info"
+
+
+def test_r14_26_explicit_proxy_subject(pack_table):
+    q = "Mutter 45 J. fragt für ihre Tochter 15 J., Zürich, FSME bei uns?"
+    r, v = _counter_result(q, "tbe", pack_table)
+    assert r["read"]["patient"]["age_years"] == 15
+    assert v["pharmacy"]["value"] != "allowed"
+
+
+def test_r14_27_short_birth_date_does_not_become_dose(pack_table):
+    r, v = _counter_result("Herr geb. 12.03.61, Basel, Grippe?", "influenza", pack_table)
+    assert r["read"]["patient"]["birth_date"] == "1961-03-12"
+    assert not r["read"]["patient"].get("history")
+    assert v["recommended"]["rule_id"] == "flu.rec.age65"
+
+
+def test_r14_29_stated_age_and_exact_birthday(pack_table):
+    q = "Herr 64 J., hat am 10. Dezember Geburtstag, Basel-Land, Pneumokokken?"
+    r, v = _counter_result(q, "pneumococcal", pack_table, {"conditions": [], "immunodeficiency": "none"})
+    assert r["read"]["patient"]["birth_date"] == "1961-12-10"
+    _assert_no_dose_now(v, "due_later")
+    assert v["next_due"] == "2026-12-10"
+
+
+def test_r14_55_unique_vaccine_transposition(pack_table):
+    r = ask({"question": "Gürtelrsoe impfung 66j ZH, geht heute?"}, pack_table)
+    assert r["read"]["vaccines"] == ["herpes_zoster"]
+    assert r["read"]["evidence"]["vaccines"] == "Gürtelrsoe"
+    assert _vaccine(r["decision"], "herpes_zoster")["recommended"]["value"] == "recommended"
+
+
+def test_r14_47_two_doses_need_the_first_date(pack_table):
+    q = "letzte FSME Impfung 2022, Frau 50, keine Immunschwäche, St. Gallen"
+    r, v = _counter_result(q, "tbe", pack_table, {"tbe_dose_count": 2})
+    assert r["decision"]["question"]["field"] == "history"
+    assert v["coverage"]["today"]["value"] == "needs_info"
+
+
+
+@pytest.mark.parametrize("question,age,month", [
+    ("Mann, wird nächste Woche 65, Thun, Grippeimpfung, zahlt Kasse?", 64, None),
+    ("Mädchen 15, wird im Januar 16, Bern, FSME in der Apotheke?", 15, 1),
+    ("Man turns 75 in March, Zurich, RSV vaccine?", 74, 3),
+])
+def test_r14_28_upcoming_age_is_not_current_age(question, age, month, pack_table):
+    r = ask({"question": question}, pack_table)
+    assert r["read"]["patient"]["age_years"] == age
+    assert r["read"]["patient"].get("birth_month") == month
+    assert r["decision"] is not None
+
+
+def _answer_like_the_counter(result, answer, table):
+    """The counter answers a follow-up through /decide with the read facts plus the answer, and drops the read's open items."""
+    patient = {**result["read"]["patient"], **answer}
+    return decide({"patient": patient, "vaccines": result["read"]["vaccines"] or None,
+                   "language": result["language"]}, table)
+
+
+@pytest.mark.parametrize("question", [
+    "Ich bin 55, Zürich, Gürtelrose? Nicht ausreichend eingestellter Typ-1-Diabetes",
+    "Ich bin 55, Zürich, Gürtelrose? Schlecht eingestellter Typ-1-Diabetes",
+    "Ich bin 55, Zürich, Gürtelrose? Diabetes Typ 1, schlecht eingestellt",
+    "J'ai 55 ans, Zurich, zona ? Diabète de type 1 mal équilibré",
+    "I'm 55, Zurich, shingles? Type-1 diabetes, poorly controlled",
+])
+def test_r16_type1_diabetes_uncontrolled_in_any_spelling(question, pack_table):
+    r = ask({"question": question}, pack_table)
+    assert r["read"]["patient"]["conditions"] == ["diabetes_type1_uncontrolled"]
+    assert _vaccine(r["decision"], "herpes_zoster")["recommended"]["value"] == "recommended"
+    # answering the next question the way the counter does keeps the indication
+    after = _answer_like_the_counter(r, {"immunodeficiency": "none"}, pack_table)
+    assert _vaccine(after, "herpes_zoster")["recommended"]["value"] == "recommended"
+
+
+@pytest.mark.parametrize("question,item", [
+    ("Patientin 60, Bern, Grippe und Pneumokokken? Vielleicht COPD", "copd"),
+    ("Patiente de 60 ans, Genève, grippe et pneumocoque ? Peut-être une BPCO", "copd"),
+    ("Patient 40, Basel, Grippe? vielleicht Asthma", "asthma"),
+    ("Woman 62, Bern, flu? She possibly has COPD", "copd"),
+])
+def test_r16_hedged_condition_stays_open_and_is_asked_first(question, item, pack_table):
+    r = ask({"question": question}, pack_table)
+    assert item not in (r["read"]["patient"].get("conditions") or [])
+    assert any(o.get("item") == item for o in r["read"]["open"])
+    q = r["decision"]["question"]
+    assert q["field"] == "conditions"
+    assert item in [o["value"] for o in q["options"]] and q["options"][-1]["value"] == "none"
+
+
+@pytest.mark.parametrize("question,code", [
+    ("Patient 60, Bern, Grippe? COPD", "copd"),
+    ("Patient 40, Basel, Grippe? Asthma, nicht vielleicht sondern sicher", "asthma"),
+])
+def test_r16_unhedged_condition_stays_definite(question, code, pack_table):
+    assert code in ask({"question": question}, pack_table)["read"]["patient"]["conditions"]
+
+
+def test_r16_open_condition_detail_is_asked_before_other_questions(pack_table):
+    # an open diabetes grade beside a missing immune status: the grade is asked first, or the counter loses it
+    r = ask({"question": "Ich bin 55, Zürich, Gürtelrose? Diabetes, Grad unklar"}, pack_table)
+    q = r["decision"]["question"]
+    assert q["field"] == "conditions"
+    assert "diabetes_type1_uncontrolled" in [o["value"] for o in q["options"]] or \
+        "diabetes_uncontrolled" in [o["value"] for o in q["options"]]

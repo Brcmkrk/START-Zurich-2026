@@ -171,6 +171,12 @@ class Patient:
     covid19_infection: str | None = None
     immunodeficiency_present: bool | None = None  # presence stated without a severity
     pertussis_this_pregnancy: bool | None = None  # a dose reported in this pregnancy without a date
+    delivery_date: date | None = None
+    rsv_previous_dose: bool | None = None
+    infant_rsv_antibody: bool | None = None
+    tbe_last_only: bool | None = None
+    tbe_dose_count: int | None = None
+    zoster_dose_count: int | None = None
     pregnancy_day: int | None = None  # day within the completed week, when given
 
     def with_(self, **kw) -> "Patient":
