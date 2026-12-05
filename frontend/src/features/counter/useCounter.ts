@@ -275,7 +275,7 @@ export function useCounter(lang: Lang) {
         void refresh(facts, x.vaccines, { field, from: null, to: value });
         return;
       }
-      setFact(field, value);
+      setFact(field, (facts as unknown as Record<string, unknown>)[field]);
     },
     [refresh, setFact],
   );

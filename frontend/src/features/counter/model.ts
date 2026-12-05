@@ -171,6 +171,11 @@ const DOSE_Q = /^history\[(\d+)\]\.(confirmed|date)$/;
 
 /** Applies an answer to a question field. history[i].confirmed: yes confirms entry i, no removes it. */
 export function applyAnswer(facts: Facts, field: string, value: unknown): Facts {
+  if (field === 'conditions' && !Array.isArray(value)) {
+    const known = facts.conditions ?? [];
+    const next = value === 'none' || value == null ? known : [...new Set([...known, String(value)])];
+    return { ...facts, conditions: next };
+  }
   const m = DOSE_Q.exec(field);
   if (!m) return { ...facts, [field]: value } as Facts;
   const i = Number(m[1]);
@@ -183,15 +188,14 @@ export function applyAnswer(facts: Facts, field: string, value: unknown): Facts 
 }
 
 /**
- * The engine asks for chronic conditions with one code per option, but the fact is a list of codes. Each option
- * becomes a one-item list, and "none of these" (an empty list) comes first so the question can be answered no.
+ * The conditions question offers one code per option (contracts/openapi.yaml, Question.field): an option adds its code
+ * to the conditions already known, and "none" keeps them as they are (an empty list when none were known). A "none"
+ * option is added first when the engine sent none, so the question can always be answered no.
  */
 export function normalizeQuestion(d: Decision, noneLabel: string): Decision {
   const q = d.question;
-  if (!q || q.field !== 'conditions' || !q.options?.length) return d;
-  const options = q.options.map((o) => ({ ...o, value: Array.isArray(o.value) ? o.value : [o.value] }));
-  if (!options.some((o) => (o.value as unknown[]).length === 0)) options.unshift({ value: [], label: noneLabel });
-  return { ...d, question: { ...q, options } };
+  if (!q || q.field !== 'conditions' || !q.options?.length || q.options.some((o) => o.value === 'none')) return d;
+  return { ...d, question: { ...q, options: [{ value: 'none', label: noneLabel }, ...q.options] } };
 }
 
 /** The fact a question field belongs to (history[i].x belongs to history). */

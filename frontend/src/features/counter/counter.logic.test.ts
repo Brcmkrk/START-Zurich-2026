@@ -306,3 +306,13 @@ describe('keepPunct', () => {
     expect(keepPunct('«\u202fEnsemble ? »')).toBe('«\u202fEnsemble\u202f?\u202f»');
   });
 });
+
+describe('conditions question answers', () => {
+  it('adds the chosen code to the conditions already known, and "none" keeps them', () => {
+    const base = { ...blankFacts(), conditions: ['diabetes_organ'] };
+    expect(applyAnswer(base, 'conditions', 'asthma').conditions).toEqual(['diabetes_organ', 'asthma']);
+    expect(applyAnswer(base, 'conditions', 'none').conditions).toEqual(['diabetes_organ']);
+    expect(applyAnswer(blankFacts(), 'conditions', 'none').conditions).toEqual([]);
+    expect(applyAnswer(blankFacts(), 'conditions', 'copd').conditions).toEqual(['copd']);
+  });
+});
