@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 
 from voice.brain import LLMCall
-from voice.dialogue import Call
+from voice.dialogue import TEXT, Call
 from voice.events import Tap, safe
 from voice.monitor import PAGE, Handler, Monitor
 from voice.tests.test_brain import CONDITIONS, CostEngine, FakeLLM, ans
@@ -373,6 +373,108 @@ class Standby(unittest.TestCase):
         threading.Timer(0.2, mon.actions["answer"], [{}]).start()
         desk.wait(io)                          # the next call starts clean
         self.assertEqual(io.listen(), "Nein.")
+
+
+class Callback(unittest.TestCase):
+    """--callback: the agent collects, reads no verdict, and the call lands in the inbox."""
+
+    def call(self, lines, answers):
+        from voice.collect import CollectCall, summary
+        io = ScriptIO(lines)
+        c = CollectCall("de", "ZH", FakeReader(), CostEngine(), io, FakeLLM(answers), log=lambda s: None,
+                        conditions=CONDITIONS)
+        c.run()
+        return io, summary(c, "de")
+
+    def test_asks_the_engine_question_then_promises_a_callback(self):
+        from voice.collect import CLOSING
+        io, entry = self.call(["Gürtelrose, ich bin 55 Jahre alt.", "Nein."],
+                              [ans("Danke.", vaccines=["herpes_zoster"], age_years=55),
+                               ans("Danke.", intent="answer", immunodeficiency="none")])
+        self.assertIn("Immunschwäche", io.said[1])                 # the engine's question, as before
+        self.assertIn(CLOSING["de"], io.said[2])
+        spoken = " ".join(io.said)
+        self.assertNotIn("nicht empfohlen", spoken)                # no verdict on the phone
+        self.assertNotIn("erst ab 65", spoken)
+        self.assertEqual(io.said[-1], TEXT["de"]["bye"])
+        self.assertTrue(entry["complete"])
+        self.assertIsNone(entry["open_question"])
+        self.assertEqual(entry["vaccines"], ["herpes_zoster"])
+        self.assertEqual(entry["patient"]["age_years"], 55)
+        self.assertEqual(entry["patient"]["immunodeficiency"], "none")
+        self.assertEqual(entry["engine"][0]["status"], "not_recommended")
+        self.assertEqual(entry["engine"][0]["recommended"], {"value": "not_recommended", "rule_id": "hz.rec"})
+        self.assertNotIn("Gürtelrose, ich bin", json.dumps(entry, ensure_ascii=False))  # fields, not the transcript
+
+    def test_a_call_that_breaks_off_says_what_is_still_open(self):
+        io, entry = self.call(["Gürtelrose, ich bin 55 Jahre alt."],
+                              [ans("Danke.", vaccines=["herpes_zoster"], age_years=55)])
+        self.assertFalse(entry["complete"])
+        self.assertEqual(entry["open_question"]["field"], "immunodeficiency")
+        self.assertEqual(entry["open_question"]["options"][0], "Nein")
+        self.assertIsNone(entry["patient"]["immunodeficiency"])
+
+    def test_a_call_with_nothing_usable_leaves_no_entry(self):
+        io, entry = self.call(["Hallo?"], [ans("Um welche Impfung geht es?", intent="unclear")])
+        self.assertIsNone(entry)
+
+
+class Inbox(unittest.TestCase):
+    APP = "http://localhost:5173"  # the pharmacist's screen (Vite dev server)
+
+    def setUp(self):
+        self.mon = Monitor(port=0).start()
+        self.addCleanup(self.mon.close)
+
+    def request(self, path, origin=None, body=None, method=None):
+        headers = {"Origin": origin} if origin else {}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(self.mon.url + path, data=body, headers=headers, method=method)
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=5) as r:
+                return r.status, r.headers, r.read()
+        except urllib.error.HTTPError as e:
+            e.close()
+            return e.code, e.headers, b""
+
+    def test_the_app_on_localhost_reads_and_ticks_off_the_inbox(self):
+        self.assertIsNone(self.mon.add_call(None))
+        entry = self.mon.add_call({"language": "de", "vaccines": ["influenza"], "patient": {"age_years": 67},
+                                   "complete": True, "open_question": None, "headline": "x", "engine": []})
+        self.assertRegex(entry["received_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")
+        status, headers, body = self.request("/calls", origin=self.APP)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Access-Control-Allow-Origin"], self.APP)
+        calls = json.loads(body)["calls"]
+        self.assertEqual([c["id"] for c in calls], [entry["id"]])
+        self.assertEqual(calls[0]["patient"], {"age_years": 67})
+        self.assertEqual(self.request("/calls/done", self.APP, method="OPTIONS")[0], 204)
+        status, headers, _ = self.request("/calls/done", self.APP, json.dumps({"id": entry["id"]}).encode())
+        self.assertEqual((status, headers["Access-Control-Allow-Origin"]), (204, self.APP))
+        self.assertEqual(json.loads(self.request("/calls")[2]), {"calls": []})
+
+    def test_other_sites_get_nothing_and_the_app_cannot_press_call_buttons(self):
+        entry = self.mon.add_call({"language": "de", "vaccines": ["influenza"], "patient": {}, "complete": False,
+                                   "open_question": None, "headline": None, "engine": []})
+        status, headers, _ = self.request("/calls", origin="https://evil.example")
+        self.assertIsNone(headers["Access-Control-Allow-Origin"])   # the browser hides the answer from that page
+        self.assertEqual(self.request("/calls/done", "https://evil.example", b"{}")[0], 403)
+        self.assertEqual(self.request("/calls/done", "https://evil.example", method="OPTIONS")[0], 403)
+        pressed = []
+        self.mon.actions["answer"] = pressed.append
+        self.assertEqual(self.request("/answer", self.APP, b"{}")[0], 403)   # only the monitor's own page
+        self.assertEqual(pressed, [])
+        self.assertEqual(len(self.mon.hub.calls), 1)
+
+    def test_a_page_opened_later_gets_the_inbox_and_close_forgets_it(self):
+        self.mon.add_call({"language": "en", "vaccines": ["rsv"], "patient": {}, "complete": True,
+                           "open_question": None, "headline": None, "engine": []})
+        with get(self.mon.url + "/events") as r:
+            first = read_events(r, 1)[0]
+        self.assertEqual((first["type"], first["calls"][0]["vaccines"]), ("inbox", ["rsv"]))
+        self.mon.hub.close()
+        self.assertEqual(self.mon.hub.calls, [])
 
 
 class LocalOnly(unittest.TestCase):

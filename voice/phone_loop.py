@@ -163,6 +163,7 @@ class AudioIO:
         print(f"input: {self.mic.name}\noutput: {self.speaker.name}\nloading Whisper small (int8, CPU) ...")
         whisper = audio.Whisper(args.lang)
         self.voices = {}  # lang -> (Whisper told that language, Piper voice); one Whisper model for all
+        self.ready = {}   # (lang, sentence) -> (audio, rate) of fixed sentences, synthesized before the call
         for i, lang in enumerate(dict.fromkeys([args.lang, *(langs or [])])):
             if not port_free(PIPER_PORT + i):
                 raise SystemExit(f"port {PIPER_PORT + i} on 127.0.0.1 is in use: another voice loop is running, "
@@ -177,7 +178,16 @@ class AudioIO:
         self.on_first_sound = None  # called when a reply starts to play
 
     def use(self, lang: str):
+        self.lang = lang
         self.stt, self.tts = self.voices[lang]
+
+    def prepare(self, texts):
+        """Synthesize fixed sentences now, so the caller does not wait for them: {language: [sentences]}."""
+        for lang, lines in texts.items():
+            if lang in self.voices:
+                tts = self.voices[lang][1]
+                for line in lines:
+                    self.ready[(lang, line)] = (tts(line), tts.rate)
 
     def ask_language(self, say, default: str) -> tuple:
         """Ask in English which language the caller wants; (language, what was heard). Asked up to three times;
@@ -205,7 +215,7 @@ class AudioIO:
     def say(self, text: str):
         print(f"assistant> {text}")
         t0 = time.perf_counter()
-        pcm = self.tts(text)
+        pcm, rate = self.ready.get((self.lang, text)) or (self.tts(text), self.tts.rate)
         if self.heard_at is not None:
             print(f"  [latency] end of speech -> first sound {time.perf_counter() - self.heard_at:.1f} s "
                   f"(tts {time.perf_counter() - t0:.1f} s)")
@@ -214,7 +224,7 @@ class AudioIO:
             self.heard_at = None
         if self.on_first_sound:
             self.on_first_sound()
-        self.audio.play(self.speaker, pcm, self.tts.rate)  # blocking: nothing is recorded while we speak
+        self.audio.play(self.speaker, pcm, rate)  # blocking: nothing is recorded while we speak
 
     def listen(self):
         print("  listening ...")
@@ -252,11 +262,16 @@ def main(argv=None):
                          "confirms fields and hangs up there. Call after call until Ctrl+C")
     ap.add_argument("--ask-language", action="store_true",
                     help="the agent first asks in English: English, German or French? Loads all three voices")
+    ap.add_argument("--callback", action="store_true",
+                    help="collect only: ask the engine's questions, read no verdict, tell the caller the pharmacist "
+                         "calls back, and put the answers into the monitor's call inbox (needs the llm brain)")
     ap.add_argument("--auto-answer", action=argparse.BooleanOptionalAction, default=True,
                     help="standby with audio: start the agent when a call app (WhatsApp, Phone Link) starts to use "
                          "the microphone of this laptop, and hang up when it stops (default on)")
     args = ap.parse_args(argv)
 
+    if args.callback and args.brain != "llm":
+        ap.error("--callback needs --brain llm")
     base = args.engine.rstrip("/")
     if urlparse(base).hostname not in LOCAL_HOSTS:
         ap.error("--engine must be a local address (127.0.0.1): nothing from the call leaves this laptop")
@@ -269,7 +284,7 @@ def main(argv=None):
         except LLMError as e:
             ap.error(str(e))
     monitor = None
-    if args.monitor or args.standby:
+    if args.monitor or args.standby or args.callback:
         from voice.monitor import Monitor
         try:
             monitor = Monitor(port=args.monitor_port).start()
@@ -281,6 +296,13 @@ def main(argv=None):
     desk = None
     langs = ("en", "de", "fr") if args.ask_language else ()
     raw_io = TextIO() if args.text else AudioIO(args, langs)  # Whisper and Piper load once, before the first call
+    if not args.text:
+        from voice.collect import CLOSING
+        from voice.dialogue import TEXT
+        print("preparing the fixed sentences ...")
+        raw_io.prepare({"en": [ASK_LANGUAGE]} if args.ask_language else {})
+        raw_io.prepare({lang: [TEXT[lang]["hello"], TEXT[lang]["repeat"], TEXT[lang]["bye"], CLOSING[lang]]
+                        for lang in (langs or (args.lang,))})
     if args.standby:
         from voice.standby import Desk, mic_users
         desk = Desk(monitor, parse_fixes, log=log,
@@ -311,9 +333,18 @@ def main(argv=None):
                     call = Call(lang, args.canton.upper(), reader, engine, io, log=log)
                 else:
                     from voice.brain import LLMCall
-                    call = LLMCall(lang, args.canton.upper(), reader, engine, io, llm,
-                                   log=log, auto_confirm=args.auto_confirm, conditions=conditions)
-                call.run()
+                    from voice.collect import CollectCall, summary
+                    call = (CollectCall if args.callback else LLMCall)(
+                        lang, args.canton.upper(), reader, engine, io, llm,
+                        log=log, auto_confirm=args.auto_confirm, conditions=conditions)
+                try:
+                    call.run()
+                finally:
+                    if args.callback:  # also a call that broke off: the pharmacist asks the rest on the callback
+                        entry = monitor.add_call(summary(call, lang))
+                        if entry:
+                            print(f"  [call inbox: entry {entry['id']}, "
+                                  f"{'complete' if entry['complete'] else 'something still open'}]")
             finally:
                 tap.ended()
             if not desk:

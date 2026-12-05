@@ -164,6 +164,56 @@ HTML, CSS and JS with no build step, so the view can move into the main frontend
 - The buttons are POST requests that the server accepts only from its own page (`Origin` and `Host` must be this
   server on 127.0.0.1).
 
+**Language question (`--ask-language`):** the agent first asks in English "Which language would you like: English,
+German or French?" and goes on in the language the caller names (asked up to three times, then `--lang`). All three
+voices load at start, about a minute. The language Whisper thinks it heard is not used: on a noisy clip it writes
+sentences nobody said.
+
+**Auto-answer (standby with audio, default on, `--no-auto-answer`):** the agent starts when a call app starts to use
+this laptop's microphone and hangs up when it stops. Seen in Windows' own microphone list (names only). WhatsApp
+Desktop is on that list; Phone Link did not appear on it during a call on 5 Dec 2026, so with Phone Link a person
+presses the button.
+
+**Callback mode (`--callback`):** the agent collects and the pharmacist answers.
+
+```powershell
+& $py -m voice.phone_loop --lang en --canton ZH --standby --ask-language --callback --output "CABLE Input"
+```
+
+- The agent asks the engine's questions as before but reads no verdict. When the engine has no further question the
+  phone can ask, the caller hears "I have noted your answers and passed them to the pharmacy. Your pharmacist will
+  call you back." (`collect.py`).
+- Every call with at least a vaccine or an age becomes an entry in the **call inbox** of the monitor server, also a
+  call that broke off. `GET http://127.0.0.1:8765/calls`:
+
+```json
+{"calls": [{"id": "9f2c41aa", "received_at": "2026-12-05T15:40:12", "language": "en",
+            "vaccines": ["herpes_zoster"],
+            "patient": {"canton": "ZH", "age_years": 55, "pregnant": null, "immunodeficiency": "none",
+                        "immunodeficiency_present": null, "conditions": null, "vaccination_record_available": null},
+            "complete": true, "open_question": null, "headline": "Shingles (herpes zoster): not recommended",
+            "engine": [{"vaccine": "herpes_zoster", "label": "Shingles (herpes zoster)", "status": "not_recommended",
+                        "recommended": {"value": "not_recommended", "rule_id": "hz.rec.age65"},
+                        "pharmacy": {"value": "allowed", "rule_id": "canton.ZH.herpes_zoster"},
+                        "coverage_today": {"value": "not_covered", "rule_id": "okp.no_indication"},
+                        "coverage_2027": {"value": "not_covered", "rule_id": "okp.no_indication"}}]}]}
+```
+
+  `complete: false` means the pharmacist asks the rest on the callback: `open_question` is the engine's question that
+  was still open (`field`, `text`, `options`), or null if the call ended before the engine was asked.
+  `POST /calls/done` with `{"id": "..."}` removes an entry once the pharmacist called back.
+- The entry holds what `/api/decide` gets and nothing else: no name, no phone number, no transcript. The pharmacist
+  finds the number in the pharmacy phone's own call list, by `received_at`.
+- The inbox is in memory (at most 50 entries) and is gone when the loop stops. Pages on `localhost` / `127.0.0.1`
+  (the pharmacist's screen in the app) may read it and tick entries off; other sites get no answer the browser lets
+  them read. The call buttons stay with the monitor's own page.
+- The fixed greeting still says "nothing is recorded". That is true for the audio; with `--callback` the answers are
+  kept for the pharmacist until the callback. The greeting text is in `dialogue.py` and should say so (open).
+
+Speed: fixed sentences (language question, greeting, callback sentence, goodbye) are synthesized before the first
+call, so the caller does not wait for them. Whisper small on this laptop's CPU takes about 4.3 s per turn however
+short the answer is (measured 5 Dec 2026, RTX 2050 laptop, 20 threads); that is most of the wait.
+
 Privacy of the monitor:
 - The server binds to `127.0.0.1` only and refuses any other address or `Host` name. The page loads nothing from the
   web (its Content-Security-Policy allows only itself).

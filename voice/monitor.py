@@ -11,13 +11,26 @@ from __future__ import annotations
 
 import json
 import queue
+import secrets
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlparse
 
 HOST = "127.0.0.1"
 PAGE = Path(__file__).parent / "monitor" / "index.html"
 MAX_EVENTS = 2000  # one call; a call that long drops its oldest events
+MAX_CALLS = 50     # the call inbox; the oldest entry goes first
+
+
+def loopback(origin) -> bool:
+    """An Origin header of a page served from this laptop (the pharmacist's screen on localhost)."""
+    try:
+        u = urlparse(origin or "")
+    except ValueError:
+        return False
+    return u.scheme in ("http", "https") and u.hostname in (HOST, "localhost")
 CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
 
 
@@ -28,11 +41,17 @@ class Hub:
         self.lock = threading.Lock()
         self.events = []
         self.idle = None  # between calls: the last standby event, for a page opened then
+        self.calls = []   # the call inbox (--callback): finished calls waiting for the pharmacist, memory only
         self.clients = []
+
+    def inbox(self) -> dict:
+        return {"type": "inbox", "calls": list(self.calls)}
 
     def publish(self, event: dict):
         with self.lock:
-            if event.get("type") == "standby":
+            if event.get("type") == "inbox":
+                pass  # the list itself is self.calls; a new page gets it on subscribe
+            elif event.get("type") == "standby":
                 self.idle = event
             elif event.get("type") == "call_started":
                 self.idle, self.events = None, [event]
@@ -46,7 +65,7 @@ class Hub:
     def subscribe(self) -> queue.Queue:
         q = queue.Queue()
         with self.lock:
-            for e in ([self.idle] if self.idle else []) + self.events:
+            for e in ([self.inbox()] if self.calls else []) + ([self.idle] if self.idle else []) + self.events:
                 q.put(e)
             self.clients.append(q)
         return q
@@ -58,7 +77,7 @@ class Hub:
 
     def close(self):
         with self.lock:
-            self.events, self.idle = [], None
+            self.events, self.idle, self.calls = [], None, []
             for q in self.clients:
                 q.put(None)  # ends that page's stream
 
@@ -70,9 +89,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # no access log: nothing about a call is written anywhere
         pass
 
-    def head(self, status: int, ctype: str, length: int | None = None):
+    def head(self, status: int, ctype: str, length: int | None = None, cors: bool = False):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
+        if cors and loopback(self.headers.get("Origin")):  # the call inbox, for the pharmacist's screen on localhost
+            self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin"))
+            self.send_header("Access-Control-Allow-Methods", "GET, POST")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Vary", "Origin")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", CSP)
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -101,9 +125,12 @@ class Handler(BaseHTTPRequestHandler):
         # Read the body before any refusal: closing with unread data resets the connection and the refusal is lost.
         raw = self.rfile.read(min(max(size, 0), 65536))
         port = self.server.server_address[1]
-        if not self.local() or self.headers.get("Origin") not in (f"http://{HOST}:{port}", f"http://localhost:{port}"):
-            return self.plain(403, "local only")  # only our own page may press a button
-        action = self.server.actions.get(self.path.strip("/"))
+        name, origin = self.path.strip("/"), self.headers.get("Origin")
+        ours = origin in (f"http://{HOST}:{port}", f"http://localhost:{port}")
+        # Only our own page may press a button; the inbox may also be ticked off from the app on localhost.
+        if not self.local() or not (ours or (name == "calls/done" and loopback(origin))):
+            return self.plain(403, "local only")
+        action = self.server.actions.get(name)
         if action is None:
             return self.plain(404, "not found")
         try:
@@ -113,7 +140,13 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             return self.plain(400, "a small JSON object, please")
         action(body)
-        self.head(204, "text/plain; charset=utf-8", 0)
+        self.head(204, "text/plain; charset=utf-8", 0, cors=name == "calls/done")
+
+    def do_OPTIONS(self):
+        """The browser's question before the app on localhost posts to the inbox."""
+        if not self.local() or self.path.strip("/") != "calls/done" or not loopback(self.headers.get("Origin")):
+            return self.plain(403, "local only")
+        self.head(204, "text/plain; charset=utf-8", 0, cors=True)
 
     def do_GET(self):
         if not self.local():
@@ -125,6 +158,11 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         elif path == "/events":
             self.stream()
+        elif path == "/calls":
+            with self.server.hub.lock:
+                body = json.dumps({"calls": self.server.hub.calls}, ensure_ascii=False).encode("utf-8")
+            self.head(200, "application/json; charset=utf-8", len(body), cors=True)
+            self.wfile.write(body)
         else:
             self.plain(404, "not found")
 
@@ -165,12 +203,29 @@ class Monitor:
         self.server.daemon_threads = True
         self.server.hub = self.hub
         self.actions = self.server.actions = {}  # name -> callable(body dict), for POST /<name>
+        self.actions["calls/done"] = lambda body: self.call_done(body.get("id"))
         self.port = self.server.server_address[1]
         self.url = f"http://{HOST}:{self.port}"
         self.thread = None
 
     def publish(self, event: dict):
         self.hub.publish(event)
+
+    def add_call(self, summary: dict | None) -> dict | None:
+        """Put a finished call (voice.collect.summary) into the inbox for the pharmacist's screen."""
+        if not summary:
+            return None
+        entry = {"id": secrets.token_hex(4), "received_at": time.strftime("%Y-%m-%dT%H:%M:%S"), **summary}
+        with self.hub.lock:
+            self.hub.calls = (self.hub.calls + [entry])[-MAX_CALLS:]
+        self.hub.publish(self.hub.inbox())
+        return entry
+
+    def call_done(self, call_id):
+        """The pharmacist called back: the entry is forgotten."""
+        with self.hub.lock:
+            self.hub.calls = [c for c in self.hub.calls if c["id"] != call_id]
+        self.hub.publish(self.hub.inbox())
 
     def start(self):
         self.thread = threading.Thread(target=self.server.serve_forever, name="call-monitor", daemon=True)

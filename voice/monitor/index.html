@@ -101,6 +101,11 @@
     footer { max-height: none; overflow-x: auto; padding: 12px 14px; }
     #opbox .row { flex-wrap: wrap; }
   }
+  #inbox { margin-top: 22px; }
+  #inbox .call { border: 1px solid var(--ink); padding: 10px 14px; margin-bottom: 10px; display: flex; gap: 12px;
+                 align-items: flex-start; }
+  #inbox .call > div { flex: 1; }
+  #inbox .open { color: var(--cond); }
   footer { border-top: 1px solid var(--ink); padding: 12px 24px 14px; max-height: 26vh; overflow-y: auto; }
   footer table { font-size: 15px; }
 </style>
@@ -121,6 +126,10 @@
       <button id="answer">Let the AI agent answer</button>
     </div>
     <div id="chat"><p class="empty">No call yet.</p></div>
+    <div id="inbox" hidden>
+      <h2>Waiting for the pharmacist's callback</h2>
+      <div id="calls"></div>
+    </div>
   </section>
   <section id="right">
     <div class="block">
@@ -237,6 +246,23 @@ $("opconfirm").onclick = () => post("confirm", { line: $("opline").value });
 $("opline").onkeydown = e => { if (e.key === "Enter") $("opconfirm").click(); };
 
 const on = {
+  inbox(e) {
+    $("inbox").hidden = !e.calls.length;
+    $("calls").replaceChildren(...e.calls.map(c => {
+      const row = el("div", "call"), text = el("div");
+      const p = c.patient || {};
+      const known = Object.entries(p).filter(([k, v]) => k !== "canton" && v !== null && !(Array.isArray(v) && !v.length))
+        .map(([k, v]) => k + " = " + show(v)).join(" · ");
+      text.append(el("div", "name", c.received_at.slice(11, 16) + " · " + show(c.vaccines) + " · " + c.language.toUpperCase()),
+                  el("div", "small", known || "no answers yet"),
+                  el("div", "small" + (c.complete ? "" : " open"), c.complete ? (c.headline || "All questions answered.")
+                    : "Still open: " + (c.open_question ? c.open_question.text : "the call ended early") ));
+      const done = el("button", "quiet", "Called back");
+      done.onclick = () => post("calls/done", { id: c.id });
+      row.append(text, done);
+      return row;
+    }));
+  },
   standby(e) {
     if (!$("status").classList.contains("live")) reset("");
     $("chat").replaceChildren();
