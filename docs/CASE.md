@@ -15,7 +15,7 @@ The pack is on Google Drive (link on the GSK case page in the app). Its `00_READ
   11 Nov 2026; BAG bulletin on RSV 2026), `02_Cantonal_table.xlsx` (8 vaccines x 26 cantons; sheets Overview with
   Y / N / F = follow-up doses only, Rules with minimum age, conditions, source and link, National_2027 with the federal
   rules incl. when a medical order is needed for OKP), `03_Vaccination_booklets/` (5 fictional booklets B1 to B5 as
-  photos of double pages, e.g. `B1_Meier_p3-4.jpg`; cantons ZH, NE, BE, VS, VD; two in French; brand names; handwritten
+  photos of double pages; cantons ZH, NE, BE, VS, VD; two in French; brand names; handwritten
   and incomplete), `04_Sources_metadata.xlsx` (title, publisher, date, use, original URL per file),
   `05_GSK_PRESENTATION.pptx`.
 - **Conflicts:** the official documents win over anything else. Where the cantonal text and pharmaSuisse differ, the
