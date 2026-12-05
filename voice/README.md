@@ -212,7 +212,17 @@ presses the button.
 
 Speed: fixed sentences (language question, greeting, callback sentence, goodbye) are synthesized before the first
 call, so the caller does not wait for them. Whisper small on this laptop's CPU takes about 4.3 s per turn however
-short the answer is (measured 5 Dec 2026, RTX 2050 laptop, 20 threads); that is most of the wait.
+short the answer is (measured 5 Dec 2026, RTX 2050 laptop, 20 threads); that was most of the wait.
+
+**Whisper on the GPU (`--stt-device auto`, the default):** with an NVIDIA GPU and the CUDA libraries in the venv,
+Whisper runs there; otherwise on the CPU as before (`--stt-device cpu` forces that).
+
+```powershell
+& $py -m pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12>=9,<10"     # about 1 GB, NVIDIA's licence, not in the repo
+```
+
+Measured on the same laptop (RTX 2050, float16, a synthesized test sentence, 5 Dec 2026): 0.25 s for a short answer
+and 0.6-0.9 s for an 8 s sentence, against 4.3-4.4 s on the CPU.
 
 Privacy of the monitor:
 - The server binds to `127.0.0.1` only and refuses any other address or `Host` name. The page loads nothing from the
@@ -264,6 +274,7 @@ the live LLM scenes also need Ollama with the model (`VOICE_LLM_MODEL` to change
 | [Piper / piper-tts](https://github.com/OHF-Voice/piper1-gpl) | GPL-3.0-or-later | separate process over 127.0.0.1, never imported or copied |
 | Voice `de_DE-thorsten-medium` | CC0 (Thorsten-Voice dataset; rdh base, CC0) | downloaded, outside the repo |
 | Voice `fr_FR-siwis-medium` | CC BY 4.0: SIWIS French Speech Synthesis Database (University of Edinburgh datashare); base model trained on Hi-Fi TTS (CC BY 4.0) | downloaded, outside the repo; credit given here |
+| [nvidia-cublas-cu12, nvidia-cudnn-cu12](https://pypi.org/project/nvidia-cudnn-cu12/) (optional, GPU Whisper) | NVIDIA proprietary licences (see the PyPI pages) | pip, loaded by CTranslate2; not in the repo |
 | [Ollama](https://github.com/ollama/ollama) | MIT | separate local server on 127.0.0.1:11434, HTTP only |
 | [Qwen3-VL 2B / 4B instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct) weights | Apache-2.0 | pulled by Ollama, outside the repo |
 | Voice `en_US-ljspeech-medium` | trained on the LJ Speech dataset, public domain (MODEL_CARD). Other English voices were not used: `en_GB-alan` is not licensed for commercial use, `en_US-lessac` has a separate Blizzard licence | downloaded, outside the repo |

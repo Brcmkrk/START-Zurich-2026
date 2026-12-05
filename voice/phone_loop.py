@@ -51,6 +51,31 @@ def choose_language(text: str, offered) -> str | None:
     return None
 
 
+def gpu_whisper(audio, lang: str):
+    """Whisper small on the NVIDIA GPU, or None (no GPU, or the CUDA libraries are not installed: see
+    voice/README.md). Same model files as on the CPU; measured here about 0.3-0.9 s a turn instead of 4.3 s."""
+    try:
+        import glob
+        import os
+        import site
+        dirs = [d for sp in site.getsitepackages() for d in glob.glob(os.path.join(sp, "nvidia", "*", "bin"))]
+        if not dirs:
+            return None
+        for d in dirs:  # the pip packages nvidia-cublas-cu12 / nvidia-cudnn-cu12 put their DLLs here
+            os.add_dll_directory(d)
+        os.environ["PATH"] = os.pathsep.join(dirs) + os.pathsep + os.environ.get("PATH", "")
+        from faster_whisper import WhisperModel
+        model = WhisperModel(str(audio.MODELS / "faster-whisper-small"), device="cuda", compute_type="float16")
+        segments, _ = model.transcribe(audio.np.zeros(audio.RATE, dtype="float32"), language=lang, beam_size=1)
+        list(segments)  # the first run is slow: pay it before the call
+    except Exception as e:
+        print(f"Whisper on the GPU is not available ({str(e)[:120]}): using the CPU")
+        return None
+    stt = object.__new__(audio.Whisper)  # audio.Whisper as it is, with the GPU model instead of the CPU one
+    stt.lang, stt.model = lang, model
+    return stt
+
+
 def port_free(port: int) -> bool:
     with socket.socket() as s:
         s.settimeout(0.5)
@@ -160,8 +185,15 @@ class AudioIO:
         self.audio = audio
         self.mic = audio.find_input(args.input)
         self.speaker = audio.find_output(args.output)
-        print(f"input: {self.mic.name}\noutput: {self.speaker.name}\nloading Whisper small (int8, CPU) ...")
-        whisper = audio.Whisper(args.lang)
+        print(f"input: {self.mic.name}\noutput: {self.speaker.name}")
+        whisper = gpu_whisper(audio, args.lang) if args.stt_device != "cpu" else None
+        if whisper is None:
+            if args.stt_device == "cuda":
+                raise SystemExit("--stt-device cuda: Whisper could not start on the GPU")
+            print("loading Whisper small (int8, CPU) ...")
+            whisper = audio.Whisper(args.lang)
+        else:
+            print("Whisper small on the GPU (float16)")
         self.voices = {}  # lang -> (Whisper told that language, Piper voice); one Whisper model for all
         self.ready = {}   # (lang, sentence) -> (audio, rate) of fixed sentences, synthesized before the call
         for i, lang in enumerate(dict.fromkeys([args.lang, *(langs or [])])):
@@ -262,6 +294,8 @@ def main(argv=None):
                          "confirms fields and hangs up there. Call after call until Ctrl+C")
     ap.add_argument("--ask-language", action="store_true",
                     help="the agent first asks in English: English, German or French? Loads all three voices")
+    ap.add_argument("--stt-device", choices=("auto", "cpu", "cuda"), default="auto",
+                    help="where Whisper runs: auto = the NVIDIA GPU if its libraries are installed, else the CPU")
     ap.add_argument("--callback", action="store_true",
                     help="collect only: ask the engine's questions, read no verdict, tell the caller the pharmacist "
                          "calls back, and put the answers into the monitor's call inbox (needs the llm brain)")
