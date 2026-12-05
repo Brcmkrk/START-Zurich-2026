@@ -532,7 +532,13 @@ export function useCounter(lang: Lang) {
       const dose = { vaccine: v, date, product, source: 'booklet' as const, confirmed: true };
       const notes = entry.note ? { ...x.booklet.notes, [doseKey(dose)]: entry.note } : x.booklet.notes;
       // the kept dose still opens the page it was read from in the evidence lens
-      const source = { page: entry.page, crop: entry.crop ?? null, dateRaw: entry.dateRaw, product: entry.product };
+      const source = {
+        page: entry.page,
+        crop: entry.crop ?? null,
+        ...(entry.half ? { half: entry.half } : {}),
+        dateRaw: entry.dateRaw,
+        product: entry.product,
+      };
       const booklet: BookletState = {
         ...x.booklet,
         toCheck,
@@ -670,7 +676,13 @@ export function useCounter(lang: Lang) {
           checked: [...x.booklet.checked, key],
           sources: {
             ...x.booklet.sources,
-            [key]: { page: c.page, crop: c.crop ?? null, dateRaw: c.dateRaw, product: c.product },
+            [key]: {
+              page: c.page,
+              crop: c.crop ?? null,
+              ...(c.half ? { half: c.half } : {}),
+              dateRaw: c.dateRaw,
+              product: c.product,
+            },
           },
         };
         ref.current = { ...ref.current, booklet };
@@ -683,6 +695,7 @@ export function useCounter(lang: Lang) {
         return;
       }
       const crop = c.crop ? { crop: c.crop } : {};
+      const half = c.half ? { half: c.half } : {};
       const booklet: BookletState =
         year != null
           ? {
@@ -699,6 +712,7 @@ export function useCounter(lang: Lang) {
                   dateRaw: c.dateRaw,
                   note: c.note,
                   ...crop,
+                  ...half,
                   state: 'wait',
                   date: null,
                   depends: [],
@@ -721,6 +735,7 @@ export function useCounter(lang: Lang) {
                   reason: c.rest,
                   note: c.note,
                   crop: c.crop ?? null,
+                  ...half,
                 },
               ],
             };

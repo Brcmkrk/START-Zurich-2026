@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { BookletCrop } from '../../../types/api';
 import type { BookletImage } from '../../counter/model';
 import { checkNormalizedBox } from '../lib/geometry';
+import { readExifOrientation, type ExifOrientation } from '../lib/orientation';
 import type { BoundingBox, OverlayRegion } from '../model';
 import { EvidenceImageViewer, type ViewerPage } from '../viewer';
 
@@ -18,6 +19,11 @@ export interface LensTarget {
   key: string;
   page: number;
   crop: BookletCrop | null | undefined;
+  /**
+   * The half of the photo the reader cut and read the entry from (contract photo_half), as fractions of the photo as
+   * sent; absent when the reader read the photo whole or a model chose the side. A page region, never a row box.
+   */
+  half?: BookletCrop | null;
   /** The entry as the pharmacist knows it, e.g. "Boostrix · 04.06.2019". */
   label: string;
 }
@@ -30,6 +36,11 @@ interface Mark {
 interface CounterLens {
   pages: readonly ViewerPage[];
   pageOf(page: number): ViewerPage | undefined;
+  /**
+   * EXIF orientation of a page's scan as stored (null while unknown or unreadable). 1 means the browser draws the
+   * stored pixels as they are, the same pixels the reader cut: only then is a half drawn.
+   */
+  orientationOf(page: number): ExifOrientation | null;
   markOf(key: string): Mark | undefined;
   setMark(key: string, mark: Mark | null): void;
 }
@@ -76,6 +87,23 @@ export function CounterLensProvider({ images, children }: { images: readonly Boo
     };
   }, []);
 
+  // the orientation of each scan as stored, read once per File (a scan sent upright reads 1); a scan that leaves the
+  // case leaves the map too, so no File outlives its case here
+  const [orientations, setOrientations] = useState<ReadonlyMap<File, ExifOrientation | null>>(new Map());
+  const asked = useRef(new Set<File>());
+  useEffect(() => {
+    const keep = new Set(images.map((i) => i.file));
+    for (const f of asked.current) if (!keep.has(f)) asked.current.delete(f);
+    setOrientations((m) => ([...m.keys()].every((f) => keep.has(f)) ? m : new Map([...m].filter(([f]) => keep.has(f)))));
+    for (const img of images) {
+      if (asked.current.has(img.file)) continue;
+      asked.current.add(img.file);
+      void readExifOrientation(img.file).then((o) => {
+        if (asked.current.has(img.file)) setOrientations((m) => new Map(m).set(img.file, o));
+      });
+    }
+  }, [images]);
+
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   // a new case (no scans) forgets the marks of the last one
   useEffect(() => {
@@ -95,6 +123,10 @@ export function CounterLensProvider({ images, children }: { images: readonly Boo
     () => ({
       pages,
       pageOf: (page) => pages.find((p) => p.page === page),
+      orientationOf: (page) => {
+        const img = images.find((i) => i.page === page);
+        return (img && orientations.get(img.file)) ?? null;
+      },
       markOf: (key) => {
         const m = marks[key];
         // a mark on a page that left the case is not shown
@@ -102,7 +134,7 @@ export function CounterLensProvider({ images, children }: { images: readonly Boo
       },
       setMark,
     }),
-    [pages, marks, setMark],
+    [pages, images, orientations, marks, setMark],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -110,6 +142,7 @@ export function CounterLensProvider({ images, children }: { images: readonly Boo
 type Location =
   | { kind: 'manual'; box: BoundingBox; imageId: string }
   | { kind: 'reader'; box: BoundingBox }
+  | { kind: 'half'; box: BoundingBox }
   | { kind: 'none' }
   | { kind: 'invalid' };
 
@@ -118,6 +151,20 @@ export function readerLocation(crop: BookletCrop | null | undefined): Location {
   if (!crop || (crop.x === 0 && crop.y === 0 && crop.w === 0 && crop.h === 0)) return { kind: 'none' };
   const check = checkNormalizedBox({ x: crop.x, y: crop.y, width: crop.w, height: crop.h });
   return check.ok ? { kind: 'reader', box: check.box } : { kind: 'invalid' };
+}
+
+/**
+ * Where the entry is when the reader gave no row box: the half of the photo it cut and read the entry from. Only for a
+ * scan the browser draws exactly as stored (orientation 1), so the half the reader cut is the half on screen; a turned
+ * or unreadable scan gets no half. A region outside the image is never repaired.
+ */
+export function halfLocation(
+  half: BookletCrop | null | undefined,
+  orientation: ExifOrientation | null,
+): Extract<Location, { kind: 'half' }> | null {
+  if (!half || orientation !== 1) return null;
+  const check = checkNormalizedBox({ x: half.x, y: half.y, width: half.w, height: half.h });
+  return check.ok ? { kind: 'half', box: check.box } : null;
 }
 
 /** "Im Impfausweis anzeigen" for one entry; renders nothing when the case has no scan of that page. */
@@ -186,16 +233,35 @@ export function CounterLensViewer({
 
   if (!lens || lens.pages.length === 0) return null;
   const mark = pagesOnly ? undefined : lens.markOf(target.key);
+  const reader: Location = readerLocation(target.crop);
   const loc: Location = mark
     ? { kind: 'manual', box: mark.box, imageId: mark.imageId }
     : pagesOnly
       ? { kind: 'none' }
-      : readerLocation(target.crop);
+      : reader.kind === 'none'
+        ? (halfLocation(target.half, lens.orientationOf(target.page)) ?? reader)
+        : reader;
   const imageId = targetPage?.imageId ?? null;
   const overlays: OverlayRegion[] = [];
   let focus: BoundingBox | null = null;
   let focusImageId: string | null = null;
-  if (loc.kind === 'manual' || (loc.kind === 'reader' && imageId)) {
+  if (loc.kind === 'half' && imageId) {
+    overlays.push({
+      region: {
+        id: `${target.key}:half`,
+        imageId,
+        pageIndex: target.page,
+        coordinateSpace: 'normalized',
+        boundingBox: loc.box,
+        origin: 'reader',
+      },
+      tone: 'selected',
+      label: t('evidenceLens.precision.half'),
+      dimOutside: true,
+    });
+    focus = loc.box;
+    focusImageId = imageId;
+  } else if (loc.kind === 'manual' || (loc.kind === 'reader' && imageId)) {
     const onImage = loc.kind === 'manual' ? loc.imageId : imageId!;
     overlays.push({
       region: {
@@ -219,6 +285,8 @@ export function CounterLensViewer({
       ? `${t('evidenceLens.precision.manual')}. ${t('evidenceLens.manualHint')}`
       : loc.kind === 'reader'
         ? `${t('evidenceLens.precision.record')} (${t('evidenceLens.origin.reader')}).`
+        : loc.kind === 'half'
+          ? `${t('evidenceLens.precision.half')}. ${t('evidenceLens.halfHint')}`
         : `${t('evidenceLens.precision.page')}. ${t(`evidenceLens.unusable.${loc.kind === 'none' ? 'none_supplied' : 'invalid'}`)}`;
 
   return (

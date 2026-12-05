@@ -1456,7 +1456,8 @@
       "page": "Page connue, emplacement indisponible",
       "multiple": "Plusieurs emplacements possibles : vérifiez lequel est concerné",
       "unavailable": "Emplacement indisponible",
-      "manual": "Repéré par le pharmacien ou la pharmacienne"
+      "manual": "Repéré par le pharmacien ou la pharmacienne",
+      "half": "Lu dans cette moitié de la photo"
     },
     "origin": {
       "reader": "zone estimée par le lecteur du carnet, non vérifiée",
@@ -1473,6 +1474,7 @@
       "image_missing": "L’image originale n’est plus disponible (supprimée ou remplacée) : le justificatif ne peut pas être affiché."
     },
     "manualHint": "Un repère indique où vous avez trouvé la donnée. Il ne la confirme pas.",
+    "halfHint": "Le lecteur indique dans quelle moitié de la photo il a lu cette inscription, pas la ligne elle-même.",
     "locatingHint": "Tracez un rectangle autour de l’élément « {{target}} » sur l’image, puis confirmez la zone.",
     "target": {
       "record": "inscription"

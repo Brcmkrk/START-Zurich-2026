@@ -307,6 +307,11 @@ export interface BookletEntry {
   /** v0.5: what the pharmacist should know about this entry, e.g. written in another vaccine's table. */
   note?: string | null;
   crop?: BookletCrop;
+  /**
+   * The half of the photo the entry was read from ({x, y, w, h} fractions of the photo as sent, EXIF applied), only when
+   * the reader cut the photo into its two pages itself; null or absent otherwise. A page region, never a row box.
+   */
+  photo_half?: BookletCrop | null;
 }
 
 /** v0.5: the owner's details as printed in the booklet, for the pharmacist to compare with the person present. */

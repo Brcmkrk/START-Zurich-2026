@@ -1456,7 +1456,8 @@
       "page": "Seite bekannt, Position nicht verfügbar",
       "multiple": "Mehrere mögliche Positionen: Bitte prüfen, welche gemeint ist",
       "unavailable": "Position nicht verfügbar",
-      "manual": "Durch die Apothekerin oder den Apotheker markiert"
+      "manual": "Durch die Apothekerin oder den Apotheker markiert",
+      "half": "Aus dieser Hälfte des Fotos gelesen"
     },
     "origin": {
       "reader": "vom Lesemodul geschätzter Bereich, nicht geprüft",
@@ -1473,6 +1474,7 @@
       "image_missing": "Das Originalbild ist nicht mehr verfügbar (entfernt oder ersetzt). Der Beleg kann nicht angezeigt werden."
     },
     "manualHint": "Eine Markierung zeigt, wo Sie die Angabe gefunden haben. Sie bestätigt die Angabe nicht.",
+    "halfHint": "Das Lesemodul gibt an, aus welcher Hälfte des Fotos es diesen Eintrag gelesen hat, nicht die Zeile selbst.",
     "locatingHint": "Ziehen Sie auf dem Bild einen Rahmen um {{target}} und bestätigen Sie den Bereich.",
     "target": {
       "record": "den Eintrag"

@@ -351,6 +351,8 @@ export interface OtherEntry {
   dateRaw: string;
   /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
   crop?: BookletCrop | null;
+  /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
+  half?: BookletCrop | null;
 }
 
 export interface UnreadEntry {
@@ -368,6 +370,8 @@ export interface UnreadEntry {
   /** An exact day the reader read, if any, to start the pharmacist's answer from. */
   date: string | null;
   crop: BookletCrop | null;
+  /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
+  half?: BookletCrop | null;
 }
 
 /**
@@ -377,6 +381,8 @@ export interface UnreadEntry {
 export interface EntrySource {
   page: number;
   crop: BookletCrop | null;
+  /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
+  half?: BookletCrop | null;
   dateRaw: string;
   product: string | null;
 }
@@ -409,6 +415,8 @@ export interface CheckEntry {
   note: string | null;
   /** Where on the page photo the entry stands (fractions of the image), when the reader drew a box. */
   crop: BookletCrop | null;
+  /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
+  half?: BookletCrop | null;
   /** Only this year is written: no day is offered as a reading, the pharmacist types the date or strikes the entry. */
   year?: number;
   /** For a year-only entry: the answers (cell keys) that differ between the first and the last possible day. */
@@ -436,6 +444,8 @@ export interface CrossedEntry {
   /** The reader's reason without the crossed-out clause: what is still unsure once the pharmacist counts it. */
   rest: string | null;
   crop?: BookletCrop | null;
+  /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
+  half?: BookletCrop | null;
 }
 
 /**
@@ -458,6 +468,8 @@ export interface YearEntry {
   date: string | null;
   /** While asked: the answers that differ between the first and the last possible day. */
   depends: string[];
+  /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
+  half?: BookletCrop | null;
 }
 
 export interface BookletState {
@@ -622,6 +634,7 @@ export function bookletDoses(
         date: !e.unclear && e.date && isIsoDate(e.date) ? e.date : null,
         dateRaw: e.date_raw,
         ...(e.crop ? { crop: e.crop } : {}),
+        ...(e.photo_half ? { half: e.photo_half } : {}),
       });
       continue;
     }
@@ -631,6 +644,8 @@ export function bookletDoses(
     // a box the reader drew (zeros: none); the crossed and year-only lists carry it only when there is one
     const box = cropOf(e.crop);
     const crop = box ? { crop: box } : {};
+    // the half of the photo the reader cut and read the entry from, when it made the cut
+    const half = e.photo_half ? { half: e.photo_half } : {};
     if (e.unclear && doubtsOf(e.unclear_reason).includes('crossed')) {
       // struck out in the booklet: listed apart, never a dose and never a question
       const rest = clauses(e.unclear_reason).filter((c) => !c.startsWith(CROSSED));
@@ -645,6 +660,7 @@ export function bookletDoses(
         note,
         rest: rest.length ? rest.join('; ') : null,
         ...crop,
+        ...half,
       });
       continue;
     }
@@ -659,6 +675,7 @@ export function bookletDoses(
         dateRaw: e.date_raw,
         note,
         ...crop,
+        ...half,
         state: 'wait',
         date: null,
         depends: [],
@@ -681,6 +698,7 @@ export function bookletDoses(
         reason: e.unclear_reason,
         note,
         crop: box,
+        ...half,
       });
     } else {
       const text = [e.product, e.date_raw, note].filter((x) => x && x.trim()).join(' · ');
@@ -694,6 +712,7 @@ export function bookletDoses(
           secondRead: secondReadOf(e.unclear_reason, e.product),
           date: dates[0] ?? null,
           crop: box,
+          ...half,
         });
     }
   }
@@ -708,7 +727,15 @@ export function bookletSources(entries: BookletEntry[], page: number): Record<st
   const out: Record<string, EntrySource> = {};
   for (const d of bookletDoses(entries, page).doses) {
     const e = entries.find((x) => x.date === d.date && (x.counts_for !== undefined ? x.counts_for : x.vaccine) === d.vaccine);
-    if (e) out[doseKey(d)] = { page, crop: e.crop ?? null, dateRaw: e.date_raw, product: e.product ?? null };
+    if (e) {
+      out[doseKey(d)] = {
+        page,
+        crop: e.crop ?? null,
+        ...(e.photo_half ? { half: e.photo_half } : {}),
+        dateRaw: e.date_raw,
+        product: e.product ?? null,
+      };
+    }
   }
   return out;
 }
@@ -960,6 +987,7 @@ export const yearCheck = (y: YearEntry): CheckEntry => ({
   reason: YEAR_ONLY,
   note: y.note,
   crop: y.crop ?? null,
+  ...(y.half ? { half: y.half } : {}),
   year: y.year,
   depends: y.depends,
 });
