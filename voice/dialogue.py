@@ -115,6 +115,11 @@ TEENS_DE = {"zehn": 10, "elf": 11, "zwölf": 12, "dreizehn": 13, "vierzehn": 14,
             "siebzehn": 17, "achtzehn": 18, "neunzehn": 19}
 UNITS_FR = {"un": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9}
 TENS_FR = {"vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60}
+UNITS_EN = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
+TENS_EN = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80,
+           "ninety": 90}
+TEENS_EN = {"ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+            "seventeen": 17, "eighteen": 18, "nineteen": 19}
 
 
 def numbers(text: str, lang: str) -> str:
@@ -135,6 +140,11 @@ def numbers(text: str, lang: str) -> str:
             return str(TENS_FR[m[1].lower()] + (UNITS_FR[m[3].lower()] if m[3] else 1 if m[2] else 0))
         text = re.sub(rf"\b({alt(TENS_FR)})(?:([- ]et[- ]un)|[- ]({alt(UNITS_FR)}))?\b", fr, text,
                       flags=re.IGNORECASE)
+    elif lang == "en":
+        def en(m):
+            return str(TENS_EN[m[1].lower()] + (UNITS_EN[m[2].lower()] if m[2] else 0))
+        text = re.sub(rf"\b({alt(TENS_EN)})(?:[- ]({alt(UNITS_EN)}))?\b", en, text, flags=re.IGNORECASE)
+        text = re.sub(rf"\b({alt(TEENS_EN)})\b", lambda m: str(TEENS_EN[m[1].lower()]), text, flags=re.IGNORECASE)
     return text
 
 

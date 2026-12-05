@@ -91,6 +91,9 @@ class Parsing(unittest.TestCase):
             self.assertEqual(ages(numbers(said, "de")), [55], said)
         self.assertEqual(ages(numbers("ich bin 5 und 60", "de")), [65])
         self.assertEqual(ages(numbers("J'ai cinquante-cinq ans.", "fr")), [55])
+        self.assertEqual(ages(numbers("I am sixty-seven years old", "en")), [67])
+        self.assertEqual(ages(numbers("I'm fifty five", "en")), [55])
+        self.assertEqual(ages(numbers("I am seventeen years old", "en")), [17])
         self.assertEqual(numbers("meine Nummer ist 756 und 000", "de"), "meine Nummer ist 756 und 000")
 
     def test_two_ages_are_both_reported(self):
