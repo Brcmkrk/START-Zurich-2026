@@ -3,6 +3,7 @@ port, and the refusal to bind anywhere but 127.0.0.1 (voice/monitor.py). No netw
 import contextlib
 import io
 import json
+import threading
 import unittest
 import urllib.error
 import urllib.request
@@ -170,8 +171,46 @@ class Server(unittest.TestCase):
             self.assertEqual(r.headers["Cache-Control"], "no-store")
         self.assertEqual(body, PAGE.read_text(encoding="utf-8"))
         self.assertIn("Live call monitor", body)
-        for word in ("http://", "https://", "//cdn", "localStorage.", "sessionStorage.", "document.cookie", "fetch("):
+        for word in ("http://", "https://", "//cdn", "localStorage.", "sessionStorage.", "document.cookie"):
             self.assertNotIn(word, body)
+        self.assertEqual(body.count("fetch("), 1)  # the buttons, to a relative path on this server
+        self.assertIn('fetch("/" + name', body)
+
+    def post(self, name, body=b"{}", origin="self", host=None):
+        headers = {"Content-Type": "application/json"}
+        if origin:
+            headers["Origin"] = self.mon.url if origin == "self" else origin
+        if host:
+            headers["Host"] = host
+        req = urllib.request.Request(f"{self.mon.url}/{name}", data=body, headers=headers, method="POST")
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=5) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            e.close()
+            return e.code
+
+    def test_buttons_only_from_our_own_page(self):
+        got = []
+        self.assertEqual(self.post("answer"), 404)  # no --standby: there are no buttons
+        self.mon.actions["answer"] = got.append
+        self.assertEqual(self.post("answer", b'{"line": "x"}'), 204)
+        self.assertEqual(got, [{"line": "x"}])
+        self.assertEqual(self.post("answer", origin=None), 403)                    # not sent by a page of ours
+        self.assertEqual(self.post("answer", origin="http://evil.example"), 403)   # another site's page
+        self.assertEqual(self.post("answer", host="evil.example"), 403)
+        self.assertEqual(self.post("answer", b"[1]"), 400)
+        self.assertEqual(self.post("answer", b"{" + b" " * 3000 + b"}"), 400)
+        self.assertEqual(self.post("other"), 404)
+        self.assertEqual(len(got), 1)
+
+    def test_standby_is_shown_to_a_page_opened_between_calls(self):
+        self.mon.publish({"type": "standby", "ringing": True})
+        with get(self.mon.url + "/events") as r:
+            self.assertEqual(read_events(r, 1), [{"type": "standby", "ringing": True}])
+        self.mon.publish({"type": "call_started"})
+        with get(self.mon.url + "/events") as r:
+            self.assertEqual(read_events(r, 1), [{"type": "call_started"}])  # the call replaced it
 
     def test_events_stream_live(self):
         with get(self.mon.url + "/events") as r:
@@ -213,6 +252,86 @@ class Server(unittest.TestCase):
                 get(url, host)
             self.assertEqual(cm.exception.code, status)
             cm.exception.close()
+
+
+class FakeMonitor:
+    def __init__(self):
+        self.events, self.actions = [], {}
+
+    def publish(self, event):
+        self.events.append(event)
+
+
+class Standby(unittest.TestCase):
+    def desk(self):
+        from voice.phone_loop import parse_fixes
+        from voice.standby import Desk
+        mon = FakeMonitor()
+        return Desk(mon, parse_fixes, log=lambda s: None), mon
+
+    def test_waits_for_the_button(self):
+        desk, mon = self.desk()
+        threading.Timer(0.3, mon.actions["answer"], [{}]).start()
+        desk.wait(ScriptIO([]))  # no audio device: no ring watch, the button alone
+        self.assertEqual(mon.events, [{"type": "standby", "ringing": False}])
+
+    def test_ring_watch_reports_sound_then_quiet(self):
+        class Block(float):
+            def __pow__(self, n):
+                return Block(float(self) ** n)
+
+            def mean(self):
+                return float(self)
+
+        class Mic:
+            def __init__(self, levels, stop):
+                self.levels, self.stop = list(levels), stop
+
+            def recorder(self, **kw):
+                return self
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def record(self, numframes):
+                if len(self.levels) == 1:
+                    self.stop.set()
+                return Block(self.levels.pop(0))
+
+        desk, mon = self.desk()
+        stop = threading.Event()
+        desk.watch(Mic([0.0] * 5 + [0.1] * 6 + [0.0] * 40, stop), stop)
+        self.assertEqual([e["ringing"] for e in mon.events], [True, False])
+
+    def test_confirm_on_the_page(self):
+        desk, mon = self.desk()
+        state = {"vaccines": ["herpes_zoster"], "age_years": 55, "immunodeficiency": "none"}
+        mon.actions["confirm"]({"line": "immunodeficienzy=moderate"})   # typo: asked again, with the reason
+        mon.actions["confirm"]({"line": "immunodeficiency=moderate"})
+        self.assertEqual(desk.confirm(state, ["DISAGREE immunodeficiency"]), {"immunodeficiency": "moderate"})
+        asked = [e for e in mon.events if e["type"] == "operator_needed"]
+        self.assertEqual(len(asked), 2)
+        self.assertEqual(asked[0]["notes"], ["DISAGREE immunodeficiency"])
+        self.assertEqual(asked[0]["fields"]["age_years"], 55)
+        self.assertIn("immunodeficienzy", asked[1]["error"])
+        mon.actions["confirm"]({"line": ""})
+        self.assertEqual(desk.confirm(state, []), {})                   # empty line = confirmed
+        mon.actions["hangup"]({})
+        self.assertIsNone(desk.confirm(state, []))
+
+    def test_hang_up_from_the_page_ends_the_call(self):
+        desk, mon = self.desk()
+        io = desk.attach(ScriptIO(["Gürtelrose, ich bin 55 Jahre alt.", "Nein."]))
+        self.assertEqual(io.listen(), "Gürtelrose, ich bin 55 Jahre alt.")
+        mon.actions["hangup"]({})
+        self.assertIsNone(io.listen())
+        self.assertEqual(io.lines, ["Nein."])  # not read after the hang-up
+        threading.Timer(0.2, mon.actions["answer"], [{}]).start()
+        desk.wait(io)                          # the next call starts clean
+        self.assertEqual(io.listen(), "Nein.")
 
 
 class LocalOnly(unittest.TestCase):

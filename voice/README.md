@@ -147,6 +147,23 @@ How it works: `phone_loop.py` wraps what it gives the Call (io, reader, engine c
 `latency`, `call_ended`; shapes in `events.py`) go to the page as Server-Sent Events on `/events`. The page is plain
 HTML, CSS and JS with no build step, so the view can move into the main frontend as it is.
 
+**Standby (`--standby`):** the loop loads Whisper and Piper once and waits; the page is the control desk.
+
+```powershell
+& $py -m voice.phone_loop --lang en --canton ZH --standby            # implies --monitor
+```
+
+- The page shows "Waiting for a call" and the button **Let the AI agent answer**. While there is sound on the call
+  input (the ring tone on the laptop speaker) it shows "Incoming call". That is a hint from the sound level only: the
+  loop cannot see the phone or WhatsApp, and any sound on the speaker looks the same.
+- A person accepts the call in the phone app (WhatsApp Desktop, Phone Link), then presses the button. The agent
+  greets at once.
+- When the Operator must check the fields, the page shows the notes and a line to type corrections in
+  (`immunodeficiency=moderate`; empty = confirm). **Hang up** ends the call at the next turn; the phone call itself
+  is ended in the phone app. After a call the page goes back to standby for the next one. Ctrl+C on the console quits.
+- The buttons are POST requests that the server accepts only from its own page (`Origin` and `Host` must be this
+  server on 127.0.0.1).
+
 Privacy of the monitor:
 - The server binds to `127.0.0.1` only and refuses any other address or `Host` name. The page loads nothing from the
   web (its Content-Security-Policy allows only itself).

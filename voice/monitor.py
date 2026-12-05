@@ -27,12 +27,15 @@ class Hub:
     def __init__(self):
         self.lock = threading.Lock()
         self.events = []
+        self.idle = None  # between calls: the last standby event, for a page opened then
         self.clients = []
 
     def publish(self, event: dict):
         with self.lock:
-            if event.get("type") == "call_started":
-                self.events = [event]
+            if event.get("type") == "standby":
+                self.idle = event
+            elif event.get("type") == "call_started":
+                self.idle, self.events = None, [event]
             elif event.get("type") == "call_ended":
                 self.events = []  # the call is over: forget it
             else:
@@ -43,7 +46,7 @@ class Hub:
     def subscribe(self) -> queue.Queue:
         q = queue.Queue()
         with self.lock:
-            for e in self.events:
+            for e in ([self.idle] if self.idle else []) + self.events:
                 q.put(e)
             self.clients.append(q)
         return q
@@ -55,7 +58,7 @@ class Hub:
 
     def close(self):
         with self.lock:
-            self.events = []
+            self.events, self.idle = [], None
             for q in self.clients:
                 q.put(None)  # ends that page's stream
 
@@ -83,10 +86,33 @@ class Handler(BaseHTTPRequestHandler):
         self.head(status, "text/plain; charset=utf-8", len(body))
         self.wfile.write(body)
 
-    def do_GET(self):
+    def local(self) -> bool:
+        """The request names this server as 127.0.0.1 or localhost: a page on another site cannot reach us under
+        its own name."""
         port = self.server.server_address[1]
-        if self.headers.get("Host") not in (f"{HOST}:{port}", f"localhost:{port}"):
-            return self.plain(403, "local only")  # a page on another site cannot reach us under its own name
+        return self.headers.get("Host") in (f"{HOST}:{port}", f"localhost:{port}")
+
+    def do_POST(self):
+        """The page's buttons (answer, confirm, hangup), when phone_loop --standby registered them."""
+        port = self.server.server_address[1]
+        if not self.local() or self.headers.get("Origin") not in (f"http://{HOST}:{port}", f"http://localhost:{port}"):
+            return self.plain(403, "local only")  # only our own page may press a button
+        action = self.server.actions.get(self.path.strip("/"))
+        if action is None:
+            return self.plain(404, "not found")
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(size) or b"{}") if 0 <= size <= 2000 else None
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return self.plain(400, "a small JSON object, please")
+        action(body)
+        self.head(204, "text/plain; charset=utf-8", 0)
+
+    def do_GET(self):
+        if not self.local():
+            return self.plain(403, "local only")
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
             body = PAGE.read_bytes()
@@ -133,6 +159,7 @@ class Monitor:
         self.server = ThreadingHTTPServer((HOST, port), Handler)
         self.server.daemon_threads = True
         self.server.hub = self.hub
+        self.actions = self.server.actions = {}  # name -> callable(body dict), for POST /<name>
         self.port = self.server.server_address[1]
         self.url = f"http://{HOST}:{self.port}"
         self.thread = None

@@ -67,6 +67,18 @@ def parse_value(key: str, raw: str):
     return int(raw) if raw.isdigit() else raw
 
 
+def parse_fixes(line: str) -> tuple:
+    """'immunodeficiency=moderate age_years=55' -> ({field: value}, [words not understood])."""
+    fixes, bad = {}, []
+    for part in line.split():
+        k, sep, v = part.partition("=")
+        if not sep or (k not in PATIENT_KEYS and k != "vaccines"):
+            bad.append(part)
+            continue
+        fixes[k] = parse_value(k, v)
+    return fixes, bad
+
+
 def console_confirm(state: dict, notes) -> dict | None:
     """The pharmacist-confirms step, on the Operator's console."""
     for n in notes:
@@ -82,13 +94,7 @@ def console_confirm(state: dict, notes) -> dict | None:
             return None
         if not line:
             return done
-        fixes, bad = {}, []
-        for part in line.split():
-            k, sep, v = part.partition("=")
-            if not sep or (k not in PATIENT_KEYS and k != "vaccines"):
-                bad.append(part)
-                continue
-            fixes[k] = parse_value(k, v)
+        fixes, bad = parse_fixes(line)
         if bad:
             print(f"  ? not understood: {' '.join(bad)}. {HELP_CONFIRM}")
             continue
@@ -167,6 +173,9 @@ def main(argv=None):
     ap.add_argument("--monitor", action="store_true",
                     help="live call monitor: a page on 127.0.0.1 with the transcript, facts and verdicts (memory only)")
     ap.add_argument("--monitor-port", type=int, default=8765, help="port of the live monitor on 127.0.0.1")
+    ap.add_argument("--standby", action="store_true",
+                    help="with the monitor: wait; the page shows an incoming call and a person starts the agent, "
+                         "confirms fields and hangs up there. Call after call until Ctrl+C")
     args = ap.parse_args(argv)
 
     base = args.engine.rstrip("/")
@@ -181,7 +190,7 @@ def main(argv=None):
         except LLMError as e:
             ap.error(str(e))
     monitor = None
-    if args.monitor:
+    if args.monitor or args.standby:
         from voice.monitor import Monitor
         try:
             monitor = Monitor(port=args.monitor_port).start()
@@ -189,21 +198,40 @@ def main(argv=None):
             ap.error(f"--monitor: cannot listen on 127.0.0.1:{args.monitor_port} ({e})")
         print(f"live monitor: {monitor.url} (this laptop only, nothing is stored)")
     tap = Tap(monitor.publish if monitor else None, args.lang)  # no monitor: every tap.x(y) returns y unchanged
-    io = tap.io(TextIO() if args.text else AudioIO(args))
     log = tap.log(lambda s: print(f"  [{s}]"))
+    desk = None
+    raw_io = TextIO() if args.text else AudioIO(args)  # Whisper and Piper load once, before the first call
+    if args.standby:
+        from voice.standby import Desk
+        desk = Desk(monitor, parse_fixes, log=log)
+        desk.attach(raw_io)
+    io = tap.io(raw_io)
     reader, engine, llm = tap.reader(VoiceAdapter(base, timeout=30)), tap.engine(engine_client(base)), tap.llm(llm)
-    print(f"call: lang={args.lang} canton={args.canton.upper()} engine={base} brain={args.brain}\n  {HELP_CONFIRM}")
-    if llm is None:
-        call = Call(args.lang, args.canton.upper(), reader, engine, io, log=log)
-    else:
-        from voice.brain import LLMCall
-        call = LLMCall(args.lang, args.canton.upper(), reader, engine, io, llm,
-                       log=log, auto_confirm=args.auto_confirm, conditions=meta_conditions(base))
-    tap.started(args.canton.upper(), args.brain, "text" if args.text else "audio")
+    conditions = meta_conditions(base) if llm is not None else ()
     try:
-        call.run()
+        while True:
+            if desk:
+                print(f"standby: open {monitor.url} and press the button when the call is on this laptop "
+                      "(Ctrl+C quits)")
+                desk.wait(raw_io)
+            print(f"call: lang={args.lang} canton={args.canton.upper()} engine={base} brain={args.brain}\n"
+                  f"  {HELP_CONFIRM}")
+            if llm is None:
+                call = Call(args.lang, args.canton.upper(), reader, engine, io, log=log)
+            else:
+                from voice.brain import LLMCall
+                call = LLMCall(args.lang, args.canton.upper(), reader, engine, io, llm,
+                               log=log, auto_confirm=args.auto_confirm, conditions=conditions)
+            tap.started(args.canton.upper(), args.brain, "text" if args.text else "audio")
+            try:
+                call.run()
+            finally:
+                tap.ended()
+            if not desk:
+                break
+    except KeyboardInterrupt:
+        print("\nstopped")
     finally:
-        tap.ended()
         if monitor:
             monitor.close()
 

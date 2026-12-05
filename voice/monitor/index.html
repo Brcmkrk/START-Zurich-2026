@@ -76,6 +76,31 @@
   .yes { color: var(--yes); } .no { color: var(--no); } .stop { color: var(--stop); }
   .later { color: var(--later); } .cond { color: var(--cond); }
 
+  button { font: inherit; font-weight: 600; padding: 10px 18px; min-height: 44px; border: 1px solid var(--ink);
+           background: var(--ink); color: var(--bg); cursor: pointer; }
+  button.quiet { background: var(--bg); color: var(--ink); }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  input { font: inherit; padding: 9px 12px; min-height: 44px; border: 1px solid var(--ink); width: 100%; }
+  #hangup { margin-left: 4px; padding: 4px 12px; min-height: 0; font-size: 14px; }
+  #standby { border: 1px solid var(--ink); padding: 18px 20px; max-width: 34em; }
+  #standby.ringing { background: var(--flash); }
+  #standby p { margin: 0 0 14px; }
+  #standby .big { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+  #opbox { border: 1px solid var(--ink); background: var(--cond-wash); padding: 12px 14px; }
+  #opbox ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; }
+  #opbox .row { display: flex; gap: 8px; margin-top: 8px; }
+  #operror { color: var(--no); font-size: 14px; }
+  @media (max-width: 900px) {  /* a narrow window: one column, the page scrolls */
+    html, body { height: auto; }
+    body { display: block; font-size: 16px; }
+    header { flex-wrap: wrap; gap: 8px 16px; padding: 10px 14px; }
+    #privacy { margin-left: 0; width: 100%; }
+    main { display: block; }
+    section { overflow: visible; padding: 14px; }
+    #left { border-right: 0; border-bottom: 1px solid var(--rule); }
+    footer { max-height: none; overflow-x: auto; padding: 12px 14px; }
+    #opbox .row { flex-wrap: wrap; }
+  }
   footer { border-top: 1px solid var(--ink); padding: 12px 24px 14px; max-height: 26vh; overflow-y: auto; }
   footer table { font-size: 15px; }
 </style>
@@ -84,11 +109,17 @@
 <header>
   <h1>Live call monitor</h1>
   <span id="status">Connecting …</span>
+  <button id="hangup" class="quiet" hidden>Hang up</button>
   <span id="privacy">Shown on this laptop only. Nothing is stored; the call is forgotten when it ends.</span>
 </header>
 <main>
   <section id="left">
     <h2>Conversation</h2>
+    <div id="standby" hidden>
+      <p class="big" id="standbytitle">Waiting for a call</p>
+      <p id="standbytext"></p>
+      <button id="answer">Let the AI agent answer</button>
+    </div>
     <div id="chat"><p class="empty">No call yet.</p></div>
   </section>
   <section id="right">
@@ -97,6 +128,19 @@
       <table><thead><tr><th>Field</th><th>Value</th><th>From</th></tr></thead><tbody id="facts"></tbody></table>
       <div id="unknown" class="small"></div>
       <div id="heard" class="small"></div>
+    </div>
+    <div class="block" id="opblock" hidden>
+      <h2>Operator: check before the engine is asked</h2>
+      <div id="opbox">
+        <ul id="opnotes"></ul>
+        <div class="small" id="opfields"></div>
+        <div class="row">
+          <input id="opline" autocomplete="off" spellcheck="false" aria-label="Corrections, for example immunodeficiency=moderate"
+                 placeholder="empty = confirm, or immunodeficiency=moderate age_years=55">
+          <button id="opconfirm">Confirm</button>
+        </div>
+        <div id="operror"></div>
+      </div>
     </div>
     <div class="block" id="qblock" hidden>
       <h2>Engine asks</h2>
@@ -153,6 +197,9 @@ function reset(message) {
   $("heard").textContent = "";
   $("unknown").textContent = "";
   $("qblock").hidden = true;
+  $("opblock").hidden = true;
+  $("standby").hidden = true;
+  $("hangup").hidden = true;
   $("question").replaceChildren();
   $("verdicts").replaceChildren(el("p", "empty", "No verdict yet."));
   $("timings").replaceChildren();
@@ -181,12 +228,42 @@ function heardLine() {
   $("heard").textContent = parts.length ? "Heard this turn. " + parts.join(" · ") : "";
 }
 
+function post(name, body) {  // the page's own server only; a relative path cannot leave this laptop
+  return fetch("/" + name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+}
+$("answer").onclick = () => { $("answer").disabled = true; post("answer"); };
+$("hangup").onclick = () => post("hangup");
+$("opconfirm").onclick = () => post("confirm", { line: $("opline").value });
+$("opline").onkeydown = e => { if (e.key === "Enter") $("opconfirm").click(); };
+
 const on = {
+  standby(e) {
+    if (!$("status").classList.contains("live")) reset("");
+    $("chat").replaceChildren();
+    $("standby").hidden = false;
+    $("standby").className = e.ringing ? "ringing" : "";
+    $("answer").disabled = false;
+    $("standbytitle").textContent = e.ringing ? "Incoming call" : "Waiting for a call";
+    $("standbytext").textContent = e.ringing
+      ? "There is sound on the call line. Accept the call in the phone app, then let the agent take it."
+      : "When the call is on this laptop, let the agent take it. The agent greets the caller at once.";
+    status(e.ringing ? "Incoming call" : "Standby", false);
+  },
+  operator_needed(e) {
+    $("opnotes").replaceChildren(...(e.notes || []).map(n => el("li", "", n)));
+    $("opfields").textContent = Object.entries(e.fields || {}).map(([k, v]) => k + " = " + show(v)).join(" · ");
+    $("operror").textContent = e.error || "";
+    $("opline").value = "";
+    $("opblock").hidden = false;
+    $("opline").focus();
+  },
   call_started(e) {
     reset("Waiting for the greeting …");
+    $("hangup").hidden = false;
     status(`Call in progress · ${e.lang.toUpperCase()} · canton ${e.canton} · ${e.brain === "llm" ? "LLM brain" : "fixed questions"} · ${e.mode}`, true);
   },
   call_ended() {
+    $("status").className = "";
     reset("Call ended. Nothing was kept.");
     status("No call", false);
   },
@@ -213,6 +290,7 @@ const on = {
     $("facts").replaceChildren(...rows);
   },
   operator(e) {
+    $("opblock").hidden = true;
     const fixes = Object.entries(e.fields || {}).map(([k, v]) => k + " = " + show(v)).join(", ");
     aside({ auto: "Confirmed automatically: reader and LLM agree.", confirmed: "Operator confirmed the fields.",
             corrected: "Operator corrected: " + fixes + ".", hung_up: "Operator hung up." }[e.action] || "");
