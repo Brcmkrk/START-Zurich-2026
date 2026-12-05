@@ -47,7 +47,7 @@ def _fake_chat(sent: list, model_side: str = "left"):
     def chat(model, img, page):
         c = _colour(img)
         sent.append((c, page))
-        date = {"red": "3.4.15", "blue": "8.5.15"}[c]
+        date = {"red": "7.6.13", "blue": "9.7.13"}[c]
         table = {"heading": "FSME", "rows": [{"date": date, "date_alt": None, "product": "Encepur", "lot": None,
                                               "exp": None, "legible": "clear", "note": None}]}
         if not page:
@@ -65,7 +65,7 @@ def test_a_landscape_photo_cut_on_the_local_path_gives_each_entry_its_half(monke
     monkeypatch.setattr(booklet, "_ollama_chat", _fake_chat(sent, model_side="left"))
     out = booklet.read(_photo(1600, 1000))
     # the half comes from the cut that was sent, never from the model
-    assert _halves(out) == {"3.4.15": LEFT, "8.5.15": RIGHT}
+    assert _halves(out) == {"7.6.13": LEFT, "9.7.13": RIGHT}
     assert all(e["crop"] == ZERO for e in out["entries"])  # crop is still the row box, and the local reader has none
     assert ("red", True) in sent and ("blue", True) in sent
 
@@ -77,7 +77,7 @@ def test_the_half_is_in_the_frame_after_exif_rotation(monkeypatch):
     monkeypatch.setenv("BOOKLET_SECOND_READ", "0")
     out = booklet.read(_photo(1600, 1000, orientation=6))
     assert sent == [("red", True), ("blue", True)]  # left cut = displayed left half
-    assert _halves(out) == {"3.4.15": LEFT, "8.5.15": RIGHT}
+    assert _halves(out) == {"7.6.13": LEFT, "9.7.13": RIGHT}
 
 
 def test_a_portrait_photo_is_read_whole_and_has_no_half(monkeypatch):
@@ -106,7 +106,7 @@ def test_without_pillow_the_model_side_gives_no_half(monkeypatch):
     def chat(model, img, page):
         assert not page
         return {"person": {}, "tables": [{"side": "right", "heading": "FSME", "rows": [
-            {"date": "3.4.15", "date_alt": None, "product": "Encepur", "lot": None, "exp": None,
+            {"date": "7.6.13", "date_alt": None, "product": "Encepur", "lot": None, "exp": None,
              "legible": "clear", "note": None}]}]}
     monkeypatch.setattr(booklet, "_ollama_chat", chat)
     out = booklet.read(b"\xff\xd8 not decoded")
@@ -124,7 +124,7 @@ class _Resp(io.BytesIO):
 def test_the_openai_provider_gives_no_half_even_when_the_model_writes_one(monkeypatch):
     monkeypatch.setenv("BOOKLET_PROVIDER", "openai")
     monkeypatch.setenv("BOOKLET_BASE_URL", "http://127.0.0.1:8000/v1")
-    answer = {"person": {}, "rows": [{"side": "right", "cut": "right", "section_heading": "FSME", "date_raw": "3.4.15",
+    answer = {"person": {}, "rows": [{"side": "right", "cut": "right", "section_heading": "FSME", "date_raw": "7.6.13",
                                       "product_raw": "Encepur", "legible": "clear", "box": [0.5, 0.2, 0.4, 0.05]}]}
     body = json.dumps({"choices": [{"message": {"content": json.dumps(answer)}}]}).encode()
     monkeypatch.setattr(booklet._OPENER, "open", lambda req, timeout=None: _Resp(body))

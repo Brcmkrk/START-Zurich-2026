@@ -24,8 +24,8 @@ const entry = (over: Partial<BookletEntry>): BookletEntry => ({
   id: 'e',
   vaccine: 'tbe',
   section_heading: 'FSME',
-  date: '2015-04-03',
-  date_raw: '3.4.15',
+  date: '2013-02-11',
+  date_raw: '11.2.13',
   product: 'Encepur',
   lot: null,
   expiry_raw: null,
@@ -54,11 +54,11 @@ const scan = (page: number, bytes: number[]): BookletImage => ({
 });
 
 const target = (over: Partial<LensTarget> = {}): LensTarget => ({
-  key: 'dose:tbe|2015-04-03',
+  key: 'dose:tbe|2013-02-11',
   page: 1,
   crop: ZERO,
   half: RIGHT,
-  label: 'TBE · 03.04.2015',
+  label: 'TBE · 11.02.2013',
   ...over,
 });
 
@@ -100,14 +100,14 @@ describe('photo_half in the reader answer', () => {
 
   it('travels with a counted dose, an entry to check and an unread entry', () => {
     const counted = entry({ id: 'a', photo_half: RIGHT });
-    const check = entry({ id: 'b', date: '2016-11-19', date_raw: '19.11.16', unclear: true, unclear_reason: 'x', photo_half: LEFT });
+    const check = entry({ id: 'b', date: '2012-09-23', date_raw: '23.9.12', unclear: true, unclear_reason: 'x', photo_half: LEFT });
     const unread = entry({ id: 'c', vaccine: null, counts_for: null, date: null, date_raw: '?', photo_half: LEFT });
     const out = bookletDoses([counted, check, unread], 1);
     expect(out.toCheck[0]!.half).toEqual(LEFT);
     expect(out.unread[0]!.half).toEqual(LEFT);
-    expect(bookletSources([counted], 1)[doseKey({ vaccine: 'tbe', date: '2015-04-03' })]!.half).toEqual(RIGHT);
+    expect(bookletSources([counted], 1)[doseKey({ vaccine: 'tbe', date: '2013-02-11' })]!.half).toEqual(RIGHT);
     // no half from the reader: none in the source either
-    expect(bookletSources([entry({ id: 'd' })], 1)[doseKey({ vaccine: 'tbe', date: '2015-04-03' })]).not.toHaveProperty('half');
+    expect(bookletSources([entry({ id: 'd' })], 1)[doseKey({ vaccine: 'tbe', date: '2013-02-11' })]).not.toHaveProperty('half');
   });
 });
 
