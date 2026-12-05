@@ -185,8 +185,11 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
 - **Missing information.** "The engine asks only for unknowns that change a verdict. If the sources do not answer,
   it says so and names where to check. A wrong answer is worse than no answer." (brief)
 - **Privacy.** "Fictional data only, nothing stored. The rules run locally; the patient's name is never asked.
-  The booklet photo is read on a dedicated NVIDIA L40S GPU, never on a commercial cloud;
-  everything else runs on the laptop.
+  The booklet photo is read by an open model on a dedicated private GPU (an NVIDIA L40S), never on a commercial
+  cloud; everything else runs on the laptop. In a pharmacy that GPU sits in the back office, so nothing leaves the
+  pharmacy." Do not say "nothing leaves the device": in the demo the photo goes through the tunnel to DACHS. If asked
+  where the GPU is: "In a university data centre, reached through an encrypted SSH tunnel. No commercial cloud and no
+  cloud API sees the photo."
   On the phone path only the call audio crosses the phone network; transcription and the decision run on the
   laptop (`voice/README.md`). No phone number or transcript is stored."
 - **Cloud model.** No commercial cloud model anywhere. The booklet reader refuses a base URL that leaves the machine or
@@ -194,6 +197,12 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
   cluster (docs/NO_CLOUD.md). That the case partner allows no cloud model is our team's
   reading, recorded in the engine docstring (CASE.md, open question 2); do not present it as a quote from the
   partner.
+- **Hardware a pharmacy needs.** "A pharmacy needs one machine with a modest graphics card, not a data centre."
+  Sources: the reader model (gemma4:e4b, 7.5B parameters, 4-bit) used 5.4 GB of the L40S's 46 GB graphics memory
+  (nvidia-smi in DACHS job 179136, 5 Dec 2026), so it fits in an 8 GB card at the demo settings; its speed on such a
+  card is not measured, so give no number for it. Measured: 3-4 s per two-page photo on the L40S after warm-up (through
+  the counter's backend, 5 Dec 2026); 22-24 s for one read on the team's Windows laptop with a 4 GB RTX 2050, with a
+  slightly smaller open model, qwen3-vl:4b-instruct (Cem on #19). These are not `eval/` script results.
 - **Neutrality.** "No brand names on screen or in the explainer; the pharmacist chooses the product." Booklets
   contain brand names; the reader maps them to the vaccine, not the other way round.
 - **Keeping rules up to date.** "Each rule is tagged with its document and edition, and the cantonal table with its
