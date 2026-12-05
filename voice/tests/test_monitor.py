@@ -166,11 +166,12 @@ class Server(unittest.TestCase):
 
     def test_page_is_served_and_loads_nothing_from_the_web(self):
         with get(self.mon.url + "/") as r:
-            body = r.read().decode("utf-8")
+            raw = r.read()
             self.assertEqual(r.status, 200)
             self.assertIn("default-src 'none'", r.headers["Content-Security-Policy"])
             self.assertEqual(r.headers["Cache-Control"], "no-store")
-        self.assertEqual(body, PAGE.read_text(encoding="utf-8"))
+        self.assertEqual(raw, PAGE.read_bytes())  # bytes with bytes: a CRLF checkout on Windows is served as it is
+        body = raw.decode("utf-8")
         self.assertIn("Live call monitor", body)
         for word in ("http://", "https://", "//cdn", "localStorage.", "sessionStorage.", "document.cookie"):
             self.assertNotIn(word, body)
@@ -464,9 +465,56 @@ class Inbox(unittest.TestCase):
         self.assertEqual(self.request("/calls/done", "https://evil.example", method="OPTIONS")[0], 403)
         pressed = []
         self.mon.actions["answer"] = pressed.append
-        self.assertEqual(self.request("/answer", self.APP, b"{}")[0], 403)   # only the monitor's own page
+        self.assertEqual(self.request("/answer", "https://evil.example", b"{}")[0], 403)
+        self.assertEqual(self.request("/answer", "https://evil.example", method="OPTIONS")[0], 403)
         self.assertEqual(pressed, [])
         self.assertEqual(len(self.mon.hub.calls), 1)
+
+    def test_the_app_on_localhost_presses_the_call_buttons(self):
+        """The app's Voice agent view posts through its /voice-desk proxy: Origin is the app (any loopback port),
+        Host is this server."""
+        pressed = []
+        for name in ("answer", "hangup", "confirm"):
+            self.mon.actions[name] = lambda body, name=name: pressed.append((name, body))
+        for origin in (self.APP, "http://127.0.0.1:5174", "http://[::1]:5173"):
+            self.assertEqual(self.request("/answer", origin, b"{}")[0], 204, origin)
+        status, headers, _ = self.request("/confirm", self.APP, b'{"line": "age_years=55"}')
+        self.assertEqual((status, headers["Access-Control-Allow-Origin"]), (204, self.APP))
+        self.assertEqual(self.request("/hangup", "http://127.0.0.1:5174", b"{}")[0], 204)
+        self.assertEqual(self.request("/hangup", self.APP, method="OPTIONS")[0], 204)
+        self.assertEqual([p[0] for p in pressed], ["answer"] * 3 + ["confirm", "hangup"])
+        self.assertEqual(pressed[3][1], {"line": "age_years=55"})
+
+    def test_call_buttons_refuse_no_origin_null_other_sites_and_other_host_names(self):
+        pressed = []
+        for name in ("answer", "hangup", "confirm"):
+            self.mon.actions[name] = pressed.append
+            for origin in (None, "null", "https://evil.example", "http://192.168.1.5:5173", "file://",
+                           "http://localhost.evil.example:5173", "chrome-extension://abc"):
+                self.assertEqual(self.request("/" + name, origin, b"{}")[0], 403, (name, origin))
+            req = urllib.request.Request(f"{self.mon.url}/{name}", data=b"{}", method="POST",
+                                         headers={"Origin": self.APP, "Host": "evil.example",
+                                                  "Content-Type": "application/json"})
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=5)
+            self.assertEqual(cm.exception.code, 403)  # a rebinding page names another host: refused
+            cm.exception.close()
+        self.assertEqual(pressed, [])
+
+    def test_a_tab_opened_mid_call_rebuilds_the_whole_state(self):
+        """Two tabs show the same call: a second page gets the inbox, then the current call's events in order."""
+        self.mon.add_call({"language": "en", "vaccines": ["rsv"], "patient": {}, "complete": True,
+                           "open_question": None, "headline": None, "engine": []})
+        self.mon.publish({"type": "standby", "ringing": False})
+        for e in ({"type": "call_started", "lang": "en"}, {"type": "assistant_said", "text": "Hello"},
+                  {"type": "caller_heard", "text": "the flu shot"},
+                  {"type": "operator_needed", "notes": ["check"], "fields": {}, "error": None}):
+            self.mon.publish(e)
+        with get(self.mon.url + "/events") as first, get(self.mon.url + "/events") as second:
+            a, b = read_events(first, 5), read_events(second, 5)
+        self.assertEqual(a, b)
+        self.assertEqual([e["type"] for e in a],
+                         ["inbox", "call_started", "assistant_said", "caller_heard", "operator_needed"])
 
     def test_a_page_opened_later_gets_the_inbox_and_close_forgets_it(self):
         self.mon.add_call({"language": "en", "vaccines": ["rsv"], "patient": {}, "complete": True,

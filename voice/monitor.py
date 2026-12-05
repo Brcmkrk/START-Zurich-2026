@@ -30,7 +30,13 @@ def loopback(origin) -> bool:
         u = urlparse(origin or "")
     except ValueError:
         return False
-    return u.scheme in ("http", "https") and u.hostname in (HOST, "localhost")
+    return u.scheme in ("http", "https") and u.hostname in (HOST, "localhost", "::1")
+
+
+# POST routes a page on localhost may use: the call buttons (phone_loop --standby) and the inbox tick-off. The app's
+# Voice agent view (frontend/) reaches them same-origin through its /voice-desk proxy, which keeps the browser's
+# Origin (http://127.0.0.1:<app port>) and names this server in Host.
+APP_ACTIONS = ("answer", "hangup", "confirm", "calls/done")
 CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
 
 
@@ -127,8 +133,9 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_address[1]
         name, origin = self.path.strip("/"), self.headers.get("Origin")
         ours = origin in (f"http://{HOST}:{port}", f"http://localhost:{port}")
-        # Only our own page may press a button; the inbox may also be ticked off from the app on localhost.
-        if not self.local() or not (ours or (name == "calls/done" and loopback(origin))):
+        # Our own page, or a page on localhost (the app's Voice agent view) for the buttons and the inbox. No Origin,
+        # "null" or another site: refused.
+        if not self.local() or not (ours or (name in APP_ACTIONS and loopback(origin))):
             return self.plain(403, "local only")
         action = self.server.actions.get(name)
         if action is None:
@@ -140,11 +147,11 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             return self.plain(400, "a small JSON object, please")
         action(body)
-        self.head(204, "text/plain; charset=utf-8", 0, cors=name == "calls/done")
+        self.head(204, "text/plain; charset=utf-8", 0, cors=name in APP_ACTIONS)
 
     def do_OPTIONS(self):
-        """The browser's question before the app on localhost posts to the inbox."""
-        if not self.local() or self.path.strip("/") != "calls/done" or not loopback(self.headers.get("Origin")):
+        """The browser's question before the app on localhost posts to the inbox or presses a button."""
+        if not self.local() or self.path.strip("/") not in APP_ACTIONS or not loopback(self.headers.get("Origin")):
             return self.plain(403, "local only")
         self.head(204, "text/plain; charset=utf-8", 0, cors=True)
 

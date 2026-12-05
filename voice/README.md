@@ -154,7 +154,8 @@ How it works: `phone_loop.py` wraps what it gives the Call (io, reader, engine c
 `events.Tap`; the call logic is not touched. Without `--monitor` the Tap returns every object unchanged. Events
 (`call_started`, `assistant_said`, `caller_heard`, `facts`, `operator`, `guard`, `engine_question`, `verdicts`,
 `latency`, `call_ended`; shapes in `events.py`) go to the page as Server-Sent Events on `/events`. The page is plain
-HTML, CSS and JS with no build step, so the view can move into the main frontend as it is.
+HTML, CSS and JS with no build step. The app's **Voice agent** view (`frontend/src/features/voice-agent/`) shows the
+same stream inside the main frontend; both read the state from this server, so any number of tabs show the same call.
 
 **Standby (`--standby`):** the loop loads Whisper and Piper once and waits; the page is the control desk.
 
@@ -170,8 +171,10 @@ HTML, CSS and JS with no build step, so the view can move into the main frontend
 - When the Operator must check the fields, the page shows the notes and a line to type corrections in
   (`immunodeficiency=moderate`; empty = confirm). **Hang up** ends the call at the next turn; the phone call itself
   is ended in the phone app. After a call the page goes back to standby for the next one. Ctrl+C on the console quits.
-- The buttons are POST requests that the server accepts only from its own page (`Origin` and `Host` must be this
-  server on 127.0.0.1).
+- The buttons are POST requests that the server accepts only from a page on this laptop: its own page, or the app's
+  **Voice agent** view (`frontend/`, through its same-origin `/voice-desk` proxy). `Host` must name this server on
+  127.0.0.1 or localhost, and `Origin` must be `http://127.0.0.1`, `http://localhost` or `http://[::1]` (any port);
+  no `Origin`, `null` or another site is refused.
 
 **Language question (`--ask-language`):** the agent first asks in English "Which language would you like: English,
 German or French?" and goes on in the language the caller names (asked up to three times, then `--lang`). All three
@@ -215,7 +218,7 @@ presses the button.
   finds the number in the pharmacy phone's own call list, by `received_at`.
 - The inbox is in memory (at most 50 entries) and is gone when the loop stops. Pages on `localhost` / `127.0.0.1`
   (the pharmacist's screen in the app) may read it and tick entries off; other sites get no answer the browser lets
-  them read. The call buttons stay with the monitor's own page.
+  them read. The call buttons (answer, hang up, confirm) follow the same rule.
 - The fixed greeting still says "nothing is recorded". That is true for the audio; with `--callback` the answers are
   kept for the pharmacist until the callback. The greeting text is in `dialogue.py` and should say so (open).
 
