@@ -256,6 +256,24 @@
       "expandAll": "Expand all",
       "collapseAll": "Collapse all"
     },
+    "flip": {
+      "title": "Live demo: change one fact",
+      "hint": "Change one fictional fact and reassess. The engine's changed verdicts are highlighted below.",
+      "age": "Age preset",
+      "canton": "Pharmacy canton",
+      "pregnancy": "Pregnancy",
+      "immunodeficiency": "Immunodeficiency",
+      "language": "Assessment language",
+      "changed": "Changed after flip",
+      "values": {
+        "pregnant": "Pregnant",
+        "notPregnant": "Not pregnant",
+        "unknown": "Unknown",
+        "none": "No immunodeficiency",
+        "moderate": "Moderate",
+        "severe": "Severe"
+      }
+    },
     "summary": {
       "title": "Overview",
       "action_needed": "Action needed",
