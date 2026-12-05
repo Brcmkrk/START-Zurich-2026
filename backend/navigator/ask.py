@@ -209,6 +209,10 @@ UNKNOWN_STATUS = (r"wei(?:ss|ß)\s+nicht,?\s+welche\s+impfung|ne\s+sais\s+pas\s+
                   r"don'?t\s+know\s+(?:which|what)\s+(?:vaccin|shots)|impfstatus\s+(?:ist\s+)?unbekannt|statut\s+vaccinal\s+inconnu")
 
 
+# words for a vaccination record; the no-record, lost-record and record-present checks all use this one list
+RECORD_WORDS = r"booklet|impf?ausweis|\bausweis\b|impfpass|impfbüchlein|impfheft|impfbuch\w*|carnet|livret"
+
+
 def _ages(t: str) -> list[tuple[int, re.Match]]:
     """Every stated age of the person, skipping ages at an event ('Boostrix mit 25', 'à 25 ans') and durations
     ('vor 12 Jahren', 'il y a 12 ans', 'alle 10 Jahre', '10 Jahre her')."""
@@ -780,9 +784,9 @@ def extract(question: str) -> dict:
         ev["not_present"] = negated
     # record: "kein Impfausweis", and a record that is lost or not at hand, or a status the person does not know, is
     # no record (Table 4 note 3 then needs serology or a doctor, D01 p21)
-    m = re.search(r"\b(?:no|kein\w*|sans|without|ohne|pas de)\s+(?:\w+\s+)?(?:vaccination )?(?:booklet|impfausweis|impfpass|impfbüchlein|carnet|record|dokumentation)", t)
+    m = re.search(r"\b(?:no|kein\w*|sans|without|ohne|pas de)\s+(?:\w+\s+)?(?:vaccination )?(?:" + RECORD_WORDS + r"|record|dokumentation)", t)
     if not m:
-        for rm in re.finditer(r"booklet|impf?ausweis|\bausweis\b|impfpass|impfbüchlein|carnet|\brecord\b|dokumentation", t):
+        for rm in re.finditer(RECORD_WORDS + r"|\brecord\b|dokumentation", t):
             lost = re.search(LOST_RECORD, t[max(0, rm.start() - 60):rm.end() + 40])
             if lost:
                 m = rm
@@ -793,7 +797,7 @@ def extract(question: str) -> dict:
         patient["vaccination_record_available"] = False
         ev["vaccination_record_available"] = span(m)
     else:
-        m = re.search(r"booklet|impf?ausweis|\bausweis\b|impfpass|impfbüchlein|impfheft|impfbuch|\bheft\b|\bim pass\b|\blaut pass\b|carnet|record shows|"
+        m = re.search(RECORD_WORDS + r"|\bheft\b|\bim pass\b|\blaut pass\b|record shows|"
                       r"vaccination record|(?:complete|full) record|record confirms", t)
         if m:
             patient["vaccination_record_available"] = True
@@ -824,7 +828,7 @@ def extract(question: str) -> dict:
             if words.endswith("?"):
                 continue
             if (re.search(r"\b(?:in|während) dieser schwangerschaft\b|\bwoche dieser schwangerschaft\b|"
-                          r"\b(?:pendant|de|durant) cette grossesse\b|(?<!before )\b(?:during |of )?this pregnancy\b", words)
+                          r"\b(?:pendant|de|durant) cette grossesse\b|(?<!before )(?<!prior to )(?<!earlier than )\b(?:during |of )?this pregnancy\b", words)
                     and re.search(r"\b" + PERTUSSIS_DOSE + r"\b", words)
                     and re.search(r"\b(?:erhalten|bekommen|verabreicht|steht\b.*\bim (?:heft|ausweis)|im (?:impf)?(?:heft|ausweis) steht|eingetragen|dokumentiert|received|got|had|recorded|documented|(?:record|booklet) shows|reçu[e]?|administré[e]?|(?:carnet|livret) (?:indique|mentionne)|inscrit[e]?|noté[e]?)\b", words)
                     and not re.search(r"\b(?:kein\w*|nicht|nie|no|not|never|pas|jamais|will|soll\w*|prévu\w*|termin|"

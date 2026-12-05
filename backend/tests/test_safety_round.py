@@ -213,3 +213,20 @@ def test_grundserie_komplett_is_a_complete_basic_series():
 
 def test_impfheft_means_a_record_is_present():
     assert extract("Schüler, 15, im Impfheft keine FSME-Dosis.")["patient"].get("vaccination_record_available") is True
+
+
+@pytest.mark.parametrize("text", ["I got Adacel prior to this pregnancy.",
+                                  "She had Boostrix earlier than this pregnancy."])
+def test_dose_before_this_pregnancy_does_not_count_for_it(text):
+    assert not extract("Pregnant, 30. " + text)["patient"].get("pertussis_this_pregnancy")
+
+
+@pytest.mark.parametrize("text, present", [
+    ("Er hat kein Impfheft mehr.", False),
+    ("Kein Impfbuch dabei.", False),
+    ("Sie hat ihr Impfheft verloren.", False),
+    ("Laut Impfheft dT 2016.", True),
+    ("Le livret mentionne un rappel dT en 2016.", True),
+])
+def test_record_words_mean_the_same_in_the_present_lost_and_no_record_checks(text, present):
+    assert extract(text)["patient"].get("vaccination_record_available") is present
