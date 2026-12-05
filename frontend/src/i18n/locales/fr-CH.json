@@ -7,7 +7,8 @@
     "remoteApi": {
       "title": "Attention : le service d’évaluation ne fonctionne pas sur cet appareil",
       "body": "Cette version envoie les données à {{base}}. Les données des patients quitteraient donc cet appareil. En pharmacie, utilisez uniquement un service local."
-    }
+    },
+    "install": "Installer l’app"
   },
   "nav": {
     "label": "Navigation principale",

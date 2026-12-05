@@ -1,3 +1,4 @@
+import { InstallButton } from './InstallButton';
 import { useTranslation } from 'react-i18next';
 import type { View } from '../../app/views';
 import { Mark } from '../../features/counter/Mark';
@@ -24,6 +25,7 @@ export function AppHeader({ view, onNavigate }: AppHeaderProps) {
           <span className="cx-badge">{t('app.prototypeBadge')}</span>
         </button>
         <MainNav view={view} onNavigate={onNavigate} />
+        <InstallButton />
         <LanguageSwitcher />
       </div>
     </header>

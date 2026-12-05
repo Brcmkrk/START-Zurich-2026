@@ -7,7 +7,8 @@
     "remoteApi": {
       "title": "Achtung: Der Beurteilungsdienst läuft nicht auf diesem Gerät",
       "body": "Diese Version sendet die Angaben an {{base}}. Patientenangaben würden damit dieses Gerät verlassen. Für den Einsatz in der Apotheke nur einen lokalen Dienst verwenden."
-    }
+    },
+    "install": "App installieren"
   },
   "nav": {
     "label": "Hauptnavigation",

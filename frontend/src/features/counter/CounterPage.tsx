@@ -1,3 +1,4 @@
+import { InstallButton } from '../../components/layout/InstallButton';
 import { viewHeadingId } from '../../app/views';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -8,6 +9,7 @@ import { LanguageSwitcher } from '../../components/layout/LanguageSwitcher';
 import { REFERENCE_DATE } from '../../lib/config';
 import type { View } from '../../app/views';
 import { AnswerSheet, type Selection } from './AnswerSheet';
+import { PatientSheet, sheetLabel } from './PatientSheet';
 import { EvidenceSheet } from './EvidenceSheet';
 import { FactBar } from './FactBar';
 import { OpenQuestion } from './OpenQuestion';
@@ -43,6 +45,7 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   const [draft, setDraft] = useState('');
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const askId = useId();
   void i18n.language; // re-render on language change
@@ -124,6 +127,7 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
             </button>
           </nav>
         ) : null}
+        <InstallButton />
         <LanguageSwitcher />
         {hasCase ? (
           <button
@@ -186,7 +190,7 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
               <h2 className="cx-examples-h">{t('examples')}</h2>
               <ul>
                 {EXAMPLES.map((ex) => (
-                  <li key={ex.lang}>
+                  <li key={ex.text}>
                     <button
                       type="button"
                       className="cx-example"
@@ -196,7 +200,10 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                       }}
                     >
                       <span className="cx-example-lang">{ex.lang.toUpperCase()}</span>
-                      <span className="cx-example-text">{ex.text}</span>
+                      <span className="cx-example-text">
+                        {ex.spoken ? <span className="cx-example-said">{t('spoken')}</span> : null}
+                        {ex.text}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -243,6 +250,19 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                     asked={asked}
                     busy={s.busy}
                     onOpen={open}
+                  />
+                  <div className="cx-ps-open">
+                    <button type="button" className="cx-btn" onClick={() => setSheetOpen(true)}>
+                      {sheetLabel(s.patientLang ?? lang)}
+                    </button>
+                  </div>
+                  <PatientSheet
+                    open={sheetOpen}
+                    decision={s.decision}
+                    facts={s.facts}
+                    vaccines={s.vaccines}
+                    patientLang={s.patientLang ?? lang}
+                    onClose={() => setSheetOpen(false)}
                   />
                   {s.decision.coadministration && s.decision.vaccines.length > 1 ? (
                     <Together

@@ -7,7 +7,8 @@
     "remoteApi": {
       "title": "Warning: the assessment service is not running on this device",
       "body": "This build sends entries to {{base}}. Patient data would therefore leave this device. In the pharmacy, use a local service only."
-    }
+    },
+    "install": "Install app"
   },
   "nav": {
     "label": "Main navigation",

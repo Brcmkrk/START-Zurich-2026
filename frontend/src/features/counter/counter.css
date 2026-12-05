@@ -306,6 +306,13 @@ main:has(> div:not([hidden]) > .cx) {
   font-size: 17px;
   line-height: 1.45;
 }
+.cx-example-said {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
 
 /* the poster: dark field, the questions in white, the possible answers cycling in their state colours */
 .cx-reel {
@@ -1524,3 +1531,48 @@ main:has(> div:not([hidden]) > .cx) {
 .cx-token--read:hover {
   background-size: 100% 0.42em;
 }
+
+/* ---- the sheet to hand over: one page in the patient's language, with a QR code to the public page ---- */
+.cx-ps-open {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.cx-ps-dialog {
+  width: min(840px, 100vw);
+}
+.cx-ps {
+  padding: 20px 24px 32px;
+}
+.cx-ps-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--ink);
+}
+.cx-ps-bar .cx-close {
+  position: static;
+  margin-left: auto;
+}
+.cx-ps-bar .cx-lang {
+  display: inline-flex;
+  border: 1px solid var(--ink);
+}
+.cx-ps-bar .cx-lang button {
+  min-width: 44px;
+  min-height: 40px;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cx-ps-bar .cx-lang button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
