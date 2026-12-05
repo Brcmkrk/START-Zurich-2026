@@ -9,7 +9,7 @@ import { LanguageSwitcher } from '../../components/layout/LanguageSwitcher';
 import { REFERENCE_DATE } from '../../lib/config';
 import type { View } from '../../app/views';
 import { AnswerSheet, type Selection } from './AnswerSheet';
-import { PatientSheet, sheetLabel } from './PatientSheet';
+import { PatientSheet } from './PatientSheet';
 import { EvidenceSheet } from './EvidenceSheet';
 import { FactBar } from './FactBar';
 import { OpenQuestion } from './OpenQuestion';
@@ -252,8 +252,9 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                     onOpen={open}
                   />
                   <div className="cx-ps-open">
+                    {/* for the pharmacist: in the screen's language, naming the language the sheet opens in */}
                     <button type="button" className="cx-btn" onClick={() => setSheetOpen(true)}>
-                      {sheetLabel(s.patientLang ?? lang)}
+                      {tApp('patientSheet.open', { language: tApp(`patientSheet.language.${s.patientLang ?? lang}`) })}
                     </button>
                   </div>
                   <PatientSheet

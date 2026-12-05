@@ -97,16 +97,18 @@ function printSheet(node: HTMLElement, title: string, lang: string) {
   }
 }
 
-/** Controls of the sheet; the sheet's own words come from LABELS, shared with the public page. */
+/**
+ * Controls of the sheet, in the patient's language; the sheet's own words come from LABELS, shared with the public page.
+ * The button that opens it is the pharmacist's and follows the screen's language (locale key patientSheet.open).
+ */
 const SHEET: Record<Lang, Record<string, string>> = {
-  de: { page: 'S.', open: 'Für die Person', print: 'Drucken oder als PDF', close: 'Schliessen',
+  de: { page: 'S.', print: 'Drucken oder als PDF', close: 'Schliessen',
     loading: 'Wird in der Sprache der Person geladen', failed: 'Konnte nicht in dieser Sprache geladen werden.' },
-  fr: { page: 'p.', open: 'Pour la personne', print: 'Imprimer ou PDF', close: 'Fermer',
+  fr: { page: 'p.', print: 'Imprimer ou PDF', close: 'Fermer',
     loading: 'Chargement dans la langue de la personne', failed: 'Impossible de charger dans cette langue.' },
-  en: { page: 'p.', open: 'For the patient', print: 'Print or PDF', close: 'Close',
+  en: { page: 'p.', print: 'Print or PDF', close: 'Close',
     loading: 'Loading in the patient’s language', failed: 'Could not load in this language.' },
 };
-export const sheetLabel = (lang: Lang) => SHEET[lang].open;
 
 /** Where the QR code points: the static page shipped with the app (public/p/), unless a public host is configured. */
 export function publicPageUrl(): string {

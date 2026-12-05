@@ -189,7 +189,6 @@
     "historyCount_other": "{{count}} vaccinations saisies",
     "answeredFacts": "Réponses aux questions",
     "engineTexts": "Les justifications et les sources proviennent telles quelles du service d’évaluation.",
-    "calculationRule": "Règle {{rule}}",
     "statusLabel": "Statut",
     "notSupplied": "Non fourni par le service d’évaluation",
     "open": "Impossible de se prononcer sur la base des informations disponibles.",
@@ -197,7 +196,11 @@
     "notEvaluatedBody": "Le service d’évaluation n’a fourni aucune réponse pour cette vaccination. Cela ne signifie pas que le statut vaccinal est à jour.",
     "notAuthoritative": "Non déterminant : aucun passage de source n’a été fourni pour cette conclusion.",
     "reasonLabel": "Justification du service d’évaluation",
-    "rule": "Règle {{rule}}",
+    "ruleReference": {
+      "details": "Détails techniques",
+      "label": "Référence technique du service d’évaluation",
+      "hint": "Identifie la règle pour l’audit et le support. Le contenu est l’explication ci-dessus."
+    },
     "sourcesButton": "Afficher les sources ({{n}})",
     "sourcesButtonFor": "Afficher les sources ({{n}}) : {{conclusion}}",
     "drawerTitle": "Sources : {{vaccine}}",
@@ -601,6 +604,14 @@
       "pdf": "Exporter en PDF",
       "qr": "Afficher le code QR",
       "pending": "L’export PDF et le code QR suivront dans une étape ultérieure."
+    }
+  },
+  "patientSheet": {
+    "open": "Pour la personne ({{language}})",
+    "language": {
+      "de": "allemand",
+      "fr": "français",
+      "en": "anglais"
     }
   },
   "voice": {
@@ -1251,7 +1262,6 @@
       "section": "Section",
       "table": "Tableau",
       "rowKey": "Ligne",
-      "ruleId": "ID de règle",
       "supports": "Étaye"
     },
     "dimension": {
@@ -1276,7 +1286,6 @@
     "intro": "Les étapes sont reprises telles que le service d’évaluation les a fournies. L’application ne calcule rien elle-même.",
     "stepsLabel": "Étapes du calcul",
     "step": "Étape {{index}}",
-    "ruleId": "ID de règle : {{id}}",
     "showStepSources_one": "Afficher la source de cette étape ({{count}})",
     "showStepSources_other": "Afficher les sources de cette étape ({{count}})",
     "hideStepSources": "Masquer les sources de cette étape",

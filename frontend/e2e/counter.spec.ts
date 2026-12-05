@@ -36,17 +36,22 @@ function decideAfterNone() {
   return d;
 }
 
-async function mockApi(page: Page, evidence: Record<string, unknown> = { age_years: 'bin 55', canton: 'Zürich' }) {
+async function mockApi(
+  page: Page,
+  evidence: Record<string, unknown> = { age_years: 'bin 55', canton: 'Zürich' },
+  /** The language the question was written in, as the engine reads it. */
+  questionLang: 'de' | 'fr' | 'en' = 'de',
+) {
   const decideBodies: any[] = [];
   await page.route('**/api/meta', (r) => r.fulfill({ json: META }));
   await page.route('**/api/ask', (r) =>
     r.fulfill({
       json: {
-        language: 'de',
+        language: questionLang,
         recognised: true,
         missing: [],
         read: {
-          language: 'de',
+          language: questionLang,
           vaccines: DECIDE.vaccines.map((v: any) => v.vaccine),
           out_of_scope: [],
           patient: { canton: 'ZH', age_years: 55 },
@@ -123,6 +128,17 @@ test.describe('counter screen', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('blockquote').first()).not.toBeEmpty();
+    // The engine's rule id is no part of the answer or the reason: it follows the sources, folded as a technical
+    // reference that opens from the keyboard and shows the id verbatim with its label.
+    const ruleId: string = DECIDE.vaccines.find((v: any) => v.vaccine === 'influenza').pharmacy.rule_id;
+    await expect(dialog.locator('.cx-ev-answer')).not.toContainText(ruleId);
+    await expect(dialog.locator('.cx-ev-reason')).not.toContainText(ruleId);
+    const tech = dialog.locator('.cx-ev-cites ~ details.cx-tech');
+    await expect(tech.getByText(ruleId, { exact: true })).toBeHidden();
+    await tech.getByText('Technische Details', { exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(tech.getByText(ruleId, { exact: true })).toBeVisible();
+    await expect(tech.getByText('Technische Referenz des Beurteilungsdienstes')).toBeVisible();
     // Measure the sheet as it rests, not halfway through its fade-in.
     await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
     await noSevereA11y(page, 'source sheet');
@@ -249,7 +265,7 @@ test.describe('counter screen', () => {
   test('for the patient: one sheet in the patient\'s language, a QR code with no personal fact, printable', async ({ page }) => {
     await mockApi(page);
     await askExample(page);
-    await page.getByRole('button', { name: 'Für die Person' }).click();
+    await page.getByRole('button', { name: 'Für die Person (Deutsch)', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Ihre Impfübersicht' });
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('.ps-vac')).toHaveCount(DECIDE.vaccines.length);
@@ -283,7 +299,7 @@ test.describe('counter screen', () => {
     await mockApi(page);
     await askExample(page);
     const dialog = page.locator('dialog.cx-ps-dialog');
-    await page.getByRole('button', { name: 'Für die Person' }).click();
+    await page.getByRole('button', { name: 'Für die Person (Deutsch)', exact: true }).click();
     await dialog.getByRole('button', { name: 'FR', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Votre résumé de vaccination' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Schliessen' }).or(dialog.getByRole('button', { name: 'Fermer' })).click();
@@ -296,11 +312,35 @@ test.describe('counter screen', () => {
       await held;
       return r.fallback();
     });
-    await page.getByRole('button', { name: 'Für die Person' }).click();
+    await page.getByRole('button', { name: 'Für die Person (Deutsch)', exact: true }).click();
     await dialog.getByRole('button', { name: 'FR', exact: true }).click();
     await expect(dialog.locator('.ps')).toHaveCount(0);
     release();
     await expect(dialog.locator('.ps')).toHaveCount(1);
+  });
+
+  test('the sheet button is the pharmacist’s: it follows the screen language and names the sheet’s language', async ({
+    page,
+  }) => {
+    await mockApi(page, { age_years: '72 ans', canton: 'VD' }, 'fr');
+    await openCounter(page);
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('72 ans, Lausanne, VD, grippe + Covid, remboursé ?');
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    // A French question switches the screen to French; the sheet will be in French.
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr-CH');
+    await expect(page.getByRole('button', { name: 'Pour la personne (français)', exact: true })).toBeVisible();
+    // The pharmacist switches the screen to English: the button follows, and still names French.
+    await page.getByRole('button', { name: /^EN,/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-CH');
+    const open = page.getByRole('button', { name: 'For the patient (French)', exact: true });
+    await expect(open).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Pour la personne/ })).toHaveCount(0);
+    // The sheet itself stays in the patient's language.
+    await open.click();
+    const sheet = page.getByRole('dialog', { name: 'Votre résumé de vaccination' });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Fermer' }).click();
+    await expect(sheet).toBeHidden();
   });
 
   test('public patient page: reads only the fragment and offers a calendar reminder', async ({ page }) => {
