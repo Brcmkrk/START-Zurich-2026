@@ -1,0 +1,308 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import qrcode from 'qrcode-generator';
+import { apiClient } from '../../lib/api/client';
+import type { Decision, VaccineId } from '../../types/api';
+import type { Lang } from './format';
+import { patientBody, type Facts } from './model';
+import { encode, LABELS, tone } from './patientLink.js';
+
+/** Product names never reach the patient's sheet: the engine's reasons may name one ('Shingrix'); the sheet says the vaccine. */
+const BRANDS =
+  /\b(?:shingrix|zostavax|boostrix(?:[\s-]?polio)?|revaxis|adacel|td-pur|ditanrix|tetravac|prevenar(?:\s?1[35]|\s?20)?|vaxneuvance|capvaxive|pneumovax(?:\s?23)?|apexxnar|arexvy|abrysvo|mresvia|beyfortus|comirnaty|spikevax|nuvaxovid|encepur(?:\s?n)?|fsme-immun(?:\s?cc)?|ticovac|nimenrix|menveo|menquadfi|vaxigrip(?:\s?tetra)?|influvac(?:\s?tetra)?|efluelda|fluad|fluarix|flucelvax|fluenz)\b(?:\s*®)?/giu;
+export const unbrand = (s: string) =>
+  s.replace(BRANDS, '').replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([,.;:)])/g, '$1').trim();
+
+/** The sheet's own styles travel inside it, so the screen, the PDF and the printout are one design. */
+const SHEET_CSS = `
+.ps { --ink:#0b0b0c; --ink-2:#3d4148; --rule:#e3e4e6; --accent:#1455c3; --yes:#0e7a43; --cond:#945800; --no:#b42318; --later:#475467;
+  font-family: "Archivo Variable", "Helvetica Neue", Arial, sans-serif; color: var(--ink); font-feature-settings: 'tnum' 1; line-height: 1.3; }
+.ps-head { display:flex; align-items:center; gap:10px; font-weight:800; font-size:26px; font-stretch:105%; padding-bottom:12px; border-bottom:6px solid var(--ink); }
+.ps-head svg { width:34px; height:34px; flex:none; }
+.ps-title { font-size:58px; line-height:0.98; font-weight:850; font-stretch:112%; letter-spacing:-0.02em; margin:18px 0 12px; }
+.ps-lead { font-size:17px; font-weight:600; margin:0 0 18px; max-width:44ch; }
+.ps-vac { display:grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap:0 22px; border-top:6px solid var(--ink); padding:16px 0 18px; break-inside:avoid; }
+.ps-name { font-size:56px; line-height:0.95; font-weight:850; font-stretch:110%; letter-spacing:-0.02em; margin:0 0 8px; overflow-wrap:break-word; hyphens:auto; }
+.ps-verdict { font-size:32px; line-height:1.02; font-weight:800; font-stretch:105%; margin:0 0 6px; }
+.ps-why { font-size:15px; margin:0; }
+.ps-facts { border-left:2px solid var(--ink); padding-left:18px; display:grid; gap:10px; align-content:center; margin:0; }
+.ps-facts div { min-width:0; }
+.ps-facts dt { font-size:13px; font-weight:600; color:var(--ink-2); }
+.ps-facts dd { margin:0; font-size:21px; line-height:1.15; font-weight:800; overflow-wrap:break-word; hyphens:auto; }
+.ps-facts dd small { display:block; font-size:13px; font-weight:500; color:var(--ink-2); margin-top:2px; }
+.ps-src { grid-column:1 / -1; font-size:12px; color:var(--ink-2); margin:12px 0 0; }
+.yes { color:var(--yes); } .cond { color:var(--cond); } .no { color:var(--no); } .later { color:var(--later); } .open { color:var(--accent); }
+.ps-stub { border-top:6px solid var(--ink); padding-top:16px; display:flex; align-items:center; gap:20px; }
+.ps-qr { flex:none; width:128px; height:128px; }
+.ps-qr svg { display:block; width:100%; height:100%; }
+.ps-stub strong { font-size:30px; line-height:1.05; font-weight:850; font-stretch:108%; }
+.ps-foot { display:flex; justify-content:space-between; gap:16px; font-size:12px; color:var(--ink-2); margin:14px 0 0; }
+.ps-foot span:last-child { white-space:nowrap; }
+@media (max-width: 620px) {
+  .ps-title { font-size:32px; overflow-wrap:break-word; hyphens:auto; } .ps-name { font-size:34px; } .ps-verdict { font-size:24px; }
+  .ps-vac { grid-template-columns: 1fr; }
+  .ps-facts { border-left:0; padding-left:0; border-top:2px solid var(--ink); padding-top:12px; margin-top:12px; }
+  .ps-stub strong { font-size:22px; }
+}
+@media print { .ps-vac { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .ps-facts { border-left:2px solid var(--ink); padding-left:18px; border-top:0; padding-top:0; margin-top:0; }
+  .ps-title { font-size:50px; } .ps-name { font-size:50px; } }
+`;
+
+const PRINT_CSS = `@page { size: A4; margin: 14mm; } body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`;
+
+/** The app's @font-face rules, so the printout keeps the sheet's typeface. */
+function fontFaces(): string {
+  const out: string[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      for (const r of Array.from(sheet.cssRules)) if (r instanceof CSSFontFaceRule) out.push(r.cssText);
+    } catch {
+      /* a cross-origin sheet: skip */
+    }
+  }
+  return out.join('\n');
+}
+
+function printSheet(node: HTMLElement, title: string, lang: string) {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  document.body.appendChild(frame);
+  const remove = () => frame.remove();
+  try {
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow;
+    if (!doc || !win) throw new Error('no frame');
+    doc.open();
+    doc.write('<!doctype html><html><head><meta charset="utf-8"><title></title></head><body></body></html>');
+    doc.close();
+    doc.documentElement.lang = lang;
+    doc.title = title;
+    const style = doc.createElement('style');
+    style.textContent = `${fontFaces()}\n${PRINT_CSS}`;
+    doc.head.appendChild(style);
+    doc.body.appendChild(doc.importNode(node.cloneNode(true), true));
+    win.addEventListener('afterprint', remove, { once: true });
+    window.setTimeout(remove, 60_000);
+    const go = () => {
+      win.focus();
+      win.print();
+    };
+    // Wait for the typeface, but never block the print on it.
+    Promise.race([doc.fonts.ready, new Promise((r) => window.setTimeout(r, 1200))]).then(go, go);
+  } catch {
+    remove();
+    window.print();
+  }
+}
+
+/** Controls of the sheet; the sheet's own words come from LABELS, shared with the public page. */
+const SHEET: Record<Lang, Record<string, string>> = {
+  de: { page: 'S.', open: 'Für die Person', print: 'Drucken oder als PDF', close: 'Schliessen',
+    loading: 'Wird in der Sprache der Person geladen', failed: 'Konnte nicht in dieser Sprache geladen werden.' },
+  fr: { page: 'p.', open: 'Pour la personne', print: 'Imprimer ou PDF', close: 'Fermer',
+    loading: 'Chargement dans la langue de la personne', failed: 'Impossible de charger dans cette langue.' },
+  en: { page: 'p.', open: 'For the patient', print: 'Print or PDF', close: 'Close',
+    loading: 'Loading in the patient’s language', failed: 'Could not load in this language.' },
+};
+export const sheetLabel = (lang: Lang) => SHEET[lang].open;
+
+/** Where the QR code points: the static page shipped with the app (public/p/), unless a public host is configured. */
+export function publicPageUrl(): string {
+  // The file itself, not the folder: a dev server or a single-page host can answer /p/ with the app instead.
+  return (import.meta.env.VITE_PATIENT_PAGE_URL as string | undefined) || `${window.location.origin}/p/index.html`;
+}
+
+function fmtDate(iso: string, lang: Lang) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Intl.DateTimeFormat(`${lang}-CH`, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    Date.UTC(y!, m! - 1, d!),
+  );
+}
+
+const Check = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect width="24" height="24" fill="#1455c3" />
+    <path d="M5.5 12.5l4.2 4.2 8.8-9.4" fill="none" stroke="#fff" strokeWidth="3" />
+  </svg>
+);
+
+interface Props {
+  open: boolean;
+  decision: Decision;
+  facts: Facts;
+  vaccines: VaccineId[];
+  /** The patient's language: the language the question was asked in. */
+  patientLang: Lang;
+  onClose: () => void;
+}
+
+/**
+ * A one-page sheet to hand over, in the patient's language: per vaccine five lines (recommended and why, here or at the
+ * doctor, who pays, the next date, the source), no product names, printable and savable as PDF. Its QR code opens the
+ * static patient page; the code's # fragment holds only vaccines, verdicts and the next date, never a personal fact.
+ */
+export function PatientSheet({ open, decision, facts, vaccines, patientLang, onClose }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [lang, setLang] = useState<Lang>(patientLang);
+  const [localized, setLocalized] = useState<Decision | null>(null);
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+
+  useEffect(() => setLang(patientLang), [patientLang, open]);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  // The counter's decision is in the screen's language; the sheet asks the engine again in the patient's language.
+  useEffect(() => {
+    if (!open || decision.language === lang) {
+      setLocalized(null);
+      setState('idle');
+      return;
+    }
+    let live = true;
+    setState('loading');
+    apiClient
+      .post<Decision>('/decide', { language: lang, vaccines: vaccines.length ? vaccines : null, patient: patientBody(facts) })
+      .then((d) => live && (setLocalized(d), setState('idle')))
+      .catch(() => live && setState('failed'));
+    return () => {
+      live = false;
+    };
+  }, [open, lang, decision, facts, vaccines]);
+
+  const d = decision.language === lang ? decision : localized;
+  const S = SHEET[lang];
+  const L = LABELS[lang];
+
+  const items = useMemo(
+    () =>
+      (d?.vaccines ?? []).map((v) => ({
+        vaccine: v.vaccine,
+        recommended: v.recommended.value,
+        pharmacy: v.pharmacy.value,
+        coverage: v.coverage.today?.value ?? 'needs_info',
+        next: v.next_due ?? null,
+      })),
+    [d],
+  );
+  const link = `${publicPageUrl()}?l=${lang}#${encode(items)}`;
+  const qrSvg = useMemo(() => {
+    const qr = qrcode(0, 'M');
+    qr.addData(link);
+    qr.make();
+    return qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+  }, [link]);
+
+  return (
+    <dialog
+      ref={ref}
+      className="cx-sheet-dialog cx-ps-dialog"
+      aria-labelledby="cx-ps-title"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      {open ? (
+        <div className="cx-ps">
+          <div className="cx-ps-bar" data-print-hide="">
+            <div className="cx-lang" role="group" aria-label="Sprache / Langue / Language">
+              {(['de', 'fr', 'en'] as Lang[]).map((l) => (
+                <button key={l} type="button" aria-pressed={l === lang} onClick={() => setLang(l)}>
+                  {l.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="cx-btn"
+              disabled={!d}
+              onClick={() => sheetRef.current && printSheet(sheetRef.current, L.title, lang)}
+            >
+              {S.print}
+            </button>
+            <button type="button" className="cx-close" onClick={onClose} aria-label={S.close}>
+              <svg viewBox="0 0 18 18" aria-hidden="true">
+                <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            </button>
+          </div>
+
+          {state === 'loading' ? <p className="cx-note">{S.loading}</p> : null}
+          {state === 'failed' ? <p className="cx-note">{S.failed}</p> : null}
+
+          {d ? (
+            <div ref={sheetRef} className="ps" lang={lang}>
+              <style>{SHEET_CSS}</style>
+              <div className="ps-head">
+                <Check />
+                VaxGuide CH
+              </div>
+              <h2 id="cx-ps-title" className="ps-title">
+                {L.title}
+              </h2>
+              <p className="ps-lead">{L.lead}</p>
+              {d.vaccines.map((v) => {
+                const pay = v.coverage.today?.value ?? 'needs_info';
+                const pay27 = v.coverage.from_2027_01_01?.value;
+                const cite = v.recommended.citations?.[0];
+                return (
+                  <article key={v.vaccine} className="ps-vac">
+                    <div>
+                      <h3 className="ps-name">{L.vaccine[v.vaccine] ?? v.label}</h3>
+                      <p className={`ps-verdict ${tone(v.recommended.value)}`}>
+                        {L.rec[v.recommended.value] ?? v.recommended.value}
+                      </p>
+                      <p className="ps-why">{unbrand(v.recommended.reason)}</p>
+                    </div>
+                    <dl className="ps-facts">
+                      <div>
+                        <dt>{L.where}</dt>
+                        <dd className={tone(v.pharmacy.value)}>{L.big.pha[v.pharmacy.value] ?? v.pharmacy.value}</dd>
+                      </div>
+                      <div>
+                        <dt>{L.pays}</dt>
+                        <dd className={tone(pay)}>
+                          {L.big.pay[pay] ?? pay}
+                          {pay27 && pay27 !== pay && pay27 !== 'needs_info' ? (
+                            <small>
+                              {L.from2027}: {L.big.pay[pay27] ?? pay27}
+                            </small>
+                          ) : null}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{L.next}</dt>
+                        <dd>{v.next_due ? fmtDate(v.next_due, lang) : L.none}</dd>
+                      </div>
+                    </dl>
+                    <p className="ps-src">
+                      {L.sourceWord}: {cite ? `${cite.title}, ${cite.version}${cite.page ? `, ${S.page} ${cite.page}` : ''}` : L.source}
+                    </p>
+                  </article>
+                );
+              })}
+              <div className="ps-stub">
+                <span className="ps-qr" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+                <div>
+                  <strong>{L.stub}</strong>
+                  <p className="ps-why">{L.scan}</p>
+                </div>
+              </div>
+              <p className="ps-foot">
+                <span>{d.disclaimer ? unbrand(d.disclaimer) : ''}</span>
+                <span>{fmtDate(d.today, lang)}</span>
+              </p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </dialog>
+  );
+}

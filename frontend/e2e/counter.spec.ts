@@ -245,4 +245,36 @@ test.describe('counter screen', () => {
     expect(bodies.every((b) => b.patient?.conditions == null || Array.isArray(b.patient.conditions))).toBe(true);
     expect(errors).toEqual([]);
   });
+
+  test('for the patient: one sheet in the patient\'s language, a QR code with no personal fact, printable', async ({ page }) => {
+    await mockApi(page);
+    await askExample(page);
+    await page.getByRole('button', { name: 'Für die Person' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Ihre Impfübersicht' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('.ps-vac')).toHaveCount(DECIDE.vaccines.length);
+    await expect(sheet.locator('.ps-qr svg')).toBeVisible();
+    const text = await sheet.innerText();
+    expect(text).not.toMatch(/shingrix|prevenar|comirnaty|spikevax|boostrix|arexvy|abrysvo|vaxigrip|efluelda|fluad/i);
+    for (const q of ['Wo', 'Wer bezahlt', 'Nächster Termin']) await expect(sheet.getByText(q, { exact: true }).first()).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Drucken oder als PDF' })).toBeEnabled();
+    await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await noSevereA11y(page, 'patient sheet');
+    await page.getByRole('button', { name: 'Schliessen' }).click();
+    await expect(sheet).toBeHidden();
+  });
+
+  test('public patient page: reads only the fragment and offers a calendar reminder', async ({ page }) => {
+    await page.goto('/p/index.html?l=en#dtp.LQP.20270102~flu.RAP~bogus.ZZZ');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your vaccination summary');
+    await expect(page.locator('section')).toHaveCount(2);
+    await expect(page.getByRole('heading', { level: 2 }).first()).toContainText('Tetanus');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Add a calendar reminder' }).click();
+    expect((await download).suggestedFilename()).toBe('dtp_booster-2027-01-02.ics');
+    await page.getByRole('button', { name: 'DE', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ihre Impfübersicht');
+    await noSevereA11y(page, 'public patient page');
+    await noHorizontalScroll(page, 'public patient page');
+  });
 });

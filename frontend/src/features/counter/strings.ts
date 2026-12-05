@@ -21,7 +21,8 @@ const de = {
   otherViews: 'Weitere Ansichten',
   title: 'Beratung am Schalter',
   askLabel: 'Was fragt die Person?',
-  askPlaceholder: 'z. B. «Ich bin 55, wohne in Zürich. Grippe und Gürtelrose heute? Zusammen? Bezahlt?»',
+  askPlaceholder: 'z. B. Frau, 67, ZH, Grippe + Gürtelrose, bezahlt?',
+  spoken: 'von der Person gesprochen (Stimme)',
   askHint: 'Deutsch, Französisch oder Englisch. Die Frage bleibt auf diesem Gerät.',
   read: 'Beurteilen',
   reading: 'Wird gelesen',
@@ -175,7 +176,8 @@ const fr: Bundle = {
   otherViews: 'Autres vues',
   title: 'Conseil au comptoir',
   askLabel: 'Que demande la personne ?',
-  askPlaceholder: 'p. ex. « J’ai 72 ans, je vis à Lausanne. La grippe et le Covid ? C’est remboursé ? »',
+  askPlaceholder: 'p. ex. Femme, 67, VD, grippe + zona, remboursé ?',
+  spoken: 'dit par la personne (voix)',
   askHint: 'Allemand, français ou anglais. La question reste sur cet appareil.',
   read: 'Évaluer',
   reading: 'Lecture',
@@ -327,7 +329,8 @@ const en: Bundle = {
   otherViews: 'Other views',
   title: 'Counter advice',
   askLabel: 'What is the person asking?',
-  askPlaceholder: 'e.g. “I’m 34 weeks pregnant and live in Bern. Whooping cough and RSV today?”',
+  askPlaceholder: 'e.g. Woman, 67, ZH, flu + shingles, covered?',
+  spoken: 'spoken by the person (voice)',
   askHint: 'German, French or English. The question stays on this device.',
   read: 'Assess',
   reading: 'Reading',
@@ -486,18 +489,17 @@ for (const [lng, bundle] of [
   i18n.addResourceBundle(lng, 'translation', { nav: { counter: NAV[lng] } }, true, false);
 }
 
-/** Example counter questions, one per language, from the case's reference use case and typical counter asks. */
-export const EXAMPLES: { lang: 'de' | 'fr' | 'en'; text: string }[] = [
+/**
+ * Example counter questions: what the pharmacist types at the counter, in shorthand, one per language, plus one
+ * sentence as the person says it, for the voice input.
+ */
+export const EXAMPLES: { lang: 'de' | 'fr' | 'en'; text: string; spoken?: boolean }[] = [
+  { lang: 'de', text: 'Frau, 67, ZH, Grippe + Gürtelrose, bezahlt?' },
+  { lang: 'fr', text: '72 ans, Lausanne, VD, grippe + Covid, remboursé ?' },
+  { lang: 'en', text: 'Woman, 31, BE, 34 weeks pregnant, whooping cough + RSV, here?' },
   {
     lang: 'de',
-    text: 'Guten Tag, ich bin 55 und wohne in Zürich. Kann ich heute die Grippe- und die Gürtelrose-Impfung haben? Zusammen? Und zahlt das die Krankenkasse?',
-  },
-  {
-    lang: 'fr',
-    text: 'Bonjour, j’ai 72 ans, je vis à Lausanne. Je voudrais le vaccin contre la grippe et le Covid. Est-ce remboursé ?',
-  },
-  {
-    lang: 'en',
-    text: 'Hi, I’m 34 weeks pregnant and live in Bern. My midwife said I should get the whooping cough and RSV shots. Can I get them here?',
+    text: 'Guten Tag, ich bin 55 aus Zürich. Kann ich heute die Grippe- und Gürtelrose-Impfung haben? Zahlt die Krankenkasse?',
+    spoken: true,
   },
 ];
