@@ -202,7 +202,7 @@ def _negated(t: str, start: int, end: int) -> bool:
     return bool(re.match(POS_AFTER, t[end:end + 14]))
 
 
-LOST_RECORD = (r"ne\s+(?:le\s+|la\s+)?trouve\s+(?:plus|pas)|\bperdu|verloren|\blost\b|can'?t\s+find|cannot\s+find|"
+LOST_RECORD = (r"ne\s+(?:le\s+|la\s+)?trouve\s+(?:plus|pas)|\bperdu|verloren|\blost\b|\bégar\w*|\bmisplac\w*|verlegt|(?:have|has|got)\s+none\b|n'en\s+ai\s+(?:pas|plus|aucun)|habe\s+keine[ns]?\b(?!\s+\w)|can'?t\s+find|cannot\s+find|"
                r"could\s*n'?o?t\s+find|\bfinde\s+(?:\w+\s+){0,3}?nicht|nicht\s+(?:mehr\s+)?(?:dabei|auffindbar)|"
                r"n'ai\s+(?:plus|pas)\s+(?:\w+\s+){0,2}?(?:carnet|livret)|vergessen|oubli[ée]|\bforgot|don'?t\s+have\s+(?:\w+\s+){0,2}?(?:booklet|record)")
 UNKNOWN_STATUS = (r"wei(?:ss|ß)\s+nicht,?\s+welche\s+impfung|ne\s+sais\s+pas\s+quels?\s+vaccins|"
@@ -828,11 +828,11 @@ def extract(question: str) -> dict:
             if words.endswith("?"):
                 continue
             if (re.search(r"\b(?:in|während) dieser schwangerschaft\b|\bwoche dieser schwangerschaft\b|"
-                          r"\b(?:pendant|de|durant) cette grossesse\b|(?<!before )(?<!prior to )(?<!earlier than )\b(?:during |of )?this pregnancy\b", words)
+                          r"\b(?:pendant|de|durant) cette grossesse\b|(?<!before )(?<!prior to )(?<!earlier than )(?<!after )\b(?:during |of )?this pregnancy\b", words)
                     and re.search(r"\b" + PERTUSSIS_DOSE + r"\b", words)
                     and re.search(r"\b(?:erhalten|bekommen|verabreicht|steht\b.*\bim (?:heft|ausweis)|im (?:impf)?(?:heft|ausweis) steht|eingetragen|dokumentiert|received|got|had|recorded|documented|(?:record|booklet) shows|reçu[e]?|administré[e]?|(?:carnet|livret) (?:indique|mentionne)|inscrit[e]?|noté[e]?)\b", words)
                     and not re.search(r"\b(?:kein\w*|nicht|nie|no|not|never|pas|jamais|will|soll\w*|prévu\w*|termin|"
-                                      r"possibly|maybe|vielleicht|peut-être|if|whether|ob)\b", words)):
+                                      r"possibly|maybe|vielleicht|peut-être|if|whether|ob|to be|geplant|planned|scheduled)\b", words)):
                 patient["pertussis_this_pregnancy"] = True
                 ev["pertussis_this_pregnancy"] = span(clause)
                 break

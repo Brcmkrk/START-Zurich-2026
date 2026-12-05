@@ -230,3 +230,21 @@ def test_dose_before_this_pregnancy_does_not_count_for_it(text):
 ])
 def test_record_words_mean_the_same_in_the_present_lost_and_no_record_checks(text, present):
     assert extract(text)["patient"].get("vaccination_record_available") is present
+
+
+@pytest.mark.parametrize("text, present", [
+    ("Sie hat das Impfbuch beim Umzug verlegt.", False),
+    ("J'ai égaré mon carnet l'an passé.", False),
+    ("You asked for a vaccination record, but he has none.", False),
+])
+def test_misplaced_or_absent_record_is_no_record(text, present):
+    assert extract(text)["patient"].get("vaccination_record_available") is present
+
+
+@pytest.mark.parametrize("text, counts", [
+    ("Pregnant, 29. The clinic note says Boostrix is to be given after this pregnancy.", False),
+    ("Schwanger, 29. Boostrix nach der 21. Woche dieser Schwangerschaft erhalten.", True),
+    ("Pregnant, due 2 February, got Adacel during this pregnancy.", True),
+])
+def test_this_pregnancy_dose_timing(text, counts):
+    assert bool(extract(text)["patient"].get("pertussis_this_pregnancy")) is counts
