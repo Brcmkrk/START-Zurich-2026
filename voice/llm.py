@@ -78,7 +78,7 @@ class Ollama:
         if not warm:
             return 0.0
         t0 = time.perf_counter()
-        # the same options as chat(): a warm-up at the server's default context made the first turn of every call
+        # the same options as chat(): a warm-up at the server's default context made the first call after startup
         # reload the model (9 s on the DACHS GPU, 5 Dec)
         self._post("/api/generate", {"model": self.model, "prompt": "", "keep_alive": self.keep_alive,
                                      "options": self.options}, timeout=max(self.timeout, 120))

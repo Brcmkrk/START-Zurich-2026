@@ -8,7 +8,7 @@ from voice import audio, llm
 
 class BufferFrames(unittest.TestCase):
     def test_macos_keeps_the_default_buffer(self):
-        # CoreAudio accepts 15-512 frames: blocksize=1600 stopped the first turn of a call on the Mac
+        # CoreAudio refused blocksize=1600 on BlackHole 2ch (15-512 frames): the first turn of a call stopped
         with mock.patch.object(sys, "platform", "darwin"):
             self.assertIsNone(audio.buffer_frames(audio.BLOCK))
 

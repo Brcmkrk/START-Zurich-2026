@@ -48,8 +48,8 @@ def find_output(spec: str | None):
     return sc.default_speaker() if not spec else sc.get_speaker(spec)
 
 
-# The recorder's buffer size: CoreAudio on macOS accepts only 15-512 frames, so there the default is kept;
-# record(numframes=...) still returns whole blocks either way.
+# The recorder's buffer size: on macOS CoreAudio limits it to the device's range (15-512 frames on BlackHole 2ch),
+# so there the default is kept; record(numframes=...) still returns whole blocks either way.
 def buffer_frames(n: int):
     return None if sys.platform == "darwin" else n
 
