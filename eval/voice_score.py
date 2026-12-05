@@ -8,24 +8,28 @@ each with N and units. Every voice number in the pitch comes from this script (A
     python eval/voice_score.py                         # clips in VOICE_CLIPS_DIR -> transcribe -> /api/ask fields
     python eval/voice_score.py --decide                # also compare voice-built and typed verdicts via /api/decide
     python eval/voice_score.py --clips D:/voice-clips --group de,fr --persona p03 --wifi-off
+    python eval/voice_score.py --stt local --clips D:/tel-clips   # transcribe in-process with faster-whisper
 
 Clips are named <clip>_<group>[_<speaker>].wav (p03_fr.wav, p05_de_s1.wav, p01_gsw_s2.wav) and live in a folder
 outside the repository (VOICE_CLIPS_DIR or --clips). Recordings of team voices never go into the repository.
 
 Exit code 0 when the run completed (wrong fields are results, not failures); 2 on harness errors: invalid utterances
 or case files, clips folder missing or inside the repo, no clips, backend unreachable or without the endpoint,
-cantonal table not loaded. Standard library only, Python 3.9+.
+cantonal table not loaded. Standard library only, Python 3.9+; --stt local also needs faster-whisper installed.
 """
 from __future__ import annotations
 
 import argparse
 import copy
+import io
 import json
 import os
+import platform
 import re
 import socket
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import uuid
@@ -377,6 +381,101 @@ class VoiceAdapter:
         return {"patient": {k: v for k, v in patient.items() if v is not None}, "vaccines": vaccines}
 
 
+def cpu_name() -> str:
+    """The processor's brand string (Windows registry, Linux /proc/cpuinfo), else what platform reports."""
+    try:
+        if sys.platform == "win32":
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                return str(winreg.QueryValueEx(k, "ProcessorNameString")[0]).strip()
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
+            if line.lower().startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except (OSError, ImportError, IndexError):
+        pass
+    return platform.processor() or platform.machine() or "unknown"
+
+
+class LocalWhisperAdapter(VoiceAdapter):
+    """Transcribes in this process with faster-whisper, the local STT of docs/VOICE_LOCAL.md (small, int8, CPU), with
+    the language fixed per clip; fields still come from POST {url}{ask_path}. faster-whisper is not a dependency of the
+    eval: install it in a virtual environment outside the repository and run this script with that Python."""
+
+    def __init__(self, url: str, ask_path: str = "/api/ask", timeout: float = 60.0, model: str = "small",
+                 device: str = "cpu", compute_type: str = "int8", beam_size: int = 5, cpu_threads: int = 0):
+        super().__init__(url, "(in-process)", ask_path, timeout)
+        self.model_name, self.device, self.compute_type = model, device, compute_type
+        self.beam_size, self.cpu_threads = beam_size, cpu_threads
+        self.model = None
+        self.load_seconds = None
+        self.version = None
+
+    def load(self) -> None:
+        try:
+            import faster_whisper
+        except ImportError:
+            raise HarnessError("--stt local needs faster-whisper: create a virtual environment outside the repository, "
+                               "pip install faster-whisper, and run this script with that environment's Python "
+                               "(docs/VOICE_LOCAL.md).") from None
+        self.version = getattr(faster_whisper, "__version__", None)
+        t0 = time.perf_counter()
+        try:
+            self.model = faster_whisper.WhisperModel(self.model_name, device=self.device,
+                                                     compute_type=self.compute_type, cpu_threads=self.cpu_threads)
+        except Exception as e:  # noqa: BLE001 - download, file or runtime problems all stop the run
+            raise HarnessError(f"faster-whisper could not load model {self.model_name!r} ({type(e).__name__}: {e}). "
+                               "Pre-download it, or set HF_HUB_OFFLINE=1 with the model in the local cache.") from None
+        self.load_seconds = round(time.perf_counter() - t0, 3)
+
+    def describe(self) -> dict:
+        return {"url": self.url, "transcribe": f"in-process faster-whisper {self.model_name} ({self.device}, "
+                f"{self.compute_type}, beam {self.beam_size})", "fields": self.ask_path}
+
+    def stt_info(self) -> dict:
+        return {"engine": "faster-whisper", "version": self.version, "model": self.model_name, "device": self.device,
+                "compute_type": self.compute_type, "beam_size": self.beam_size, "cpu_threads": self.cpu_threads,
+                "language": "fixed per clip (group's api_language)", "vad_filter": False,
+                "load_seconds": self.load_seconds, "cpu": cpu_name(), "logical_cpus": os.cpu_count()}
+
+    def transcribe(self, audio: bytes, filename: str, language: str) -> str:
+        if self.model is None:
+            self.load()
+        try:
+            segments, _info = self.model.transcribe(io.BytesIO(audio), language=language, beam_size=self.beam_size)
+            return " ".join(s.text.strip() for s in segments).strip()
+        except Exception as e:  # noqa: BLE001 - one bad clip is a failed item, not a failed run
+            raise StepError(f"transcribe {type(e).__name__}: {e}") from None
+
+
+# ---------- word error rate: transcript vs the line the speaker read ----------
+
+def wer_words(text: str) -> list:
+    """Lowercase words without punctuation: apostrophes, hyphens and the dots inside numbers split words, accents
+    stay (they are spelling in French), digits stay digits. The same rule runs on the reference and the transcript."""
+    t = unicodedata.normalize("NFKC", text).lower()
+    return re.sub(r"[\W_]+", " ", t).split()
+
+
+def word_errors(reference: list, hypothesis: list) -> dict:
+    """Minimum substitutions, deletions and insertions turning the reference into the hypothesis (Levenshtein)."""
+    n, m = len(reference), len(hypothesis)
+    # cell = (total, sub, del, ins); ties prefer substitutions, then deletions
+    prev = [(j, 0, 0, j) for j in range(m + 1)]
+    for i in range(1, n + 1):
+        cur = [(i, 0, i, 0)]
+        for j in range(1, m + 1):
+            if reference[i - 1] == hypothesis[j - 1]:
+                cur.append(prev[j - 1])
+                continue
+            s, d, a = prev[j - 1], prev[j], cur[j - 1]
+            options = ((s[0] + 1, s[1] + 1, s[2], s[3]), (d[0] + 1, d[1], d[2] + 1, d[3]),
+                       (a[0] + 1, a[1], a[2], a[3] + 1))
+            cur.append(min(options, key=lambda o: o[0]))  # first of the cheapest: substitution, deletion, insertion
+        prev = cur
+    total, sub, dele, ins = prev[m]
+    return {"ref_words": n, "errors": total, "substitutions": sub, "deletions": dele, "insertions": ins}
+
+
 # ---------- scoring ----------
 
 def same_value(expected, got) -> bool:
@@ -489,7 +588,8 @@ def run_item(item: Item, adapter: VoiceAdapter, cases: dict, decider=None, typed
            "api_language": item.api_language, "source": item.source, "speaker": item.speaker,
            "clip": item.clip.name if item.clip else None,
            "audio_seconds": audio_seconds(item.clip) if item.clip else None,
-           "transcript": None, "error": None, "seconds": {"transcript": None, "fields": None, "decision": None}}
+           "transcript": None, "wer": None, "error": None,
+           "seconds": {"transcript": None, "fields": None, "decision": None}}
     read, fields_s = None, None
     t0 = time.perf_counter()
     try:
@@ -499,6 +599,9 @@ def run_item(item: Item, adapter: VoiceAdapter, cases: dict, decider=None, typed
         else:
             transcript = item.text
         rec["transcript"] = transcript
+        reference = item.persona["utterances"][item.group].get("text")
+        rec["wer"] = (word_errors(wer_words(reference), wer_words(transcript))
+                      if item.source == "clip" and _is_text(reference) else None)
         read = adapter.extract(transcript, item.api_language)
         fields_s = time.perf_counter() - t0
         rec["seconds"]["fields"] = _round(fields_s)
@@ -548,8 +651,12 @@ def group_metrics(records: list) -> dict:
     compared = [r for r in records if r.get("verdicts") and r["verdicts"]["compared"]]
     agree = sum(1 for r in compared if r["verdicts"]["agree"])
     privacy = [r["privacy"] for r in records if r.get("privacy") and r["privacy"]["checked"]]
+    wers = [r["wer"] for r in records if r.get("wer")]
+    wer = {k: sum(w[k] for w in wers) for k in ("ref_words", "errors", "substitutions", "deletions", "insertions")}
+    wer.update(items=len(wers), rate=_rate(wer["errors"], wer["ref_words"]))
     return {
         "items": len(records),
+        "wer": wer,
         "failed": sum(1 for r in records if r["error"]),
         "timeouts": sum(1 for r in records if (r["error"] or "").startswith("timeout")),
         "fields": {"overall": overall, "by_field": dict(sorted(by_field.items(), key=lambda kv: _field_order(kv[0])))},
@@ -590,6 +697,13 @@ def _secs(t: dict) -> str:
     return f"{t['p50']:.2f} / {t['p95']:.2f} / {t['max']:.2f} s (N={t['n']})"
 
 
+def _wer(t: dict) -> str:
+    w = t["wer"]
+    if not w["ref_words"]:
+        return "n/a (N=0)"
+    return f"{w['rate'] * 100:.1f}% ({w['errors']} errors / {w['ref_words']} words, {w['items']} clips)"
+
+
 def _val(v) -> str:
     return json.dumps(v, ensure_ascii=True)
 
@@ -607,6 +721,13 @@ def markdown_summary(m: dict, run_info: dict, records: list, skipped: list, igno
         seconds_note = ("Seconds: wall clock from sending the finished clip (end of speech) to the transcript, to the "
                         "extracted fields, and to the engine's decision on the voice-built request. The pharmacist's "
                         "confirmation is not included.")
+        stt = run_info.get("stt")
+        if stt:
+            mode += (f"; transcribed in-process by {stt['engine']} {stt['version'] or ''} model {stt['model']} "
+                     f"({stt['device']}, {stt['compute_type']}, beam {stt['beam_size']}, language fixed per clip) "
+                     f"on {stt['cpu']} ({stt['logical_cpus']} logical CPUs); model load {stt['load_seconds']} s, "
+                     "not counted per clip")
+            seconds_note += " Transcription runs in this process, so no HTTP time is in the seconds to transcript."
     else:
         mode = ("transcripts only: each utterance text goes straight to field extraction (no audio, no speech "
                 "recognition)")
@@ -625,6 +746,10 @@ def markdown_summary(m: dict, run_info: dict, records: list, skipped: list, igno
         "| Metric | all | de | fr | gsw |",
         "|---|---|---|---|---|",
         row("Items run (failed)", lambda t: f"{t['items']} ({t['failed']})"),
+    ]
+    if run_info["mode"] == "clips":
+        lines.append(row("Word error rate vs the line read", _wer))
+    lines += [
         row("Fields correct, all fields", lambda t: _frac(t["fields"]["overall"])),
     ]
     for f in g["all"]["fields"]["by_field"]:
@@ -722,6 +847,15 @@ def parse_args(argv=None):
     ap.add_argument("--transcribe-path", default="/api/voice/transcribe",
                     help="transcribe endpoint (default /api/voice/transcribe, as the frontend calls it)")
     ap.add_argument("--ask-path", default="/api/ask", help="text-to-fields endpoint (default /api/ask)")
+    ap.add_argument("--stt", choices=("http", "local"), default="http",
+                    help="http: POST each clip to --url + --transcribe-path (default); local: transcribe in this "
+                         "process with faster-whisper (install it in a venv outside the repo)")
+    ap.add_argument("--whisper-model", default="small", help="--stt local: model name or folder (default small)")
+    ap.add_argument("--whisper-device", default="cpu", help="--stt local: cpu or cuda (default cpu)")
+    ap.add_argument("--whisper-compute", default="int8", help="--stt local: compute type (default int8)")
+    ap.add_argument("--whisper-beam", type=int, default=5, help="--stt local: beam size (default 5)")
+    ap.add_argument("--whisper-threads", type=int, default=0,
+                    help="--stt local: CPU threads, 0 = faster-whisper's default (default 0)")
     ap.add_argument("--decide", nargs="?", const="", default=None, metavar="URL",
                     help="also compare the verdicts of the voice-built request with the typed persona request via "
                          "POST URL/api/decide (URL defaults to --url)")
@@ -781,7 +915,12 @@ def run(args) -> int:
                                f"p03_fr.wav or p05_de_s1.wav (groups {', '.join(groups)}; "
                                f"personas {', '.join(p['clip'] for p in personas)}).")
 
-    adapter = VoiceAdapter(args.url, args.transcribe_path, args.ask_path, args.timeout)
+    if args.stt == "local" and not args.transcripts_only:
+        adapter = LocalWhisperAdapter(args.url, args.ask_path, args.timeout, args.whisper_model, args.whisper_device,
+                                      args.whisper_compute, args.whisper_beam, args.whisper_threads)
+        adapter.load()
+    else:
+        adapter = VoiceAdapter(args.url, args.transcribe_path, args.ask_path, args.timeout)
     decider = None
     if args.decide is not None:
         decider = HttpTransport(args.decide or args.url, args.timeout)
@@ -803,6 +942,7 @@ def run(args) -> int:
         "version": version,
         "mode": "transcripts-only" if args.transcripts_only else "clips",
         "backend": adapter.describe(),
+        "stt": adapter.stt_info() if isinstance(adapter, LocalWhisperAdapter) else None,
         "decide": decider.describe() if decider else None,
         "clips": 0 if args.transcripts_only else len(items),
         "groups": groups,

@@ -1,3 +1,5 @@
 results/*.json
 # public-safe baselines made with eval/public_results.py (metrics, case ids and codes only)
 !results/2026-12-05-baseline.json
+# metrics-only voice comparison made with eval/voice_compare.py (no audio, no transcripts)
+!results/2026-12-05-voice-telephone.json
