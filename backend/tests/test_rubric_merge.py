@@ -112,3 +112,45 @@ def test_bare_closing_apres_is_after_care(q, lang, synth_table):
     out = ask({"question": q, "language": lang}, synth_table)
     assert out["decision"] is not None
     assert any("après la vaccination" in n for n in out["notes"])
+
+
+# ---------------------------------------------------------------- the home canton decides the TBE risk area
+def _tbe(patient):
+    d = engine.decide({"patient": {"age_years": 50, "immunodeficiency": "none", **patient}, "vaccines": ["tbe"]})
+    return d, d["vaccines"][0]["recommended"]
+
+
+@pytest.mark.parametrize("stays, value", [(None, "needs_info"), (True, "recommended"), (False, "not_recommended")])
+def test_a_ticino_home_at_a_pharmacy_elsewhere_follows_the_ticino_rule(stays, value):
+    d, rec = _tbe({"canton": "VD", "home_canton": "TI", "stays_in_tbe_area": stays})
+    assert rec["value"] == value
+    if stays is None:
+        assert d["question"]["field"] == "stays_in_tbe_area"
+
+
+def test_a_home_in_a_risk_area_at_a_ticino_pharmacy_is_recommended():
+    d, rec = _tbe({"canton": "TI", "home_canton": "BE"})
+    assert rec["value"] == "recommended" and rec["rule_id"] == "tbe.rec.resident"
+    assert "BE" in rec["reason"]
+
+
+def test_without_a_home_canton_the_pharmacy_canton_decides():
+    assert _tbe({"canton": "VD"})[1]["value"] == "recommended"
+    assert _tbe({"canton": "TI"})[1]["value"] == "needs_info"
+
+
+def test_an_unknown_home_canton_is_refused():
+    with pytest.raises(engine.InputError) as e:
+        engine.decide({"patient": {"canton": "VD", "age_years": 50, "home_canton": "XX"}, "vaccines": ["tbe"]})
+    assert e.value.field == "patient.home_canton"
+
+
+@pytest.mark.parametrize("q, lang", [
+    ("Homme de 50 ans domicilié à Lugano, en pharmacie à Lausanne, vaccin FSME ?", "fr"),
+    ("Mann 50, wohnt in Lugano, Apotheke in Lausanne, FSME-Impfung?", "de"),
+])
+def test_a_ticino_resident_elsewhere_is_asked_about_stays(synth_table, q, lang):
+    r = ask({"question": q, "language": lang, "patient": {"immunodeficiency": "none"}}, synth_table)
+    assert r["read"]["patient"]["canton"] == "VD" and r["read"]["patient"]["home_canton"] == "TI"
+    assert r["decision"]["vaccines"][0]["recommended"]["value"] == "needs_info"
+    assert r["decision"]["question"]["field"] == "stays_in_tbe_area"

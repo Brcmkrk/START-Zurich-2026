@@ -471,7 +471,9 @@ def _covid_next(dose: date | None, infection: date | None) -> tuple[date, date]:
 
 def tbe(p: Patient, table, on: date = TODAY) -> Result:
     calc = []
-    if p.canton == "TI":
+    # D01 p22: the risk area is where the person lives (a stated home canton), else the pharmacy canton
+    area = p.home_canton or p.canton
+    if area == "TI":
         if p.stays_in_tbe_area is None:
             rec = V("needs_info", "tbe.rec.ticino", "tbe_need_ticino", {}, [S.D01_TBE_AREA, S.D01_TBE_WHO])
         elif p.stays_in_tbe_area:
@@ -479,7 +481,7 @@ def tbe(p: Patient, table, on: date = TODAY) -> Result:
         else:
             rec = V("not_recommended", "tbe.rec.ticino_only", "tbe_ticino_only", {}, [S.D01_TBE_AREA, S.D01_TBE_NONE])
     else:
-        rec = V("recommended", "tbe.rec.resident", "tbe_resident", {"canton": p.canton},
+        rec = V("recommended", "tbe.rec.resident", "tbe_resident", {"canton": area},
                 [S.D01_TBE_AREA, S.D01_TBE_WHO] + ([S.D01_TBE_AGE] if (p.age(on) or 99) < 16 else []))
     doses = p.doses("tbe")
     n = max(len(doses), p.tbe_dose_count or 0) if doses else 0

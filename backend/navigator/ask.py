@@ -1675,6 +1675,7 @@ def extract(question: str) -> dict:
     if pharmacy_canton:
         if patient.get("canton") and patient["canton"] != pharmacy_canton:
             home_canton = {"canton": patient["canton"], "words": ev["canton"]}
+            patient["home_canton"] = home_canton["canton"]
         patient["canton"] = pharmacy_canton
         ev["canton"] = span(pharmacy_m)
         # D01 p22: the whole of Switzerland except Ticino is a TBE risk area, and the vaccination is recommended for

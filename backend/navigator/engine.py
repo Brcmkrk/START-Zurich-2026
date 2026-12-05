@@ -73,7 +73,7 @@ PATIENT_FIELDS = ("canton", "birth_date", "age_years", "pregnant", "pregnancy_we
                   "covid19_infection", "immunodeficiency_present", "pertussis_this_pregnancy",
                   "birth_month", "pregnancy_day", "delivery_date", "rsv_previous_dose", "infant_rsv_antibody",
                   "tbe_last_only", "tbe_dose_count", "zoster_dose_count", "severe_vaccine_reaction",
-                  "acute_illness", "egg_allergy")
+                  "acute_illness", "egg_allergy", "home_canton")
 DOSE_FIELDS = ("vaccine", "date", "product", "source", "confirmed")
 
 
@@ -166,6 +166,11 @@ def parse_patient(d: dict) -> Patient:
     if canton not in CANTONS:
         raise InputError(f"Unknown canton code '{d.get('canton')}'. Use one of the 26 two-letter codes from /api/meta.",
                          "patient.canton")
+    home = d.get("home_canton")
+    home = home.upper() if isinstance(home, str) else home
+    if home is not None and home not in CANTONS:
+        raise InputError(f"Unknown home canton code '{d.get('home_canton')}'. Use a two-letter code from /api/meta, or null.",
+                         "patient.home_canton")
     for k in BOOL_FIELDS:
         if d.get(k) is not None and not isinstance(d[k], bool):
             raise InputError(f"{k} must be true, false or null.", f"patient.{k}")
@@ -205,7 +210,7 @@ def parse_patient(d: dict) -> Patient:
                 tbe_dose_count=_int(d, "tbe_dose_count", 1, None, "patient.tbe_dose_count"),
                 zoster_dose_count=_int(d, "zoster_dose_count", 1, None, "patient.zoster_dose_count"),
                 severe_vaccine_reaction=d.get("severe_vaccine_reaction"), acute_illness=d.get("acute_illness"),
-                egg_allergy=d.get("egg_allergy"))
+                egg_allergy=d.get("egg_allergy"), home_canton=home)
     if p.delivery_date and p.delivery_date > TODAY:
         raise InputError("The delivery date cannot be after today.", "patient.delivery_date")
     if p.injury not in INJURY:
@@ -367,7 +372,7 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig, res=None):
             continue  # documented doses already show a record
         if field == "pregnant" and not pregnancy_open(p):
             continue
-        if field == "stays_in_tbe_area" and p.canton != "TI":
+        if field == "stays_in_tbe_area" and (p.home_canton or p.canton) != "TI":
             continue
         if field == "immunodeficiency" and immuno_level(p) == "moderate":
             values = ["moderate", "severe"]

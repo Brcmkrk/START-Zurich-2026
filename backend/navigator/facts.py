@@ -167,6 +167,9 @@ class Patient:
     vaccination_record_available: bool | None = None
     contact_with_risk_persons: bool | None = None
     stays_in_tbe_area: bool | None = None
+    # where the person lives when the text names a home canton other than the pharmacy's: it decides the TBE
+    # risk area (D01 p22, 'in einem Risikogebiet wohnen'); everything else follows the pharmacy canton
+    home_canton: str | None = None
     injury: str | None = None  # none | clean_minor | other_wound (D01 Table 10)
     dt_basic_complete: bool | None = None  # tetanus basic series complete (D01 Table 4); history can establish it
     history: tuple[Dose, ...] = field(default_factory=tuple)

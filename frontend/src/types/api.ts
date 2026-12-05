@@ -56,6 +56,8 @@ export interface Patient {
   injury?: Injury | null;
   contact_with_risk_persons?: boolean | null;
   stays_in_tbe_area?: boolean | null;
+  /** Where the person lives when it differs from the pharmacy canton: decides the TBE risk area only. */
+  home_canton?: string | null;
   dt_basic_complete?: boolean | null;
   /** Only with heart failure: NT-proBNP above 125 pg/ml or a cardiomyopathy (COVID-19 criterion). */
   heart_failure_covid_criterion?: boolean | null;
