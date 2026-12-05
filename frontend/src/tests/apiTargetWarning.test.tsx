@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ApiTargetWarning } from '../components/layout/ApiTargetWarning';
-import { isRemoteApiBase } from '../lib/config';
+import { assertLocalApiBase, isRemoteApiBase } from '../lib/config';
 import i18n from '../i18n';
 
 const t = (key: string, vars?: Record<string, string>) => i18n.t(key, vars);
@@ -28,5 +28,11 @@ describe('API target warning (#19 audit)', () => {
     render(<ApiTargetWarning base="https://api.example.org" />);
     expect(screen.getByText(t('app.remoteApi.title'))).toBeInTheDocument();
     expect(screen.getByText(t('app.remoteApi.body', { base: 'https://api.example.org' }))).toBeInTheDocument();
+  });
+
+  it('assertLocalApiBase allows loopback/relative bases and throws on remote ones', () => {
+    expect(() => assertLocalApiBase('/api')).not.toThrow();
+    expect(() => assertLocalApiBase('http://127.0.0.1:8000')).not.toThrow();
+    expect(() => assertLocalApiBase('https://api.example.org')).toThrow(/non-local API base/i);
   });
 });

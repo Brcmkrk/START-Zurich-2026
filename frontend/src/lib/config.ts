@@ -53,3 +53,10 @@ export function isRemoteApiBase(base: string = API_BASE): boolean {
     return true; // an absolute base that does not parse is not known to be local
   }
 }
+
+/** Hard guard called before every fetch so patient data never leaves this device even if misconfigured. */
+export function assertLocalApiBase(base: string = API_BASE): void {
+  if (isRemoteApiBase(base)) {
+    throw new Error(`Refusing non-local API base "${base}": patient data may not leave this device.`);
+  }
+}

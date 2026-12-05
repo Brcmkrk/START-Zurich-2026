@@ -1,4 +1,4 @@
-import { API_BASE } from '../config';
+import { API_BASE, assertLocalApiBase } from '../config';
 import { ApiError, ServiceUnavailableError } from './client';
 import type { ApiErrorBody, ApiLang, BookletRead } from '../../types/api';
 
@@ -20,6 +20,7 @@ export async function readBooklet(image: File, language: ApiLang, signal?: Abort
   form.append('image', image);
   form.append('language', language);
 
+  assertLocalApiBase();
   let res: Response;
   try {
     res = await fetch(`${API_BASE}/booklet/read`, {

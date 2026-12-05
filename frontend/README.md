@@ -42,8 +42,10 @@ $env:VITE_API_PROXY_TARGET='http://127.0.0.1:8001'; npm run dev   # PowerShell
 ```
 
 `VITE_API_BASE` (default `/api`) changes the path prefix the app calls, for a deployment where the API sits elsewhere
-behind the same origin. No API keys or other secrets belong in the frontend: everything under `src/` ships to the
-browser.
+behind the same origin. Both `VITE_API_PROXY_TARGET` and any absolute `VITE_API_BASE` refuse non-loopback hosts at
+build/start time and before `fetch` (`index.html` also enforces `connect-src 'self'`). Leave `VITE_PATIENT_PAGE_URL`
+unset for the local demo (static host only, so the patient QR resolves to `/p/index.html`). No API keys or other secrets
+belong in the frontend: everything under `src/` ships to the browser.
 
 When the backend cannot be reached, the app says so, keeps every entered value and offers an **offline replay**: one
 recorded engine answer for a fixed fictional person (ZH, born 1971, influenza and shingles), always shown with a
