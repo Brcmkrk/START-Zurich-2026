@@ -583,6 +583,28 @@ class OneQuestion(unittest.TestCase):
         entry = summary(c, "de")
         self.assertEqual((entry["vaccines"], entry["patient"]["age_years"]), (["herpes_zoster"], 55))
 
+    def test_a_hang_up_before_the_end_still_promises_the_callback(self):
+        from voice.collect import CALLBACK_BYE, ONE_HELLO, ONE_QUESTION
+        for lang in ("en", "de", "fr"):
+            c, io = self.call(lang, [], [])  # hung up (page or call app) before the caller said anything
+            self.assertEqual(io.said, [ONE_HELLO[lang] + " " + ONE_QUESTION[lang], CALLBACK_BYE[lang]], lang)
+
+    def test_every_end_of_the_call_says_the_pharmacist_calls_back(self):
+        """Efe, 5 Dec evening: before the agent leaves the line it always says that the pharmacist calls back."""
+        from voice.collect import NO_ANSWER
+        back = {"en": "call you back", "de": "ruft Sie zurück", "fr": "vous rappellera"}
+        ends = {
+            "answered": (["Flu shot, I am 70."], [ans("ok", vaccines=["influenza"], age_years=70)]),
+            "hung up": ([], []),
+            "silence twice": ([NO_ANSWER, NO_ANSWER], []),
+            "three unreadable answers": (["", "", ""], []),
+            "asks for a person": (["I want to speak to a real person."], []),
+        }
+        for lang in ("en", "de", "fr"):
+            for name, (lines, answers) in ends.items():
+                c, io = self.call(lang, list(lines), answers)
+                self.assertIn(back[lang], io.said[-1], f"{lang}: {name}")
+
     def test_repeat_asks_the_same_question_again(self):
         from voice.collect import ONE_QUESTION
         for lang, word in (("en", "Repeat, please."), ("de", "Bitte wiederholen."), ("fr", "Pouvez-vous répéter ?")):

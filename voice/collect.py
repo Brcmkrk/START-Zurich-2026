@@ -55,6 +55,13 @@ CLOSING = {
     "fr": "Merci. J'ai noté vos réponses et je les ai transmises à la pharmacie. Votre pharmacienne vous "
           "rappellera.",
 }
+# The call is hung up from the page or the call app before the agent closed it: the agent still says that the
+# pharmacist calls back before it leaves the line (Efe, 5 Dec evening: never end without the callback promise).
+CALLBACK_BYE = {
+    "en": "Your pharmacist will call you back. Goodbye.",
+    "de": "Ihre Apothekerin ruft Sie zurück. Auf Wiederhören.",
+    "fr": "Votre pharmacienne vous rappellera. Au revoir.",
+}
 # After the closing the caller may still talk: a question gets this, never a verdict (the pharmacist answers it).
 LATER = {
     "en": "Your pharmacist will answer that when she calls you back.",
@@ -266,8 +273,10 @@ class OneQuestionCall(CollectCall):
         try:
             while True:
                 text = self.io.listen()
-                if text is None:
-                    break  # the caller hung up: the queue gets what was said
+                if text is None:  # hung up (page, call app): the callback promise first; the queue gets what was said
+                    self.log("hung up: the callback promise, then the line is left")
+                    self.speak([("fixed", CALLBACK_BYE[self.lang])])
+                    return
                 if isinstance(text, NoAnswer):
                     silences += 1
                     if silences < 2:

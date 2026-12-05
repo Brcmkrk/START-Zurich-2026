@@ -525,11 +525,12 @@ def main(argv=None):
     # Whisper and Piper load once, before the first call
     raw_io = TextIO(no_answer=args.no_answer or None) if args.text else AudioIO(args, langs)
     if not args.text:
-        from voice.collect import CLOSING, NOT_GOT, ONE_HELLO, ONE_QUESTION, TO_PERSON
+        from voice.collect import CALLBACK_BYE, CLOSING, NOT_GOT, ONE_HELLO, ONE_QUESTION, TO_PERSON
         print("preparing the fixed sentences ...")
         raw_io.prepare({lang: [ASK_LANGUAGE[lang]] for lang in langs})
         raw_io.prepare({lang: [TEXT[lang]["hello"], TEXT[lang]["repeat"], TEXT[lang]["bye"], TEXT[lang]["no_answer"],
-                               TEXT[lang]["still_there"], CLOSING[lang], TO_PERSON[lang], ONE_HELLO[lang], ONE_QUESTION[lang], NOT_GOT[lang]]
+                               TEXT[lang]["still_there"], CLOSING[lang], TO_PERSON[lang], ONE_HELLO[lang],
+                               ONE_QUESTION[lang], NOT_GOT[lang], CALLBACK_BYE[lang]]
                         for lang in (langs or (args.lang,))})
     if args.standby:
         from voice.standby import Desk, mic_users
