@@ -228,6 +228,48 @@ test.describe('counter screen', () => {
     expect(bodies.some((b) => b.patient?.immunodeficiency === 'none' && b.patient?.canton === 'ZH')).toBe(true);
   });
 
+  test('confirming the due date the engine already holds still decides the case again (F12)', async ({ page }) => {
+    // the pregnancy week and the due date disagree: /api/ask asks for the confirmed due date, and the pharmacist
+    // confirms the date the question already gave; that answer must reach the engine, not be dropped as "unchanged"
+    const due = '2027-01-15';
+    const asked = structuredClone(DECIDE);
+    asked.question = { field: 'due_date', text: 'Schwangerschaftswoche und Geburtstermin stimmen nicht überein. Wie lautet der bestätigte Geburtstermin?', options: [], changes: ['rsv.recommended'] };
+    const bodies: any[] = [];
+    await page.route('**/api/meta', (r) => r.fulfill({ json: META }));
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de',
+          recognised: true,
+          missing: [],
+          read: {
+            language: 'de',
+            vaccines: DECIDE.vaccines.map((v: any) => v.vaccine),
+            out_of_scope: [],
+            patient: { canton: 'ZH', age_years: 29, pregnant: true, pregnancy_week: 33, due_date: due },
+            evidence: {},
+            open: [],
+            recognised: ['age_years', 'canton', 'pregnant', 'due_date'],
+          },
+          decision: asked,
+        },
+      }),
+    );
+    await page.route('**/api/decide', (r) => {
+      const body = r.request().postDataJSON();
+      bodies.push(body);
+      return r.fulfill({ json: { ...structuredClone(DECIDE), question: null, language: body.language } });
+    });
+    await askExample(page);
+    const q = page.getByRole('complementary');
+    await expect(q.getByRole('heading', { level: 2 })).toContainText('Geburtstermin');
+    const before = bodies.length;
+    await q.locator('input[type="date"]').fill(due);
+    await q.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect.poll(() => bodies.slice(before).some((b) => b.patient?.due_date === due)).toBe(true);
+    await expect(q.getByRole('heading', { level: 2 })).not.toContainText('Geburtstermin');
+  });
+
   test('French: same answers, French words, no orphaned question mark', async ({ page }) => {
     await mockApi(page);
     await askExample(page);
