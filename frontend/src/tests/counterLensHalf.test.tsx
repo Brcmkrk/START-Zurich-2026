@@ -209,9 +209,9 @@ describe('row_outline: the exact row', () => {
 
   it('is kept by the response schema and travels with a counted dose', () => {
     const read = parseBookletRead({ booklet_id: 'b', entries: [entry({ crop: { x: 0.55, y: 0.3, w: 0.4, h: 0.07 }, row_outline: ROW })] });
-    expect(read.entries[0].row_outline).toEqual(ROW);
-    const [d] = bookletDoses(read.entries, 1).doses;
-    expect(bookletSources(read.entries, 1)[doseKey(d)].outline).toEqual(ROW);
+    expect(read.entries[0]!.row_outline).toEqual(ROW);
+    const d = bookletDoses(read.entries, 1).doses[0]!;
+    expect(bookletSources(read.entries, 1)[doseKey(d)]!.outline).toEqual(ROW);
     expect(() => parseBookletRead({ booklet_id: 'b', entries: [entry({ row_outline: ROW.slice(0, 3) })] })).toThrow();
   });
 
