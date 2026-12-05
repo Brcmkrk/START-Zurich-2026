@@ -259,7 +259,7 @@ test.describe('counter screen', () => {
         await page.keyboard.press('Escape');
         await expect(dialog).toBeHidden();
         await expect(answer).toBeFocused();
-        expect(await page.evaluate(() => document.documentElement.classList.contains('cx-sheet-low'))).toBe(false);
+        expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px');
       }
     }
   });

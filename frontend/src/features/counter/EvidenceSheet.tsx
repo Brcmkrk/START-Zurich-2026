@@ -14,7 +14,6 @@ interface Props {
   onClose: () => void;
 }
 
-const SHEET_MAX = 580;
 const SHEET_MIN = 360;
 const PHONE = 720;
 
@@ -22,24 +21,28 @@ const PHONE = 720;
  * Dock the sheet where it leaves the explained answer visible: on the right while a readable sheet fits beside the
  * answer, else on the left, else at the bottom. Phones keep the full screen.
  */
-function place(d: HTMLDialogElement, cell: HTMLElement | null): 'right' | 'left' | 'bottom' {
+type Dock = 'right' | 'left' | 'bottom';
+
+function place(d: HTMLDialogElement, cell: HTMLElement | null): Dock {
   const w = window.innerWidth;
   const c = cell?.getBoundingClientRect();
-  let dock: 'right' | 'left' | 'bottom' = 'right';
+  let dock: Dock = 'right';
   let room = w;
   if (c && w > PHONE) {
     if (w - c.right >= SHEET_MIN) room = w - c.right;
-    else if (c.left >= SHEET_MIN) [dock, room] = ['left', c.left];
+    else if (c.left >= SHEET_MIN) {
+      dock = 'left';
+      room = c.left;
+    }
     else dock = 'bottom';
   }
   d.dataset.dock = dock;
-  d.style.setProperty('--sheet-w', `${Math.floor(Math.min(SHEET_MAX, room))}px`);
+  d.style.setProperty('--sheet-room', `${Math.floor(room)}px`);
   return dock;
 }
 
-/** A bottom sheet: scroll so the answer sits just above it, with room added below the page while it is open. */
+/** A bottom sheet (the page gets room below it in CSS while it is open): scroll the answer to just above it. */
 function keepAbove(d: HTMLDialogElement, cell: HTMLElement) {
-  document.documentElement.classList.add('cx-sheet-low');
   const top = window.innerHeight - d.getBoundingClientRect().height - 16;
   const c = cell.getBoundingClientRect();
   const by = c.height > top - 16 ? c.top - 16 : c.bottom - top;
@@ -69,9 +72,6 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
     if (!selection && d.open) d.close();
   }, [selection]);
 
-  // The bottom sheet's extra page room never outlives the sheet.
-  useEffect(() => () => document.documentElement.classList.remove('cx-sheet-low'), []);
-
   const v = selection ? decision.vaccines.find((x) => x.vaccine === selection.vaccine) : undefined;
   const isCalc = selection?.row === 'calc';
   const verdict =
@@ -86,10 +86,7 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
       ref={ref}
       className="cx-sheet-dialog"
       aria-labelledby="cx-ev-title"
-      onClose={() => {
-        document.documentElement.classList.remove('cx-sheet-low');
-        onClose();
-      }}
+      onClose={onClose}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}

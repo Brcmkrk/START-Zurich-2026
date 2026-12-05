@@ -82,6 +82,8 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
     vt.finished.catch(() => undefined).then(focusHeading);
   }
 
+  const canSend = draft.trim() !== '' && !s.busy;
+
   async function submit(text: string) {
     const qlang = await ask(text);
     if (qlang && qlang !== lang) await setLocale(API_LOCALE[qlang]);
@@ -168,7 +170,7 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                   // composition's closing Enter with keyCode 229 and isComposing false).
                   if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
                   e.preventDefault();
-                  if (draft.trim() && !s.busy) void submit(draft);
+                  if (canSend) void submit(draft);
                 }}
                 aria-describedby={`${askId}-hint`}
               />
@@ -181,7 +183,7 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                     {t('cancel')}
                   </button>
                 ) : null}
-                <button type="submit" className="cx-btn cx-btn--primary" disabled={!draft.trim() || s.busy}>
+                <button type="submit" className="cx-btn cx-btn--primary" disabled={!canSend}>
                   {s.busy ? t('reading') : t('read')}
                 </button>
               </div>
