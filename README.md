@@ -83,13 +83,16 @@ $env:DATAPACK_DIR = "C:\path\to\data-pack"
 python -m navigator.server --port 8000
 ```
 
-The engine serves `GET /api/meta`, `POST /api/decide`, `POST /api/ask` and `POST /api/booklet/read`.
-`/api/voice/transcribe` is not implemented by the engine; the phone voice loop runs separately in [`voice/`](voice/README.md).
+The engine serves `GET /api/meta`, `POST /api/decide`, `POST /api/ask` and `POST /api/booklet/read`, and the
+optional `GET /api/voice/status` and `POST /api/voice/transcribe` (local faster-whisper; without it they answer 503
+and the frontend hides the microphone). The phone voice loop runs separately in [`voice/`](voice/README.md).
 The frontend development server proxies `/api` to `http://localhost:8000` (override with `VITE_API_PROXY_TARGET`).
 
 The booklet reader calls a local Ollama server (`BOOKLET_PROVIDER=ollama`, `http://127.0.0.1:11434`, model
-`qwen3-vl:4b-instruct` by default). It refuses a base URL that leaves the machine and any cloud model name;
-there is no switch to turn this off.
+`gemma4:e4b` by default). It refuses a base URL that leaves the machine and any cloud model name;
+there is no switch to turn this off. Install Pillow (`pip install -e ".[booklet]"`): the reader splits a double page
+into its two pages with it, and without it every read entry is marked unclear. For voice, install
+`pip install -e ".[voice]"` and set `VOICE_MODEL_DIR` to a local faster-whisper model folder with `HF_HUB_OFFLINE=1`.
 
 ### Frontend
 

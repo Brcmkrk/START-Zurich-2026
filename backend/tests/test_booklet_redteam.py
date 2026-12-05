@@ -59,3 +59,38 @@ def test_slash_date_among_dotted_dates_keeps_both_orders():
     assert not b["unclear"]
     (c,) = one([row("Autres vaccinations", "11/02/2016", "Tdap", note="CVS Pharmacy, Austin, TX 78701")])
     assert c["unclear"] and "2016-11-02" in c["alternatives"]
+
+
+def test_a_full_page_fits_the_output_cap(monkeypatch):
+    """A page filled to the schema's row bound must fit the reader's token cap, or the whole photo fails to read."""
+    import io
+    import json
+
+    from navigator import booklet
+
+    sent = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_open(req, timeout):
+        sent.append(json.loads(req.data))
+        rows = [{"date": f"{d}.3.20", "date_alt": None, "product": "Boostrix", "lot": None, "exp": None,
+                 "legible": "clear", "note": None} for d in range(1, booklet.PAGE_ROWS + 1)]
+        content = json.dumps({"person": {}, "tables": [{"heading": "Tetanus", "rows": rows}]})
+        return Resp(json.dumps({"message": {"content": content}, "done_reason": "stop"}).encode())
+
+    for k in ("BOOKLET_NUM_PREDICT", "BOOKLET_NUM_CTX"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(booklet, "_open", fake_open)
+    for page in (True, False):
+        out = booklet._ollama_chat("gemma4:e4b", b"img", page)
+        opts = sent[-1]["options"]
+        assert len(out["tables"][0]["rows"]) == booklet.PAGE_ROWS
+        assert opts["num_predict"] >= booklet.PAGE_ROWS * booklet.ROW_TOKENS * (1 if page else 2)
+        assert opts["num_ctx"] >= opts["num_predict"] + 3072
+        assert sent[-1]["format"]["properties"]["tables"]["items"]["properties"]["rows"]["maxItems"] == booklet.PAGE_ROWS

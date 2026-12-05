@@ -242,6 +242,9 @@ Rules:
 Write the JSON on one line, without indentation or line breaks.
 """
 _S, _N = {"type": "string"}, {"type": ["string", "null"]}
+PAGE_ROWS = 30  # the schema's row bound for one table
+ROW_TOKENS = 60  # measured: 461 output tokens for a 7-row page
+PAGE_TOKENS = PAGE_ROWS * ROW_TOKENS + 400  # plus the person block and the table headings
 UNSPLIT = "the photo was read without splitting its pages (Pillow is not installed)"
 
 
@@ -259,7 +262,7 @@ def _local_schema(page: bool) -> dict:
                           "legible": {"enum": ["clear", "uncertain", "illegible"]}, "note": _N}}
     table = {"type": "object", "required": ([] if page else ["side"]) + ["heading", "rows"],
              "properties": {**({} if page else {"side": {"enum": ["left", "right"]}}),
-                            "heading": _S, "rows": {"type": "array", "maxItems": 30, "items": row}}}
+                            "heading": _S, "rows": {"type": "array", "maxItems": PAGE_ROWS, "items": row}}}
     person = {"type": "object", "required": ["birth_date_raw", "postcode_locality", "canton"],
               "properties": {"birth_date_raw": _N, "postcode_locality": _N, "canton": _N}}
     return {"type": "object", "required": ["person", "tables"],
@@ -293,10 +296,13 @@ def _pages(image: bytes, max_side: int) -> list[tuple[bytes, str | None, bool]] 
 
 def _ollama_chat(model: str, image: bytes, page: bool) -> dict:
     url = _ollama_base()
-    # num_predict: the longest measured page took 461 tokens for 7 rows (about 60 a row), so 1024 holds about 15 rows;
-    # a read that runs past it is cut and fails loudly instead of taking minutes
-    cap = int(os.environ.get("BOOKLET_NUM_PREDICT", "1024" if page else "1800"))
-    opts = {"temperature": 0, "num_ctx": int(os.environ.get("BOOKLET_NUM_CTX", "4096")), "num_predict": cap}
+    # num_predict: the cap holds a page filled to the schema's PAGE_ROWS rows, and a spread twice that (a cap of 1,024
+    # held only about 15 rows). The schema ends the JSON on its own, so a short page costs nothing more; a read past
+    # the cap is cut and fails loudly.
+    cap = int(os.environ.get("BOOKLET_NUM_PREDICT") or (PAGE_TOKENS if page else 2 * PAGE_TOKENS))
+    # the context keeps the 3,072 tokens for image and prompt that the measured setting (4,096 with a 1,024 cap) left
+    ctx = int(os.environ.get("BOOKLET_NUM_CTX") or cap + 3072)
+    opts = {"temperature": 0, "num_ctx": ctx, "num_predict": cap}
     for k in ("num_gpu", "num_thread"):  # optional: GPU layers and CPU threads, when Ollama's own choice is poor
         if os.environ.get("BOOKLET_" + k.upper()):
             opts[k] = int(os.environ["BOOKLET_" + k.upper()])
@@ -607,7 +613,8 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
         if first and birth and date.fromisoformat(first) < birth:
             why.append("the date lies before the birth date")
         if first and birth and date.fromisoformat(first) == birth:
-            why.append("the date is the birth date: a birth date written in the table is not a dose")
+            why.append(("the date is the birth date: it may be the birth date copied into the table rather than a dose given "
+                       "that day"))
         if first and exp and date.fromisoformat(first) >= exp:
             why.append("the sticker's expiry is before this date")
         why = list(dict.fromkeys(why))
