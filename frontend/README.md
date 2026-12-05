@@ -74,7 +74,8 @@ frontend/
       safety/              section 4: Yes / No / Unknown questions, dynamic questions asked by the backend
       results/             STEP 3 results: lifecycle (useAssessment), summary, one row per vaccine, evidence
                            drawer, calculation, conflicts, follow-up question, recorded engine fixtures
-      counter/             the counter screen (nav item "Schalter"): question in, answers per vaccine
+      counter/             the landing view "Impfberatung": booklet photos first, then the question; unsure
+                           booklet entries are asked before they count; answers per vaccine
       replay/              offline replay of a recorded engine answer
       voice/               voice input: transcription request + local field extraction
       patient-export/      patient information from fixed templates, with its own language
@@ -121,7 +122,7 @@ One page, five numbered sections that can be collapsed and revisited, each with 
 demonstration date 1 Jan 2027, which is then labelled as such. The frontend sends the date as `today`; the backend
 decides which rules apply (it already reports coverage for today and from 1 Jan 2027).
 
-**Clearing.** "Beurteilung löschen" remounts the page: form, records, images (object URLs revoked) and the
+**Clearing.** "Anamnese löschen" (and "Neue Anamnese" under the results) remounts the form view: form, records, images (object URLs revoked) and the
 in-flight request (aborted) are gone, and a late answer is dropped (`session.isCurrentSession`).
 
 **Live flip control (#39).** `useAssessmentControls()` from `features/assessment/controls.ts` gives

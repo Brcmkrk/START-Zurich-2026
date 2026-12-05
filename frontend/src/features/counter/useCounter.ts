@@ -108,6 +108,8 @@ export function useCounter(lang: Lang) {
   langRef.current = lang;
   /** Aborted by a new case: a booklet read still running for the old case stops and drops its result. */
   const reads = useRef(new AbortController());
+  /** The question being read (its seq), or 0: a booklet read that ends meanwhile hands its doses to that question. */
+  const asking = useRef(0);
 
   const decide = useCallback(async (facts: Facts, vaccines: VaccineId[], language: Lang): Promise<Decision> => {
     const d = await apiClient.post<Decision>('/decide', {
@@ -208,6 +210,7 @@ export function useCounter(lang: Lang) {
       const question = text.trim();
       if (!question) return;
       const my = ++seq.current;
+      asking.current = my;
       pending.current = null;
       setS((x) => ({ ...x, busy: true, error: null }));
       try {
@@ -262,6 +265,8 @@ export function useCounter(lang: Lang) {
       } catch (e) {
         if (my !== seq.current) return;
         setS((x) => ({ ...x, busy: false, error: toError(e) }));
+      } finally {
+        if (asking.current === my) asking.current = 0;
       }
       return undefined;
     },
@@ -370,6 +375,13 @@ export function useCounter(lang: Lang) {
         persons: [...x.booklet.persons, ...persons],
       };
       const facts = withBooklet({ ...x.facts, history: mergeDoses(x.facts.history, doses) }, booklet);
+      if (asking.current) {
+        // a question is being read: a refresh now would make its answer stale and drop it. The doses wait in the
+        // case, and the question takes them when it lands (ask merges the booklet doses and decides again).
+        ref.current = { ...ref.current, booklet, facts };
+        setS((y) => ({ ...y, booklet, facts }));
+        return;
+      }
       // a case started from scans alone asks for what the booklet did not show
       const missing = stillMissing(x.askText ? x.missing : ['canton', 'age'], facts);
       // a page the reader could not read is counted in the panel; the case goes on with what was read

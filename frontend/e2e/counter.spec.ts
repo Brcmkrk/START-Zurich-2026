@@ -638,6 +638,29 @@ test.describe('booklet scans on the Impfberatung', () => {
     await expect.poll(() => bodies.at(-1)?.patient.history?.length).toBe(1);
   });
 
+  test('a question sent while the photos are still read keeps both: the read joins the question, never replaces it', async ({
+    page,
+  }) => {
+    const bodies = await mockApi(page);
+    // the page takes a moment; the question takes longer, so the read ends while the question is in flight
+    await page.route('**/api/booklet/read', async (r) => {
+      await new Promise((ok) => setTimeout(ok, 600));
+      await r.fulfill({ json: BOOKLET });
+    });
+    await page.route('**/api/ask', async (r) => {
+      await new Promise((ok) => setTimeout(ok, 1800));
+      await r.fallback();
+    });
+    await openCounter(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+    await expect(page.getByRole('region', { name: 'Impfausweis' }).getByText('Shingrix')).toBeVisible();
+    await expect.poll(() => bodies.at(-1)?.patient.age_years).toBe(55);
+    expect(bodies.at(-1).patient.history).toHaveLength(1);
+  });
+
   test('Streichen takes a sure dose out of what the engine sees; striking an unsure entry sends nothing', async ({ page }) => {
     const bodies = await mockApi(page);
     await page.route('**/api/booklet/read', (r) => r.fulfill({ json: BOOKLET }));
