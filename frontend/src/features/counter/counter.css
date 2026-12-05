@@ -1600,7 +1600,8 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
    their labels need 736 px, beside a rail of 400 px, a 32 px gap and 48 px page padding (1216 px). */
 @media (max-width: 1215px) {
   .cx-body {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): a wide child (the booklet lens's page) shrinks to the phone instead of widening the column */
+    grid-template-columns: minmax(0, 1fr);
   }
   .cx-rail {
     position: static;
@@ -1877,4 +1878,182 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
 .cx-fromcall-line {
   margin: 0;
   font-size: 15px;
+/* ---------- evidence lens in the booklet step (#102) ---------- */
+.cx-dose-lens {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+.cx-lens {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cx-lens--compact {
+  margin-top: 4px;
+  padding-top: 8px;
+}
+.cx-lens-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.cx-lens-h {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.cx-lens-page {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.cx-lens-status {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.cx-lens-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 14px;
+}
+.cx-lens-viewer--compact [data-testid='evidence-viewport'] {
+  min-height: 220px;
+}
+/* in the question rail (light text on dark) the lens takes the rail's colours */
+.cx-check .cx-lens {
+  border-top-color: rgb(255 255 255 / 0.25);
+}
+.cx-check .cx-lens-page,
+.cx-check .cx-lens-status {
+  color: inherit;
+  opacity: 0.85;
+}
+.cx-check .cx-lens .cx-link {
+  padding: 0;
+}
+/* the viewer is drawn for light paper: in the rail it keeps its own light panel */
+.cx-check .cx-lens-viewer {
+  padding: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+
+/* ---------- the reading card: the photo being read, a scan line over it (#102) ---------- */
+.cx-reading {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 14px 20px;
+  align-items: start;
+}
+.cx-reading-scan {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: #f4f4f1;
+}
+.cx-reading-scan img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 280px;
+  object-fit: contain;
+}
+.cx-reading-beam {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--accent) 22%, transparent) 75%,
+    color-mix(in srgb, var(--accent) 85%, transparent) 97%,
+    transparent
+  );
+  animation: cx-reading-scan 2.4s linear infinite;
+  pointer-events: none;
+}
+@keyframes cx-reading-scan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(420%);
+  }
+}
+.cx-reading-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.cx-reading-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cx-reading-strip li {
+  border: 2px solid transparent;
+  line-height: 0;
+}
+.cx-reading-strip img {
+  height: 44px;
+  width: auto;
+}
+.cx-reading-strip [data-state='now'] {
+  border-color: var(--accent);
+}
+.cx-reading-strip [data-state='done'] {
+  opacity: 0.6;
+}
+.cx-reading-strip [data-state='next'] {
+  opacity: 0.35;
+}
+.cx-reading-time {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.cx-reading-what {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+@media (max-width: 560px) {
+  .cx-reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-reading-beam {
+    animation: none;
+    top: 45%;
+    height: 10%;
+  }
+}
+
+/* ---------- booklet entries read but not assessed (vaccines outside the eight) ---------- */
+.cx-other {
+  margin-top: 6px;
+}
+.cx-dose[data-other='true'] .cx-dose-what,
+.cx-dose[data-other='true'] .cx-dose-date {
+  color: var(--ink-2);
+}
+/* not an action: the flag stays neutral */
+.cx-dose[data-other='true'] .cx-dose-flag {
+  color: var(--ink-2);
+  font-weight: 500;
 }

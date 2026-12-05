@@ -105,6 +105,66 @@ async function noHorizontalScroll(page: Page, where: string) {
 }
 
 test.describe('counter screen', () => {
+  test('a covered vaccine plus one outside the eight, age missing: the age input stays and the word is named', async ({ page }) => {
+    await page.route('**/api/meta', (r) => r.fulfill({ json: META }));
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de',
+          recognised: true,
+          missing: ['age'],
+          read: {
+            language: 'de',
+            vaccines: ['influenza'],
+            out_of_scope: [{ vaccine: 'mmr', words: 'Masern' }],
+            patient: { canton: 'ZH' },
+            evidence: { canton: 'ZH' },
+            open: [],
+            recognised: ['canton'],
+          },
+          decision: null,
+          answer: 'Bitte noch angeben: Alter oder Geburtsdatum.',
+        },
+      }),
+    );
+    await openCounter(page);
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('Grippe und Masern, ZH');
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByText('Nicht im Umfang: Masern')).toBeVisible();
+    await expect(page.locator('.cx-q input').first()).toBeVisible();
+  });
+
+  test('a vaccine outside the eight shows the engine answer, no object text and no all-known line', async ({ page }) => {
+    const answer = 'Masern/Mumps/Röteln: gehört nicht zu den acht Impfungen dieses Werkzeugs, dazu gibt es hier keine Antwort.';
+    await page.route('**/api/meta', (r) => r.fulfill({ json: META }));
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de',
+          recognised: true,
+          missing: [],
+          read: {
+            language: 'de',
+            vaccines: [],
+            out_of_scope: [{ vaccine: 'mmr', words: 'Masernimpfung' }],
+            patient: { canton: 'ZH', age_years: 30 },
+            evidence: { age_years: '30-jährige', canton: 'Zürich' },
+            open: [],
+            recognised: ['age_years', 'canton'],
+          },
+          decision: null,
+          answer,
+        },
+      }),
+    );
+    await openCounter(page);
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('Masernimpfung für eine 30-jährige Frau in Zürich?');
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByText(answer)).toBeVisible();
+    await expect(page.getByText('[object Object]')).toHaveCount(0);
+    await expect(page.getByText('Alles Nötige ist bekannt')).toHaveCount(0);
+  });
+
   test('question in, every answer with its source, the read words editable in the sentence', async ({ page }) => {
     await mockApi(page);
     await askExample(page);
@@ -567,7 +627,7 @@ const BOOKLET = {
   ],
 };
 const SCAN = { name: 'seite-1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) };
-const SUMMARY = '1 Seite(n) gelesen: 1 Impfung mit Datum. 1 Eintrag ist zu bestätigen.';
+const SUMMARY = '1 Seite(n) gelesen: 3 Einträge, davon 1 beurteilt. 1 Eintrag ist zu bestätigen.';
 
 test.describe('booklet scans on the Impfberatung', () => {
   test('a scan alone starts the case: the sure dose counts, the unsure date is asked first and sent only once kept', async ({
@@ -589,7 +649,11 @@ test.describe('booklet scans on the Impfberatung', () => {
     const panel = page.getByRole('region', { name: 'Impfausweis' });
     await expect(panel.getByText('Shingrix')).toBeVisible();
     await expect(panel.getByText('gelesen', { exact: true })).toBeVisible();
-    await expect(panel.getByText('Typhim')).toHaveCount(0);
+    // a vaccine outside the eight is listed as read, not assessed, and never sent (below)
+    const other = panel.locator('[data-other="true"]');
+    await expect(other).toHaveCount(1);
+    await expect(other).toContainText('Typhim');
+    await expect(other).toContainText('gelesen, nicht beurteilt');
     await expect(page.getByText('Vorläufig: 1 Eintrag im Impfausweis ist noch zu bestätigen. Er zählt erst danach.')).toBeVisible();
 
     // the unsure entry is not sent: only the sure dose, as documented
@@ -674,7 +738,8 @@ test.describe('booklet scans on the Impfberatung', () => {
 
     // the same page read again adds no dose and asks nothing twice
     await panel.locator('input[name="counter-scans"]').setInputFiles({ ...SCAN, name: 'seite-2.jpg' });
-    await expect(panel.getByText('2 Seite(n) gelesen: 1 Impfung mit Datum. 1 Eintrag ist zu bestätigen.')).toBeVisible();
+    await expect(panel.getByText('2 Seite(n) gelesen: 3 Einträge, davon 1 beurteilt. 1 Eintrag ist zu bestätigen.')).toBeVisible();
+    await expect(panel.locator('[data-other="true"]')).toHaveCount(1);
 
     const before = bodies.length;
     await page.getByRole('button', { name: 'Streichen, keine gültige Impfung' }).click();

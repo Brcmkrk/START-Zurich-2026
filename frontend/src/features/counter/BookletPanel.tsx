@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Dose } from '../../types/api';
 import { ACCEPTED_IMAGE_TYPES } from '../../lib/config';
@@ -6,6 +6,8 @@ import { fmtDate, type Lang } from './format';
 import { doseKey, type BookletState } from './model';
 import type { MetaLists } from './useMeta';
 import { COUNTER_NS } from './strings';
+import { CounterLensViewer, ShowInBookletButton, type LensTarget } from '../evidence-lens/counter/CounterLens';
+import { BookletReading } from './BookletReading';
 
 /** The file control for booklet scans: one button, several images, read when chosen. */
 export function BookletPick({
@@ -55,16 +57,26 @@ export function BookletStatus({ booklet, counted }: { booklet: BookletState; cou
   if (booklet.reading) {
     const p = booklet.progress;
     return (
-      <p className="cx-booklet-note" role="status">
-        {p ? t('bookletProgress', { page: Math.min(p.done + 1, p.total), total: p.total }) : t('bookletReading')}
-      </p>
+      <>
+        <p className="cx-booklet-note" role="status">
+          {p ? t('bookletProgress', { page: Math.min(p.done + 1, p.total), total: p.total }) : t('bookletReading')}
+        </p>
+        <BookletReading booklet={booklet} />
+      </>
     );
   }
   if (!booklet.pages) return null;
   // A page the reader failed on was not read: it is counted once, as failed, never in "pages read".
   const read = booklet.pages - booklet.failed;
   const parts = [
-    read > 0 ? t('bookletSummary', { pages: read, count: counted }) : '',
+    // every entry listed (assessed doses, entries to confirm, unread and not-assessed ones), and how many count
+    read > 0
+      ? t('bookletSummary', {
+          pages: read,
+          count: counted + booklet.toCheck.length + booklet.unread.length + booklet.other.length,
+          assessed: counted,
+        })
+      : '',
     booklet.toCheck.length ? t('bookletPending', { count: booklet.toCheck.length }) : '',
     booklet.failed ? t('bookletFailed', { count: booklet.failed }) : '',
   ];
@@ -103,6 +115,14 @@ export function BookletPanel({
   const doses = history.map((d, i) => ({ d, i })).filter(({ d }) => d.source === 'booklet');
   const checked = new Set(booklet.checked);
   const headingId = useId();
+  // the entry whose booklet page the evidence lens shows under the list (one at a time)
+  const [shown, setShown] = useState<LensTarget | null>(null);
+  const doseTarget = (d: Dose, key: string): LensTarget | null => {
+    const src = booklet.sources[key];
+    if (!src) return null;
+    const label = `${meta?.vaccineLabel(d.vaccine, lang) ?? d.vaccine} · ${fmtDate(d.date, lang)}`;
+    return { key: `dose:${key}`, page: src.page, crop: src.crop, label };
+  };
   return (
     <section className="cx-booklet" aria-labelledby={headingId}>
       <div className="cx-booklet-head">
@@ -121,6 +141,7 @@ export function BookletPanel({
           {doses.map(({ d, i }) => {
             const key = doseKey(d);
             const note = booklet.notes[key];
+            const target = doseTarget(d, key);
             return (
               <li key={key} className="cx-dose" data-confirmed={d.confirmed !== false}>
                 <span className="cx-dose-what">
@@ -149,10 +170,41 @@ export function BookletPanel({
                   </span>
                 )}
                 {note ? <span className="cx-dose-note">{t('bookletNote', { note })}</span> : null}
+                {target ? (
+                  <span className="cx-dose-lens">
+                    <ShowInBookletButton target={target} onShow={setShown} />
+                  </span>
+                ) : null}
               </li>
             );
           })}
         </ul>
+      ) : null}
+      {booklet.other.length ? (
+        <div className="cx-other">
+          <p className="cx-booklet-note">{t('bookletOther')}</p>
+          <ul className="cx-doses">
+            {booklet.other.map((o, k) => {
+              const date = o.date ? fmtDate(o.date, lang) : o.dateRaw;
+              const what = o.product || o.heading || '?';
+              return (
+                <li key={k} className="cx-dose" data-other="true">
+                  <span className="cx-dose-what">{what}</span>
+                  <span className="cx-dose-date">{date}</span>
+                  <span className="cx-dose-act">
+                    <span className="cx-dose-flag">{t('bookletOtherFlag')}</span>
+                  </span>
+                  <span className="cx-dose-lens">
+                    <ShowInBookletButton
+                      target={{ key: `other:${k}`, page: o.page, crop: o.crop, label: `${what} · ${date}` }}
+                      onShow={setShown}
+                    />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ) : null}
       {booklet.unread.length ? (
         <div className="cx-unread">
@@ -160,12 +212,17 @@ export function BookletPanel({
           <ul>
             {booklet.unread.map((u, k) => (
               <li key={k}>
-                {t('bookletPage', { page: u.page })}: {u.text}
+                {t('bookletPage', { page: u.page })}: {u.text}{' '}
+                <ShowInBookletButton
+                  target={{ key: `unread:${k}`, page: u.page, crop: u.crop, label: u.text }}
+                  onShow={setShown}
+                />
               </li>
             ))}
           </ul>
         </div>
       ) : null}
+      {shown ? <CounterLensViewer target={shown} onClose={() => setShown(null)} scrollIntoView /> : null}
     </section>
   );
 }

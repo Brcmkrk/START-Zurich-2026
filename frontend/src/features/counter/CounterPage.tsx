@@ -17,6 +17,7 @@ import { Glyph } from './Glyph';
 import { AnswerReel } from './AnswerReel';
 import { BookletPanel, BookletPick, BookletStatus } from './BookletPanel';
 import { BookletCheck } from './BookletCheck';
+import { CounterLensProvider, CounterLensViewer } from '../evidence-lens/counter/CounterLens';
 import { factName, factText, fmtDate, type Lang, keepPunct } from './format';
 import { groupCitations, ROWS, toneOf, verdictOf, type RowKey } from './model';
 import { COUNTER_NS, EXAMPLES } from './strings';
@@ -93,6 +94,9 @@ export function CounterPage() {
   }
 
   const hasScans = s.booklet.pages > 0 || s.booklet.reading;
+  // the scans open in the evidence lens of the booklet step; the view closes when the case's scans change
+  const [photosOpenFor, setPhotosOpenFor] = useState<unknown>(null);
+  const photosOpen = photosOpenFor !== null && photosOpenFor === s.booklet.images && s.booklet.images.length > 0;
   const canSend = (draft.trim() !== '' || hasScans) && !s.busy;
   const booklet = s.facts.history.filter((h) => h.source === 'booklet').length;
 
@@ -162,7 +166,7 @@ export function CounterPage() {
           ? t('rowToday')
           : t('row27');
 
-  return (
+  const view = (
     <div className="cx" data-state={hasCase ? 'case' : 'compose'}>
       <div className="cx-casebar">
         <p className="cx-refdate">{t('refDate', { date: fmtDate(REFERENCE_DATE, lang) })}</p>
@@ -209,6 +213,16 @@ export function CounterPage() {
                       label={hasScans ? t('bookletAddMore') : t('bookletChoose')}
                       onFiles={(files) => void addBooklet(files)}
                     />
+                    {s.booklet.images.length && !s.booklet.reading ? (
+                      <button
+                        type="button"
+                        className="cx-link"
+                        aria-expanded={photosOpen}
+                        onClick={() => setPhotosOpenFor(photosOpen ? null : s.booklet.images)}
+                      >
+                        {t('bookletView')}
+                      </button>
+                    ) : null}
                     {hasScans ? (
                       <button type="button" className="cx-link" onClick={newCase}>
                         {t('bookletDiscard')}
@@ -226,6 +240,14 @@ export function CounterPage() {
                       </button>
                     )}
                   </div>
+                  {photosOpen ? (
+                    <CounterLensViewer
+                      target={{ key: 'photos', page: s.booklet.images[0]!.page, crop: null, label: t('bookletHeading') }}
+                      pagesOnly
+                      onClose={() => setPhotosOpenFor(null)}
+                      scrollIntoView
+                    />
+                  ) : null}
                 </>
               )}
             </section>
@@ -334,7 +356,11 @@ export function CounterPage() {
             />
           ) : null}
           {!s.recognised ? <p className="cx-note">{t('nothingRead')}</p> : null}
-          {s.outOfScope.length ? <p className="cx-note">{t('outOfScope', { list: s.outOfScope.join(', ') })}</p> : null}
+          {s.outOfScope.length ? (
+            <p className="cx-note" role="status">
+              {s.scopeAnswer ?? t('outOfScope', { list: s.outOfScope.join(', ') })}
+            </p>
+          ) : null}
           {s.error ? <ErrorNote error={s.error} onRetry={retry} /> : null}
 
           <div className="cx-body">
@@ -400,7 +426,7 @@ export function CounterPage() {
                   busy={s.busy}
                   onResolve={resolveCheck}
                 />
-              ) : (
+              ) : s.scopeAnswer && !s.decision && !s.missing.length ? null : (
               <OpenQuestion
                 question={q}
                 openCount={openCount}
@@ -427,6 +453,8 @@ export function CounterPage() {
       )}
     </div>
   );
+  // the evidence lens of this case: the scans as read, in memory only (see CounterLens.tsx)
+  return <CounterLensProvider images={s.booklet.images}>{view}</CounterLensProvider>;
 }
 
 function ReceiptLine({

@@ -18,6 +18,7 @@ import {
   type Facts,
   type Evidence,
   bookletDoses,
+  bookletSources,
   mergeDoses,
   type BookletState,
   doseKey,
@@ -52,6 +53,8 @@ export interface CounterState {
   askText: string;
   evidence: Evidence;
   outOfScope: string[];
+  /** The engine's own answer when the question names only vaccines outside the eight (no decision to show). */
+  scopeAnswer: string | null;
   recognised: boolean;
   facts: Facts;
   vaccines: VaccineId[];
@@ -85,6 +88,7 @@ const initial = (): CounterState => ({
   askText: '',
   evidence: {},
   outOfScope: [],
+  scopeAnswer: null,
   recognised: true,
   facts: blankFacts(),
   vaccines: [],
@@ -255,7 +259,12 @@ export function useCounter(lang: Lang) {
           askText: question,
           patientLang: o.read.language ?? o.language,
           evidence: o.read.evidence ?? {},
-          outOfScope: o.read.out_of_scope ?? [],
+          outOfScope: (o.read.out_of_scope ?? []).map((x) => (typeof x === 'string' ? x : x.words || x.vaccine)),
+          // only a question about vaccines outside the eight, with nothing left to ask: the engine's answer is the whole answer
+          scopeAnswer:
+            !o.decision && o.read.out_of_scope?.length && !o.read.vaccines?.length && !(o.missing ?? []).length
+              ? (o.answer ?? null)
+              : null,
           recognised: o.recognised,
           facts,
           vaccines,
@@ -343,30 +352,40 @@ export function useCounter(lang: Lang) {
       const { signal } = reads.current;
       setS((x) => ({
         ...x,
-        booklet: { ...x.booklet, reading: true, progress: { done: 0, total: files.length } },
+        booklet: { ...x.booklet, reading: true, progress: { done: 0, total: files.length, files } },
         error: null,
       }));
       const doses = [] as Facts['history'];
       const toCheck = [] as BookletState['toCheck'];
       const unread = [] as BookletState['unread'];
+      const other = [] as BookletState['other'];
       const persons = [] as BookletState['persons'];
       const notes: BookletState['notes'] = {};
+      const sources: BookletState['sources'] = {};
+      const images: BookletState['images'] = [];
       let failed = 0;
       for (const [i, f] of files.entries()) {
+        const page = ref.current.booklet.pages + i + 1;
         try {
-          const r = await readBooklet(await uprightScan(f), langRef.current, signal);
+          // the evidence lens shows the scan exactly as the reader got it, so a row box and the picture match
+          const upright = await uprightScan(f);
           if (signal.aborted) return;
-          const got = bookletDoses(r.entries, ref.current.booklet.pages + i + 1);
+          images.push({ page, name: f.name, file: upright });
+          const r = await readBooklet(upright, langRef.current, signal);
+          if (signal.aborted) return;
+          const got = bookletDoses(r.entries, page);
           doses.push(...got.doses);
           toCheck.push(...got.toCheck);
           unread.push(...got.unread);
+          other.push(...got.other);
           Object.assign(notes, got.notes);
+          Object.assign(sources, bookletSources(r.entries, page));
           if (r.person) persons.push(r.person);
         } catch (e) {
           if (signal.aborted) return;
           failed += 1;
         }
-        setS((x) => ({ ...x, booklet: { ...x.booklet, progress: { done: i + 1, total: files.length } } }));
+        setS((x) => ({ ...x, booklet: { ...x.booklet, progress: { done: i + 1, total: files.length, files } } }));
       }
       const x = ref.current;
       // a page read twice (or two photos of one page) asks about an unsure entry once, and never about a dose the
@@ -384,11 +403,17 @@ export function useCounter(lang: Lang) {
         pages: x.booklet.pages + files.length,
         failed: x.booklet.failed + failed,
         unread: [...x.booklet.unread, ...unread],
+        // a page read twice lists its not-assessed entries once
+        other: [...x.booklet.other, ...other].filter(
+          (o, i, all) => all.findIndex((y) => y.product === o.product && y.dateRaw === o.dateRaw) === i,
+        ),
         toCheck: [...x.booklet.toCheck, ...fresh],
         notes: { ...x.booklet.notes, ...notes },
         reading: false,
         progress: null,
         persons: [...x.booklet.persons, ...persons],
+        images: [...x.booklet.images, ...images],
+        sources: { ...x.booklet.sources, ...sources },
       };
       const facts = withBooklet({ ...x.facts, history: mergeDoses(x.facts.history, doses) }, booklet);
       if (asking.current) {
@@ -428,9 +453,17 @@ export function useCounter(lang: Lang) {
       }
       const dose = { vaccine: entry.vaccine, date, product: entry.product, source: 'booklet' as const, confirmed: true };
       const notes = entry.note ? { ...x.booklet.notes, [doseKey(dose)]: entry.note } : x.booklet.notes;
+      // the kept dose still opens the page it was read from in the evidence lens
+      const source = { page: entry.page, crop: entry.crop ?? null, dateRaw: entry.dateRaw, product: entry.product };
       setS((y) => ({
         ...y,
-        booklet: { ...y.booklet, toCheck, notes, checked: [...y.booklet.checked, doseKey(dose)] },
+        booklet: {
+          ...y.booklet,
+          toCheck,
+          notes,
+          checked: [...y.booklet.checked, doseKey(dose)],
+          sources: { ...y.booklet.sources, [doseKey(dose)]: source },
+        },
       }));
       void refresh({ ...x.facts, history: mergeDoses(x.facts.history, [dose]) }, x.vaccines, {
         field: '_check',
