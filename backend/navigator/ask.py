@@ -50,7 +50,7 @@ VACCINE_WORDS = {
             "frühsommer-meningoenzephalitis", "encepur"],
     "herpes_zoster": ["shingles", "zoster", "gürtelrose", "guertelrose", "zona", "shingrix"],
     "dtp_booster": ["tetanus", "tétanos", "tetanos", "diphtheria", "diphtherie", "diphtérie", "pertussis", "keuchhusten",
-                    "coqueluche", "whooping", "boostrix", "dtpa", "dt", "td", "starrkrampf", "revaxis", "td-pur", "dtpa-ipv"],
+                    "coqueluche", "whooping", "boostrix", "dtpa", "tdap", "adacel", "repevax", "dt", "td", "starrkrampf", "revaxis", "td-pur", "dtpa-ipv"],
     "pneumococcal": ["pneumococcal", "pneumokokken", "pneumocoque", "pneumocoques", "pneumo", "pcv", "prevenar", "capvaxive",
                      "pneumovax", "lungenentzündung", "lungenentzuendung", "pneumonie", "pneumonia"],
     "meningococcal_acwy": ["meningococcal", "meningokokken", "méningocoque", "méningocoques", "meningococcus", "acwy",
@@ -157,7 +157,8 @@ MALE_PRONOUN = (r"\b(?:er|ihn|ihm|he|him|his)\b|(?<!s')\bil\b(?!\s+(?:y\b|faut\b
 FEMALE_PRONOUN = r"(?<![-\w])elle\b|\b(?:she|kundin\w*|cliente|née|âgée|werdende)\b"
 LANG_HINTS = {"de": r"\b(und|jahre|jährig|möchte|will|heute|impfung|darf|ich|bezahlt|zusammen|patientin)\b",
               "fr": r"\b(ans|et|veut|aujourd'hui|vaccin|peut|je|remboursé|ensemble|patiente|enceinte|une|est)\b",
-              "en": r"\b(years|old|and|wants|today|vaccine|can|covered|together|patient|is|the)\b"}
+              "en": r"\b(years|old|and|wants|today|vaccine|can|covered|together|patient|is|the|my|i|am|have|had|got|"
+                    r"shot|series|record|booster|due|this|she|he|her|his|with|for|of|no)\b"}
 MONTHS = {"jan": 1, "feb": 2, "fév": 2, "fev": 2, "mar": 3, "mär": 3, "apr": 4, "avr": 4, "may": 5, "mai": 5, "jun": 6,
           "jui": 7, "jul": 7, "aug": 8, "aoû": 8, "aou": 8, "sep": 9, "oct": 10, "okt": 10, "nov": 11, "dec": 12, "dez": 12, "déc": 12}
 MONTH_RX = (r"(?:january|januar|janvier|jan\.?|february|februar|février|feb\.?|fév\.?|march|märz|mars|april|avril|"
@@ -209,8 +210,22 @@ UNKNOWN_STATUS = (r"wei(?:ss|ß)\s+nicht,?\s+welche\s+impfung|ne\s+sais\s+pas\s+
                   r"don'?t\s+know\s+(?:which|what)\s+(?:vaccin|shots)|impfstatus\s+(?:ist\s+)?unbekannt|statut\s+vaccinal\s+inconnu")
 
 
-# words for a vaccination record; the no-record, lost-record and record-present checks all use this one list
+# words for a vaccination record; the no-record, lost-record and record-present checks all use this one list. The
+# vaccination words always name the record; a generic one ('Heft', 'carnet', 'Ausweis', 'record') only in a sentence
+# that speaks of vaccines or doses ('carnet d'adresses', 'Heft mit den Öffnungszeiten', 'no record of this booking')
 RECORD_WORDS = r"booklet|impf?ausweis|\bausweis\b|impfpass|impfbüchlein|impfheft|impfbuch\w*|carnet|livret"
+RECORD_SPECIFIC = r"impf|vaccin|booklet"  # "booklet" at a vaccination counter is the vaccination booklet
+
+
+def _record_word(t: str, m: re.Match) -> bool:
+    """True when the record word in m is a vaccination record: a vaccination word itself or a sentence about vaccines."""
+    if re.search(RECORD_SPECIFIC, m.group(0)):
+        return True
+    a = max(t.rfind(c, 0, m.start()) for c in ".;?!") + 1
+    ends = [i for i in (t.find(c, m.end()) for c in ".;?!") if i >= 0]
+    sent = t[a:min(ends) if ends else len(t)]
+    return bool(re.search(r"(?:" + GENERAL_VACCINE + r"|\bdos(?:e|es|is|en)\b|\b(?:"
+                          + "|".join(re.escape(w) for ws in VACCINE_WORDS.values() for w in ws) + r")\b)", sent))
 
 
 def _ages(t: str) -> list[tuple[int, re.Match]]:
@@ -237,7 +252,9 @@ def _ages(t: str) -> list[tuple[int, re.Match]]:
     # without a unit: 'Mann, 55', 'Frau 67', 'ist 58', 'bin 70', "I'm 40", 'GE, 35,', '74 seit Juni'
     person = (r"(?:mann|frau|herr|patient\w*|vater|mutter|sohn|tochter|homme|femme|monsieur|madame|père|mère|fils|fille|"
               r"man|woman|male|female|father|mother|son|daughter|kind|enfant|child)")
-    stop = r"(?!\s*(?:x\b|mal\b|fois\b|doses?\b|dosen\b|mg|kg|cm|%|ssw\b|sa\b|wochen?\b|semaines?\b|weeks?\b|monat\w*|mois\b|months?\b|cd4|/|\.\d|,\d|\+))"
+    stop = (r"(?!\s*(?:x\b|mal\b|fois\b|doses?\b|dosen\b|mg|kg|cm|%|ssw\b|sa\b|wochen?\b|semaines?\b|weeks?\b|monat\w*|mois\b|"
+            r"months?\b|tage?n?\b|jours?\b|days?\b|minuten\b|minutes?\b|min\b|stunden?\b|heures?\b|hours?\b|uhr\b|h\b|"
+            r"chf\b|fr\.|franken\b|francs?\b|cd4|/|\.\d|,\d|\+))")
     pats = [person + r"\s*,?\s*(\d{1,3})\b" + stop,
             r"(?:\b(?:ist|bin|bist|is|est)|\bi am|'m|’m)\s+(?:jetzt\s+|now\s+|bald\s+|déjà\s+)?(\d{1,3})\b" + stop,
             r"\b(\d{1,3})\s+(?:seit|depuis|since)\s+" + MONTH_RX,
@@ -247,6 +264,8 @@ def _ages(t: str) -> list[tuple[int, re.Match]]:
 
     for pat in pats:
         for m in re.finditer(pat, t):
+            if re.search(r"(?:ticket|nummer|nr\.?|no\.?|#|zimmer|room|chambre|numéro|n°)\s*$", t[max(0, m.start() - 12):m.start()]):
+                continue
             out.append((int(m.group(1)), m))
     return [(a, m) for a, m in out if 0 < a < 120]
 
@@ -790,11 +809,12 @@ def extract(question: str) -> dict:
         ev["not_present"] = negated
     # record: "kein Impfausweis", and a record that is lost or not at hand, or a status the person does not know, is
     # no record (Table 4 note 3 then needs serology or a doctor, D01 p21)
-    m = re.search(r"\b(?:no|kein\w*|sans|without|ohne|pas de)\s+(?:\w+\s+)?(?:vaccination )?(?:" + RECORD_WORDS + r"|record|dokumentation)", t)
+    m = next((mm for mm in re.finditer(r"\b(?:no|kein\w*|sans|without|ohne|pas de)\s+(?:\w+\s+)?(?:vaccination )?(?:"
+                                       + RECORD_WORDS + r"|record|dokumentation)", t) if _record_word(t, mm)), None)
     if not m:
         for rm in re.finditer(RECORD_WORDS + r"|\brecord\b|dokumentation", t):
             lost = re.search(LOST_RECORD, t[max(0, rm.start() - 60):rm.end() + 40])
-            if lost:
+            if lost and _record_word(t, rm):
                 m = rm
                 break
     if not m:
@@ -803,8 +823,9 @@ def extract(question: str) -> dict:
         patient["vaccination_record_available"] = False
         ev["vaccination_record_available"] = span(m)
     else:
-        m = re.search(RECORD_WORDS + r"|\bheft\b|\bim pass\b|\blaut pass\b|record shows|"
-                      r"vaccination record|(?:complete|full) record|record confirms", t)
+        m = next((mm for mm in re.finditer(RECORD_WORDS + r"|\bheft\b|\bim pass\b|\blaut pass\b|record shows|"
+                                           r"vaccination record|(?:complete|full) record|record confirms", t)
+                  if _record_word(t, mm)), None)
         if m:
             patient["vaccination_record_available"] = True
             ev["vaccination_record_available"] = span(m)
@@ -966,6 +987,10 @@ def extract(question: str) -> dict:
     m = re.search(basic + r"[\s:=-]*(?:\w+[\s:]+){0,2}?(un|in|not |nicht |pas )?" + full, t) or \
         re.search(r"(un|in|not |nicht |pas )?" + full + r"\s+(?:\w+\s+){0,1}?" + basic, t) or \
         re.search(r"(nicht |not |pas |un)?(?:vollständig\s+)?grundimmunisiert", t)
+    other_vacc = "|".join(rx for rx, _ in OUT_OF_SCOPE.values()) + "|" + "|".join(
+        re.escape(w) for v2, ws in VACCINE_WORDS.items() if v2 != "dtp_booster" for w in ws)
+    if m and re.search(r"(?:" + other_vacc + r")[\w-]*[\s:-]*$", t[max(0, m.start() - 30):m.start()]):
+        m = None  # the basic series of another vaccine
     if m:
         patient["dt_basic_complete"] = not (m.group(1) or "").strip()
         ev["dt_basic_complete"] = span(m)

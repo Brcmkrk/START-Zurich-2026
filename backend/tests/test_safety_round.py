@@ -234,7 +234,7 @@ def test_record_words_mean_the_same_in_the_present_lost_and_no_record_checks(tex
 
 @pytest.mark.parametrize("text, present", [
     ("Sie hat das Impfbuch beim Umzug verlegt.", False),
-    ("J'ai égaré mon carnet l'an passé.", False),
+    ("J'ai égaré mon carnet de vaccination l'an passé.", False),
     ("You asked for a vaccination record, but he has none.", False),
 ])
 def test_misplaced_or_absent_record_is_no_record(text, present):
@@ -261,3 +261,22 @@ def test_this_pregnancy_dose_timing(text, counts):
 ])
 def test_reader_probe_round_three(text, field, want):
     assert extract(text)["patient"].get(field) == want
+
+
+@pytest.mark.parametrize("text, field, want", [
+    ("Das Heft mit dem Wochenplan liegt vorne. Gibt es hier die Grippeimpfung?", "vaccination_record_available", None),
+    ("Mon carnet d'adresses est dans la voiture. Vous faites le vaccin grippe ?", "vaccination_record_available", None),
+    ("Mein Ausweis ist verloren. Geht die Grippeimpfung trotzdem?", "vaccination_record_available", None),
+    ("No record of my reservation. Can I get a flu shot?", "vaccination_record_available", None),
+    ("Die Wartezeit ist 40 Minuten. Grippeimpfung noch möglich?", "age_years", None),
+    ("Ticket 41 since April. Flu shot possible?", "age_years", None),
+    ("Hepatitis A primary series: complete. Do I need a tetanus booster?", "dt_basic_complete", None),
+    ("His record shows no TBE doses yet.", "vaccination_record_available", True),
+])
+def test_reader_probe_round_four(text, field, want):
+    assert extract(text)["patient"].get(field) == want
+
+
+def test_tdap_is_the_dtpa_booster_and_english_is_detected():
+    r = extract("Primary series complete. Am I due for Tdap?")
+    assert r["vaccines"] == ["dtp_booster"] and r["language"] == "en"
