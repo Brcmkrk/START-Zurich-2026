@@ -1,37 +1,67 @@
 /* VaxGuide CH design system. Tokens live here; components use the Tailwind utilities generated from them. */
 @import "tailwindcss";
 
+/* One design system for every view: the counter screen's tokens (white ground, black type, hairline rules, square
+ * corners, one blue accent; each state colour always means the same thing). The Tailwind theme below maps the older
+ * utility names onto these values, so every page draws from the same palette. */
+:root {
+  --bg: #ffffff;
+  --ink: #0b0b0c;
+  --ink-2: #3d4148;
+  --ink-3: #6b7079;
+  --rule: #e3e4e6;
+  --rule-strong: #0b0b0c;
+  --accent: #1455c3;
+  --accent-ink: #0e3f93;
+  --accent-wash: #eef3f9;
+  --yes: #0e7a43;
+  --yes-wash: #ecf6f0;
+  --cond: #945800;
+  --cond-wash: #fdf3e1;
+  --later: #475467;
+  --later-wash: #f2f4f7;
+  --no: #b42318;
+  --no-wash: #fdf0ef;
+  --stop: #98305b;
+  --stop-wash: #f9eef3;
+  --flash: #fff1b8;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
 @theme {
-  /* Colour (spec #9). Accent #F36C21 has 3:1 on white: use it only for non-text marks, never for text. */
-  --color-primary: #b84309;
-  --color-primary-hover: #9a3807;
-  --color-primary-soft: #fbeee7;
-  --color-accent: #f36c21;
-  --color-page: #f5f6f7;
+  /* Primary actions are black like the counter's primary button; the blue accent marks focus, links and the
+   * current place. */
+  --color-primary: #0b0b0c;
+  --color-primary-hover: #1455c3;
+  --color-primary-soft: #eef3f9;
+  --color-accent: #1455c3;
+  --color-page: #ffffff;
   --color-surface: #ffffff;
-  --color-ink: #20262c;
-  --color-ink-muted: #58616a;
-  --color-line: #d5d9de;
-  /* Form-control borders need 3:1 against white (WCAG 1.4.11); #d5d9de is only for dividers. */
-  --color-line-strong: #7a848e;
-  --color-success: #216647;
-  --color-success-soft: #e7f2ec;
-  --color-warning: #8a5700;
-  --color-warning-soft: #fbf1dc;
+  --color-ink: #0b0b0c;
+  --color-ink-muted: #3d4148;
+  --color-line: #e3e4e6;
+  /* Form-control borders are the counter's black edge (well above 3:1, WCAG 1.4.11); #e3e4e6 is only for rules. */
+  --color-line-strong: #0b0b0c;
+  --color-success: #0e7a43;
+  --color-success-soft: #ecf6f0;
+  --color-warning: #945800;
+  --color-warning-soft: #fdf3e1;
   --color-error: #b42318;
-  --color-error-soft: #fbeae8;
-  --color-info: #2d4f6c;
-  --color-info-soft: #e8eff5;
+  --color-error-soft: #fdf0ef;
+  --color-info: #0e3f93;
+  --color-info-soft: #eef3f9;
 
-  /* Type: locally bundled Source Sans 3 (no CDN). Body 16px, sections 20px, page title 30px. */
-  --font-sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Type: Archivo (bundled, OFL), the counter's grotesque, with tabular figures. No monospace anywhere. */
+  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
 
-  /* Radius 4 to 6px. */
-  --radius-sm: 4px;
-  --radius-md: 6px;
+  /* Square corners, as on the counter. */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius: 0px;
 
-  /* Minimal shadow. */
-  --shadow-sm: 0 1px 2px rgb(32 38 44 / 0.06);
+  /* No shadows: rules separate things. */
+  --shadow-sm: none;
 
   /* Minimum interactive target. */
   --spacing-target: 44px;
@@ -49,12 +79,13 @@
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.5;
+    font-feature-settings: 'tnum' 1;
     text-rendering: optimizeLegibility;
   }
 
   /* Visible keyboard focus everywhere, also on dark (primary) backgrounds thanks to the offset. */
   :focus-visible {
-    outline: 3px solid var(--color-primary);
+    outline: 3px solid var(--accent);
     outline-offset: 2px;
     border-radius: var(--radius-sm);
   }

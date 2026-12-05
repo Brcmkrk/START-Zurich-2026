@@ -11,6 +11,7 @@
   },
   "nav": {
     "label": "Main navigation",
+    "counter": "Counter",
     "assessment": "New assessment",
     "sources": "Reference sources",
     "about": "About"
@@ -172,6 +173,7 @@
     "loading": "Preparing the assessment …",
     "summaryTitle": "Entered information",
     "errorTitle": "The assessment could not be produced",
+    "provenance": "Where this answer comes from",
     "rulesVersion": "Rules version: {{version}}",
     "decisionId": "Decision {{id}}",
     "coadministration": "Given at the same visit",
@@ -347,7 +349,7 @@
     "show": "Show recorded offline demo",
     "exit": "Leave offline demo",
     "badge": "Demonstration data: recording",
-    "notice": "Recorded answer of the assessment service for a fixed fictional person: canton {{canton}}, date of birth {{birthDate}}, {{vaccines}}, reference date {{today}}. Not your entries. The texts were recorded in German."
+    "notice": "Recorded answer for a fictional person (canton {{canton}}, {{vaccines}}). Not your input."
   },
   "status": {
     "due_now": "Due now",
@@ -451,9 +453,9 @@
   },
   "booklet": {
     "title": "Read vaccination booklet",
-    "description": "Choose or take a photo of the vaccination booklet. You confirm unclear entries yourself before they reach the history.",
-    "fileLabel": "Photo of the vaccination booklet",
-    "fileHint": "Image file or camera. The photo stays only in the memory of this browser window.",
+    "description": "Upload the scanned pages of the vaccination booklet. You confirm unclear entries yourself before they reach the history.",
+    "fileLabel": "Scan of the vaccination booklet",
+    "fileHint": "Image file (JPG or PNG), one double page per file. The image stays only in the memory of this browser window.",
     "loadExample": "Load recorded example",
     "reading": "Reading the booklet …",
     "previewAlt": "Preview of the chosen vaccination booklet photo",
@@ -462,6 +464,7 @@
     "failedTitle": "The photo could not be read",
     "demoNotice": "Recorded synthetic example from the API contract. Not a real booklet.",
     "entriesTitle": "Entries read",
+    "details": "Details of entry {{index}}",
     "entry": "Entry {{index}}",
     "read": "Read as: “{{raw}}”",
     "date": "Date: {{date}}",

@@ -1,0 +1,248 @@
+/// <reference lib="dom" />
+/**
+ * End-to-end flows of the counter screen (the landing view). Runs against `vite preview` like app.spec.ts; `/api/**`
+ * is answered from contracts/examples/decide.success.json, so no backend is needed and no pack text is added here.
+ * Checks the pharmacist's path (question -> answers with sources -> the one open question -> changed answers), the
+ * language switch, the source sheet, accessibility (axe, WCAG 2.2 AA) and that nothing scrolls sideways.
+ */
+import { readFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const readJson = <T = any>(relative: string): T =>
+  JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8')) as T;
+const DECIDE = readJson('../../contracts/examples/decide.success.json');
+const QUESTION =
+  'Guten Tag, ich bin 55 und wohne in Zürich. Kann ich heute die Grippe- und die Gürtelrose-Impfung haben?';
+
+const META = {
+  today: DECIDE.today,
+  cantons: [{ code: 'ZH', name: 'Zürich' }],
+  vaccines: DECIDE.vaccines.map((v: any) => ({
+    id: v.vaccine,
+    label: { de: v.label, fr: v.label, en: v.label },
+  })),
+  conditions: [],
+  languages: ['de', 'fr', 'en'],
+  sources: [],
+};
+
+/** After "none" for the open question: herpes zoster is no longer recommended, so every cell the question names flips. */
+function decideAfterNone() {
+  const d = structuredClone(DECIDE);
+  d.question = null;
+  const hz = d.vaccines.find((v: any) => v.vaccine === 'herpes_zoster');
+  hz.recommended = { ...hz.recommended, value: 'not_recommended' };
+  return d;
+}
+
+async function mockApi(page: Page, evidence: Record<string, unknown> = { age_years: 'bin 55', canton: 'Zürich' }) {
+  const decideBodies: any[] = [];
+  await page.route('**/api/meta', (r) => r.fulfill({ json: META }));
+  await page.route('**/api/ask', (r) =>
+    r.fulfill({
+      json: {
+        language: 'de',
+        recognised: true,
+        missing: [],
+        read: {
+          language: 'de',
+          vaccines: DECIDE.vaccines.map((v: any) => v.vaccine),
+          out_of_scope: [],
+          patient: { canton: 'ZH', age_years: 55 },
+          evidence,
+          open: [],
+          recognised: ['age_years', 'canton'],
+        },
+        decision: DECIDE,
+      },
+    }),
+  );
+  await page.route('**/api/decide', (r) => {
+    const body = r.request().postDataJSON();
+    decideBodies.push(body);
+    const json = body.patient?.immunodeficiency === 'none' ? decideAfterNone() : { ...DECIDE, language: body.language };
+    return r.fulfill({ json });
+  });
+  return decideBodies;
+}
+
+/** The app lands on the five-section assessment; the counter screen is the navigation item "Schalter". */
+async function openCounter(page: Page) {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Schalter', exact: true }).click();
+}
+
+async function askExample(page: Page, question = QUESTION) {
+  await openCounter(page);
+  await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(question);
+  await page.getByRole('button', { name: 'Beurteilen' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+}
+
+async function noSevereA11y(page: Page, where: string) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const severe = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(
+    severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+    where,
+  ).toEqual([]);
+}
+
+async function noHorizontalScroll(page: Page, where: string) {
+  const moved = await page.evaluate(() => {
+    window.scrollTo(400, window.scrollY);
+    const x = window.scrollX;
+    window.scrollTo(0, window.scrollY);
+    return x;
+  });
+  expect(moved, `${where}: the page scrolls sideways`).toBe(0);
+}
+
+test.describe('counter screen', () => {
+  test('question in, every answer with its source, the read words editable in the sentence', async ({ page }) => {
+    await mockApi(page);
+    await askExample(page);
+
+    // One answer per vaccine and question, each with a source button.
+    for (const v of DECIDE.vaccines) {
+      for (const row of ['recommended', 'pharmacy', 'coverage.today', 'coverage.from_2027_01_01']) {
+        const cell = page.locator(`[data-key="${v.vaccine}.${row}"]`);
+        await expect(cell).toBeVisible();
+        await expect(cell.locator('.cx-cite').first()).toBeVisible();
+      }
+    }
+    // The words the engine read are buttons inside the sentence; one opens its fact editor.
+    await page.getByRole('button', { name: 'Zürich' }).first().click();
+    await expect(page.getByRole('combobox')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // The source sheet: a modal dialog with the quote, closed by Escape, focus back on the answer.
+    const answer = page.locator(`[data-key="influenza.pharmacy"] .cx-answer`);
+    await answer.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('blockquote').first()).not.toBeEmpty();
+    // Measure the sheet as it rests, not halfway through its fade-in.
+    await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await noSevereA11y(page, 'source sheet');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(answer).toBeFocused();
+  });
+
+  test('the open question: preview, answer, the cells it names change and the receipt says so', async ({ page }) => {
+    const bodies = await mockApi(page);
+    await askExample(page);
+    const q = page.getByRole('complementary');
+    await expect(q.getByRole('heading', { level: 2 })).toContainText('Immunschwäche');
+
+    // Each answer says how many answers it changes (computed with /api/decide per option).
+    const none = q.getByRole('button', { name: /^Nein/ });
+    await expect(none).toContainText(/ändert|ändert nichts/);
+    await none.hover();
+    await expect(page.locator('.cx-cell[data-ghost]').first()).toBeVisible();
+
+    await none.click();
+    await expect(page.locator('[data-key="herpes_zoster.recommended"]')).toHaveAttribute('data-tone', 'no');
+    await expect(page.locator('[data-key="herpes_zoster.recommended"]')).toHaveAttribute('data-changed', 'true');
+    await expect(page.getByRole('status')).toContainText('Immunschwäche');
+    expect(bodies.some((b) => b.patient?.immunodeficiency === 'none' && b.patient?.canton === 'ZH')).toBe(true);
+  });
+
+  test('French: same answers, French words, no orphaned question mark', async ({ page }) => {
+    await mockApi(page);
+    await askExample(page);
+    const before = await page
+      .locator('.cx-cell[data-tone]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-tone')));
+    await page.getByRole('button', { name: /^FR,/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr-CH');
+    await expect(page.getByText('Recommandé ?').first()).toBeAttached();
+    const after = await page
+      .locator('.cx-cell[data-tone]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-tone')));
+    expect(after).toEqual(before);
+  });
+
+  test('accessibility and layout: compose and case, desktop and phone', async ({ page }) => {
+    await mockApi(page);
+    await openCounter(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Was fragt die Person?' })).toBeVisible();
+    await noSevereA11y(page, 'compose');
+    await noHorizontalScroll(page, 'compose');
+    await askExample(page);
+    await page.waitForTimeout(900); // the arrival wave has finished
+    await noSevereA11y(page, 'case');
+    await noHorizontalScroll(page, 'case');
+  });
+
+  test('evidence as a list (a drug name, a dose year) keeps the page and marks the words', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mockApi(page, {
+      age_years: 'bin 55',
+      canton: 'Zürich',
+      conditions: ['Methotrexat'],
+      history: ['Tetanus 2013'],
+    });
+    await askExample(
+      page,
+      'Ich bin 55, wohne in Zürich, nehme Methotrexat, letzte Tetanus 2013. Grippe und Gürtelrose?',
+    );
+    await expect(page.getByRole('heading', { level: 1 }).getByRole('button', { name: 'Methotrexat' })).toBeVisible();
+    await expect(page.locator('mark.cx-token--read', { hasText: 'Tetanus 2013' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('engine unreachable: says so and offers a retry', async ({ page }) => {
+    await page.route('**/api/**', (r) => r.abort());
+    await openCounter(page);
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByRole('alert').getByRole('button')).toBeVisible();
+  });
+
+  test('the conditions question (one code per option, as the engine sends it) sends a list and keeps the page', async ({
+    page,
+  }) => {
+    const bodies = await mockApi(page);
+    const conditionsQ = () => {
+      const d = structuredClone(DECIDE);
+      d.question = {
+        field: 'conditions',
+        text: 'Hat die Person eine dieser chronischen Erkrankungen?',
+        options: [
+          { value: 'asthma', label: 'Asthma' },
+          { value: 'copd', label: 'COPD' },
+        ],
+      };
+      return d;
+    };
+    await page.route('**/api/decide', (r) => {
+      const body = r.request().postDataJSON();
+      bodies.push(body);
+      const c = body.patient?.conditions;
+      if (c != null && !Array.isArray(c)) return r.fulfill({ status: 422, json: { error: { code: 'invalid_input' } } });
+      return r.fulfill({ json: Array.isArray(c) ? decideAfterNone() : conditionsQ() });
+    });
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await askExample(page);
+    // move the case onto the conditions question by changing a fact through the bar
+    await page
+      .getByRole('button', { name: /Immunschwäche/ })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'keine', exact: true }).click();
+    const q = page.getByRole('complementary');
+    await expect(q.getByRole('heading', { level: 2 })).toContainText('chronischen');
+    await expect(q.getByRole('button', { name: /^Keine davon/ })).toBeVisible();
+    await q.getByRole('button', { name: /^Asthma/ }).click();
+    await expect(page.locator('[data-key="herpes_zoster.recommended"]')).toHaveAttribute('data-tone', 'no');
+    expect(bodies.at(-1).patient.conditions).toEqual(['asthma']);
+    expect(bodies.every((b) => b.patient?.conditions == null || Array.isArray(b.patient.conditions))).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});

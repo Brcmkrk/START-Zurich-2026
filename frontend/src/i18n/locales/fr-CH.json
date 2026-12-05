@@ -11,6 +11,7 @@
   },
   "nav": {
     "label": "Navigation principale",
+    "counter": "Comptoir",
     "assessment": "Nouvelle évaluation",
     "sources": "Sources de référence",
     "about": "À propos"
@@ -172,6 +173,7 @@
     "loading": "Évaluation en cours …",
     "summaryTitle": "Données saisies",
     "errorTitle": "L’évaluation n’a pas pu être établie",
+    "provenance": "Origine de la réponse",
     "rulesVersion": "Version des règles\\ : {{version}}",
     "decisionId": "Décision n°\\ {{id}}",
     "coadministration": "Administration simultanée",
@@ -347,7 +349,7 @@
     "show": "Afficher la démo hors ligne enregistrée",
     "exit": "Quitter la démo hors ligne",
     "badge": "Données de démonstration\\ : enregistrement",
-    "notice": "Réponse enregistrée du service d’évaluation pour une personne fictive fixe\\ : canton {{canton}}, date de naissance {{birthDate}}, {{vaccines}}, date de référence {{today}}. Ce ne sont pas vos données. Les textes ont été enregistrés en allemand."
+    "notice": "Réponse enregistrée pour une personne fictive (canton {{canton}}, {{vaccines}}). Pas votre saisie."
   },
   "status": {
     "due_now": "À faire maintenant",
@@ -451,9 +453,9 @@
   },
   "booklet": {
     "title": "Lire le carnet de vaccination",
-    "description": "Choisir ou prendre une photo du carnet de vaccination. Vous confirmez vous-même les entrées incertaines avant qu’elles n’entrent dans l’historique.",
-    "fileLabel": "Photo du carnet de vaccination",
-    "fileHint": "Fichier image ou caméra. La photo reste uniquement dans la mémoire de cette fenêtre du navigateur.",
+    "description": "Téléverser les pages scannées du carnet de vaccination. Vous confirmez vous-même les entrées incertaines avant qu’elles n’entrent dans l’historique.",
+    "fileLabel": "Scan du carnet de vaccination",
+    "fileHint": "Fichier image (JPG ou PNG), une double page par fichier. L’image reste uniquement dans la mémoire de cette fenêtre du navigateur.",
     "loadExample": "Charger l’exemple enregistré",
     "reading": "Lecture du carnet en cours …",
     "previewAlt": "Aperçu de la photo du carnet de vaccination choisie",
@@ -462,6 +464,7 @@
     "failedTitle": "La photo n’a pas pu être lue",
     "demoNotice": "Exemple synthétique enregistré, issu du contrat d’API. Ce n’est pas un vrai carnet.",
     "entriesTitle": "Entrées lues",
+    "details": "Détails de l’entrée {{index}}",
     "entry": "Entrée {{index}}",
     "read": "Lu comme : « {{raw}} »",
     "date": "Date : {{date}}",

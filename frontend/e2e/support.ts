@@ -107,7 +107,7 @@ export function formatDate(locale: Locale, iso: string, style: 'short' | 'long' 
 }
 export const longDate = (locale: Locale, iso: string) => formatDate(locale, iso, 'long');
 
-export const LANGUAGE_BUTTON: Record<Locale, string> = { 'de-CH': 'DE – Deutsch', 'fr-CH': 'FR – Français', 'en-CH': 'EN – English' };
+export const LANGUAGE_BUTTON: Record<Locale, string> = { 'de-CH': 'DE, Deutsch', 'fr-CH': 'FR, Français', 'en-CH': 'EN, English' };
 export const ESSENTIAL = ['pregnancy', 'immunodeficiency', 'immunosuppressive_treatment', 'severe_vaccine_reaction', 'allergies'];
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next';
 
-/** Discreet footer: prototype disclaimer and the privacy promise. */
+/** The counter's footer line under every other view: the privacy promise and the prototype disclaimer. */
 export function AppFooter() {
   const { t } = useTranslation();
   return (
-    <footer className="border-t border-line bg-surface">
-      <div className="mx-auto max-w-6xl px-4 py-4 text-[15px] leading-snug text-ink-muted sm:px-6">
-        <p>{t('footer.disclaimer')}</p>
-        <p className="mt-1">{t('footer.privacy')}</p>
+    <footer className="mx-auto w-full max-w-6xl px-4 pb-6 sm:px-6">
+      <div className="cx-foot">
+        <span>{t('footer.privacy')}</span>
+        <span>{t('footer.disclaimer')}</span>
       </div>
     </footer>
   );

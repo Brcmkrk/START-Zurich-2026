@@ -11,6 +11,7 @@
   },
   "nav": {
     "label": "Hauptnavigation",
+    "counter": "Schalter",
     "assessment": "Neue Beurteilung",
     "sources": "Referenzquellen",
     "about": "Über"
@@ -172,6 +173,7 @@
     "loading": "Beurteilung wird erstellt …",
     "summaryTitle": "Erfasste Angaben",
     "errorTitle": "Die Beurteilung konnte nicht erstellt werden",
+    "provenance": "Herkunft der Antwort",
     "rulesVersion": "Regelstand: {{version}}",
     "decisionId": "Entscheid-Nr. {{id}}",
     "coadministration": "Gleichzeitige Verabreichung",
@@ -347,7 +349,7 @@
     "show": "Aufgezeichnete Offline-Demo zeigen",
     "exit": "Offline-Demo beenden",
     "badge": "Demonstrationsdaten: Aufzeichnung",
-    "notice": "Aufgezeichnete Antwort des Beurteilungsdienstes für eine feste fiktive Person: Kanton {{canton}}, Geburtsdatum {{birthDate}}, {{vaccines}}, Stichtag {{today}}. Nicht Ihre Eingabe. Die Texte wurden auf Deutsch aufgezeichnet."
+    "notice": "Aufgezeichnete Antwort für eine fiktive Person (Kanton {{canton}}, {{vaccines}}). Nicht Ihre Eingabe."
   },
   "status": {
     "due_now": "Jetzt fällig",
@@ -451,9 +453,9 @@
   },
   "booklet": {
     "title": "Impfausweis einlesen",
-    "description": "Foto des Impfausweises wählen oder aufnehmen. Unklare Einträge bestätigen Sie selbst, bevor sie in die Impfgeschichte kommen.",
-    "fileLabel": "Foto des Impfausweises",
-    "fileHint": "Bilddatei oder Kamera. Das Foto bleibt nur im Arbeitsspeicher dieses Browserfensters.",
+    "description": "Gescannte Seiten des Impfausweises hochladen. Unklare Einträge bestätigen Sie selbst, bevor sie in die Impfgeschichte kommen.",
+    "fileLabel": "Scan des Impfausweises",
+    "fileHint": "Bilddatei (JPG oder PNG), eine Doppelseite pro Datei. Das Bild bleibt nur im Arbeitsspeicher dieses Browserfensters.",
     "loadExample": "Aufgezeichnetes Beispiel laden",
     "reading": "Impfausweis wird gelesen …",
     "previewAlt": "Vorschau des gewählten Impfausweis-Fotos",
@@ -462,6 +464,7 @@
     "failedTitle": "Das Foto konnte nicht gelesen werden",
     "demoNotice": "Aufgezeichnetes, synthetisches Beispiel aus dem API-Vertrag. Kein echter Impfausweis.",
     "entriesTitle": "Gelesene Einträge",
+    "details": "Details zu Eintrag {{index}}",
     "entry": "Eintrag {{index}}",
     "read": "Gelesen als: «{{raw}}»",
     "date": "Datum: {{date}}",
