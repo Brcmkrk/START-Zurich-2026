@@ -34,7 +34,8 @@ export interface ImageInfo {
  * field boxes, so `fields` is empty.
  *
  * The reader does not say whether its box refers to the raw pixels or to the EXIF-rotated image, so a box on an image
- * whose orientation is not known to be 1 is dropped as `orientation_unknown`.
+ * whose orientation is not known to be 1 is dropped as `orientation_unknown`. `image` must be the record's image
+ * (same id as meta.image_id); undefined or another image gives `image_missing`.
  */
 export function evidenceFromRecord(record: RecordDraft, image: ImageInfo | undefined): RecordEvidence {
   const recordId = record.temporary_record_id;
@@ -44,7 +45,8 @@ export function evidenceFromRecord(record: RecordDraft, image: ImageInfo | undef
     return { ...base, imageId: null, pageIndex: null, unusable: null };
   }
   const imageId = meta.image_id;
-  if (image === undefined) {
+  // An image under another key is not the record's image: never draw the record's box over it.
+  if (image === undefined || image.id !== imageId) {
     return { ...base, imageId, pageIndex: record.source_page, unusable: 'image_missing' };
   }
   const pageIndex = record.source_page ?? image.page;

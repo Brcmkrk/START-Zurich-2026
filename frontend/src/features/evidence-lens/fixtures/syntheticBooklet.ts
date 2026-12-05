@@ -206,8 +206,8 @@ export function buildSyntheticBookletSvg(): string {
     ...tableLines(DTP_HEADER_BASELINE, DTP_ROWS),
     ...tableLines(TBE_HEADER_BASELINE, TBE_ROWS),
     `<rect x="${TABLE_LEFT}" y="812" width="${TABLE_RIGHT - TABLE_LEFT}" height="70" fill="none" stroke="#7b8794" stroke-width="2"/>`,
-    `<text x="1000" y="980" text-anchor="middle" font-family="sans-serif" font-size="120" font-weight="700" ` +
-      `fill="#b91c1c" fill-opacity="0.14" transform="rotate(-12 1000 980)">SYNTHETIC DEMO</text>`,
+    `<text x="980" y="1000" text-anchor="middle" font-family="sans-serif" font-size="110" font-weight="700" ` +
+      `fill="#b91c1c" fill-opacity="0.16" transform="rotate(-6 980 1000)">SYNTHETIC DEMO</text>`,
     ...texts,
     '</svg>',
   ];
