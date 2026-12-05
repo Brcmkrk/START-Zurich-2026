@@ -49,7 +49,8 @@ describe('presentation tables', () => {
     const tables = [
       [STATUS_PRESENTATION, VACCINE_STATUSES],
       [RECOMMENDATION_PRESENTATION, ['recommended', 'optional_on_request', 'not_recommended', 'due_later', 'needs_info']],
-      [PHARMACY_PRESENTATION, ['allowed', 'doctor_needed', 'followup_doses_only', 'needs_info']],
+      // due_later: a severe acute illness postpones the dose although the canton allows it (contracts/openapi.yaml)
+      [PHARMACY_PRESENTATION, ['allowed', 'doctor_needed', 'followup_doses_only', 'needs_info', 'due_later']],
       [COVERAGE_PRESENTATION, ['covered_pharmacy', 'covered_with_medical_order', 'not_covered', 'needs_info']],
     ] as const;
     for (const [table, values] of tables) {
