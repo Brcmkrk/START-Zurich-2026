@@ -740,6 +740,11 @@ test.describe('booklet scans on the Impfberatung', () => {
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
     await expect(page.getByText(SUMMARY)).toBeVisible();
     await page.getByRole('button', { name: 'Beurteilen' }).click();
+    // the booklet never sets the canton: give it, so the engine is asked and sees the booklet's doses
+    await page.getByRole('button', { name: /Angabe ergänzen/ }).click();
+    await page.locator('.cx-more').getByRole('button', { name: 'Kanton', exact: true }).click();
+    await page.locator('.cx-case select.cx-select').first().selectOption('ZH');
+    await expect.poll(() => bodies.at(-1)?.patient.history?.length).toBe(1);
     const panel = page.getByRole('region', { name: 'Impfausweis' });
     await expect(panel.getByText('Shingrix')).toBeVisible();
 
@@ -758,7 +763,9 @@ test.describe('booklet scans on the Impfberatung', () => {
       bodies.slice(before).map(() => history),
     );
 
+    const sent = bodies.length;
     await panel.getByRole('button', { name: 'Streichen' }).click();
+    await expect.poll(() => bodies.length).toBeGreaterThan(sent);
     await expect.poll(() => bodies.at(-1)?.patient.history ?? []).toEqual([]);
     await expect(panel.getByText('Shingrix')).toHaveCount(0);
   });
