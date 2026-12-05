@@ -240,11 +240,19 @@ def contraindications(p: Patient, r: Result) -> Result:
             r.status = "doctor_needed"
         return r
     if p.acute_illness and r.status not in ("not_recommended", "up_to_date", "due_later"):
-        # whatever is still open, no dose today: the pharmacy reason says so; a dose that is due moves to later
-        r.pharmacy = V(r.pharmacy.value, r.pharmacy.rule_id, r.pharmacy.key + "+contra_acute_today", r.pharmacy.params,
-                       list(dict.fromkeys(r.pharmacy.cites + [S.D01_ACUTE])))
+        # whatever is still open, no dose today. A pharmacy the canton allows answers 'later' (the reason keeps the
+        # canton's rule and adds why not today); a doctor or an open pharmacy verdict stays as it is. A dose that is
+        # recommended moves to later even while whether it is due still waits for a fact (the plan postpones any
+        # vaccination); a recommendation that is itself open stays open.
+        cites = list(dict.fromkeys(r.pharmacy.cites + [S.D01_ACUTE]))
+        key = r.pharmacy.key + "+contra_acute_today"
+        if r.pharmacy.value == "allowed":
+            r.pharmacy = V("due_later", "contra.acute_illness", key, r.pharmacy.params, cites)
+        else:
+            r.pharmacy = V(r.pharmacy.value, r.pharmacy.rule_id, key, r.pharmacy.params, cites)
         r.calc = r.calc + [("contra_acute", {}, "contra.acute_illness", [S.D01_ACUTE])]
-        if r.status in DUE_STATUSES:
+        if r.status in DUE_STATUSES or (r.status == "info_missing"
+                                        and r.recommended.value in ("recommended", "optional_on_request")):
             r.recommended = V("due_later", "contra.acute_illness", "contra_acute_illness", {},
                               list(dict.fromkeys(r.recommended.cites + [S.D01_ACUTE])))
             r.status, r.next_due = "due_later", None

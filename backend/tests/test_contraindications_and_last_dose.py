@@ -129,19 +129,22 @@ def test_the_reported_fever_sentence_says_not_today_while_facts_are_open(pack_ta
     r = ask({"question": "Mann 30, Zürich, keine Immunschwäche, hat heute 39 Grad Fieber, FSME-Impfung?"}, pack_table)
     d = r["decision"]
     tbe = _v(d, "tbe")
-    assert tbe["pharmacy"]["value"] == "allowed"  # the canton's permission itself is unchanged
-    assert "Heute nicht impfen" in tbe["pharmacy"]["reason"]
+    # not today, at first glance: the pharmacy cell answers 'later' and its reason keeps the canton's permission
+    # (this test said 'allowed' before; the counter then showed a green 'Ja' for a patient with 39 degrees fever)
+    assert tbe["pharmacy"]["value"] == "due_later" and tbe["pharmacy"]["rule_id"] == "contra.acute_illness"
+    assert "ZH erlaubt" in tbe["pharmacy"]["reason"] and "Heute nicht impfen" in tbe["pharmacy"]["reason"]
     assert "schwere akute Erkrankung: heute nicht impfen" in d["headline"]
     assert tbe["status_text"].endswith("schwere akute Erkrankung: heute nicht impfen")
     step = next(s for s in tbe["calculation"] if s["rule_id"] == "contra.acute_illness")
     assert step["citations"][0]["page"] == 43 and "verschieben" in step["citations"][0]["quote"]
 
 
-def test_acute_illness_keeps_the_cantonal_permission_and_says_not_today(pack_table):
+def test_acute_illness_says_later_here_and_keeps_the_cantonal_reason(pack_table):
     d = _decide({"acute_illness": True, "age_years": 70}, ["influenza"], pack_table)
     flu = _v(d, "influenza")
-    assert flu["pharmacy"]["value"] == "allowed" and flu["pharmacy"]["rule_id"] == "canton.ZH.influenza"
-    assert "Heute nicht impfen" in flu["pharmacy"]["reason"]
+    assert flu["pharmacy"]["value"] == "due_later" and flu["pharmacy"]["rule_id"] == "contra.acute_illness"
+    assert "ZH erlaubt" in flu["pharmacy"]["reason"] and "Heute nicht impfen" in flu["pharmacy"]["reason"]
+    assert any(c["doc_id"] == "T01" for c in flu["pharmacy"]["citations"])
     assert flu["status"] == "due_later" and flu["next_due"] is None
 
 

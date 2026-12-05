@@ -316,6 +316,12 @@ STATUS = {
     "doctor_needed": ("über den Arzt", "via le médecin", "doctor needed"), "on_request": ("auf Wunsch", "sur demande", "on request"),
 }
 
+# a catch-up or a booster whose date has passed: the status line says since when (next_due before today)
+STATUS_SINCE = {
+    "catch_up": ("nachholen, fällig seit {date}", "rattrapage, dû depuis le {date}", "catch-up, due since {date}"),
+    "booster_due": ("Auffrischung fällig seit {date}", "rappel dû depuis le {date}", "booster due since {date}"),
+}
+
 # options of the question about an unconfirmed booklet entry ("history[i].confirmed"); no means remove the entry
 # the clause after the status in the headline and VaccineDecision.status_text (engine.status_note)
 STATUS_NOTE = {
@@ -386,9 +392,9 @@ LAST_DOSE_UNKNOWN = ("Datum unbekannt (Impfstatus unbekannt)", "Date inconnue (s
 
 def fmt_date(d, lang):
     if isinstance(d, date):
-        return d.strftime("%d.%m.%Y") if lang in ("de", "fr") else d.isoformat()
+        return d.strftime("%d.%m.%Y") if lang in ("de", "fr") else f"{d.day} {d.strftime('%b %Y')}"
     if isinstance(d, str) and len(d) == 7 and d[4] == "-" and d[:4].isdigit() and d[5:].isdigit():  # a month: 2026-10
-        return f"{d[5:]}.{d[:4]}" if lang in ("de", "fr") else d
+        return f"{d[5:]}.{d[:4]}" if lang in ("de", "fr") else date(int(d[:4]), int(d[5:]), 1).strftime("%b %Y")
     return d
 
 

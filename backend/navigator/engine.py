@@ -10,7 +10,7 @@ from .canton import CANTONS, default_table
 from .conditions import CONDITIONS, IMMUNO_RANK, immuno_level
 from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_months, add_years, birth_window, resolve_dose_name
 from .i18n import (text, LABELS, CALC, QUESTIONS, CONFIRM_OPTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date,
-                   LAST_DOSE_Q, LAST_DOSE_UNKNOWN, STATUS_NOTE)
+                   LAST_DOSE_Q, LAST_DOSE_UNKNOWN, STATUS_NOTE, STATUS_SINCE)
 from .rules import (RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite, contraindications,
                     DUE_STATUSES, next_if_given_today)
 
@@ -128,9 +128,37 @@ def _infection(v, birth: date | None) -> str | None:
     return v
 
 
+def _last_dose_answers(d: dict) -> dict:
+    """Contract I1 answered the way every other question is, as a patient fact named by the question's field:
+    'last_dose.<vaccine>' with a date adds the dose the patient states (confirmed), 'unknown' means an unknown
+    vaccination status. A counter that maps the answer into history itself sends neither key."""
+    keys = [k for k in d if isinstance(k, str) and k.startswith("last_dose.")]
+    if not keys:
+        return d
+    d = dict(d)
+    hist = list(d["history"]) if isinstance(d.get("history"), list) else d.get("history")
+    for k in keys:
+        value, vaccine, f = d.pop(k), k.split(".", 1)[1], "patient." + k
+        if vaccine not in VACCINES:
+            raise InputError(f"Unknown vaccine '{vaccine}' in {k}: use a vaccine id from /api/meta.", f)
+        if value is None:
+            continue
+        if value == "unknown":
+            d["vaccination_record_available"] = False
+            continue
+        _date(value, f)
+        if not isinstance(hist, list):
+            hist = []
+        hist.append({"vaccine": vaccine, "date": value, "source": "patient", "confirmed": True})
+    if hist is not None:
+        d["history"] = hist
+    return d
+
+
 def parse_patient(d: dict) -> Patient:
     if not isinstance(d, dict):
         raise InputError("patient must be an object.", "patient")
+    d = _last_dose_answers(d)
     _known_keys(d, PATIENT_FIELDS, "patient.")
     canton = d.get("canton")
     canton = canton.upper() if isinstance(canton, str) else ""
@@ -196,6 +224,11 @@ def parse_patient(d: dict) -> Patient:
         p = p.with_(birth_range=(lo, hi))
     earliest = p.birth_date or (p.birth_range[0] if p.birth_range else None)
     for i, dose in enumerate(p.history):
+        # a confirmed dose cannot lie after the case date; an unconfirmed booklet reading goes through its confirm
+        # question instead (the reader of a typed question already leaves a future date out and asks for it)
+        if dose.confirmed and dose.date > TODAY:
+            raise InputError(f"The dose on {dose.date.isoformat()} is after today ({TODAY.isoformat()}). "
+                             "Check the date.", f"patient.history[{i}].date")
         # a confirmed dose cannot predate birth (with only an age: the earliest birth date that age allows); an
         # unconfirmed booklet reading goes through its confirm question, where "no" removes it. A dose the patient
         # reports is often only a year or a month, stored as its first day: refused only when its year is earlier.
@@ -419,6 +452,8 @@ def status_note(r: Result) -> str | None:
 
 def status_line(r: Result, li: int, capital: bool) -> str:
     s = STATUS[r.status][li]
+    if r.status in STATUS_SINCE and r.next_due and r.next_due < TODAY:  # a date today says nothing
+        s = STATUS_SINCE[r.status][li].format(date=fmt_date(r.next_due, ("de", "fr", "en")[li]))
     note = status_note(r)
     if note:
         s += ", " + STATUS_NOTE[note][li]
@@ -516,6 +551,7 @@ def decide(req: dict, table=None) -> dict:
         if_today, if_today_step = next_if_given_today(p, v, r)
         vacs.append({
             "vaccine": v, "label": LABELS[v][li], "status": r.status, "status_text": status_line(r, li, True),
+            "status_note": status_note(r),
             "recommended": render_v(r.recommended, lang), "pharmacy": render_v(r.pharmacy, lang),
             "coverage": {"today": render_v(_today_version(r.today), lang), "from_2027_01_01": render_v(r.from_2027, lang)},
             "next_due": r.next_due.isoformat() if r.next_due else None,
