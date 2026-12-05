@@ -99,7 +99,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const startsRe = (text: string) => new RegExp(`^${escapeRe(text)}`);
 const labelRe = (locale: Locale, key: string, vars?: Record<string, string | number>) => startsRe(tr(locale, key, vars));
 
-const LANGUAGE_BUTTON: Record<Locale, string> = { 'de-CH': 'DE – Deutsch', 'fr-CH': 'FR – Français', 'en-CH': 'EN – English' };
+const LANGUAGE_BUTTON: Record<Locale, string> = { 'de-CH': 'DE, Deutsch', 'fr-CH': 'FR, Français', 'en-CH': 'EN, English' };
 const ESSENTIAL = ['pregnancy', 'immunodeficiency', 'immunosuppressive_treatment', 'severe_vaccine_reaction', 'allergies'];
 
 // ---------------------------------------------------------------------------------------------------------------

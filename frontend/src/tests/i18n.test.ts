@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import deCH from '../i18n/locales/de-CH.json';
 import frCH from '../i18n/locales/fr-CH.json';
 import enCH from '../i18n/locales/en-CH.json';
+import { VIEWS } from '../app/views';
 import i18n, { DEFAULT_LOCALE, LOCALE_TO_API, SUPPORTED_LOCALES, setLocale } from '../i18n';
 
 type Tree = { [key: string]: string | Tree };
@@ -24,6 +25,10 @@ const flat = Object.fromEntries(Object.entries(locales).map(([k, v]) => [k, flat
 >;
 
 describe('locale files', () => {
+  it('label every view in the main navigation', () => {
+    for (const map of Object.values(flat)) for (const v of VIEWS) expect(map.get(`nav.${v}`)).toBeTruthy();
+  });
+
   it('have identical key sets in de-CH, fr-CH and en-CH', () => {
     const de = [...flat['de-CH'].keys()].sort();
     expect([...flat['fr-CH'].keys()].sort()).toEqual(de);
@@ -61,7 +66,11 @@ describe('locale files', () => {
     // The About page says the opposite; no string may claim validation.
     for (const [locale, map] of Object.entries(flat)) {
       for (const [key, value] of map) {
-        expect(/clinically validated|klinisch validiert|validées sur le plan clinique/i.test(value) && !/not|nicht|n’ont pas|n'ont pas/i.test(value), `${locale}:${key}`).toBe(false);
+        expect(
+          /clinically validated|klinisch validiert|validées sur le plan clinique/i.test(value) &&
+            !/not|nicht|n’ont pas|n'ont pas/i.test(value),
+          `${locale}:${key}`,
+        ).toBe(false);
       }
     }
   });

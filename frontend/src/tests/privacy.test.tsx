@@ -1,5 +1,6 @@
 /**
- * Privacy guard for the whole app: nothing about the patient may reach browser storage or the URL.
+ * Privacy guard for the whole app: nothing about the patient may reach browser storage or the URL, from the counter
+ * screen (a typed question) or the form.
  *
  * It renders the real <App/> and goes through the STEP 2 form (history availability, canton, age, essential
  * safety questions) up to a request that fails like an unreachable service.
@@ -14,6 +15,7 @@ import { fieldDomId } from '../features/assessment/factMapping';
 import { ESSENTIAL_SAFETY_QUESTIONS } from '../features/assessment/model';
 
 const t = (key: string) => i18n.t(key);
+const tc = (key: string) => i18n.t(key, { ns: 'counter' });
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The label of a field in the current language (required fields add a marker after it). */
 const label = (key: string) => new RegExp(`^${escape(t(key))}`);
@@ -53,7 +55,17 @@ describe('privacy: the app keeps patient data in memory only', () => {
       </AppProviders>,
     );
 
-    // Opens directly on the assessment.
+    // Opens on the assessment; the counter screen is a navigation item. There the pharmacist types the question.
+    expect(await screen.findByRole('heading', { level: 1, name: t('assessment.title') })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: t('nav.counter') }));
+    expect(await screen.findByRole('heading', { level: 1, name: tc('askLabel') })).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: tc('askLabel') }), 'Ich bin 55 und wohne in Zürich. Grippe?');
+    await user.click(screen.getByRole('button', { name: tc('read') }));
+    // The engine is unreachable: the counter says so, and the question has gone nowhere else.
+    expect(await screen.findByText(tc('apiDown'))).toBeInTheDocument();
+
+    // Back to the form view (the counter draws its own header with links to the other views).
+    await user.click(screen.getByRole('button', { name: tc('formView') }));
     expect(await screen.findByRole('heading', { level: 1, name: t('assessment.title') })).toBeInTheDocument();
 
     // Fill in what is required: history availability, canton, age and the essential safety questions ("Unknown").
@@ -68,7 +80,7 @@ describe('privacy: the app keeps patient data in memory only', () => {
     }
 
     // Switch language and visit every view.
-    await user.click(screen.getByRole('button', { name: 'FR – Français' }));
+    await user.click(screen.getByRole('button', { name: 'FR, Français' }));
     await user.click(screen.getByRole('button', { name: t('nav.sources') }));
     await user.click(screen.getByRole('button', { name: t('nav.about') }));
     await user.click(screen.getByRole('button', { name: t('nav.assessment') }));
