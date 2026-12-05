@@ -24,6 +24,11 @@ export interface LensTarget {
    * sent; absent when the reader read the photo whole or a model chose the side. A page region, never a row box.
    */
   half?: BookletCrop | null;
+  /**
+   * The table row that holds the entry (contract row_outline): four corners [x, y] as fractions of the photo, following
+   * the ruling lines; crop is its bounds. Drawn in place of the crop rectangle when every corner lies on the image.
+   */
+  outline?: readonly (readonly [number, number])[] | null;
   /** The entry as the pharmacist knows it, e.g. "Boostrix · 04.06.2019". */
   label: string;
 }
@@ -153,6 +158,15 @@ export function readerLocation(crop: BookletCrop | null | undefined): Location {
   return check.ok ? { kind: 'reader', box: check.box } : { kind: 'invalid' };
 }
 
+/** The row outline as the lens may draw it: four finite corners on the image, else null (the crop rectangle is drawn). */
+export function rowOutline(
+  outline: readonly (readonly [number, number])[] | null | undefined,
+): readonly (readonly [number, number])[] | null {
+  if (!outline || outline.length !== 4) return null;
+  const ok = outline.every((p) => p.length === 2 && p.every((v) => Number.isFinite(v) && v >= 0 && v <= 1));
+  return ok ? outline : null;
+}
+
 /**
  * Where the entry is when the reader gave no row box: the half of the photo it cut and read the entry from. Only for a
  * scan the browser draws exactly as stored (orientation 1), so the half the reader cut is the half on screen; a turned
@@ -263,6 +277,8 @@ export function CounterLensViewer({
     focusImageId = imageId;
   } else if (loc.kind === 'manual' || (loc.kind === 'reader' && imageId)) {
     const onImage = loc.kind === 'manual' ? loc.imageId : imageId!;
+    // the row itself, between its two ruling lines, with the rest of the page dimmed so the eye lands on it
+    const row = loc.kind === 'reader' ? rowOutline(target.outline) : null;
     overlays.push({
       region: {
         id: `${target.key}:${loc.kind}`,
@@ -270,10 +286,12 @@ export function CounterLensViewer({
         pageIndex: target.page,
         coordinateSpace: 'normalized',
         boundingBox: loc.box,
+        ...(row ? { polygon: row } : {}),
         origin: loc.kind === 'manual' ? 'manual' : 'reader',
       },
       tone: 'selected',
       label: loc.kind === 'manual' ? t('evidenceLens.precision.manual') : t('evidenceLens.origin.reader'),
+      ...(row ? { dimOutside: true } : {}),
     });
     focus = loc.box;
     focusImageId = onImage;

@@ -44,7 +44,7 @@ from datetime import date
 
 from urllib.parse import urlparse
 
-from . import i18n
+from . import booklet_locate, i18n
 from .facts import DOSE_ALIASES, PRODUCTS, TODAY, resolve_dose_name
 
 # The reader's own note on an entry, in the request language (DE, FR, EN; i18n.text falls back to German). The
@@ -1040,6 +1040,11 @@ def read(image: bytes, media_type: str = "image/jpeg", birth: date | None = None
     for e in out["entries"] if doubts else []:
         reasons = ([e["unclear_reason"]] if e["unclear_reason"] else []) + doubts
         e.update(unclear=True, confidence=0.5, unclear_reason="; ".join(reasons))
+    if provider_settings()[0] == "ollama" and booklet_locate.enabled():
+        try:  # the row each entry sits in; without it an entry keeps the half of the photo it was read from
+            booklet_locate.locate(image, out["entries"], _open, _ollama_base())
+        except Exception:  # noqa: BLE001 - locating is display only and never changes what was read
+            pass
     out["booklet_id"] = "upload"
     return out
 

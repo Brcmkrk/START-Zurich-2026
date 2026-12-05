@@ -148,8 +148,8 @@ export interface OverlayRegion {
   /** Candidates are drawn dashed. */
   candidate?: boolean;
   /**
-   * A coarse region (a page half, not a row): drawn as an outline with a light tint over the rest of the image, so it
-   * reads as "somewhere in here" rather than as a box around the entry.
+   * Tint the rest of the image so the eye goes to this region: a page half (a coarse "somewhere in here") or a row
+   * outline (the exact row).
    */
   dimOutside?: boolean;
 }

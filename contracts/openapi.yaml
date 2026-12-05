@@ -431,6 +431,16 @@ components:
           oneOf:
             - {type: object, required: [x, y, w, h], properties: {x: {type: number}, y: {type: number}, w: {type: number}, h: {type: number}}}
             - {type: "null"}
+        row_outline:
+          description: >-
+            Optional. The table row that holds the entry's date, as its four corners [x, y] in fractions of the photo
+            (EXIF applied): top left, top right, bottom right, bottom left. Follows the ruling lines, so it is a
+            quadrilateral when the page was photographed at an angle; crop is then its bounds. Absent when the row's
+            lines could not be followed; the entry then keeps photo_half.
+          type: array
+          minItems: 4
+          maxItems: 4
+          items: {type: array, minItems: 2, maxItems: 2, items: {type: number}}
     BookletRead:
       type: object
       properties:

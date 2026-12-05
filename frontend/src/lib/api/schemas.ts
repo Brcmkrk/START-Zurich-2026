@@ -230,6 +230,7 @@ const bookletEntrySchema = z.object({
   note: optionalNullableString,
   crop: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
   photo_half: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).nullable().optional(),
+  row_outline: z.array(z.tuple([z.number(), z.number()])).length(4).optional(),
 });
 
 export const bookletReadSchema = z.object({
