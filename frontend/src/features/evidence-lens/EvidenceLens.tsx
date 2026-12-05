@@ -131,7 +131,8 @@ export function EvidenceLens({
   }, [lens.focusSerial]);
 
   const hasLens = images.images.length > 0;
-  const focusKey = focus && focusImageId === currentImageId ? `${lens.focusSerial}` : null;
+  // The viewer applies the focus once the focus page is shown (it waits for focusImageId).
+  const focusKey = focus ? `${lens.focusSerial}` : null;
   const locating = lens.locating;
   const locateTarget = locating
     ? locating.target === 'record'
@@ -178,7 +179,8 @@ export function EvidenceLens({
             onPageChange={(id) => lens.setCurrentImageId(id)}
             overlays={overlays}
             focusKey={focusKey}
-            focusBox={focusKey ? focus : null}
+            focusBox={focus}
+            focusImageId={focusImageId}
             locate={
               locating
                 ? {
