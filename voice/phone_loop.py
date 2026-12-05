@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -21,9 +22,17 @@ from urllib.parse import urlparse
 
 from eval.voice_score import VoiceAdapter  # the engine's field reader (POST /api/ask), shared with the voice eval
 from voice.dialogue import PATIENT_KEYS, Call, EngineError
-from voice.llm import DEFAULT_MODEL, DEFAULT_URL, LLMError, Ollama
+from voice.llm import DEFAULT_MODEL, DEFAULT_TIMEOUT, DEFAULT_URL, LLMError, Ollama
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+# The engine is local: never reach it through HTTP_PROXY or the Windows system proxy (the caller's words would go
+# to the proxy). OPENER for our own requests; NO_PROXY for the reader's (eval/voice_score.py uses urlopen).
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def no_proxy_for_local():
+    for k in ("NO_PROXY", "no_proxy"):
+        os.environ[k] = ",".join(dict.fromkeys([*LOCAL_HOSTS, *filter(None, os.environ.get(k, "").split(","))]))
 HELP_CONFIRM = ("Enter = confirm | field=value ... to correct (e.g. immunodeficiency=moderate age_years=55 "
                 "vaccines=herpes_zoster; null = unknown) | q = hang up")
 
@@ -34,7 +43,7 @@ def engine_client(base: str):
         r = urllib.request.Request(base + "/api/decide", data=body, method="POST",
                                    headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(r, timeout=30) as resp:
+            with OPENER.open(r, timeout=30) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             raise EngineError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from None
@@ -46,7 +55,7 @@ def engine_client(base: str):
 def meta_conditions(base: str) -> tuple:
     """Condition codes from GET /api/meta (the contract's list); empty if the engine does not answer."""
     try:
-        with urllib.request.urlopen(base + "/api/meta", timeout=10) as r:
+        with OPENER.open(base + "/api/meta", timeout=10) as r:
             meta = json.loads(r.read().decode("utf-8"))
         return tuple(c.get("code") or c.get("id") for c in meta.get("conditions") or [] if c.get("code") or c.get("id"))
     except (urllib.error.URLError, OSError, ValueError):
@@ -154,9 +163,13 @@ def main(argv=None):
                     help="llm: a local model holds the conversation (Ollama); rules: fixed questions only")
     ap.add_argument("--llm-model", default=DEFAULT_MODEL, help="Ollama model (env VOICE_LLM_MODEL)")
     ap.add_argument("--llm-url", default=DEFAULT_URL, help="Ollama base URL (local only)")
+    ap.add_argument("--llm-timeout", type=float, default=DEFAULT_TIMEOUT,
+                    help="seconds per caller turn for the LLM; after that the turn goes on without it")
     ap.add_argument("--auto-confirm", action=argparse.BooleanOptionalAction, default=True,
-                    help="llm brain: confirm without the console when reader and LLM agree (default on)")
+                    help="llm brain: skip the console on a turn where reader and LLM agree on every new fact and "
+                         "nothing that changes the answer moved (the first decision is always confirmed)")
     args = ap.parse_args(argv)
+    no_proxy_for_local()
 
     base = args.engine.rstrip("/")
     if urlparse(base).hostname not in LOCAL_HOSTS:
@@ -164,7 +177,7 @@ def main(argv=None):
     llm = None
     if args.brain == "llm":
         try:
-            llm = Ollama(args.llm_model, args.llm_url)
+            llm = Ollama(args.llm_model, args.llm_url, timeout=args.llm_timeout)
             print(f"LLM: {args.llm_model} at {args.llm_url}: loading ...")
             print(f"LLM ready ({llm.check():.0f} ms)")
         except LLMError as e:

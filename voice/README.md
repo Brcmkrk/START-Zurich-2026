@@ -38,18 +38,26 @@ engine keeps every decision (GSK: "rules coded, not guessed by a model").
 agent speaks first: fixed greeting + disclosure (automatic assistant, nothing recorded, the pharmacist decides,
   please do not say your name), then "which vaccination?"
 each caller turn, after numbers() + redaction:
-  engine reader  POST /api/ask ------------------  local model    POST 127.0.0.1:11434/api/chat ---+-> compare -> agree: confirmed automatically (--auto-confirm)
-     -> {"facts", "intent", "say", "end"}         |             LLM-only fact or disagreement: Operator console,
-                                                  |             both values shown; the reader value is kept
+  engine reader  POST /api/ask ------------------  local model    POST 127.0.0.1:11434/api/chat ---+-> compare
+     -> {"facts", "intent", "say", "end"}
   facts: contract fields and enum values only; age must be a number the caller said; vaccine, immune and
          pregnancy facts must be in the caller's words; anything else is dropped (logged)
+  Operator console (pharmacist) stops: before the first /api/decide of the call; whenever a fact the engine uses
+         changes; for any fact only the reader or only the LLM heard (both values shown); on a correction ("55, no
+         wait, 65": the last number pre-filled). --auto-confirm only skips turns where nothing needs the pharmacist.
   -> POST /api/decide -> question (engine text, second person) or read-back (engine text, readback())
-  what the model may say: a short lead-in, clarifications, re-asking the open question in its own words,
-  steering off-topic calls back ("I can only help with vaccinations; the pharmacist can help with that")
-  guard on every model sentence: recommend/covered/allowed/doctor/"from 65"/due/available/opening hours/prices,
-  brand names, identity questions, numbers that are neither the caller's age nor in the engine result, the wrong
-  language, asking again for a known age or vaccine -> replaced by a fixed question
-  "repeat that" / "does insurance pay?" -> answered from the engine result (read-back, coverage reasons)
+  what the model may say: only before the official answer, only when the caller made a statement (not a
+         question): a short acknowledgement and asking for what is missing ("Gut, die Gürtelrose. Wie alt sind
+         Sie?"). Never next to engine text, never after the official answer.
+  guard on every model sentence (deny-list, over-blocking is fine): verdict, eligibility (possible, sinnvoll,
+         suitable, fine, ...), cost, dose and schedule words, a sentence starting with yes/no, claims to check a
+         record, medicines, brand names, names/titles and identity questions, opening hours/prices, numbers other
+         than the caller's age, the wrong language, asking again for a known age or vaccine -> a fixed question
+  caller questions: before the answer -> the fixed question the engine needs; after it -> "repeat" / "is it
+         possible for me?" -> the engine read-back, cost -> the engine's coverage reasons (whole, speakable),
+         anything else -> "I cannot answer this from the official sources" (fixed)
+  goodbye / "okay, thanks" / "no" after the answer -> the call ends, whatever the model's intent
+  the model has --llm-timeout (default 6 s) per turn; after that the turn goes on with the reader's facts
 ```
 
 Model choice (RTX 2050, 4 GB, measured 5 Dec 2026 in `--text` mode): `qwen3-vl:2b-instruct` answers a turn in
@@ -64,7 +72,8 @@ often; this is why its facts are cross-checked and its sentences guarded, and wh
 ```
 
 Needs Ollama on `127.0.0.1:11434` with the model pulled (`ollama pull qwen3-vl:2b-instruct`); the loop checks it and
-loads the model before the call. `--llm-url` refuses non-local hosts. Each turn logs
+loads the model before the call. `--llm-url` refuses non-local hosts, and Ollama cloud models (a `-cloud` tag, or
+a `remote_host` in `/api/tags`) are refused: Ollama would forward the call to ollama.com. Each turn logs
 `[latency: reader .. ms | llm .. ms | engine .. ms]` (Whisper and TTS times as before) and every guard replacement.
 Hang up from the console with `q` when it stops, or Ctrl+C.
 
