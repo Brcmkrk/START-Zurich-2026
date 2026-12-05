@@ -26,6 +26,13 @@ describe('patient link', () => {
     expect(frag).toMatch(/^[a-z]+\.[A-Z]{3}(\.\d{8})?(~[a-z]+\.[A-Z]{3}(\.\d{8})?)*$/);
   });
 
+  it('codes an unknown verdict as open, even one named like a built-in property', () => {
+    const odd = [{ vaccine: 'influenza', recommended: 'toString', pharmacy: 'constructor', coverage: '__proto__', next: null }];
+    expect(encode(odd)).toBe('flu.QQQ');
+    expect(encode([{ ...odd[0]!, vaccine: 'hasOwnProperty' }])).toBe('');
+    expect(decode('#constructor.RAP')).toEqual([]);
+  });
+
   it('drops parts it does not know instead of guessing', () => {
     expect(decode('#flu.RAP~xyz.RAP~hz.ZZZ~cov.RAP.2027')).toEqual([
       { vaccine: 'influenza', recommended: 'recommended', pharmacy: 'allowed', coverage: 'covered_pharmacy', next: null },

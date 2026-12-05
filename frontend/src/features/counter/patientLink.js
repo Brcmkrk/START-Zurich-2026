@@ -9,13 +9,16 @@ export const PHA = { allowed: 'A', doctor_needed: 'D', followup_doses_only: 'F',
 export const PAY = { covered_pharmacy: 'P', covered_with_medical_order: 'M', not_covered: 'N', needs_info: 'Q' };
 const inv = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [v, k]));
 const VAC_I = inv(VAC), REC_I = inv(REC), PHA_I = inv(PHA), PAY_I = inv(PAY);
+/** Own keys only: 'toString' or '__proto__' must never resolve to a built-in. */
+const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 
 /** [{vaccine, recommended, pharmacy, coverage, next}] -> 'flu.RAP~hz.RDM.20270110' */
 export function encode(items) {
   return items
-    .filter((x) => VAC[x.vaccine])
+    .filter((x) => own(VAC, x.vaccine))
     .map((x) => {
-      const code = VAC[x.vaccine] + '.' + (REC[x.recommended] ?? 'Q') + (PHA[x.pharmacy] ?? 'Q') + (PAY[x.coverage] ?? 'Q');
+      const code =
+        own(VAC, x.vaccine) + '.' + (own(REC, x.recommended) ?? 'Q') + (own(PHA, x.pharmacy) ?? 'Q') + (own(PAY, x.coverage) ?? 'Q');
       return /^\d{4}-\d{2}-\d{2}$/.test(x.next ?? '') ? code + '.' + x.next.replaceAll('-', '') : code;
     })
     .join('~');
@@ -26,7 +29,7 @@ export function decode(fragment) {
   const out = [];
   for (const part of String(fragment || '').replace(/^#/, '').split('~')) {
     const m = /^([a-z]+)\.([A-Z])([A-Z])([A-Z])(?:\.(\d{8}))?$/.exec(part);
-    if (!m || !VAC_I[m[1]] || !REC_I[m[2]] || !PHA_I[m[3]] || !PAY_I[m[4]]) continue;
+    if (!m || !own(VAC_I, m[1]) || !own(REC_I, m[2]) || !own(PHA_I, m[3]) || !own(PAY_I, m[4])) continue;
     const next = m[5] ? `${m[5].slice(0, 4)}-${m[5].slice(4, 6)}-${m[5].slice(6)}` : null;
     out.push({ vaccine: VAC_I[m[1]], recommended: REC_I[m[2]], pharmacy: PHA_I[m[3]], coverage: PAY_I[m[4]], next });
   }
@@ -88,4 +91,4 @@ export function ics(item, lang) {
 const TONE = { recommended: 'yes', allowed: 'yes', covered_pharmacy: 'yes', optional_on_request: 'cond',
   followup_doses_only: 'cond', covered_with_medical_order: 'cond', not_recommended: 'no', doctor_needed: 'no',
   not_covered: 'no', due_later: 'later' };
-export const tone = (value) => TONE[value] ?? 'open';
+export const tone = (value) => own(TONE, value) ?? 'open';
