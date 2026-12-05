@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { Citation, Verdict } from '../../types/api';
 import { currentLocale, LOCALE_TO_API, setLocale, type Locale } from '../../i18n';
-import { REFERENCE_DATE } from '../../lib/config';
+import { READER_CONTEXT, REFERENCE_DATE } from '../../lib/config';
 import { AnswerSheet, type Selection } from './AnswerSheet';
 import { PatientSheet } from './PatientSheet';
 import { EvidenceSheet } from './EvidenceSheet';
@@ -45,7 +45,7 @@ const API_LOCALE: Record<Lang, Locale> = {
 };
 
 /**
- * The Impfberatung view, where the app opens: first the booklet photos (read at once, on this device) or "no
+ * The Impfberatung view, where the app opens: first the booklet photos (read at once, see READER_CONTEXT) or "no
  * booklet", then what the person asks. The engine reads the question, the booklet entries the reader is not sure of
  * are asked first, and the screen answers the case's own questions per vaccine (recommended, here at the pharmacy,
  * paid today, paid from 2027) with the one missing fact that can still change them. Every value and citation comes
@@ -251,7 +251,7 @@ export function CounterPage() {
                 </p>
               ) : (
                 <>
-                  {!hasScans ? <p className="cx-step-hint">{t('bookletStep')}</p> : null}
+                  {!hasScans ? <p className="cx-step-hint">{t('bookletStep', READER_CONTEXT)}</p> : null}
                   <BookletStatus booklet={s.booklet} counted={booklet} />
                   <div className="cx-inline">
                     <BookletPick

@@ -784,7 +784,7 @@ test.describe('booklet scans on the Impfberatung', () => {
     });
     await openCounter(page);
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
-    await expect(page.getByText('Seite 1 von 1 wird gelesen, lokal auf diesem Gerät.')).toBeVisible();
+    await expect(page.getByText('Seite 1 von 1 wird gelesen, auf einer eigenen NVIDIA-L40S-GPU.')).toBeVisible();
     await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.getByRole('button', { name: 'Beurteilen' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');

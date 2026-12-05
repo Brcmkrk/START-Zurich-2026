@@ -124,8 +124,9 @@ and with `HF_HUB_OFFLINE=1` nothing is downloaded. Without faster-whisper or the
 and the frontend keeps working without voice. The phone voice loop is a separate local process in `voice/` (see
 `voice/README.md`).
 
-The booklet reader (`backend/navigator/booklet.py`) runs on this machine by default (team decision: no cloud model, recorded in
-the engine docstring; see CASE.md open question 2). It needs Pillow (`pip install -e ".[booklet]"`): Pillow splits a
+The booklet reader (`backend/navigator/booklet.py`) talks to an Ollama server at a loopback address only (no cloud model,
+recorded in the engine docstring; see CASE.md open question 2). In the demo that address is an SSH tunnel to DACHS, our
+university's private GPU cluster (team decision on #19; details and fallback in docs/NO_CLOUD.md). It needs Pillow (`pip install -e ".[booklet]"`): Pillow splits a
 spread into its two pages, and without it the whole photo is read at once and every entry is marked unclear. Each page
 is read twice, at 1024 px and again at 1400 px, and an entry the two reads disagree on is unclear. Its settings, all
 read from the process environment:

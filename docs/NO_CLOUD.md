@@ -1,5 +1,9 @@
 # No cloud: what runs where
 
+**The one exception, by team decision (Efe, #19, 5 Dec 2026):** in the demo the booklet photos are read on DACHS, our
+university's private GPU cluster (gemma4:e4b on one NVIDIA L40S), never on a commercial cloud. See
+[Booklet reader on DACHS](#booklet-reader-on-dachs-demo). Everything else in this table runs on this device.
+
 This document describes the guards that are on `main`. It is an operational guarantee only when the local model
 files are installed and the services are started with the local settings below. The phone network and ordinary
 operating-system traffic are separate limits; see [Known limits](#known-limits).
@@ -8,8 +12,8 @@ operating-system traffic are separate limits; see [Known limits](#known-limits).
 
 | Component | Runs | Listens on | May connect to |
 |---|---|---|---|
-| Decision engine (`backend/`, `python -m navigator.server`) | this device | `127.0.0.1:8000` | local Ollama at `127.0.0.1:11434` for booklet reading |
-| Booklet reader (`backend/navigator/booklet.py`) | inside the engine | n/a | a loopback Ollama endpoint only |
+| Decision engine (`backend/`, `python -m navigator.server`) | this device | `127.0.0.1:8000` | Ollama at `127.0.0.1:11434` for booklet reading: in the demo an SSH tunnel to DACHS, otherwise a local Ollama |
+| Booklet reader (`backend/navigator/booklet.py`) | inside the engine | n/a | a loopback Ollama endpoint only; in the demo that endpoint is the tunnel to DACHS |
 | Frontend (Vite dev or preview, browser) | this device | `localhost:5173` (dev), `localhost:4173` (preview) | same-origin `/api` and `/voice-desk` proxies |
 | Backend voice routes (`/api/voice/*`) | this device | inside the engine | faster-whisper model files or the local Hugging Face cache |
 | Phone loop (`voice/phone_loop.py`) | this device | n/a | a loopback engine URL only |
@@ -32,6 +36,26 @@ operating-system traffic are separate limits; see [Known limits](#known-limits).
 
 The tests in `backend/tests/test_booklet_local.py` cover the cloud switch, remote providers/models, DNS resolution,
 proxy bypass and redirect refusal.
+
+### Booklet reader on DACHS (demo)
+
+The reader's guards above still hold: it requires a loopback endpoint. The demo uses `127.0.0.1:11434`, and that port is an SSH tunnel from
+the presenting Mac to an Ollama server in a GPU job on DACHS (the bwHPC cluster at Hochschule Esslingen, reached with
+JR's university login). So the booklet photo leaves this device, to the university cluster and nowhere else; no
+commercial cloud service sees it. The engine, the counter's answers, voice and the phone agent stay on this device.
+
+- Why: a two-page photo is read in about 3-4 s there after warm-up (measured through the counter's backend on
+  5 Dec 2026), against 22.0-23.9 s for one read per photo on a battery-powered laptop with qwen3-vl:4b-instruct (Cem's
+  measurement on #19).
+- What the screen says: the booklet step, the reading messages, the upload notice, the About page and the footer name a
+  dedicated NVIDIA L40S GPU; the booklet step, the footer and the About page also say never on a commercial cloud.
+  Build with `VITE_BOOKLET_READER=local` on a laptop that reads with its own Ollama; the screen then says the photo is
+  read on this device (`frontend/src/lib/config.ts`, `READER_CONTEXT`).
+- Needs: internet at the venue, the tunnel on JR's Mac, and a DACHS job running (one runs until Sunday 6 Dec about 15:50, a second covers Sunday 12:00 to 20:00; after 12:00 the
+  tunnel is re-pointed to the job that ends last).
+- Fallback if the tunnel or the internet fails: the local reader on a laptop that has it set up; the built-in replay shows a recorded engine decision for a fictional case, not a booklet read. The wording is
+  fixed when the frontend starts, so start the fallback laptop's frontend with `VITE_BOOKLET_READER=local` before the
+  demo; re-pointing only `BOOKLET_BASE_URL` leaves the screen naming the GPU.
 
 ### Backend voice routes — PR #98
 
@@ -68,7 +92,7 @@ offline loading unless its invocation sets `HF_HUB_OFFLINE=1` and points at a lo
 
 ## Local Ollama setup
 
-Pull required models while online, then run the demo with the local Ollama endpoint. The booklet reader refuses cloud
+Pull required models while online, then run the local reader (the laptop fallback) with the local Ollama endpoint. The booklet reader refuses cloud
 model names and remote model metadata, so a cloud model cannot silently pass through the application. For a genuinely
 offline rehearsal, also set Ollama's own cloud-disable option, stop automatic updates, and disconnect the network
 before starting the services. Keep `OLLAMA_HOST` local and do not configure remote Ollama endpoints.

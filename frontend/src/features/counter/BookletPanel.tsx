@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Dose } from '../../types/api';
-import { ACCEPTED_IMAGE_TYPES, REFERENCE_DATE } from '../../lib/config';
+import { ACCEPTED_IMAGE_TYPES, READER_CONTEXT, REFERENCE_DATE } from '../../lib/config';
 import { fmtDate, type Lang } from './format';
 import { Crop } from './Crop';
 import { noteText } from './BookletCheck';
@@ -71,7 +71,9 @@ export function BookletStatus({
     return (
       <>
         <p className="cx-booklet-note" role={quiet ? undefined : 'status'}>
-          {p ? t('bookletProgress', { page: Math.min(p.done + 1, p.total), total: p.total }) : t('bookletReading')}
+          {p
+            ? t('bookletProgress', { page: Math.min(p.done + 1, p.total), total: p.total, ...READER_CONTEXT })
+            : t('bookletReading', READER_CONTEXT)}
         </p>
         <BookletReading booklet={booklet} />
       </>

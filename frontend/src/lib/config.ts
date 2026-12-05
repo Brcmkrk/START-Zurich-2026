@@ -39,6 +39,15 @@ export const API_TIMEOUTS = { slowNoticeMs: 30_000, timeoutMs: 60_000 } as const
 /** Base path for the backend. Vite proxies /api to FastAPI in dev and preview (vite.config.ts). */
 export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 
+/**
+ * Where the booklet photos are read, for what the screen says about it. By default the university's private GPU
+ * cluster (DACHS, reached by the engine through an SSH tunnel, team decision on #19); with VITE_BOOKLET_READER=local an
+ * Ollama model on this device, the fallback. These i18next options then pick the "_local" wording of the booklet and
+ * privacy strings. It changes only the wording; the engine's reader address is BOOKLET_BASE_URL on the backend.
+ */
+export const READER_CONTEXT =
+  (import.meta.env.VITE_BOOKLET_READER as string | undefined) === 'local' ? { context: 'local' } : {};
+
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 /**
