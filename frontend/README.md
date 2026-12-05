@@ -1,10 +1,10 @@
 # VaxGuide CH: frontend
 
-The pharmacist's screen for VaxGuide CH. It collects the facts about one person, sends them to the FastAPI
-decision engine and shows what the engine answers: for each vaccine, whether it is recommended, whether the pharmacy
-may give it in this canton, and whether compulsory health insurance pays today and from 1 January 2027, each with
-its sources and calculation. The frontend contains **no medical, cantonal or insurance rules**. Every verdict comes
-from the backend.
+The pharmacist's screen for VaxGuide CH. It collects the facts about one person, sends them to the decision engine
+(`backend/`, a Python standard-library HTTP server) and shows what the engine answers: for each vaccine, whether it is
+recommended, whether the pharmacy may give it in this canton, and whether compulsory health insurance pays today and
+from 1 January 2027, each with its sources and calculation. The frontend contains **no medical, cantonal or insurance
+rules**. Every verdict comes from the backend.
 
 Stack: React 19, Vite 6, TypeScript (strict), Tailwind CSS 4, React Hook Form + Zod, react-i18next,
 TanStack Query, Vitest + Testing Library, Playwright.
@@ -36,9 +36,9 @@ is missing: `npx playwright install chromium`.
 The browser only ever calls relative paths under `/api`. Vite forwards them to the backend in dev and preview:
 
 ```sh
-# default target: http://localhost:8000
-VITE_API_PROXY_TARGET=http://localhost:8001 npm run dev     # macOS / Linux / Git Bash
-$env:VITE_API_PROXY_TARGET='http://localhost:8001'; npm run dev   # PowerShell
+# default target: http://127.0.0.1:8000 (an IPv4 address: on Windows "localhost" may resolve to ::1 first)
+VITE_API_PROXY_TARGET=http://127.0.0.1:8001 npm run dev     # macOS / Linux / Git Bash
+$env:VITE_API_PROXY_TARGET='http://127.0.0.1:8001'; npm run dev   # PowerShell
 ```
 
 `VITE_API_BASE` (default `/api`) changes the path prefix the app calls, for a deployment where the API sits elsewhere
@@ -69,11 +69,13 @@ frontend/
       booklet/             booklet images in memory (imageStore), upload, extraction, mobile inbox, demo fixtures
       records/             section 2: records table, record editor (date precision), image viewer
       safety/              section 4: Yes / No / Unknown questions, dynamic questions asked by the backend
-      results/             verdict cards, calculation, the decisive question, decision runner
+      results/             STEP 3 results: lifecycle (useAssessment), summary, one row per vaccine, evidence
+                           drawer, calculation, conflicts, follow-up question, recorded engine fixtures
+      counter/             the counter screen (nav item "Schalter"): question in, answers per vaccine
       replay/              offline replay of a recorded engine answer
       voice/               voice input: transcription request + local field extraction
-      patient-export/      plain-language explanation for the person
-      sources/             reference sources view (from /api/meta)
+      patient-export/      patient information from fixed templates, with its own language
+      sources/             source catalogue D01–D05 / T01 and the reference sources view (from /api/meta)
       about/               about this prototype
     i18n/                  i18next setup and locales/de-CH.json, fr-CH.json, en-CH.json
     lib/
@@ -87,8 +89,11 @@ frontend/
     types/api.ts           TypeScript types for the contract
     tests/                 unit, component and privacy tests (+ setup.ts)
   e2e/
-    app.spec.ts            end-to-end flows (this team)
-    visual.spec.ts         visual checks and screenshots (owned separately)
+    app.spec.ts            STEP 1 and STEP 2 flows
+    step3.spec.ts          STEP 3 scenarios against recorded engine answers
+    live.spec.ts           two flows against the real engine (only with LIVE_API=1)
+    counter.spec.ts        the counter screen
+    support.ts             shared helpers
 ```
 
 ## STEP 2: assessment workflow
@@ -129,7 +134,7 @@ the scenarios in the spec (combination vaccines, year-only dates, uncertain alle
 French notes, wrong page heading, duplicate page). They are used only through the demo adapter, only after the
 pharmacist chooses them, and always carry a demo badge. They contain no assessments.
 
-## STEP 3: results, evidence and the FastAPI integration
+## STEP 3: results, evidence and the backend integration
 
 The results column shows what the engine answered, and nothing more. In order:
 
@@ -306,7 +311,7 @@ npm run build
 LIVE_API=1 VITE_API_PROXY_TARGET=http://127.0.0.1:8000 npx playwright test e2e/live.spec.ts --project=desktop
 ```
 
-## Contract mapping (frontend model -> FastAPI contract)
+## Contract mapping (frontend model -> API contract)
 
 Provisional frontend models (`features/assessment/model.ts`): `AssessmentInput`, `VaccinationRecord`,
 `SafetyAnswer`, `DynamicQuestion`, all validated with Zod. `lib/api/assessmentAdapter.ts` maps the form to the
