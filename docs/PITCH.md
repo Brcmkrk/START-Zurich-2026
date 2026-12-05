@@ -185,7 +185,7 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
 - **Missing information.** "The engine asks only for unknowns that change a verdict. If the sources do not answer,
   it says so and names where to check. A wrong answer is worse than no answer." (brief)
 - **Privacy (stage line).** "This laptop applies coded rules to produce every vaccine verdict, and the pharmacist
-  makes the final decision. Our app saves no patient data. The booklet photo is read by an open model on a dedicated
+  makes the final decision. The app keeps patient data in memory only. The booklet photo is read by an open model on a dedicated
   private GPU, never by a cloud AI service. In a pharmacy, that model would run on a machine in the back office, so
   the photo would stay in the pharmacy." Run the engine without `DECISION_LOG` (unset by default): when it is set, the
   server writes typed questions and patient facts to that file. The app never asks for the patient's name. On the
@@ -220,7 +220,7 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
     agent and speech recognition also use models); "runs on any pharmacy PC", "pharmacies already have the
     hardware", any price, or "GDPR compliant"; "a model decides" (models supply facts; coded rules produce the
     verdicts; the pharmacist decides).
-- **Cloud model.** No commercial cloud model anywhere. The booklet reader requires a loopback address, and on the
+- **Cloud model.** The demo uses no commercial cloud AI service. The booklet reader requires a loopback address, and on the
   Ollama path it rejects cloud model names and models Ollama marks as remote, with no setting to bypass those checks;
   in the demo its loopback address is a tunnel to DACHS, our university's private GPU cluster (docs/NO_CLOUD.md). That the case partner allows no cloud model is our team's
   reading, recorded in the engine docstring (CASE.md, open question 2); do not present it as a quote from the
@@ -230,8 +230,8 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
   cap (a snapshot, not a measured peak). The model was the 7.5B Q4_K_M release under Apache 2.0. Fit and speed on an 8 GB
   card are untested, so give no speed for one. Measured: 2.6-3.8 s per two-page photo on the L40S after warm-up
   (through the counter's backend, 5 Dec 2026); 22.0 and 23.9 s for one read per photo on a battery-powered laptop
-  with qwen3-vl:4b-instruct (Cem on #19). These are rehearsal measurements, not `eval/` script results. The tunnel:
-  `rehearsal/dachs-reader.sh` (SSH to the DACHS login node, then HTTP to the GPU node inside the cluster).
+  with qwen3-vl:4b-instruct (Cem on #19). These are rehearsal measurements, not `eval/` script results. See the DACHS demo setup in
+  `docs/NO_CLOUD.md` for the loopback endpoint and SSH tunnel.
 - **Neutrality.** "No brand names on screen or in the explainer; the pharmacist chooses the product." Booklets
   contain brand names; the reader maps them to the vaccine, not the other way round.
 - **Keeping rules up to date.** "Each rule is tagged with its document and edition, and the cantonal table with its
