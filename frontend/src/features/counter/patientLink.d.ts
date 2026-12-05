@@ -4,6 +4,8 @@ export interface LinkItem {
   pharmacy: string;
   coverage: string;
   next: string | null;
+  /** The next date holds only if the vaccine is given today (I2 next_if_given_today). */
+  ifToday?: boolean;
 }
 type Lang3 = 'de' | 'fr' | 'en';
 interface Labels {
@@ -25,6 +27,11 @@ interface Labels {
   reminder: string;
   source: string;
   empty: string;
+  ifToday: string;
+  doctor: string;
+  open: string;
+  about: Record<string, string>;
+  calendar: string;
 }
 /** Colour family of a verdict value: yes, cond, no, later or open. */
 export function tone(value: string): 'yes' | 'cond' | 'no' | 'later' | 'open';
@@ -33,3 +40,4 @@ export function encode(items: LinkItem[]): string;
 export function decode(fragment: string): LinkItem[];
 export function ics(item: LinkItem & { next: string }, lang: Lang3): string;
 export function longDate(iso: string, lang: Lang3): string;
+export function nextLine(item: LinkItem, lang: Lang3): { date: string; note: string | null };

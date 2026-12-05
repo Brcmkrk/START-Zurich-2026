@@ -83,6 +83,7 @@ export const vaccineDecisionSchema = z.object({
     from_2027_01_01: verdictSchema.optional(),
   }),
   next_due: optionalNullableString,
+  next_if_given_today: optionalNullableString,
   calculation: z.array(calculationStepSchema),
   conflicts: z.array(conflictSchema).optional(),
   // Requested on #56 (a window instead of one date, and an explicit overdue flag; never computed here):
@@ -96,6 +97,7 @@ export const questionSchema = z.object({
   text: z.string(),
   options: z.array(z.object({ value: z.unknown(), label: z.string() })).optional(),
   changes: z.array(z.string()).optional(),
+  input: z.string().nullable().optional(),
 });
 
 export const decisionSchema = z.object({

@@ -1,5 +1,6 @@
 // The public patient page and the counter share this file: the QR code's # fragment holds only vaccines, verdicts and
 // the next date (no name, age, canton or condition), and this code reads it back and builds the calendar reminder.
+// A next date that holds only if the vaccine is given today carries a trailing 't' (hz.RAP.20270205t).
 // Plain ES module, no dependencies, so the page works as a static file anywhere.
 
 const VAC = { influenza: 'flu', herpes_zoster: 'hz', covid19: 'cov', dtp_booster: 'dtp', rsv: 'rsv',
@@ -12,14 +13,14 @@ const VAC_I = inv(VAC), REC_I = inv(REC), PHA_I = inv(PHA), PAY_I = inv(PAY);
 /** Own keys only: 'toString' or '__proto__' must never resolve to a built-in. */
 const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 
-/** [{vaccine, recommended, pharmacy, coverage, next}] -> 'flu.RAP~hz.RDM.20270110' */
+/** [{vaccine, recommended, pharmacy, coverage, next, ifToday?}] -> 'flu.RAP~hz.RDM.20270110' */
 export function encode(items) {
   return items
     .filter((x) => own(VAC, x.vaccine))
     .map((x) => {
       const code =
         own(VAC, x.vaccine) + '.' + (own(REC, x.recommended) ?? 'Q') + (own(PHA, x.pharmacy) ?? 'Q') + (own(PAY, x.coverage) ?? 'Q');
-      return /^\d{4}-\d{2}-\d{2}$/.test(x.next ?? '') ? code + '.' + x.next.replaceAll('-', '') : code;
+      return /^\d{4}-\d{2}-\d{2}$/.test(x.next ?? '') ? code + '.' + x.next.replaceAll('-', '') + (x.ifToday ? 't' : '') : code;
     })
     .join('~');
 }
@@ -28,10 +29,11 @@ export function encode(items) {
 export function decode(fragment) {
   const out = [];
   for (const part of String(fragment || '').replace(/^#/, '').split('~')) {
-    const m = /^([a-z]+)\.([A-Z])([A-Z])([A-Z])(?:\.(\d{8}))?$/.exec(part);
+    const m = /^([a-z]+)\.([A-Z])([A-Z])([A-Z])(?:\.(\d{8})(t?))?$/.exec(part);
     if (!m || !own(VAC_I, m[1]) || !own(REC_I, m[2]) || !own(PHA_I, m[3]) || !own(PAY_I, m[4])) continue;
     const next = m[5] ? `${m[5].slice(0, 4)}-${m[5].slice(4, 6)}-${m[5].slice(6)}` : null;
-    out.push({ vaccine: VAC_I[m[1]], recommended: REC_I[m[2]], pharmacy: PHA_I[m[3]], coverage: PAY_I[m[4]], next });
+    const item = { vaccine: VAC_I[m[1]], recommended: REC_I[m[2]], pharmacy: PHA_I[m[3]], coverage: PAY_I[m[4]], next };
+    out.push(m[6] && next ? { ...item, ifToday: true } : item);
   }
   return out;
 }
@@ -45,6 +47,13 @@ export const LABELS = {
     vaccine: { influenza: "Grippe", herpes_zoster: "Gürtelrose", covid19: "Covid-19", dtp_booster: "Tetanus, Diphtherie, Keuchhusten (Auffrischung)", rsv: "RSV", pneumococcal: "Pneumokokken", meningococcal_acwy: "Meningokokken ACWY", tbe: "FSME (Zeckenimpfung)" },
     rec: { recommended: "Empfohlen", optional_on_request: "Möglich auf Wunsch", not_recommended: "Nicht empfohlen", due_later: "Später fällig", needs_info: "Noch offen" },
     where: "Wo", pays: "Wer bezahlt", next: "Nächster Termin", none: "Kein weiterer Termin", from2027: "Ab 1. Januar 2027",
+    ifToday: "falls heute geimpft", doctor: "Termin in der Arztpraxis vereinbaren", open: "Noch offen, die Apotheke klärt das mit Ihnen",
+    about: { due_now: "Diese Impfung wird Ihnen jetzt empfohlen.", booster_due: "Eine Auffrischimpfung ist jetzt fällig.",
+      catch_up: "Eine fehlende Impfung kann jetzt nachgeholt werden.", up_to_date: "Nach Ihren Angaben ist jetzt keine Impfung fällig.",
+      due_later: "Diese Impfung ist erst später fällig.", not_recommended: "Diese Impfung wird Ihnen derzeit nicht empfohlen.",
+      info_missing: "Dafür fehlt noch eine Angabe. Die Apotheke klärt das mit Ihnen.", doctor_needed: "Bitte besprechen Sie diese Impfung in einer Arztpraxis.",
+      on_request: "Diese Impfung ist auf Ihren Wunsch möglich." },
+    calendar: "In den Kalender (.ics)",
     sourceWord: "Quelle", source: "Quelle: Schweizerischer Impfplan 2026 (BAG/EKIF)", scan: "Mit dem Handy scannen, um dies zu sehen und eine Kalendererinnerung hinzuzufügen.",
     ics: "Kalendererinnerung hinzufügen", reminder: "Impfung", empty: "Dieser Link enthält keine Informationen.",
   },
@@ -56,6 +65,13 @@ export const LABELS = {
     vaccine: { influenza: "Grippe", herpes_zoster: "Zona", covid19: "Covid-19", dtp_booster: "Rappel tétanos, diphtérie, coqueluche", rsv: "VRS", pneumococcal: "Pneumocoques", meningococcal_acwy: "Méningocoques ACWY", tbe: "Encéphalite à tiques (FSME)" },
     rec: { recommended: "Recommandé", optional_on_request: "Possible sur demande", not_recommended: "Non recommandé", due_later: "À faire plus tard", needs_info: "Encore ouvert" },
     where: "Où", pays: "Qui paie", next: "Prochaine date", none: "Pas d’autre date", from2027: "Dès le 1er janvier 2027",
+    ifToday: "si la vaccination est faite aujourd’hui", doctor: "Prendre rendez-vous chez le médecin", open: "Encore ouvert, la pharmacie le clarifie avec vous",
+    about: { due_now: "Ce vaccin vous est recommandé maintenant.", booster_due: "Un rappel est à faire maintenant.",
+      catch_up: "Une vaccination manquante peut être rattrapée maintenant.", up_to_date: "D’après vos indications, aucune vaccination n’est à faire maintenant.",
+      due_later: "Ce vaccin n’est à faire que plus tard.", not_recommended: "Ce vaccin ne vous est pas recommandé actuellement.",
+      info_missing: "Il manque encore une information. La pharmacie la clarifie avec vous.", doctor_needed: "Veuillez discuter de ce vaccin chez un médecin.",
+      on_request: "Ce vaccin est possible si vous le souhaitez." },
+    calendar: "Dans le calendrier (.ics)",
     sourceWord: "Source", source: "Source : Plan de vaccination suisse 2026 (OFSP/CFV)", scan: "Scannez pour voir cette page sur votre téléphone et ajouter un rappel au calendrier.",
     ics: "Ajouter un rappel au calendrier", reminder: "Vaccination", empty: "Ce lien ne contient aucune information.",
   },
@@ -67,6 +83,13 @@ export const LABELS = {
     vaccine: { influenza: "Flu", herpes_zoster: "Shingles", covid19: "Covid-19", dtp_booster: "Tetanus, diphtheria, whooping cough booster", rsv: "RSV", pneumococcal: "Pneumococcal disease", meningococcal_acwy: "Meningococcal ACWY", tbe: "Tick-borne encephalitis" },
     rec: { recommended: "Recommended", optional_on_request: "Optional, on request", not_recommended: "Not recommended", due_later: "Due later", needs_info: "Still open" },
     where: "Where", pays: "Who pays", next: "Next date", none: "No further date", from2027: "From 1 January 2027",
+    ifToday: "if vaccinated today", doctor: "Make an appointment with a doctor", open: "Still open, the pharmacy will clarify it with you",
+    about: { due_now: "This vaccination is recommended for you now.", booster_due: "A booster is due now.",
+      catch_up: "A missing vaccination can be caught up now.", up_to_date: "From what you told us, no vaccination is due now.",
+      due_later: "This vaccination is due only later.", not_recommended: "This vaccination is not recommended for you at the moment.",
+      info_missing: "One piece of information is still missing. The pharmacy will clarify it with you.", doctor_needed: "Please discuss this vaccination with a doctor.",
+      on_request: "This vaccination is possible if you wish." },
+    calendar: "Add to calendar (.ics)",
     sourceWord: "Source", source: "Source: Swiss vaccination schedule 2026 (FOPH/FCV)", scan: "Scan to see this on your phone and add a calendar reminder.",
     ics: "Add a calendar reminder", reminder: "Vaccination", empty: "This link holds no information.",
   },
@@ -82,6 +105,18 @@ export function ics(item, lang) {
     `UID:${item.vaccine}-${d}@vaxguide.ch`, `DTSTAMP:${d}T080000Z`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`,
     `SUMMARY:${summary}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${summary}`, 'TRIGGER:-P1D', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+
+/**
+ * The next-date line for the patient: the date (with "if vaccinated today" when it holds only then), else where to go
+ * (a doctor's appointment), else still open, else no further date. Shared by the sheet and the public page.
+ */
+export function nextLine(item, lang) {
+  const L = LABELS[lang];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(item.next ?? '')) return { date: longDate(item.next, lang), note: item.ifToday ? L.ifToday : null };
+  if (item.pharmacy === 'doctor_needed') return { date: L.doctor, note: null };
+  if (item.recommended === 'needs_info') return { date: L.open, note: null };
+  return { date: L.none, note: null };
 }
 
 /** Colour family of a verdict value, shared by the sheet and the public page. */

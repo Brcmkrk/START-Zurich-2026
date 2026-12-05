@@ -145,6 +145,8 @@ export interface VaccineDecision {
   /** value: covered_pharmacy | covered_with_medical_order | not_covered | needs_info */
   coverage: { today?: Verdict; from_2027_01_01?: Verdict };
   next_due?: string | null;
+  /** I1/I2: the next dose date if the vaccine is given today (a series dose 1, a booster interval); null = none. */
+  next_if_given_today?: string | null;
   calculation: CalculationStep[];
   conflicts?: SourceConflict[];
 }
@@ -160,6 +162,8 @@ export interface Question {
   text: string;
   options?: QuestionOption[];
   changes?: string[];
+  /** "date": answered with a date input (I1: field last_dose.<vaccine_id>); the options are the other answers. */
+  input?: string | null;
 }
 
 export interface Decision {
@@ -211,7 +215,8 @@ export interface AskOpenItem {
 export interface AskRead {
   language: ApiLang;
   vaccines: VaccineId[];
-  out_of_scope: { vaccine: string; words: string }[];
+  /** I3: pointer says where to check (plan chapter, travel medicine, doctor), when the engine has one. */
+  out_of_scope: { vaccine: string; words: string; pointer?: string | null }[];
   patient: Partial<Patient>;
   evidence: Record<string, unknown>;
   open: AskOpenItem[];

@@ -18,6 +18,8 @@ interface Props {
   meta: MetaLists | undefined;
   onSet: (field: string, value: unknown) => void;
   onEditQuestion: () => void;
+  /** Shown in place of "all eight" when the question named only vaccines this tool does not assess. */
+  vaccinesNote?: string | null;
 }
 
 /** Facts the pharmacist can change from the bar (the dose list comes from the booklet reader). */
@@ -103,7 +105,18 @@ function Sentence({
  * The case: the question as asked with the words the engine read marked, and every fact
  * as a chip that opens its editor. An open fact is shown as open, never filled in.
  */
-export function FactBar({ askText, evidence, facts, vaccines, openField, lang, meta, onSet, onEditQuestion }: Props) {
+export function FactBar({
+  askText,
+  evidence,
+  facts,
+  vaccines,
+  openField,
+  lang,
+  meta,
+  onSet,
+  onEditQuestion,
+  vaccinesNote = null,
+}: Props) {
   const { t } = useTranslation(COUNTER_NS);
   const [editing, setEditing] = useState<string | null>(null);
   const [more, setMore] = useState(false);
@@ -177,7 +190,7 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
                   {k === 'vaccines' ? t('vaccines') : t(`fact.${field(k)}`)}
                 </span>
                 <span className="cx-chip-v">
-                  {factText(field(k), v, t, lang, meta)}
+                  {k === 'vaccines' && vaccinesNote && !vaccines.length ? vaccinesNote : factText(field(k), v, t, lang, meta)}
                 </span>
               </button>
             </li>

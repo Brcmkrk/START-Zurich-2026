@@ -54,7 +54,7 @@
   <footer id="source"></footer>
 </main>
 <script type="module">
-  import { decode, ics, LABELS, longDate, tone } from './patient.js';
+  import { decode, ics, LABELS, nextLine, tone } from './patient.js';
   const items = decode(location.hash);
   const pick = (l) => (l in LABELS ? l : null);
   let lang = pick(new URLSearchParams(location.search).get('l')) || pick((navigator.language || 'de').slice(0, 2)) || 'de';
@@ -78,7 +78,8 @@
       const dl = el('dl');
       fact(dl, L.where, L.pha[it.pharmacy], tone(it.pharmacy));
       fact(dl, L.pays, L.pay[it.coverage], tone(it.coverage));
-      fact(dl, L.next, it.next ? longDate(it.next, lang) : L.none);
+      const nl = nextLine(it, lang);
+      fact(dl, nl.note ? `${L.next} (${nl.note})` : L.next, nl.date);
       s.append(head, dl);
       if (it.next) {
         const b = el('button', 'ics', L.ics); b.type = 'button';

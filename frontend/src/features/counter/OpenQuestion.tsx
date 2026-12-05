@@ -9,6 +9,14 @@ import type { MetaLists } from './useMeta';
 
 interface Props {
   question: Question | null | undefined;
+  /** The engine gave a decision. Without one nothing was assessed, so nothing is called known or answered. */
+  decided?: boolean;
+  /** The question named only vaccines this tool does not assess. */
+  scopeOnly?: boolean;
+  /** Booklet entries no vaccine or date was assigned to yet: the answers are provisional until then. */
+  unread?: number;
+  /** Booklet pages still being read: answers may still change. */
+  reading?: boolean;
   /** Answers still open (needs_info) when no question is left. */
   openCount: number;
   missing: ('canton' | 'age')[];
@@ -26,6 +34,10 @@ interface Props {
  */
 export function OpenQuestion({
   question,
+  decided = true,
+  scopeOnly = false,
+  unread = 0,
+  reading = false,
   openCount,
   missing,
   previews,
@@ -51,6 +63,29 @@ export function OpenQuestion({
     );
   }
 
+  if (!question && !decided) {
+    return (
+      <section className="cx-q" data-tone="none" aria-labelledby={headId}>
+        <h2 id={headId} className="cx-q-text">
+          {t('noVerdict')}
+        </h2>
+        <p className="cx-q-sub">{scopeOnly ? t('noVerdictScope') : t('noVerdictSub')}</p>
+      </section>
+    );
+  }
+
+  if (!question && (unread || reading)) {
+    // answers that can still move are never called settled
+    return (
+      <section className="cx-q" data-tone="open" aria-labelledby={headId}>
+        <h2 id={headId} className="cx-q-text">
+          {unread ? t('unreadRail', { count: unread }) : t('readingRail')}
+        </h2>
+        <p className="cx-q-sub">{unread ? t('unreadRailSub') : t('readingRailSub')}</p>
+      </section>
+    );
+  }
+
   if (!question) {
     return (
       <section className="cx-q" data-tone="done" aria-labelledby={headId}>
@@ -62,7 +97,8 @@ export function OpenQuestion({
     );
   }
 
-  const isDate = !question.options?.length && /date$|\.date$/.test(question.field);
+  // I1: input "date" asks for a date and still offers its options ("unknown"); older fields ending in date have none
+  const isDate = question.input === 'date' || (!question.options?.length && /date$|\.date$/.test(question.field));
   return (
     <section className="cx-q" data-tone="open" aria-labelledby={headId} aria-busy={busy || undefined}>
       <p className="cx-q-kicker">{t('oneQuestion')}</p>
@@ -70,6 +106,9 @@ export function OpenQuestion({
         {keepPunct(question.text)}
       </h2>
       <p className="cx-q-sub">{t('oneQuestionSub')}</p>
+      {isDate ? (
+        <DateAnswer field={question.field} label={question.text} busy={busy} onSet={(v) => onAnswer(question.field, v)} />
+      ) : null}
       {question.options?.length ? (
         <ul className="cx-opts" onMouseLeave={() => onPreview(null)}>
           {question.options.map((o, i) => {
@@ -95,8 +134,6 @@ export function OpenQuestion({
             );
           })}
         </ul>
-      ) : isDate ? (
-        <DateAnswer field={question.field} label={question.text} onSet={(v) => onAnswer(question.field, v)} />
       ) : null}
     </section>
   );
@@ -167,13 +204,23 @@ function AgeInput({ headId, onSet }: { headId: string; onSet: (n: number) => voi
   );
 }
 
-function DateAnswer({ field, label, onSet }: { field: string; label: string; onSet: (v: string) => void }) {
+function DateAnswer({
+  field,
+  label,
+  busy = false,
+  onSet,
+}: {
+  field: string;
+  label: string;
+  busy?: boolean;
+  onSet: (v: string) => void;
+}) {
   const { t } = useTranslation(COUNTER_NS);
   const [v, setV] = useState('');
   const future = field === 'due_date';
   return (
     <form
-      className="cx-inline"
+      className="cx-inline cx-q-date"
       onSubmit={(e) => {
         e.preventDefault();
         if (v) onSet(v);
@@ -188,7 +235,7 @@ function DateAnswer({ field, label, onSet }: { field: string; label: string; onS
         max={future ? undefined : REFERENCE_DATE}
         onChange={(e) => setV(e.target.value)}
       />
-      <button type="submit" className="cx-btn">
+      <button type="submit" className="cx-btn" disabled={!v || busy}>
         {t('save')}
       </button>
     </form>

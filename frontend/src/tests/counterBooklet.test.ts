@@ -4,7 +4,21 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { BookletEntry } from '../types/api';
-import { blankFacts, bookletDoses, doubtsOf, mergeDoses, noBooklet, stillMissing, withBooklet } from '../features/counter/model';
+import {
+  applyAnswer,
+  blankFacts,
+  bookletDoses,
+  cropOf,
+  doubtsOf,
+  factOfField,
+  lastDoseVaccine,
+  mergeDoses,
+  noBooklet,
+  noteParts,
+  outOfScopeItems,
+  stillMissing,
+  withBooklet,
+} from '../features/counter/model';
 
 const entry = (over: Partial<BookletEntry>): BookletEntry => ({
   id: 'e',
@@ -57,6 +71,7 @@ describe('bookletDoses', () => {
         doubts: ['crossed'],
         reason: "the row may be crossed out or entered by mistake ('falsch' is written next to it)",
         note: 'falscher Patient',
+        crop: null,
       },
     ]);
   });
@@ -69,7 +84,10 @@ describe('bookletDoses', () => {
   it('a date that does not exist is listed, never sent', () => {
     const { doses, unread } = bookletDoses([entry({ date: '2026-02-30', date_raw: '30.2.26' })], 2);
     expect(doses).toEqual([]);
-    expect(unread).toEqual([{ page: 2, text: 'Encepur · 30.2.26' }]);
+    // the vaccine is known, only the day is not: the pharmacist's "Impfung zuordnen" starts from it
+    expect(unread).toEqual([
+      { id: 'p2-e', page: 2, text: 'Encepur · 30.2.26', vaccine: 'tbe', product: 'Encepur', date: null, crop: null },
+    ]);
   });
 
   it('an unclear date offers every reading, the reader\'s own first', () => {
@@ -96,7 +114,55 @@ describe('bookletDoses', () => {
       2,
     );
     expect([doses, toCheck]).toEqual([[], []]);
-    expect(unread).toEqual([{ page: 2, text: 'Pocken · 1977' }]);
+    expect(unread).toEqual([
+      { id: 'p2-e', page: 2, text: 'Pocken · 1977', vaccine: null, product: 'Pocken', date: null, crop: null },
+    ]);
+  });
+
+  it('keeps the reader\'s box for the crop, and only a usable one', () => {
+    const box = { x: 0.1, y: 0.2, w: 0.5, h: 0.05 };
+    const { toCheck, unread } = bookletDoses(
+      [
+        entry({ id: 'a', unclear: true, unclear_reason: 'date', crop: box }),
+        entry({ id: 'b', vaccine: null, counts_for: null, date: null, date_raw: 'Herbst 2023', crop: { x: 0, y: 0, w: 0, h: 0 } }),
+      ],
+      1,
+    );
+    expect(toCheck[0]!.crop).toEqual(box);
+    expect(unread[0]!.crop).toBeNull();
+    expect(cropOf({ x: 0.9, y: 0.1, w: 0.2, h: 1.2 })).toBeNull();
+  });
+});
+
+describe('answers that become doses (I1 last_dose)', () => {
+  it('a date adds the dose as the person states it; "unknown" says there is no record', () => {
+    const f = blankFacts();
+    expect(applyAnswer(f, 'last_dose.dtp_booster', '2012-05-01').history).toEqual([
+      { vaccine: 'dtp_booster', date: '2012-05-01', source: 'patient', confirmed: true },
+    ]);
+    const u = applyAnswer({ ...f, vaccination_record_available: true }, 'last_dose.dtp_booster', 'unknown');
+    expect(u.vaccination_record_available).toBe(false);
+    expect(u.history).toEqual([]);
+    expect(Object.keys(u)).not.toContain('last_dose.dtp_booster');
+    expect(factOfField('last_dose.tbe')).toBe('history');
+    expect(lastDoseVaccine('last_dose.herpes_zoster')).toBe('herpes_zoster');
+    expect(lastDoseVaccine('due_date')).toBeNull();
+  });
+});
+
+describe('out-of-scope items (I3)', () => {
+  it('reads objects with or without a pointer, and the older plain strings', () => {
+    expect(outOfScopeItems([{ vaccine: 'hpv', words: 'HPV' }, { vaccine: 'yellow_fever', words: 'Gelbfieber', pointer: 'Reisemedizin' }, 'MMR', 7, null])).toEqual([
+      { vaccine: 'hpv', words: 'HPV', pointer: null },
+      { vaccine: 'yellow_fever', words: 'Gelbfieber', pointer: 'Reisemedizin' },
+      { vaccine: 'MMR', words: 'MMR' },
+    ]);
+    expect(outOfScopeItems(undefined)).toEqual([]);
+  });
+
+  it('turns the reader\'s own English note into the pharmacist\'s words, and leaves booklet text alone', () => {
+    expect(noteParts('written in the tbe table')).toEqual({ table: 'tbe' });
+    expect(noteParts('falscher Patient')).toBeNull();
   });
 
   it('"other" is not sent; counts_for null means nothing the engine assesses', () => {

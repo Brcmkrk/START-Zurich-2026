@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, ApiError, ServiceUnavailableError } from '../../lib/api/client';
 import { readBooklet } from '../../lib/api/booklet';
 import { uprightScan } from './scan';
-import type { Decision, VaccineId } from '../../types/api';
+import type { Decision, Dose, VaccineId } from '../../types/api';
 import {
   applyAnswer,
   blankFacts,
@@ -22,8 +22,11 @@ import {
   type BookletState,
   doseKey,
   noBooklet,
+  outOfScopeItems,
   stillMissing,
+  unreadKey,
   withBooklet,
+  type OutOfScope,
 } from './model';
 import { COUNTER_NS } from './strings';
 
@@ -51,7 +54,10 @@ export interface CounterError {
 export interface CounterState {
   askText: string;
   evidence: Evidence;
-  outOfScope: string[];
+  /** Vaccines the question names that this tool does not assess, with where to check (I3). */
+  outOfScope: OutOfScope[];
+  /** The engine's own answer to the question (/api/ask "answer"): shown when it gives no decision. */
+  answer: string | null;
   recognised: boolean;
   facts: Facts;
   vaccines: VaccineId[];
@@ -73,6 +79,7 @@ const initial = (): CounterState => ({
   askText: '',
   evidence: {},
   outOfScope: [],
+  answer: null,
   recognised: true,
   facts: blankFacts(),
   vaccines: [],
@@ -110,6 +117,8 @@ export function useCounter(lang: Lang) {
   const reads = useRef(new AbortController());
   /** The question being read (its seq), or 0: a booklet read that ends meanwhile hands its doses to that question. */
   const asking = useRef(0);
+  /** The question named only vaccines out of scope: no decision for "all eight" is asked until a vaccine is chosen. */
+  const onlyOutOfScope = useRef(false);
 
   const decide = useCallback(async (facts: Facts, vaccines: VaccineId[], language: Lang): Promise<Decision> => {
     const d = await apiClient.post<Decision>('/decide', {
@@ -156,7 +165,7 @@ export function useCounter(lang: Lang) {
         langOnly = false; // a language switch during an answer still reports that answer's changes
       }
       pending.current = change;
-      if (!ready(facts)) {
+      if (!ready(facts) || (onlyOutOfScope.current && !vaccines.length)) {
         pending.current = null;
         setS((x) => ({
           ...x,
@@ -230,6 +239,8 @@ export function useCounter(lang: Lang) {
         const filled = withBooklet(typed, booklet);
         const facts: Facts = { ...filled, history: mergeDoses(typed.history, scanned) };
         const vaccines = o.read.vaccines?.length ? [...o.read.vaccines] : [];
+        const outOfScope = outOfScopeItems(o.read.out_of_scope);
+        onlyOutOfScope.current = !vaccines.length && outOfScope.length > 0;
         const missing = stillMissing(o.missing ?? [], facts);
         // the engine read the question without the scans: its decision is replaced by one with them
         const fromScans = filled !== typed || facts.history.length > typed.history.length;
@@ -242,7 +253,8 @@ export function useCounter(lang: Lang) {
           askText: question,
           patientLang: o.read.language ?? o.language,
           evidence: o.read.evidence ?? {},
-          outOfScope: o.read.out_of_scope ?? [],
+          outOfScope,
+          answer: typeof o.answer === 'string' && o.answer.trim() ? o.answer.trim() : null,
           recognised: o.recognised,
           facts,
           vaccines,
@@ -335,19 +347,25 @@ export function useCounter(lang: Lang) {
       const unread = [] as BookletState['unread'];
       const persons = [] as BookletState['persons'];
       const notes: BookletState['notes'] = {};
+      const images: BookletState['images'] = {};
+      const drop = () => Object.values(images).forEach((u) => URL.revokeObjectURL(u));
       let failed = 0;
       for (const [i, f] of files.entries()) {
+        const page = ref.current.booklet.pages + i + 1;
         try {
-          const r = await readBooklet(await uprightScan(f), langRef.current, signal);
-          if (signal.aborted) return;
-          const got = bookletDoses(r.entries, ref.current.booklet.pages + i + 1);
+          const upright = await uprightScan(f);
+          if (signal.aborted) return drop();
+          images[page] = URL.createObjectURL(upright);
+          const r = await readBooklet(upright, langRef.current, signal);
+          if (signal.aborted) return drop();
+          const got = bookletDoses(r.entries, page);
           doses.push(...got.doses);
           toCheck.push(...got.toCheck);
           unread.push(...got.unread);
           Object.assign(notes, got.notes);
           if (r.person) persons.push(r.person);
-        } catch (e) {
-          if (signal.aborted) return;
+        } catch {
+          if (signal.aborted) return drop();
           failed += 1;
         }
         setS((x) => ({ ...x, booklet: { ...x.booklet, progress: { done: i + 1, total: files.length } } }));
@@ -363,11 +381,15 @@ export function useCounter(lang: Lang) {
         asked.add(k);
         return true;
       });
+      // the same page read twice lists an entry it could not place once
+      const seen = new Set(x.booklet.unread.map(unreadKey));
+      const freshUnread = unread.filter((u) => !seen.has(unreadKey(u)) && seen.add(unreadKey(u)));
       const booklet: BookletState = {
         ...x.booklet,
         pages: x.booklet.pages + files.length,
         failed: x.booklet.failed + failed,
-        unread: [...x.booklet.unread, ...unread],
+        unread: [...x.booklet.unread, ...freshUnread],
+        images: { ...x.booklet.images, ...images },
         toCheck: [...x.booklet.toCheck, ...fresh],
         notes: { ...x.booklet.notes, ...notes },
         reading: false,
@@ -396,7 +418,7 @@ export function useCounter(lang: Lang) {
    * typed), which adds the dose as documented, or null, which strikes the entry. Either way it leaves the check list.
    */
   const resolveCheck = useCallback(
-    (id: string, date: string | null) => {
+    (id: string, date: string | null, vaccine?: string) => {
       const x = ref.current;
       const entry = x.booklet.toCheck.find((c) => c.id === id);
       if (!entry) return;
@@ -410,7 +432,10 @@ export function useCounter(lang: Lang) {
         }));
         return;
       }
-      const dose = { vaccine: entry.vaccine, date, product: entry.product, source: 'booklet' as const, confirmed: true };
+      // a corrected vaccine drops the printed product: the engine would count it for the product's own vaccine too
+      const v = vaccine || entry.vaccine;
+      const product = v === entry.vaccine ? entry.product : null;
+      const dose = { vaccine: v, date, product, source: 'booklet' as const, confirmed: true };
       const notes = entry.note ? { ...x.booklet.notes, [doseKey(dose)]: entry.note } : x.booklet.notes;
       setS((y) => ({
         ...y,
@@ -418,11 +443,75 @@ export function useCounter(lang: Lang) {
       }));
       void refresh({ ...x.facts, history: mergeDoses(x.facts.history, [dose]) }, x.vaccines, {
         field: '_check',
-        from: entry.vaccine,
+        from: v,
         to: date,
       });
     },
     [refresh],
+  );
+
+  /** Adds a documented booklet dose the pharmacist reads off the booklet, and asks again. */
+  const putDose = useCallback(
+    (dose: Dose, booklet: BookletState, without: Dose | null, field: '_check' | '_add' | '_edit') => {
+      const x = ref.current;
+      const key = doseKey(dose);
+      const kept = without ? x.facts.history.filter((h) => h !== without) : x.facts.history;
+      setS((y) => ({ ...y, booklet: { ...booklet, checked: [...booklet.checked.filter((k) => k !== key), key] } }));
+      void refresh({ ...x.facts, history: mergeDoses(kept, [dose]) }, x.vaccines, {
+        field,
+        from: dose.vaccine,
+        to: dose.date,
+      });
+    },
+    [refresh],
+  );
+
+  /**
+   * An entry the reader could not place (no vaccine, or no exact day): the pharmacist names the vaccine and the date
+   * that stand in the booklet, and it counts as a documented dose.
+   */
+  const assignUnread = useCallback(
+    (id: string, vaccine: string, date: string) => {
+      const x = ref.current;
+      const u = x.booklet.unread.find((e) => e.id === id);
+      if (!u || !vaccine || !date) return;
+      // the reader's product text is kept when it named no other vaccine: it can tell PCV20 from PCV13
+      const product = !u.vaccine || u.vaccine === vaccine ? u.product : null;
+      const dose: Dose = { vaccine, date, product, source: 'booklet', confirmed: true };
+      putDose(dose, { ...x.booklet, unread: x.booklet.unread.filter((e) => e.id !== id) }, null, '_check');
+    },
+    [putDose],
+  );
+
+  /** An entry the reader could not place that is no dose of the eight vaccines: it leaves the list. */
+  const dismissUnread = useCallback((id: string) => {
+    setS((y) => ({ ...y, booklet: { ...y.booklet, unread: y.booklet.unread.filter((e) => e.id !== id) } }));
+  }, []);
+
+  /** A dose in the booklet the reader missed: added as documented. */
+  const addDose = useCallback(
+    (vaccine: string, date: string) => {
+      if (!vaccine || !date) return;
+      putDose({ vaccine, date, product: null, source: 'booklet', confirmed: true }, ref.current.booklet, null, '_add');
+    },
+    [putDose],
+  );
+
+  /** Corrects a read dose's vaccine or date (the reader misread it); a changed vaccine drops the printed product. */
+  const editDose = useCallback(
+    (key: string, vaccine: string, date: string) => {
+      const x = ref.current;
+      const old = x.facts.history.find((h) => doseKey(h) === key);
+      if (!old || !vaccine || !date || (old.vaccine === vaccine && old.date === date)) return;
+      const dose: Dose = { ...old, vaccine, date, product: old.vaccine === vaccine ? old.product : null, confirmed: true };
+      const notes = { ...x.booklet.notes };
+      if (notes[key]) {
+        notes[doseKey(dose)] = notes[key]!;
+        delete notes[key];
+      }
+      putDose(dose, { ...x.booklet, notes, checked: x.booklet.checked.filter((k) => k !== key) }, old, '_edit');
+    },
+    [putDose],
   );
 
   /** Strikes a dose read from the booklet (the reader was sure, the pharmacist is not). */
@@ -445,6 +534,8 @@ export function useCounter(lang: Lang) {
     reads.current.abort();
     reads.current = new AbortController();
     pending.current = null;
+    onlyOutOfScope.current = false;
+    Object.values(ref.current.booklet.images).forEach((u) => URL.revokeObjectURL(u));
     setS(initial());
   }, []);
 
@@ -463,7 +554,32 @@ export function useCounter(lang: Lang) {
     }
     const x = ref.current;
     if (x.decision) void refresh(x.facts, x.vaccines, null, true);
+    else if (x.answer && x.askText) {
+      // no decision: the engine's own answer is asked again in the new language; nothing else of the case changes
+      const my = seq.current;
+      apiClient
+        .post<AskResponse>('/ask', { question: x.askText, language: lang })
+        .then((o) => {
+          if (my !== seq.current || ref.current.decision || typeof o.answer !== 'string' || !o.answer.trim()) return;
+          setS((y) => ({ ...y, answer: o.answer!.trim(), outOfScope: outOfScopeItems(o.read?.out_of_scope) }));
+        })
+        .catch(() => undefined);
+    }
   }, [lang, refresh]);
 
-  return { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose };
+  return {
+    s,
+    ask,
+    setFact,
+    answer,
+    reset,
+    retry,
+    addBooklet,
+    resolveCheck,
+    dropDose,
+    assignUnread,
+    dismissUnread,
+    addDose,
+    editDose,
+  };
 }

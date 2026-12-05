@@ -1,4 +1,4 @@
-import type { BookletEntry, BookletPerson, Citation, Decision, Dose, Verdict, VaccineDecision, VaccineId } from '../../types/api';
+import type { BookletCrop, BookletEntry, BookletPerson, Citation, Decision, Dose, Verdict, VaccineDecision, VaccineId } from '../../types/api';
 import { isIsoDate } from '../../lib/date';
 
 /** The words the engine read for each fact: one string ("a + b") or a list of strings. */
@@ -13,10 +13,37 @@ export function evidenceParts(ev: Evidence[string]): string[] {
 }
 
 /** What the engine read from a typed counter question (POST /api/ask, contract on task/contract). */
+/** A vaccine the question names that this tool does not assess (I3): the words read, and where to check, if known. */
+export interface OutOfScope {
+  vaccine: string;
+  words: string;
+  pointer?: string | null;
+}
+
+/** Out-of-scope items as the engine sends them; an older engine sent plain strings. */
+export function outOfScopeItems(raw: unknown): OutOfScope[] {
+  if (!Array.isArray(raw)) return [];
+  const out: OutOfScope[] = [];
+  for (const x of raw) {
+    if (typeof x === 'string' && x.trim()) out.push({ vaccine: x, words: x });
+    else if (x && typeof x === 'object') {
+      const o = x as Record<string, unknown>;
+      const words = typeof o.words === 'string' && o.words.trim() ? o.words : typeof o.vaccine === 'string' ? o.vaccine : '';
+      if (!words) continue;
+      out.push({
+        vaccine: typeof o.vaccine === 'string' ? o.vaccine : words,
+        words,
+        pointer: typeof o.pointer === 'string' && o.pointer.trim() ? o.pointer : null,
+      });
+    }
+  }
+  return out;
+}
+
 export interface AskRead {
   language: 'de' | 'fr' | 'en';
   vaccines: VaccineId[];
-  out_of_scope: string[];
+  out_of_scope: (OutOfScope | string)[];
   patient: Partial<Facts>;
   evidence: Evidence;
   open: string[];
@@ -169,9 +196,23 @@ export const statusTone = (s: string): Tone => STATUS_TONE[s] ?? 'no';
 /* ---------- answers that map onto the history list ---------- */
 
 const DOSE_Q = /^history\[(\d+)\]\.(confirmed|date)$/;
+/** I1: the date of the last dose of one vaccine (last_dose.dtp_booster), or "unknown". */
+const LAST_DOSE_Q = /^last_dose\.([a-z0-9_]+)$/;
 
-/** Applies an answer to a question field. history[i].confirmed: yes confirms entry i, no removes it. */
+/**
+ * Applies an answer to a question field. history[i].confirmed: yes confirms entry i, no removes it.
+ * last_dose.<vaccine>: a date adds that dose as the person states it (source patient); "unknown" means there is no
+ * record to look the date up in (vaccination_record_available = false), so the engine answers without it.
+ */
 export function applyAnswer(facts: Facts, field: string, value: unknown): Facts {
+  const last = LAST_DOSE_Q.exec(field);
+  if (last) {
+    if (typeof value === 'string' && isIsoDate(value)) {
+      const dose: Dose = { vaccine: last[1]!, date: value, source: 'patient', confirmed: true };
+      return { ...facts, history: mergeDoses(facts.history, [dose]) };
+    }
+    return { ...facts, vaccination_record_available: false };
+  }
   if (field === 'conditions' && !Array.isArray(value)) {
     const known = facts.conditions ?? [];
     const next = value === 'none' || value == null ? known : [...new Set([...known, String(value)])];
@@ -200,7 +241,10 @@ export function normalizeQuestion(d: Decision, noneLabel: string): Decision {
 }
 
 /** The fact a question field belongs to (history[i].x belongs to history). */
-export const factOfField = (field: string): string => (DOSE_Q.test(field) ? 'history' : field);
+export const factOfField = (field: string): string => (DOSE_Q.test(field) || LAST_DOSE_Q.test(field) ? 'history' : field);
+
+/** The vaccine a last_dose.<vaccine> question asks about, or null for any other field. */
+export const lastDoseVaccine = (field: string): string | null => LAST_DOSE_Q.exec(field)?.[1] ?? null;
 
 /* ---------- citations ---------- */
 
@@ -237,8 +281,15 @@ export function groupCitations(cites: Citation[] | undefined): CiteGroup[] {
 
 /** A booklet entry that did not become a dose: what the reader saw, for a look at the booklet. */
 export interface UnreadEntry {
+  id: string;
   page: number;
   text: string;
+  /** The vaccine the reader saw, when it saw one (the date is what is missing then). */
+  vaccine: string | null;
+  product: string | null;
+  /** An exact day the reader read, if any, to start the pharmacist's answer from. */
+  date: string | null;
+  crop: BookletCrop | null;
 }
 
 /** Why the reader is not sure of an entry, as kinds the screen names in the pharmacist's language. */
@@ -260,6 +311,8 @@ export interface CheckEntry {
   /** The reader's reason as written, for anything the kinds do not cover. */
   reason: string | null;
   note: string | null;
+  /** Where on the page photo the entry stands (fractions of the image), when the reader drew a box. */
+  crop: BookletCrop | null;
 }
 
 export interface BookletState {
@@ -277,6 +330,8 @@ export interface BookletState {
   progress: { done: number; total: number } | null;
   /** The owner as printed on each page read: fills only what the question left open (see withBooklet). */
   persons: BookletPerson[];
+  /** The photo of each page as sent to the reader (object URL, this device only), for the crop of an entry. */
+  images: Record<number, string>;
 }
 
 export const noBooklet = (): BookletState => ({
@@ -289,6 +344,7 @@ export const noBooklet = (): BookletState => ({
   reading: false,
   progress: null,
   persons: [],
+  images: {},
 });
 
 /** One value every page agrees on, or null (pages that disagree give no prefill, as in the form's reader). */
@@ -370,13 +426,42 @@ export function bookletDoses(
         doubts: doubtsOf(e.unclear_reason),
         reason: e.unclear_reason,
         note,
+        crop: cropOf(e.crop),
       });
     } else {
       const text = [e.product, e.date_raw, note].filter((x) => x && x.trim()).join(' · ');
-      if (text) unread.push({ page, text });
+      if (text)
+        unread.push({
+          id: `p${page}-${e.id}`,
+          page,
+          text,
+          vaccine: vaccine ?? null,
+          product: e.product ?? null,
+          date: dates[0] ?? null,
+          crop: cropOf(e.crop),
+        });
     }
   }
   return { doses, toCheck, unread, notes };
+}
+
+/** A usable box (inside the image, not empty), or null: the reader sends {0,0,0,0} when it drew none. */
+export function cropOf(c: BookletCrop | null | undefined): BookletCrop | null {
+  if (!c) return null;
+  const ok = [c.x, c.y, c.w, c.h].every((n) => Number.isFinite(n) && n >= 0 && n <= 1);
+  return ok && c.w > 0 && c.h > 0 ? c : null;
+}
+
+/** The key an unread entry is known by across reads of the same page: what the reader saw, not where. */
+export const unreadKey = (u: UnreadEntry) => `${u.vaccine ?? ''}|${u.text.toLowerCase()}`;
+
+/**
+ * The reader's note in the pharmacist's language. The reader writes one note itself ("written in the tbe table");
+ * any other note is the booklet's own text and is shown as written.
+ */
+export function noteParts(note: string): { table: string } | null {
+  const m = /^written in the ([a-z0-9_]+) table$/.exec(note.trim());
+  return m ? { table: m[1]! } : null;
 }
 
 /** Adds doses the list does not hold yet (same vaccine and day); a dose already confirmed stays confirmed. */

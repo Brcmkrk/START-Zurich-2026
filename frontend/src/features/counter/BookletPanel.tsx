@@ -1,9 +1,11 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Dose } from '../../types/api';
-import { ACCEPTED_IMAGE_TYPES } from '../../lib/config';
+import { ACCEPTED_IMAGE_TYPES, REFERENCE_DATE } from '../../lib/config';
 import { fmtDate, type Lang } from './format';
-import { doseKey, type BookletState } from './model';
+import { Crop } from './Crop';
+import { noteText } from './BookletCheck';
+import { doseKey, type BookletState, type UnreadEntry } from './model';
 import type { MetaLists } from './useMeta';
 import { COUNTER_NS } from './strings';
 
@@ -50,12 +52,21 @@ export function BookletPick({
 }
 
 /** The reading line: which page is being read, or what the pages gave (doses, entries to confirm, failed pages). */
-export function BookletStatus({ booklet, counted }: { booklet: BookletState; counted: number }) {
+export function BookletStatus({
+  booklet,
+  counted,
+  quiet = false,
+}: {
+  booklet: BookletState;
+  counted: number;
+  /** Not a live region: the case screen announces the read once, in its banner above the answers. */
+  quiet?: boolean;
+}) {
   const { t } = useTranslation(COUNTER_NS);
   if (booklet.reading) {
     const p = booklet.progress;
     return (
-      <p className="cx-booklet-note" role="status">
+      <p className="cx-booklet-note" role={quiet ? undefined : 'status'}>
         {p ? t('bookletProgress', { page: Math.min(p.done + 1, p.total), total: p.total }) : t('bookletReading')}
       </p>
     );
@@ -69,9 +80,123 @@ export function BookletStatus({ booklet, counted }: { booklet: BookletState; cou
     booklet.failed ? t('bookletFailed', { count: booklet.failed }) : '',
   ];
   return (
-    <p className="cx-booklet-note" role="status">
+    <p className="cx-booklet-note" role={quiet ? undefined : 'status'}>
       {parts.filter(Boolean).join(' ')}
     </p>
+  );
+}
+
+/**
+ * A vaccine and a date as they stand in the booklet, typed by the pharmacist: to place an entry the reader could not
+ * place, to add a dose it missed, or to correct one it misread. Nothing is sent before both are given.
+ */
+function DoseForm({
+  meta,
+  lang,
+  busy,
+  vaccine: v0,
+  date: d0,
+  submit,
+  onSave,
+  onCancel,
+}: {
+  meta: MetaLists | undefined;
+  lang: Lang;
+  busy: boolean;
+  vaccine: string | null;
+  date: string | null;
+  submit: string;
+  onSave: (vaccine: string, date: string) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation(COUNTER_NS);
+  const vId = useId();
+  const dId = useId();
+  const [vaccine, setVaccine] = useState(v0 ?? '');
+  const [date, setDate] = useState(d0 ?? '');
+  return (
+    <form
+      className="cx-doseform"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (vaccine && date) onSave(vaccine, date);
+      }}
+    >
+      <label htmlFor={vId}>{t('formVaccine')}</label>
+      <select id={vId} className="cx-select" value={vaccine} onChange={(e) => setVaccine(e.target.value)} autoFocus>
+        <option value="" disabled>
+          {t('formChooseVaccine')}
+        </option>
+        {(meta?.vaccines ?? []).map((m) => (
+          <option key={m.id} value={m.id}>
+            {meta?.vaccineLabel(m.id, lang) ?? m.id}
+          </option>
+        ))}
+      </select>
+      <label htmlFor={dId}>{t('formDate')}</label>
+      <input id={dId} className="cx-input" type="date" max={REFERENCE_DATE} value={date} onChange={(e) => setDate(e.target.value)} />
+      <span className="cx-doseform-acts">
+        <button type="submit" className="cx-btn" disabled={!vaccine || !date || busy}>
+          {submit}
+        </button>
+        <button type="button" className="cx-link" onClick={onCancel}>
+          {t('cancel')}
+        </button>
+      </span>
+    </form>
+  );
+}
+
+/** One entry the reader could not place: what it read, the photo crop, and the pharmacist's two ways out. */
+function UnreadRow({
+  u,
+  image,
+  meta,
+  lang,
+  busy,
+  onAssign,
+  onDismiss,
+}: {
+  u: UnreadEntry;
+  image: string | undefined;
+  meta: MetaLists | undefined;
+  lang: Lang;
+  busy: boolean;
+  onAssign: (id: string, vaccine: string, date: string) => void;
+  onDismiss: (id: string) => void;
+}) {
+  const { t } = useTranslation(COUNTER_NS);
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="cx-unread-row">
+      <span className="cx-unread-what">
+        {t('bookletPage', { page: u.page })}: {u.text}
+      </span>
+      {open ? (
+        <>
+          <Crop src={image} crop={u.crop} label={t('cropLabel', { page: u.page, vaccine: u.text })} />
+          <DoseForm
+            meta={meta}
+            lang={lang}
+            busy={busy}
+            vaccine={u.vaccine}
+            date={u.date}
+            submit={t('assignSave')}
+            onSave={(v, d) => onAssign(u.id, v, d)}
+            onCancel={() => setOpen(false)}
+          />
+        </>
+      ) : (
+        <span className="cx-dose-act">
+          <button type="button" className="cx-link" disabled={busy} onClick={() => setOpen(true)}>
+            {t('assign')}
+          </button>
+          <button type="button" className="cx-link" disabled={busy} onClick={() => onDismiss(u.id)}>
+            {t('unreadDismiss')}
+          </button>
+        </span>
+      )}
+    </li>
   );
 }
 
@@ -89,6 +214,10 @@ export function BookletPanel({
   onFiles,
   onDose,
   onDrop,
+  onAssign = () => undefined,
+  onDismiss = () => undefined,
+  onAdd = () => undefined,
+  onEdit = () => undefined,
 }: {
   history: Dose[];
   booklet: BookletState;
@@ -98,11 +227,18 @@ export function BookletPanel({
   onFiles: (files: File[]) => void;
   onDose: (index: number, keep: boolean) => void;
   onDrop: (key: string) => void;
+  onAssign?: (id: string, vaccine: string, date: string) => void;
+  onDismiss?: (id: string) => void;
+  onAdd?: (vaccine: string, date: string) => void;
+  onEdit?: (key: string, vaccine: string, date: string) => void;
 }) {
   const { t } = useTranslation(COUNTER_NS);
   const doses = history.map((d, i) => ({ d, i })).filter(({ d }) => d.source === 'booklet');
   const checked = new Set(booklet.checked);
   const headingId = useId();
+  /** The dose being corrected (its key), or "add" for a dose the reader missed. */
+  const [editing, setEditing] = useState<string | null>(null);
+  const label = (v: string) => meta?.vaccineLabel(v, lang) ?? v;
   return (
     <section className="cx-booklet" aria-labelledby={headingId}>
       <div className="cx-booklet-head">
@@ -115,12 +251,30 @@ export function BookletPanel({
           onFiles={onFiles}
         />
       </div>
-      <BookletStatus booklet={booklet} counted={doses.length} />
+      <BookletStatus booklet={booklet} counted={doses.length} quiet />
       {doses.length ? (
         <ul className="cx-doses">
           {doses.map(({ d, i }) => {
             const key = doseKey(d);
             const note = booklet.notes[key];
+            if (editing === key)
+              return (
+                <li key={key} className="cx-dose cx-dose--edit">
+                  <DoseForm
+                    meta={meta}
+                    lang={lang}
+                    busy={busy}
+                    vaccine={d.vaccine}
+                    date={d.date}
+                    submit={t('editSave')}
+                    onSave={(v, date) => {
+                      setEditing(null);
+                      onEdit(key, v, date);
+                    }}
+                    onCancel={() => setEditing(null)}
+                  />
+                </li>
+              );
             return (
               <li key={key} className="cx-dose" data-confirmed={d.confirmed !== false}>
                 <span className="cx-dose-what">
@@ -143,12 +297,21 @@ export function BookletPanel({
                     <span className="cx-dose-flag cx-dose-flag--ok">
                       {checked.has(key) ? t('bookletChecked') : t('bookletCounted')}
                     </span>
+                    <button
+                      type="button"
+                      className="cx-link"
+                      disabled={busy}
+                      aria-label={t('editAria', { vaccine: label(d.vaccine), date: fmtDate(d.date, lang) })}
+                      onClick={() => setEditing(key)}
+                    >
+                      {t('edit')}
+                    </button>
                     <button type="button" className="cx-link" disabled={busy} onClick={() => onDrop(key)}>
                       {t('bookletDrop')}
                     </button>
                   </span>
                 )}
-                {note ? <span className="cx-dose-note">{t('bookletNote', { note })}</span> : null}
+                {note ? <span className="cx-dose-note">{t('bookletNote', { note: noteText(note, t, label) })}</span> : null}
               </li>
             );
           })}
@@ -158,13 +321,41 @@ export function BookletPanel({
         <div className="cx-unread">
           <p className="cx-booklet-note">{t('bookletUnread')}</p>
           <ul>
-            {booklet.unread.map((u, k) => (
-              <li key={k}>
-                {t('bookletPage', { page: u.page })}: {u.text}
-              </li>
+            {booklet.unread.map((u) => (
+              <UnreadRow
+                key={u.id}
+                u={u}
+                image={booklet.images[u.page]}
+                meta={meta}
+                lang={lang}
+                busy={busy}
+                onAssign={onAssign}
+                onDismiss={onDismiss}
+              />
             ))}
           </ul>
         </div>
+      ) : null}
+      {!booklet.reading ? (
+        editing === 'add' ? (
+          <DoseForm
+            meta={meta}
+            lang={lang}
+            busy={busy}
+            vaccine={null}
+            date={null}
+            submit={t('addSave')}
+            onSave={(v, date) => {
+              setEditing(null);
+              onAdd(v, date);
+            }}
+            onCancel={() => setEditing(null)}
+          />
+        ) : (
+          <button type="button" className="cx-link cx-dose-add" disabled={busy} onClick={() => setEditing('add')}>
+            + {t('addDose')}
+          </button>
+        )
       ) : null}
     </section>
   );
