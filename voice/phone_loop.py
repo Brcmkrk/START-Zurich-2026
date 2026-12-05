@@ -361,12 +361,15 @@ class AudioIO:
         words."""
         order = [lang for lang in LANGUAGE_ORDER if lang in self.voices] or [self.lang]
         text = ""
-        for _ in range(rounds):
+        for attempt in range(rounds):
             clip = self.say_each(say, ASK_LANGUAGE, order, listen=True)
             if clip is None:
                 print("  listening ...")
                 clip = self.record()
             if clip is None:
+                if attempt < rounds - 1:  # silence once: the question is asked again before the call closes
+                    print("  no answer to the language question: asking again")
+                    continue
                 if self.no_answer:
                     print(f"  no answer for {self.no_answer:g} s: closing the call")
                     self.say_each(say, {lang: TEXT[lang][closing] for lang in order}, order)
@@ -516,11 +519,11 @@ def main(argv=None):
     # Whisper and Piper load once, before the first call
     raw_io = TextIO(no_answer=args.no_answer or None) if args.text else AudioIO(args, langs)
     if not args.text:
-        from voice.collect import CLOSING
+        from voice.collect import CLOSING, TO_PERSON
         print("preparing the fixed sentences ...")
         raw_io.prepare({lang: [ASK_LANGUAGE[lang]] for lang in langs})
         raw_io.prepare({lang: [TEXT[lang]["hello"], TEXT[lang]["repeat"], TEXT[lang]["bye"], TEXT[lang]["no_answer"],
-                               CLOSING[lang]]
+                               TEXT[lang]["still_there"], CLOSING[lang], TO_PERSON[lang]]
                         for lang in (langs or (args.lang,))})
     if args.standby:
         from voice.standby import Desk, mic_users

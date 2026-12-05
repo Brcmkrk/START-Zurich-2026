@@ -27,6 +27,22 @@ class NoAnswer(str):
 
 NO_ANSWER = NoAnswer("")
 
+# The caller asks for a person (Efe, 5 Dec): say the pharmacy calls back, and end the call. Deterministic, so it does
+# not depend on how the small model labels the turn.
+PERSON_RX = re.compile(
+    r"\b(?:real|actual|human|live)\s+(?:person|human|being|pharmacist|someone)\b|\b(?:speak|talk)\s+(?:to|with)\s+"
+    r"(?:a\s+|the\s+)?(?:person|human|someone|somebody|pharmacist|staff)\b|\bpharmacist\s+please\b|"
+    r"\bmit\s+(?:einem|einer|jemandem)\s*(?:echten?\s+)?(?:menschen|person|mitarbeiter\w*|apotheker\w*)?\s*sprechen\b|"
+    r"\b(?:echte[nrm]?|richtige[nrm]?)\s+(?:menschen|person|apotheker\w*)\b|\bmit\s+(?:der|dem)\s+apotheker\w*\s+sprechen\b|"
+    r"\bparler\s+(?:à|a|avec)\s+(?:quelqu'?\s?un|une?\s+(?:vraie?\s+)?personne|un\s+humain|(?:le|la|un|une)\s+pharmacien\w*)|"
+    r"\b(?:vraie?\s+personne|être\s+humain)\b",
+    re.I)
+TO_PERSON = {
+    "en": "Of course. I will pass this on, and your pharmacist will call you back. Goodbye.",
+    "de": "Gerne. Ich gebe das weiter, und Ihre Apothekerin ruft Sie zurück. Auf Wiederhören.",
+    "fr": "Bien sûr. Je transmets votre demande, et votre pharmacienne vous rappellera. Au revoir.",
+}
+
 CLOSING = {
     "en": "Thank you. I have noted your answers and passed them to the pharmacy. Your pharmacist will call you "
           "back.",
@@ -80,28 +96,45 @@ class CollectCall(LLMCall):
             return False  # run() says goodbye
 
     def run(self):
-        """LLMCall.run, plus: a question that gets no answer in time (listen() returns NO_ANSWER) ends the call with
-        one closing sentence (no 'bye' after it). The inbox entry is written by the caller of run(), as for any call
-        that ends. Text that Whisper could not read ('') is still met with 'repeat'."""
+        """LLMCall.run, plus (callback mode, Efe 5 Dec: 'cevap gelmezse kapa kısmı kötü'):
+        - silence (listen() returns NO_ANSWER): first 'are you still there?', and only a second silence in a row
+          ends the call, with one closing sentence that promises the callback (no 'bye' after it);
+        - speech Whisper could not read (''): 'repeat', twice at most in a row; a third ends the call the same way.
+        Unreadable speech never ends a call that is still collecting facts with 'bye'. The inbox entry is written by
+        the caller of run(), as for any call that ends."""
         self.speak([("fixed", self.t("hello"))])
-        misses = 0
+        misses = silences = 0
         try:
             while True:
                 text = self.io.listen()
                 if text is None:
                     break
                 if isinstance(text, NoAnswer):
-                    self.log("no answer in time: closing the call")
+                    silences += 1
+                    if silences < 2:
+                        self.log("no answer in time: asking whether the caller is still there")
+                        self.speak([("fixed", self.t("still_there"))])
+                        continue
+                    self.log("no answer twice: closing the call")
                     self.speak([("fixed", self.t("no_answer"))])
                     self.no_answer = True
                     return
+                silences = 0
                 if not text.strip():
                     misses += 1
-                    if self.last is not None or misses >= 3:
-                        break
+                    if misses >= 3:
+                        self.log("three unreadable answers in a row: closing the call")
+                        self.speak([("fixed", self.t("no_answer"))])
+                        self.no_answer = True
+                        return
                     self.speak([("fixed", self.t("repeat"))])
                     continue
                 misses = 0
+                if PERSON_RX.search(text):
+                    self.log("the caller asks for a person: the pharmacy calls back")
+                    self.speak([("fixed", TO_PERSON[self.lang])])
+                    self.wants_person = True
+                    return
                 if not self.turn(text):
                     break
             self.speak([("fixed", self.t("bye"))])
@@ -124,8 +157,11 @@ def summary(call, lang: str) -> dict | None:
     """What the pharmacist's screen gets for one call, or None if the caller said nothing we can use. A call closed
     for no answer (the closing promised a callback) always gets an entry, if need be an empty one."""
     no_answer = bool(getattr(call, "no_answer", False))
+    wants_person = bool(getattr(call, "wants_person", False))
     if not call.vaccines and call.patient.get("age_years") is None:
-        return no_answer_entry(lang) if no_answer else None
+        if no_answer or wants_person:
+            return {**no_answer_entry(lang), "no_answer": no_answer, "wants_person": wants_person}
+        return None
     res = call.results[-1] if call.results else {}
     q = res.get("question")
     engine = []
@@ -149,6 +185,7 @@ def summary(call, lang: str) -> dict | None:
         "headline": res.get("headline"),
         "engine": engine,
         "no_answer": no_answer,
+        "wants_person": wants_person,  # the caller asked for a person: the pharmacist calls back
         # fields the pharmacist should look at first on the callback (reader and model disagreed, a fact only one of
         # them heard, a fact taken from earlier words): field names only, never the words
         "to_check": safe(list(getattr(call, "to_check", ()))),

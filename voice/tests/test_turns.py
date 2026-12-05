@@ -213,18 +213,20 @@ class LanguageQuestion(unittest.TestCase):
                                           ("fr", ASK_LANGUAGE["fr"])])
 
     def test_no_answer_closes_in_the_three_languages(self):
-        io, clock, say = audio_io(clips=[None])
+        io, clock, say = audio_io(clips=[None, None])
         lang, heard = io.ask_language(say, "de")
         self.assertEqual((lang, heard), (None, ""))
-        self.assertEqual(len(io.audio.waits), 3)  # the two gaps, then 10 s after the French sentence
-        self.assertEqual(io.audio.waits[2], 10.0)
-        self.assertEqual([(lg, t) for _, lg, t in io.said[3:]],
+        # asked twice (silence once asks again): each time the two gaps, then 10 s after the French sentence
+        self.assertEqual(len(io.audio.waits), 6)
+        self.assertEqual((io.audio.waits[2], io.audio.waits[5]), (10.0, 10.0))
+        self.assertEqual([t for _, _, t in io.said[:6]], [ASK_LANGUAGE[lg] for lg in ("en", "de", "fr")] * 2)
+        self.assertEqual([(lg, t) for _, lg, t in io.said[6:]],
                          [(lg, TEXT[lg]["no_answer"]) for lg in ("en", "de", "fr")])
 
     def test_without_callback_the_closing_promises_nothing(self):
-        io, clock, say = audio_io(clips=[None])
+        io, clock, say = audio_io(clips=[None, None])
         self.assertEqual(io.ask_language(say, "de", closing="bye"), (None, ""))
-        self.assertEqual([t for _, _, t in io.said[3:]], [TEXT[lg]["bye"] for lg in ("en", "de", "fr")])
+        self.assertEqual([t for _, _, t in io.said[6:]], [TEXT[lg]["bye"] for lg in ("en", "de", "fr")])
 
     def test_text_mode_asks_in_the_same_order(self):
         io = TextIO()
@@ -407,7 +409,7 @@ class NoAnswer(unittest.TestCase):
         return c, io
 
     def test_silence_after_a_question_closes_the_call_and_keeps_the_entry(self):
-        c, io = self.call("de", ["Gürtelrose, ich bin 55 Jahre alt.", NO_ANSWER, "Nein."],
+        c, io = self.call("de", ["Gürtelrose, ich bin 55 Jahre alt.", NO_ANSWER, NO_ANSWER, "Nein."],
                           [ans("Danke.", vaccines=["herpes_zoster"], age_years=55)])
         self.assertIn("Immunschwäche", io.said[1])
         self.assertEqual(io.said[-1], TEXT["de"]["no_answer"])
@@ -420,12 +422,12 @@ class NoAnswer(unittest.TestCase):
 
     def test_the_closing_is_in_the_call_language(self):
         for lang in ("en", "fr", "de"):
-            c, io = self.call(lang, [NO_ANSWER], [])
-            self.assertEqual(io.said, [TEXT[lang]["hello"], TEXT[lang]["no_answer"]])
+            c, io = self.call(lang, [NO_ANSWER, NO_ANSWER], [])
+            self.assertEqual(io.said, [TEXT[lang]["hello"], TEXT[lang]["still_there"], TEXT[lang]["no_answer"]])
 
     def test_silence_after_the_greeting_still_writes_an_entry(self):
         """The closing says the pharmacist calls back: the inbox must then hold the call, even with nothing in it."""
-        c, io = self.call("fr", [NO_ANSWER], [])
+        c, io = self.call("fr", [NO_ANSWER, NO_ANSWER], [])
         entry = summary(c, "fr")
         self.assertIsNotNone(entry)
         self.assertTrue(entry["no_answer"])
@@ -451,8 +453,33 @@ class NoAnswer(unittest.TestCase):
         self.assertIsNone(entry["open_question"])
 
     def test_unreadable_speech_still_gets_repeat(self):
-        c, io = self.call("en", ["", NO_ANSWER], [])
-        self.assertEqual(io.said, [TEXT["en"]["hello"], TEXT["en"]["repeat"], TEXT["en"]["no_answer"]])
+        c, io = self.call("en", ["", NO_ANSWER, NO_ANSWER], [])
+        self.assertEqual(io.said, [TEXT["en"]["hello"], TEXT["en"]["repeat"], TEXT["en"]["still_there"],
+                                   TEXT["en"]["no_answer"]])
+
+    def test_one_silence_asks_are_you_still_there_and_the_call_goes_on(self):
+        c, io = self.call("de", ["Gürtelrose, ich bin 55 Jahre alt.", NO_ANSWER, "Nein."],
+                          [ans("Danke.", vaccines=["herpes_zoster"], age_years=55),
+                           ans("Danke.", intent="answer", immunodeficiency="none")])
+        self.assertIn(TEXT["de"]["still_there"], io.said)
+        self.assertNotIn(TEXT["de"]["no_answer"], io.said)
+        self.assertEqual(io.lines, [])  # "Nein." was heard after the prompt
+        self.assertEqual(summary(c, "de")["patient"]["immunodeficiency"], "none")
+
+    def test_unreadable_speech_after_a_verdict_does_not_say_goodbye(self):
+        """Live call 5 Dec: one unreadable answer after the first verdict ended the call with 'bye'."""
+        c, io = self.call("en", ["Shingles, I am 55.", "", "No."],
+                          [ans("Thanks.", vaccines=["herpes_zoster"], age_years=55),
+                           ans("Thanks.", intent="answer", immunodeficiency="none")])
+        self.assertEqual(io.said.count(TEXT["en"]["repeat"]), 1)
+        self.assertEqual(io.lines, [])  # "No." was still heard
+        self.assertEqual(summary(c, "en")["patient"]["immunodeficiency"], "none")
+
+    def test_three_unreadable_answers_close_with_the_callback_sentence(self):
+        c, io = self.call("fr", ["", "", ""], [])
+        self.assertEqual(io.said[-1], TEXT["fr"]["no_answer"])
+        self.assertNotIn(TEXT["fr"]["bye"], io.said)
+        self.assertTrue(summary(c, "fr")["no_answer"])
 
     def test_audio_listen_waits_ten_seconds_then_reports_no_answer(self):
         io, clock, say = audio_io(clips=[None])
@@ -504,3 +531,37 @@ class TextModeExit(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AsksForAPerson(unittest.TestCase):
+    """Efe, 5 Dec: a caller who wants a person hears that the pharmacy calls back, and the call ends."""
+
+    def call(self, lang, lines, answers):
+        io = ScriptIO(lines)
+        c = CollectCall(lang, "ZH", FakeReader(), CostEngine(), io, FakeLLM(answers), log=lambda s: None,
+                        conditions=CONDITIONS)
+        c.run()
+        return c, io
+
+    def test_each_language_ends_with_the_callback_and_keeps_an_entry(self):
+        from voice.collect import TO_PERSON
+        for lang, line in (("en", "Can I speak to a real person?"), ("de", "Kann ich mit einem Menschen sprechen?"),
+                           ("fr", "Je voudrais parler à quelqu'un.")):
+            c, io = self.call(lang, [line, "more words"], [])
+            self.assertEqual(io.said[-1], TO_PERSON[lang])
+            self.assertEqual(io.lines, ["more words"])  # nothing more was heard: the call ended
+            entry = summary(c, lang)
+            self.assertTrue(entry["wants_person"])
+            self.assertFalse(entry["no_answer"])
+
+    def test_facts_said_before_stay_in_the_entry(self):
+        c, io = self.call("de", ["Gürtelrose, ich bin 55 Jahre alt.", "Ich möchte mit der Apothekerin sprechen."],
+                          [ans("Danke.", vaccines=["herpes_zoster"], age_years=55)])
+        entry = summary(c, "de")
+        self.assertEqual((entry["vaccines"], entry["patient"]["age_years"], entry["wants_person"]),
+                         (["herpes_zoster"], 55, True))
+
+    def test_a_normal_answer_is_not_a_request_for_a_person(self):
+        from voice.collect import PERSON_RX
+        for text in ("I am 72 and want the flu shot", "une personne de 70 ans", "Gürtelrose, ich bin 55"):
+            self.assertIsNone(PERSON_RX.search(text), text)

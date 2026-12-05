@@ -202,7 +202,9 @@ export function IncomingCallsPanel({
               entry.vaccines.length > 0
                 ? entry.vaccines.map((v) => t(`vaccines.${v}`, { defaultValue: v })).join(', ')
                 : t('incomingCalls.allVaccines');
-            const statusText = entry.complete
+            const statusText = entry.wants_person
+              ? t('incomingCalls.wantsPerson')
+              : entry.complete
               ? t('incomingCalls.allAnswered')
               : entry.open_question?.text || t('incomingCalls.endedEarly');
             return (

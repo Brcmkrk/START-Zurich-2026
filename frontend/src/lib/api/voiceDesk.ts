@@ -38,6 +38,9 @@ export interface IncomingCallEntry {
   open_question: IncomingCallQuestion | null;
   /** Field names the pharmacist should check first on the callback (reader and model disagreed). Never words. */
   to_check?: string[];
+  /** The caller asked for a person; the agent promised a callback and ended the call. */
+  wants_person?: boolean;
+  no_answer?: boolean;
   headline?: string | null;
   engine?: unknown;
 }

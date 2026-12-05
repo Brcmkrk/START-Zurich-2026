@@ -1490,6 +1490,7 @@
     }
   },
   "incomingCalls": {
+    "wantsPerson": "Möchte mit einer Person sprechen: bitte zurückrufen",
     "checkFirst": "Zuerst prüfen",
     "vaccinesField": "Impfungen",
     "title": "Eingehende Anrufe",

@@ -1490,6 +1490,7 @@
     }
   },
   "incomingCalls": {
+    "wantsPerson": "Asked for a person: please call back",
     "checkFirst": "Check first",
     "vaccinesField": "Vaccinations",
     "title": "Incoming calls",

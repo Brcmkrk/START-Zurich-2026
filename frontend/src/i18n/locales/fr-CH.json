@@ -1490,6 +1490,7 @@
     }
   },
   "incomingCalls": {
+    "wantsPerson": "Souhaite parler à une personne : rappeler",
     "checkFirst": "À vérifier d’abord",
     "vaccinesField": "Vaccins",
     "title": "Appels entrants",
