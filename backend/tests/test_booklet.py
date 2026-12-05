@@ -79,3 +79,18 @@ def test_server_reader_failure_is_502(monkeypatch):
     code, out = server.handle("POST", "/api/booklet/read",
                               json.dumps({"image_base64": base64.b64encode(b"\xff\xd8x").decode()}).encode(), "application/json")
     assert code == 502 and out["error"]["code"] == "reader_unavailable"
+
+
+DTP_TABLE = "Diphtherie / Tetanus / Pertussis / Poliomyelitis"
+
+
+@pytest.mark.parametrize("product, heading, counts_for", [
+    ("DiTePar + Polio", DTP_TABLE, "dtp_booster"),   # misspelled combination in the tetanus table
+    ("dTPa-IPV", DTP_TABLE, "dtp_booster"),
+    ("dTp-Polio", DTP_TABLE, "dtp_booster"),
+    ("IPV", DTP_TABLE, "other"),                      # polio alone stays outside the eight
+    ("Polio", DTP_TABLE, "other"),
+    ("DiTePar + Polio", "Masern / Mumps / Röteln", "other"),  # the table must agree
+])
+def test_misspelled_combination_in_the_tetanus_table(product, heading, counts_for):
+    assert booklet._vaccine({"product_raw": product, "section_heading": heading})[1] == counts_for

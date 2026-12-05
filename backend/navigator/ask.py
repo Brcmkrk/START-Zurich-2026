@@ -18,17 +18,17 @@ from .facts import VACCINES, TODAY
 from .i18n import LANG_IX, text
 
 CANTON_NAMES = {
-    "ZH": ["zürich", "zurich", "zuerich", "winterthur"], "BE": ["bern", "berne", "biel", "bienne", "thun"],
-    "LU": ["luzern", "lucerne"], "UR": ["uri"], "SZ": ["schwyz"], "OW": ["obwalden"], "NW": ["nidwalden"],
-    "GL": ["glarus", "glaris"], "ZG": ["zug", "zoug"], "FR": ["fribourg", "freiburg"], "SO": ["solothurn", "soleure"],
-    "BS": ["basel-stadt", "bâle-ville", "basel stadt", "basel", "bâle", "basle"], "BL": ["basel-landschaft", "basel-land", "baselland", "bâle-campagne", "liestal"],
-    "SH": ["schaffhausen", "schaffhouse"], "AR": ["appenzell ausserrhoden", "ausserrhoden", "herisau"],
-    "AI": ["appenzell innerrhoden", "innerrhoden"], "SG": ["st. gallen", "st gallen", "sankt gallen", "saint-gall"],
-    "GR": ["graubünden", "graubuenden", "grisons", "chur", "coire"], "AG": ["aargau", "argovie", "aarau"],
-    "TG": ["thurgau", "thurgovie", "frauenfeld"], "TI": ["ticino", "tessin", "lugano", "bellinzona", "bellinzone", "locarno"],
-    "VD": ["vaud", "waadt", "lausanne", "montreux"], "VS": ["valais", "wallis", "sion", "sitten"],
-    "NE": ["neuchâtel", "neuchatel", "neuenburg", "la chaux-de-fonds"], "GE": ["genève", "geneve", "geneva", "genf"],
-    "JU": ["jura", "delémont", "delemont"],
+    "ZH": ["zürich", "zurich", "zuerich", "winterthur", "uster", "dübendorf", "duebendorf", "dietikon", "wetzikon", "kloten", "bülach", "buelach", "horgen", "wädenswil", "waedenswil", "thalwil", "adliswil", "regensdorf", "schlieren", "opfikon", "wallisellen", "volketswil", "meilen", "küsnacht", "illnau-effretikon", "effretikon", "oerlikon", "affoltern am albis", "stäfa", "richterswil"], "BE": ["bern", "berne", "biel", "bienne", "thun", "köniz", "koeniz", "burgdorf", "langenthal", "ostermundigen", "spiez", "steffisburg", "münsingen", "interlaken", "lyss", "worb", "saint-imier", "tramelan", "biel/bienne", "ittigen", "zollikofen", "belp"],
+    "LU": ["luzern", "lucerne", "emmen", "kriens", "horw", "ebikon", "sursee", "hochdorf", "willisau", "entlebuch"], "UR": ["uri", "altdorf", "andermatt", "erstfeld"], "SZ": ["schwyz", "einsiedeln", "freienbach", "küssnacht", "lachen", "arth", "goldau"], "OW": ["obwalden", "sarnen", "engelberg", "kerns", "alpnach"], "NW": ["nidwalden", "stans", "hergiswil", "buochs"],
+    "GL": ["glarus", "glaris", "näfels", "glarus nord", "glarus süd"], "ZG": ["zug", "zoug", "baar", "cham", "steinhausen", "risch", "rotkreuz", "unterägeri", "oberägeri"], "FR": ["fribourg", "freiburg", "bulle", "villars-sur-glâne", "marly", "murten", "morat", "düdingen", "estavayer", "estavayer-le-lac", "romont", "châtel-saint-denis"], "SO": ["solothurn", "soleure", "olten", "grenchen", "zuchwil", "dornach", "balsthal"],
+    "BS": ["basel-stadt", "bâle-ville", "basel stadt", "basel", "bâle", "basle", "riehen", "bettingen"], "BL": ["basel-landschaft", "basel-land", "baselland", "bâle-campagne", "liestal", "allschwil", "muttenz", "pratteln", "binningen", "münchenstein", "sissach", "arlesheim", "birsfelden", "laufen"],
+    "SH": ["schaffhausen", "schaffhouse", "neuhausen am rheinfall", "neuhausen", "stein am rhein"], "AR": ["appenzell ausserrhoden", "ausserrhoden", "herisau", "teufen", "speicher", "heiden"],
+    "AI": ["appenzell innerrhoden", "innerrhoden", "appenzell"], "SG": ["st. gallen", "st gallen", "sankt gallen", "saint-gall", "wil", "rapperswil-jona", "rapperswil", "jona", "gossau", "uzwil", "altstätten", "flawil", "rorschach", "wattwil", "sargans", "bad ragaz"],
+    "GR": ["graubünden", "graubuenden", "grisons", "chur", "coire", "davos", "st. moritz", "st moritz", "sankt moritz", "landquart", "domat/ems", "ilanz", "klosters", "arosa", "poschiavo", "thusis", "scuol"], "AG": ["aargau", "argovie", "aarau", "baden", "wettingen", "brugg", "lenzburg", "rheinfelden", "zofingen", "oftringen", "spreitenbach", "aarburg", "bremgarten", "mellingen"],
+    "TG": ["thurgau", "thurgovie", "frauenfeld", "kreuzlingen", "arbon", "weinfelden", "amriswil", "romanshorn", "bischofszell"], "TI": ["ticino", "tessin", "lugano", "bellinzona", "bellinzone", "locarno", "mendrisio", "chiasso", "giubiasco", "biasca", "ascona", "minusio", "airolo"],
+    "VD": ["vaud", "waadt", "lausanne", "montreux", "nyon", "yverdon-les-bains", "yverdon", "renens", "vevey", "morges", "pully", "prilly", "gland", "ecublens", "aigle", "payerne", "la tour-de-peilz", "rolle", "epalinges", "bex", "villeneuve", "moudon", "coppet", "leysin"], "VS": ["valais", "wallis", "sion", "sitten", "martigny", "monthey", "sierre", "siders", "brig", "brig-glis", "visp", "naters", "zermatt", "verbier", "crans-montana", "saas-fee", "leukerbad"],
+    "NE": ["neuchâtel", "neuchatel", "neuenburg", "la chaux-de-fonds", "le locle", "val-de-ruz", "boudry", "fleurier", "cernier"], "GE": ["genève", "geneve", "geneva", "genf", "carouge", "vernier", "lancy", "meyrin", "onex", "thônex", "thonex", "versoix", "plan-les-ouates", "chêne-bougeries", "grand-saconnex", "le grand-saconnex"],
+    "JU": ["jura", "delémont", "delemont", "porrentruy", "saignelégier", "moutier"],
 }
 CODES = set(CANTON_NAMES)
 # adjectives of a canton ("Zürcher Impfapotheke", "pharmacie vaudoise"); Appenzeller names two cantons and is left out
@@ -50,7 +50,7 @@ VACCINE_WORDS = {
             "frühsommer-meningoenzephalitis", "encepur"],
     "herpes_zoster": ["shingles", "zoster", "gürtelrose", "guertelrose", "zona", "shingrix"],
     "dtp_booster": ["tetanus", "tétanos", "tetanos", "diphtheria", "diphtherie", "diphtérie", "pertussis", "keuchhusten",
-                    "coqueluche", "whooping", "boostrix", "dtpa", "tdap", "adacel", "repevax", "dt", "td", "starrkrampf", "revaxis", "td-pur", "dtpa-ipv"],
+                    "coqueluche", "whooping", "boostrix", "dtpa", "tdap", "adacel", "repevax", "dt", "td", "starrkrampf", "revaxis", "td-pur", "dtpa-ipv", "ditéper", "diteper", "ditepol", "ditépol", "dtpa-ipv"],
     "pneumococcal": ["pneumococcal", "pneumokokken", "pneumocoque", "pneumocoques", "pneumo", "pcv", "prevenar", "capvaxive",
                      "pneumovax", "lungenentzündung", "lungenentzuendung", "pneumonie", "pneumonia"],
     "meningococcal_acwy": ["meningococcal", "meningokokken", "méningocoque", "méningocoques", "meningococcus", "acwy",
@@ -77,7 +77,8 @@ OUT_OF_SCOPE = {
 GENERAL_VACCINE = r"impf\w*|vaccin\w*|vaccine\w*|immuni[sz]\w*|spritze\w*|piq[uû]re\w*|rappel\w*|booster\w*|\bshots?\b|\bjabs?\b|auffrisch\w*"
 
 NEG = r"(?:kein\w*|keine[nrs]?|ohne|nicht|no|not|without|sans|pas\s+(?:de|d['’])|aucune?|ni|never|nie)"
-POS_AFTER = r"\W{0,2}(?:negativ\w*|négati\w*|negative)"
+POS_AFTER = (r"\W{0,2}(?:negativ\w*|négati\w*|negative)|\s+(?:habe|hat|hatte|hab)\s+(?:ich|sie|er|der patient|die patientin)\s+"
+             r"(?:nicht|kein\w*|nie)\b|\s*,?\s+(?:je\s+n'en\s+ai|elle\s+n'en\s+a|il\s+n'en\s+a)\s+pas\b|\s+(?:I|she|he)\s+(?:don'?t|doesn'?t)\s+have\b")
 IMMUNE_STATUS = (r"\b(?:immunocompromised|immunodeficiency|immunodéficien\w*|immunodéprim\w*|immunosupprim\w*|"
                  r"immungeschwächt\w*|immunschwäche|immundefizien\w*)\b")
 PERTUSSIS_DOSE = r"(?:boostrix(?:[- ]polio)?|dtpa(?:-ipv)?|tdap(?:-ipv)?|adacel(?:-polio)?|repevax|covaxis)"
@@ -90,7 +91,7 @@ CONDITION_WORDS = [
     ("transplant", r"\w*transplant\w*|greffe\w*"),
     ("hiv", r"\bhiv\b|\bvih\b"),
     ("dialysis", r"dialys\w*"),
-    ("asplenia", r"asplen\w*|splenectom\w*|splénectom\w*|milz\w*|without (?:a )?spleen|sans rate|\brate\b.{0,15}(?:enlev|retir)\w*"),
+    ("asplenia", r"(?:keine|ohne)\s+milz\b(?:\s+mehr)?|no\s+(?:longer\s+(?:a|any)\s+)?spleen\b(?!\s+(?:problems?|issues?|troubles?|diseases?|disorders?|complaints?))|spleen\s+(?:was\s+)?removed|removed\s+(?:her|his|the)\s+spleen|milz\s+(?:wurde\s+)?(?:entfernt|operativ entfernt)|(?:pas|plus|sans)\s+de\s+rate\b|asplen\w*|splenectom\w*|splénectom\w*|milz\w*|without (?:a )?spleen|sans rate|\brate\b.{0,15}(?:enlev|retir)\w*"),
     ("chronic_heart_disease", r"herzkrank\w*|heart disease|cardiopath\w*|maladie cardiaque|koronar\w*|coronar\w*"),
     ("mi_last_12_months", r"(?:herzinfarkt|heart attack|myocardial infarction|infarctus)\D{0,30}(?:letzten 12|last (?:12 months|year)|dernière année|12 derniers mois|this year|dieses jahr)"),
     ("post_mi", r"herzinfarkt\w*|heart attack|myocardial infarction|infarctus"),
@@ -134,7 +135,38 @@ GRADED = [
      ["cancer_treatment"]),
 ]
 # German compounds: "Gürtelroseimpfung", "Zeckenschutz", "Lungenentzündungsimpfung" read as the vaccine they start with
-GERMAN_SUFFIX = r"(?:s?(?:impf|schutz|spritze|auffrisch|vakzin)\w*)?"
+# words that name an illness at least as often as the vaccine: a vaccine asked only next to a vaccination word
+ILLNESS_NAMES = {"pneumonia", "pneumonie", "lungenentzündung", "lungenentzuendung"}
+RELATIVE = (r"\b(?:my|her|his|their|our|mein\w*|ihr\w*|sein\w*|unser\w*|mon|ma|mes|son|sa|ses|notre|leur)\s+"
+            r"(?:sister|brother|mother|father|husband|wife|son|daughter|partner|child|kids?|grand\w+|parents?|"
+            r"schwester|bruder|mutter|vater|mann|frau|sohn|tochter|kind\w*|enkel\w*|gross\w+|eltern|partner\w*|"
+            r"sœur|soeur|frère|frere|mère|mere|père|pere|mari|femme|fils|fille|enfant\w*|petit\w*|grand\w+|conjoint\w*|parents?)\b")
+# a dated mention that is no dose of the patient's: refused, planned, postponed, 'since', a lab test, an illness
+NOT_A_DOSE = (r"\b(?:refus\w*|declin\w*|abgelehnt|verweigert|lehnte|cancel\w*|annul\w*|abgesagt|storniert|verpasst|missed|"
+              r"geplant\w*|planned|scheduled|booked|gebucht|prévu\w*|termin\w*|rendez-vous|appointment|putting off|put off|"
+              r"postpon\w*|verschoben|reporté\w*|since|seit|depuis|sérolog\w*|serolog\w*|titer|titre|antikörper\w*|"
+              r"anticorps|antibod\w*|caught|attrapé\w*|eingefangen|erkrankt|malade|sick|infect\w*|infiz\w*)\b|" + RELATIVE)
+
+
+def _not_a_dose(t: str, mm: re.Match) -> bool:
+    """The sentence part around a dated 'last' mention says it is no dose of the patient's ('die letzte FSME-Impfung am
+    12.09.2025 habe ich abgelehnt', 'last shingles shot since ...', 'dernière sérologie tétanos', a sister's dose)."""
+    a = max(t.rfind(c, 0, mm.start()) for c in ".;?!") + 1
+    ends = [i for i in (t.find(c, mm.end()) for c in ";?!") if i >= 0] + [m.start() for m in re.finditer(r"\.(?!\d)", t[mm.end():])][:1]
+    ends = [e if e >= mm.end() else mm.end() + e for e in ends]
+    sent = t[a:min(ends) if ends else len(t)]
+    part = next((p for p in re.split(r"\b(?:aber|mais|but|however|jedoch|cependant)\b", sent) if mm.group(0)[:12] in p), sent)
+    return bool(re.search(NOT_A_DOSE, part))
+
+
+def _vaccine_beside(t: str, mm: re.Match) -> bool:
+    """'Pneumonie-Impfung', 'pneumonia vaccine', 'vaccin contre la pneumonie': the illness word names the vaccine."""
+    return bool(re.match(r"[\s-]{0,2}(?:\w*impf|vakzin|vacc|shot|jab|booster|spritze)", t[mm.end():mm.end() + 14])
+                or re.search(r"(?:\bgegen|\bagainst|\bcontre(?:\s+la)?|\bvaccin\w*|\bimpfung)\s+(?:die\s+|the\s+|une?\s+|la\s+)?$",
+                             t[max(0, mm.start() - 22):mm.start()]))
+
+
+GERMAN_SUFFIX = r"(?:s?(?:impf|schutz|spritze|auffrisch|vakzin|booster)\w*)?"
 INJURY = re.compile(r"\b(?:wounds?|wounded|cuts?|bites?|bitten|lacerations?|injur(?:y|ies|ed)|verletz\w*|\w*wunden?|"
                     r"schnittverletz\w*|geschnitten|(?:hunde|katzen|tier)?biss(?:e|es)?|gebissen|plaies?|blessures?|"
                     r"blessée?s?|coupures?|morsures?|mordue?s?)\b")
@@ -144,7 +176,7 @@ DIRTY = re.compile(r"\b(?:dirty|verschmutzt\w*|schmutzig\w*|souill\w*|sales?|rus
 CLEAN = re.compile(r"\b(?:sauber\w*|oberflächlich\w*|geringfügig\w*|bagatell\w*|kleine?[nrs]?\s+(?:schnitt|wunde|riss)\w*|"
                    r"kratzer\w*|clean|minor|superficial|small cut|propres?|superficielle?s?|petite?s?\s+(?:coupure|plaie)s?|"
                    r"égratignures?)\b")
-HEALTHY = (r"\b(?:healthy|gesund(?:e[rsnm]?)?|en bonne santé|bonne santé|no (?:chronic )?(?:diseases?|conditions?|illness\w*)|"
+HEALTHY = (r"(?<!wieder )(?<!again )\b(?:healthy|gesund(?:e[rsnm]?)?|en bonne santé|bonne santé|no (?:chronic )?(?:diseases?|conditions?|illness\w*)|"
            r"keine (?:chronischen? |anderen? |weiteren? )?(?:vorerkrankung|krankheit|erkrankung)\w*|"
            r"(?:aucune|pas de) (?:autre )?maladie(?:s)?(?: chroniques?)?)\b")
 MALE = r"\b(?:mann|herr|vater|sohn|bruder|grossvater|grossvater|opa|ehemann|homme|monsieur|père|fils|frère|grand-père|mari|man|male|father|son|brother|grandfather|husband|gentleman)\b"
@@ -156,8 +188,9 @@ MALE_PRONOUN = (r"\b(?:er|ihn|ihm|he|him|his)\b|(?<!s')\bil\b(?!\s+(?:y\b|faut\b
                 r"vaut\b|est\s+(?:possible|recommandé|conseillé|nécessaire|important|utile|indiqué|prévu|trop|temps|vrai)))")
 FEMALE_PRONOUN = r"(?<![-\w])elle\b|\b(?:she|kundin\w*|cliente|née|âgée|werdende)\b"
 LANG_HINTS = {"de": r"\b(und|jahre|jährig|möchte|will|heute|impfung|darf|ich|bezahlt|zusammen|patientin|am|ist|nicht|der|"
-                    r"die|das|sie|hat|braucht|soll|kann|eine?)\b",
-              "fr": r"\b(ans|et|veut|aujourd'hui|vaccin|peut|je|remboursé|ensemble|patiente|enceinte|une|est)\b",
+                    r"die|das|sie|hat|braucht|soll|kann|eine?|möglich|bekommen|geimpft|wohne|bin|mir|mein\w*|mit|für|im|zu|wurde)\b",
+              "fr": r"\b(ans|et|veut|aujourd'hui|vaccin|peut|je|remboursé|ensemble|patiente|enceinte|une|est|rappel|dernière|dernier|"
+                    r"puis|suis|j'ai|mon|ma|mes|le|la|les|des|du|avec|pour|possible)\b",
               "en": r"\b(years|old|and|wants|today|vaccine|can|covered|together|patient|is|the|my|i|am|have|had|got|"
                     r"shot|series|record|booster|due|this|she|he|her|his|with|for|of|no)\b"}  # not 'am': German 'am <date>' 
 MONTHS = {"jan": 1, "feb": 2, "fév": 2, "fev": 2, "mar": 3, "mär": 3, "apr": 4, "avr": 4, "may": 5, "mai": 5, "jun": 6,
@@ -181,6 +214,25 @@ def _detect_lang(t: str) -> str:
     return max(scores, key=lambda k: (scores[k], k == "de"))
 
 
+def _exact_day(t: str, mm: re.Match) -> date | None:
+    """'letzte FSME-Dosis am 12. April 2016', 'last shot on May 4, 2023': the day written before the month or year the
+    dose pattern matched."""
+    try:
+        mon, y = mm.group(2), mm.group(3)
+        if mon and y and _month(mon):
+            b = re.search(r"(\d{1,2})\.?\s*(?:er\s+)?$", t[max(0, mm.start(2) - 8):mm.start(2)])
+            if b:
+                return date(int(y), _month(mon), int(b.group(1)))
+        yr = mm.group(4)
+        if yr:
+            b = re.search(r"(" + MONTH_RX + r")\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*$", t[max(0, mm.start(4) - 22):mm.start(4)])
+            if b and _month(b.group(1)):
+                return date(int(yr), _month(b.group(1)), int(b.group(2)))
+    except (ValueError, IndexError):
+        return None
+    return None
+
+
 def _date_from(s: str) -> date | None:
     m = re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})$", s) or None
     if m:
@@ -201,12 +253,12 @@ def _negated(t: str, start: int, end: int) -> bool:
     before = t[max(0, start - 40):start]
     if re.search(r"\b" + NEG + r"(?:\s+|(?<='))(?:\w+\s+){0,2}$", before):
         return True
-    return bool(re.match(POS_AFTER, t[end:end + 14]))
+    return bool(re.match(POS_AFTER, t[end:end + 40]))
 
 
 LOST_RECORD = (r"ne\s+(?:le\s+|la\s+)?trouve\s+(?:plus|pas)|\bperdu|verloren|\blost\b|\b[ée]gar[ée]\w*|\bmisplac\w*|verlegt|(?:have|has|got)\s+none\b|n'en\s+ai\s+(?:pas|plus|aucun)|habe\s+keine[ns]?\b(?!\s+\w)|can'?t\s+find|cannot\s+find|"
-               r"could\s*n'?o?t\s+find|\bfinde\s+(?:\w+\s+){0,3}?nicht|nicht\s+(?:mehr\s+)?(?:dabei|auffindbar)|"
-               r"n'ai\s+(?:plus|pas)\s+(?:\w+\s+){0,2}?(?:carnet|livret)|vergessen|oubli[ée]|\bforgot|don'?t\s+have\s+(?:\w+\s+){0,2}?(?:booklet|record)")
+               r"could\s*n'?o?t\s+find|\bfinde[nt]?\s+(?:\w+\s+){0,3}?nicht|nicht\s+(?:mehr\s+)?(?:dabei|auffindbar)|unauffindbar|can'?t\s+be\s+found|cannot\s+be\s+found|not\s+be\s+found|introuvable|nicht\s+zu\s+finden|somewhere|irgendwo|quelque\s+part|n'a\s+pas\s+(?:son|sa|le|mon|ma)\s+(?:carnet|livret)|\bat\s+home\b|zu\s*hause|daheim|à\s+la\s+maison|chez\s+(?:moi|elle|lui|eux)|pas\s+sur\s+(?:moi|elle|lui)|not\s+with\s+(?:me|her|him|them)|nicht\s+bei\s+(?:mir|ihr|ihm)|"
+               r"n'ai\s+(?:plus|pas)\s+(?:\w+\s+){0,2}?(?:carnet|livret)|vergessen|vergässe\w*|dihei|deheim|oubli[ée]|\bforgot|don'?t\s+have\s+(?:\w+\s+){0,2}?(?:booklet|record)")
 UNKNOWN_STATUS = (r"wei(?:ss|ß)\s+nicht,?\s+welche\s+impfung|ne\s+sais\s+pas\s+quels?\s+vaccins|"
                   r"don'?t\s+know\s+(?:which|what)\s+(?:vaccin|shots)|impfstatus\s+(?:ist\s+)?unbekannt|statut\s+vaccinal\s+inconnu")
 
@@ -214,7 +266,7 @@ UNKNOWN_STATUS = (r"wei(?:ss|ß)\s+nicht,?\s+welche\s+impfung|ne\s+sais\s+pas\s+
 # words for a vaccination record; the no-record, lost-record and record-present checks all use this one list. The
 # vaccination words always name the record; a generic one ('Heft', 'carnet', 'Ausweis', 'record') only in a sentence
 # that speaks of vaccines or doses ('carnet d'adresses', 'Heft mit den Öffnungszeiten', 'no record of this booking')
-RECORD_WORDS = r"booklet|impf?ausweis|\bausweis\b|impfpass|impfbüchlein|impfheft|impfbuch\w*|carnet|livret"
+RECORD_WORDS = r"impfbüechli|impfbüchlein|impfbüchli|vaccination card|impfkarte|carte de vaccination|booklet|impf?ausweis|\bausweis\b|impfpass|impfbüchlein|impfheft|impfbuch\w*|carnet|livret"
 RECORD_SPECIFIC = r"impf|vaccin|booklet"  # "booklet" at a vaccination counter is the vaccination booklet
 
 
@@ -222,6 +274,14 @@ def _record_word(t: str, m: re.Match) -> bool:
     """True when the record word in m is a vaccination record: a vaccination word itself or a sentence about vaccines."""
     if re.search(RECORD_SPECIFIC, m.group(0)):
         return True
+    # an own generic record ('son carnet', 'sein Heft'; not 'Ausweis', most often an identity card) with no other object
+    if not re.fullmatch(r"ausweis", m.group(0)) \
+            and re.search(r"\b(?:son|sa|mon|ma|votre|sein|seine[nm]?|ihr|ihre[nm]?|mein|meine[nm]?|his|her|my|your)\s+$", t[max(0, m.start() - 8):m.start()]) \
+            and not re.match(r"\s*(?:d'|de\b|des\b|du\b|mit\b|with\b|of\b|for\b|für\b|pour\b|vom\b|von\b|zum\b|zur\b)", t[m.end():m.end() + 8]):
+        return True
+    if re.fullmatch(r"ausweis", m.group(0)) or re.match(
+            r"\s+(?:d'|de\b|des\b|du\b|mit\b|with\b|of\b|for\b|für\b|pour\b|vom\b|von\b|zum\b|zur\b)(?!\s*(?:vaccin|impf))", t[m.end():m.end() + 20]):
+        return False  # 'Ausweis mit Foto' (identity card), 'carnet de rendez-vous', 'record of the booking'
     a = max(t.rfind(c, 0, m.start()) for c in ".;?!") + 1
     ends = [i for i in (t.find(c, m.end()) for c in ".;?!") if i >= 0]
     sent = t[a:min(ends) if ends else len(t)]
@@ -252,7 +312,8 @@ def _ages(t: str) -> list[tuple[int, re.Match]]:
         out.append((int(m.group(1)), m))
     # without a unit: 'Mann, 55', 'Frau 67', 'ist 58', 'bin 70', "I'm 40", 'GE, 35,', '74 seit Juni'
     person = (r"(?:mann|frau|herr|patient\w*|vater|mutter|sohn|tochter|homme|femme|monsieur|madame|père|mère|fils|fille|"
-              r"man|woman|male|female|father|mother|son|daughter|kind|enfant|child)")
+              r"man|woman|male|female|father|mother|son|daughter|kind|enfant|child|lady|gentleman|client\w*|customer|kund\w*|"
+              r"résident\w*|bewohner\w*|dame|senior\w*)")
     stop = (r"(?!\s*(?:x\b|mal\b|fois\b|doses?\b|dosen\b|mg|kg|cm|%|ssw\b|sa\b|wochen?\b|semaines?\b|weeks?\b|monat\w*|mois\b|"
             r"months?\b|tage?n?\b|jours?\b|days?\b|minuten\b|minutes?\b|min\b|stunden?\b|heures?\b|hours?\b|uhr\b|h\b|"
             r"chf\b|fr\.|franken\b|francs?\b|cd4|/|\.\d|,\d|\+))")
@@ -261,7 +322,10 @@ def _ages(t: str) -> list[tuple[int, re.Match]]:
             r"\b(\d{1,3})\s+(?:seit|depuis|since)\s+" + MONTH_RX,
             r"\b(\d{1,3})\s*(?:ans|jahre?n?|years?(?:\s*old)?)\s+(?:seit|depuis|since)\s+" + MONTH_RX,
             r"\b(?:seit|depuis|since)\s+" + MONTH_RX + r"\s+(\d{1,3})\b" + stop,
-            r"(?:^|[,;])\s*(\d{1,3})\s*(?=[,;]|$)"]  # a comma field of its own: 'GE, 35, healthy'
+            r"(?:^|[,;])\s*(\d{1,3})\s*(?=[,;]|$)",  # a comma field of its own: 'GE, 35, healthy'
+            r"\b[a-zà-ÿ]{2,}\s+\((\d{1,3})\s*(?=[,)])",  # 'Herr Keller (67)', 'Ms Okafor (45, Basel)'
+            r"\b(?:pat\.?|pt\.?|patient\w*)\s+(?:[wmfh]\.?\s+)?(\d{1,3})\b" + stop,  # 'Pat w 45', 'pt 58 m'
+            r"(?:^|[\s,;(])(\d{2})\s?[mfwh](?=[\s,;)]|$)"]  # '33F', '58 m' at the counter
 
     for pat in pats:
         for m in re.finditer(pat, t):
@@ -277,21 +341,34 @@ def _illness(t: str, m: re.Match) -> bool:
     return _illness_at(t, m.start(), m.end())
 
 
+# product names are never an illness: 'had Shingrix', 'a eu Boostrix' is a dose
+PRODUCTS = (r"(?:shingrix|boostrix|tdap|dtpa\S*|adacel|repevax|revaxis|td-pur|comirnaty|spikevax|vaxigrip\w*|efluelda|fluarix|"
+            r"influvac|prevenar\w*|capvaxive|pneumovax|nimenrix|menveo|menquadfi|arexvy|abrysvo|mresvia|encepur|fsme-immun|ticovac|pcv\w*)")
+
+
 def _illness_at(t: str, start: int, end: int) -> bool:
+    if re.fullmatch(PRODUCTS + r"[\w-]*", t[start:end]):
+        return False
     after = t[end:end + 16]
     if re.match(r"[- ]?(?:infekt\w*|infektion\w*|erkrank\w*|infection\w*|infected|infizier\w*|positiv\w*|"
                 r"krank\w*|durchgemacht|gehabt|getestet|tested|test\w*|disease|illness|maladie|confirm\w*|bestätigt\w*)", after):
         return True
     before = t[max(0, start - 30):start]
-    return bool(re.search(r"(?:bestätigt\w*|confirmed|confirmée?s?|hatte|had|a eu|ai eu|durchgemacht|überstanden|"
+    # 'pneumonie le 3 février et COVID le 12 août': named in a list of illnesses, it is the illness too
+    if re.search(r"(?<!gegen )(?<!against )(?<!contre )(?<!contre la )(?<!contre une )"
+                 r"(?:pneumoni\w*|lungenentzündung\w*|bronchit\w*|angine|infekt\w*|infection)\b(?:[^.;!?]|(?<=\d)\.){0,40}?"
+                 r"\b(?:et|und|and|puis|dann|then|sowie)\s+(?:le |la |l'|die |der |das |the |a |an |une? |eine? )?$",
+                 t[max(0, start - 70):start]):
+        return True
+    return bool(re.search(r"(?:bestätigt\w*|confirmed|confirmée?s?|hatte|had|a eu|ai eu|(?:a|ai|avait|as)\s+fait|durchgemacht|überstanden|"
                           r"nach einer?|nach einem|après (?:une?|le|la)|after (?:an?|the))\s+(?:\w+\s+)?(?:le |la |l')?$", before))
 
 
 # A confirmed COVID-19 infection with its date (D01 p16 and p30: the next dose comes at least six months after it). Read
 # before the vaccine and dose scanners, which then see its words blanked: an infection is never a dose or a request.
 COV = (r"(?<![\w-])(?:covid(?:[- ]?19)?|corona(?:virus)?|sars-cov-2)"
-       r"(?:(?![\w])|(?=(?:schnell)?test|infekt|erkrank))")  # 'Coronatest', 'Covidinfektion': the compound's tail
-_MON = r"(?<![\w])" + MONTH_RX + r"(?![\w])"
+       r"(?:(?![\w])|(?=(?:schnell|selbst)?test|infekt|erkrank))")  # 'Coronatest', 'Covidinfektion': the compound's tail
+_MON = r"(?<![\w])(?:" + MONTH_RX + r"|dec\.?)(?![\w])"  # 'had covid in Dec'
 INF_DATE = (r"(?P<iso>\d{4}-\d{2}-\d{2})|(?P<nd>\d{1,2})\.\s?(?P<nm>\d{1,2})\.?(?:\s?(?P<ny>(?:19|20)\d{2})|(?<=\.)(?P<ny2>\d{2}))?(?![\d])|"
             r"(?P<sd>\d{1,2})/(?P<sm>\d{1,2})/(?P<sy>(?:19|20)\d{2})|"
             r"(?P<qm>\d{1,2})[./](?P<qy>(?:19|20)\d{2})(?![\d])|"  # '10/2026', '10.2026': a month
@@ -301,12 +378,13 @@ INF_DATE = (r"(?P<iso>\d{4}-\d{2}-\d{2})|(?P<nd>\d{1,2})\.\s?(?P<nm>\d{1,2})\.?(
             r"(?:de\s+|d'|of\s+)?|(?:im|in|en|au\s+mois\s+d'|au\s+mois\s+de)\s+)"
             r"(?P<mon>" + _MON + r")(?:\s+(?P<my>(?:19|20)\d{2}))?|"
             r"(?P<bmon>" + _MON + r")\s+(?P<by>(?:19|20)\d{2})(?![\d])")  # 'Oktober 2025' with its year
+INF_DATE_ANY = re.sub(r"\(\?P<\w+>", "(?:", INF_DATE)  # the same dates without group names, to use twice in one pattern
 INF_PREP = r"(?:(?:am|on|le|vom|du|seit|since|depuis)\s+)?"
 # the words that make a COVID mention an illness or a test: before it (within its clause) or right after it
 INF_BEFORE = (r"(?:\bhatte\w*|\bhabe\b|\bhad\b|\ba\s+eu\b|\bai\s+eu\b|\bavait\s+eu\b|\bdurchgemacht\b|\binfection\b|"
               r"\binfiziert\w*|\berkrankt\w*|\bbestätigt\w*|\bconfirm\w*|\bpositi\w*|\btest\w*|\bgetestet\b|\bnegati\w*|\bnégati\w*|"
               r"\beu\b|\bcaught\b|\battrap\w*|\bverdacht\w*|\bsuspect\w*|\bsuspicion\b|\bsoupçon\w*)")
-INF_AFTER = (r"[- ]?(?:infekt\w*|infektion\w*|erkrankung\w*|infection\w*|schnelltest\w*|test\w*|getestet|positi\w*|negati\w*|"
+INF_AFTER = (r"[- ]?(?:infekt\w*|infektion\w*|erkrankung\w*|infection\w*|schnelltest\w*|selbsttest\w*|pcr\w*|antigen\w*|test\w*|getestet|positi\w*|negati\w*|"
              r"négati\w*|confirm\w*|bestätigt\w*|gehabt|durchgemacht)")
 INF_VACCINE = r"[- ]?(?:impf|vakzin|auffrisch|booster|spritz|dos[ie]s?\b|shots?\b|jabs?\b|vacc|rappel)"
 INF_VACCINE_BEFORE = r"(?:impf\w*|vaccin\w*|vaccine\w*|shots?|jabs?|booster|rappel|dose|dosis|spritze)\s+(?:[\w']+\s+){0,2}$"
@@ -355,6 +433,68 @@ INF_FILL = (r"\s*(?:(?:im|in|en|am|au|à|on|at|letzte\w*|last|vor|il|y|a|ago|\d{
 INF_VAGUE = (r"\s*:?\s*(?:(?:im|in|en|seit)\s+)?(?:(?:19|20)\d{2}\b|(?:vor|il\s+y\s+a)\s+(?:\d{1,2}|\w+)\s+\w+|"
              r"\d{1,2}\s+\w+\s+(?:ago|her)\b|(?:letzte\w*|vergangene\w*|last|past)\s+(?:woche|monat|jahr|week|month|year)\w*|"
              r"(?:la\s+semaine|le\s+mois|l'année)\s+derni\w+)")
+
+# a repeat of the illness ('und nochmals am 2.7.', 'and again on 2 July', 'puis le 2 juillet', 'und im Oktober wieder'):
+# the latest date sets the interval, and a repeat whose date stays unread leaves the infection unread, never early
+INF_REPEAT = r"(?:nochmals|nochmal|erneut|wieder|again|encore|à\s+nouveau|de\s+nouveau)"
+_INF_CONT = re.compile(r"\s*,?\s*(?:(?P<cj>und|and|et|puis|dann|then|sowie)\s+)?(?:(?P<cr>" + INF_REPEAT + r")\s+)?"
+                       + INF_PREP + r"(?:" + INF_DATE + r")(?:\s+(?P<cr2>" + INF_REPEAT + r")\b)?")
+# the rest of the sentence after a mention: a comma does not end it ('am 3.11., nochmals am 28.11.')
+_SENT_AFTER = re.compile(r"[;?!]|\.(?<!\d\.\d\.)(?<!\d\.\d\d\.)(?<!\d\d\.\d\.)(?<!\d\d\.\d\d\.)\s+(?!\d)"
+                         r"(?!(?<=\b\d\.\s)" + MONTH_RX + r"|(?<=\b\d\d\.\s)" + MONTH_RX + r")")
+# a positive result the same sentence takes back: a false positive, a negative PCR after a rapid test, '? Nein'
+INF_RETRACT = (r"falsch\w*[- ]?positiv\w*|false[- ]positive|faux[- ]positif|\bpcr\w*\s+(?:\w+\s+){0,2}?(?:negati\w*|négati\w*)|"
+               r"(?:negati\w*|négati\w*)\s+(?:\w+\s+)?pcr\b|^\s*\?\s*(?:nein|no|non)\b|nicht\s+bestätigt|not\s+confirmed|"
+               r"non\s+confirmé\w*|widerlegt|ruled\s+out|ausgeschlossen")
+# a hedge anywhere in the sentence ('Ich glaube, ich hatte ...', 'I think I had', 'je pense avoir eu'): not confirmed
+INF_HEDGE = (r"\b(?:glaube\w*|denke|vermute\w*|wohl|anscheinend|scheinbar|angeblich|evtl|vllt|unsicher|nicht\s+sicher|"
+             r"think|believe|guess|suppose|assume|not\s+sure|unsure|likely|pense|crois|semble|pas\s+sûre?|sans\s+doute|"
+             r"probable\w*)\b")
+# an infection that may have happened or was never tested ('könnte Covid gehabt haben', 'could have had covid',
+# 'Covid-Symptome, kein Test', 'Covid-ähnlicher Infekt', 'Covid (nicht getestet)'): not a confirmed infection
+INF_UNCONFIRMED = (r"\b(?:könnte\w*|could|might|may\s+have|aurai[st]|pourrai[st]|serait|würde\w*|"
+                   r"(?:nicht|nie|not|never|pas|jamais)\s+(?:\w+\s+)?(?:getestet|tested|testée?|confirm\w*|bestätigt)|"
+                   r"(?:kein\w*|no|without|ohne|sans|pas\s+de)\s+(?:\w+\s+)?(?:test\w*|pcr|nachweis\w*|confirmation))")
+# symptoms of COVID or a look-alike illness ('Covid-Symptome', 'Covid-ähnlicher Infekt', 'covid-like'): unconfirmed
+# unless a positive test is stated; 'hatte Covid, mit Symptomen' is the illness itself
+INF_LOOKALIKE = r"\b(?:symptom\w*|symptôm\w*|ähnlich\w*|like|type|artig\w*)\b"
+# who had it: with no patient pronoun around the trigger, the word in the subject slot before it ('Chef hatte',
+# 'my roommate tested', 'le colocataire a eu') must be the patient, an age, a place or a time word, and a definite
+# article after the trigger must not introduce someone else ('Im Oktober hatte der Mitbewohner Covid'); any other
+# noun is someone else, whatever the noun is. Adverbs and adjectives ('leider', 'a mild covid infection') stay free.
+_SUBJ_OK = re.compile(
+    r"(?:ich|i|je|j'|j'ai|ai|er|sie|he|she|il|elle|man|patient\w*|person|personne|frau|mann|herr|woman|lady|gentleman|"
+    r"femme|homme|monsieur|madame|mme|mr|mrs|ms|client\w*|kund\w*|mamie|papi|senior\w*|rentner\w*|retraitée?|"
+    r"(?!mit)\w*bewohner\w*|resident\w*|résident\w*|"
+    r"der|die|das|the|a|an|le|la|l'|un|une|ein\w*|diese\w*|this|cette|ce|"
+    r"\d[\w.'/-]*|\w*jährig\w*|\w*-year-old|years?|old|alt|ans|jahre?n?|j|de|of|aged?|âgée?s?|aus|from|"
+    r"saison|season|heute|today|gestern|yesterday|letzt\w*|last|dernier\w*|derni\w*|vor|ago|il|y|"
+    r"dann|danach|anschlie(?:ss|ß)end|später|daraufhin|then|later|afterwards|after|puis|ensuite|après|"
+    r"im|in|en|am|on|au|à|seit|since|depuis|und|and|et|auch|also|aussi|bereits|schon|already|selbst|"
+    r"ist|bin|is|est|wurde|was|war|has|hat|habe|have|got|kürzlich|recently|récemment|mal|einmal|"
+    r"auf|for|mit|with|par|by|positi\w*|negati\w*|\w*test\w*|getestet|pcr\w*|antigen\w*|bestätigt\w*|confirm\w*|"
+    r"\w*monat\w*|\w*woche\w*|\w*jahr\w*|mois|semaines?|months?|weeks?|herbst|sommer|winter|frühling|automne|été|"
+    r"hiver|printemps|autumn|fall|summer|spring)")
+_TITLE = r"(?:herr|frau|mr|mrs|ms|mme|monsieur|madame|m)"
+_PATIENT_PRONOUN = r"\b(?:ich|i|je|j'ai|j'|sie|er|she|he|il|elle|moi|me|myself|herself|himself)(?![\w'])"
+_PLACES = {n.lower() for ns in CANTON_NAMES.values() for n in ns}
+
+
+def _subject_ok(w: str, prev: str = "") -> bool:
+    return bool(_SUBJ_OK.fullmatch(w) or re.fullmatch(_MON, w) or w.upper() in CODES or w in _PLACES
+                or re.fullmatch(_TITLE, prev))
+
+
+def _someone_else(pre: str, trig: str, gap: str) -> bool:
+    """'Chef hatte Covid', 'my roommate tested positive', 'Im Oktober hatte der Mitbewohner Covid': someone else."""
+    m = re.search(r"\b(?:der|die|das|the|le|la|les)\s+([\w'-]+)\s", gap)
+    if m and not _subject_ok(m.group(1)):
+        return True
+    if re.search(r"bestätig|confirm", trig) or re.search(_PATIENT_PRONOUN, gap) \
+            or re.search(_PATIENT_PRONOUN + r"(?:\s+[\w'-]+){0,2}\s*$", pre):  # 'Leider hatte ich', 'j'ai malheureusement eu'
+        return False
+    toks = re.findall(r"[\w'-]+", pre)
+    return bool(toks) and not _subject_ok(toks[-1], toks[-2] if len(toks) > 1 else "")
 
 
 def _past(y: int | None, m: int, d: int | None) -> str | None:
@@ -406,7 +546,11 @@ def _inf_value(dm: re.Match) -> str | None:
 NOINF_BEFORE = (r"(?:\b(?:kontakt\w*|contact|exponiert\w*|exposed|exposure|exposition)\s+(?:with|to|mit|zu|avec|à|au|"
                 r"aux)\s+(?:(?:an?|the|einem?|einer|une?|le|la|des)\s+)?(?:close\s+|engem?\s+)?|\b(?:long|post)[- ]?)$")
 NOINF_AFTER = (r"-(?:exposition\w*|exposure|kontakt\w*|contact\w*)\b|"  # 'Covid Kontakt mit Risikopersonen' is a request
-               r"[- ]?(?:verdacht\w*|cases?\b|fall\b|fälle\b|cas\b|ausbruch\w*|outbreak\w*|suspected|soupçonné\w*|suspect\b)")
+               r"[- ]?(?:verdacht\w*|cases?\b|fall\b|fälle\b|cas\b|ausbruch\w*|outbreak\w*|suspected|soupçonné\w*|suspect\b|"
+               r"ausgeschlossen|excluded|exclue?s?\b|station\w*|ward\b|zertifikat\w*|certifica\w*|probable\b)|"
+               r"-f(?:all|äll)(?:s|es|e|en)?\b|\s+ruled\s+out|"  # 'Kontaktperson eines Covid-Falls', 'Covid ausgeschlossen'
+               r"\s+(?:in|im)\s+(?:der|unserer|meiner|seiner|ihrer)\s+familie|\s+in\s+(?:the|my|our|his|her)\s+family|"
+               r"\s+dans\s+(?:la|ma|sa|notre)\s+famille")
 NOINF_IF = (r"\b(?:falls|wenn|if|sollte)\s+(?:ich|er|sie|i|he|she)\b(?:\s+[\w']+){0,3}\s*$|"
             r"\bs(?:i\s+|')(?:je|j'|il|elle)\b(?:\s*[\w']+){0,3}\s*$", r"\s*(?:bekomm\w*|krieg\w*|get|gets|catch\w*|"
             r"attrap\w*)\b")
@@ -416,7 +560,8 @@ NOINF_NOW = r"\b(?:heute|jetzt|today|now|maintenant|aujourd'hui)\b"
 _DOSE_NEXT = re.compile(r"\s*(?:[\w']+\s+){0,2}?(?:\w*(?:impf|vaccin|booster|rappel|spritz)\w*|shots?|jabs?|dos[ie]s?|" +
                         "|".join(re.escape(w) for ws in VACCINE_WORDS.values() for w in ws) + r")\b")
 # a month abbreviation's dot ('im Okt. Covid') is no sentence end: read as a space, same length
-_ABBR = re.compile(r"\b(jan|janv|feb|févr?|fev|mär|mrz|apr|avr|jun|jul|juil|aug|sept?|okt|oct|nov|dez|déc|dec)\.(?=\s)")
+_ABBR = re.compile(r"\b(jan|janv|feb|févr?|fev|mär|mrz|apr|avr|jun|jul|juil|aug|sept?|okt|oct|nov|dez|déc|dec|"
+                   r"evtl|vllt|ca|bzw|ggf)\.(?=\s)")  # 'hatte im Oktober evtl. Covid': no sentence end either
 
 
 def _inf_key(dm: re.Match) -> str:
@@ -457,7 +602,7 @@ def _infections(t: str) -> list[tuple[str | None, int, int]]:
         for tm in re.finditer(INF_BEFORE, clause):
             gap = clause[tm.end():]
             dates_only = re.fullmatch(r"(?:\s*" + INF_PREP + r"(?:(?:im|in|en)\s+)?(?:" + INF_DATE + r")\s*(?:und|and|et)?)+\s*", gap)
-            if len(re.findall(r"[\w']+", gap)) <= 5 and (dates_only or not re.search(INF_BLOCK, gap)):
+            if dates_only or (len(re.findall(r"[\w']+", gap)) <= 5 and not re.search(INF_BLOCK, gap)):
                 trig = tm
                 break
         ta = re.match(r"\s*(?:" + INF_AFTER + r"\s*){1,3}", after)
@@ -465,18 +610,13 @@ def _infections(t: str) -> list[tuple[str | None, int, int]]:
         am = re.match(r"\s*(?:" + INF_AFTER + r"\s*){0,3}?(?:war\s+|was\s+|est\s+|ist\s+)?(?:" + INF_AFTER + r"\s*)?(?:\([^)]{0,30}\)\s*)?"
                       r"(?:(?:par|by|per|mit|durch|via)\s+(?:pcr|antigen\w*|schnelltest\w*|test\w*)\s*)?[,:]?\s*"
                       + INF_PREP + r"(?:" + INF_DATE + r")", after)
-        late = am and re.match(r"\s*(?:gehabt|durchgemacht)\b", after[am.end():])  # "Covid im Oktober gehabt"
+        late = am and re.match(r"\s*(?:(?:gehabt|durchgemacht)\b|\((?:[^()]{0,25}?\b)?positi\w*[^()]{0,20}\))",
+                                after[am.end():])  # "Covid im Oktober gehabt", "covid en octobre (test positif)"
         if not (trig or ta or late):
             continue
         if am:
             date_m, end = am, m.end() + am.end() + (late.end() if late else 0)
-            pos, dates = am.end(), [am]  # 'Covid im März und im Oktober': the later date counts
-            while (x := re.match(r"\s*(?:und|and|et)\s+" + INF_PREP + r"(?:" + INF_DATE + r")", after[pos:])) \
-                    and not _DOSE_NEXT.match(t[m.end() + pos + x.end():m.end() + pos + x.end() + 40]):
-                dates.append(x)
-                pos += x.end()
-            if len(dates) > 1 and not late:
-                date_m, end = max(dates, key=_inf_key), m.end() + pos
+            pos = am.end() + (late.end() if late else 0)
         else:
             bm = None
             for x in re.finditer(INF_PREP + r"(?:" + INF_DATE + r")\s+(?:[\w']+\s+){0,3}$", clause):
@@ -484,6 +624,28 @@ def _infections(t: str) -> list[tuple[str | None, int, int]]:
             if bm:  # 'hatte im März und im Oktober Covid': the latest date before the mention counts
                 date_m = max(re.finditer(INF_DATE, clause[bm.start():]), key=_inf_key)
                 start = m.start() - len(clause) + bm.start()
+            pos = ta.end() if ta else 0
+        # further dates of the same illness after it, over the whole sentence: the latest one counts
+        tail = t[m.end():m.end() + 160]
+        cut = _SENT_AFTER.search(tail, pos)
+        tail = tail[:cut.start()] if cut else tail
+        dates = [date_m] if date_m else []
+        while x := _INF_CONT.match(tail, pos):
+            again = x.group("cr") or x.group("cr2")
+            if not (again or (x.group("cj") and date_m)) or _DOSE_NEXT.match(t, m.end() + x.end()) \
+                    or re.match(r"\s*(?:negati|négati)", tail[x.end():]):
+                break
+            dates.append(x)
+            pos = x.end()
+            end = max(end, m.end() + pos)
+        if dates:
+            date_m = max(dates, key=_inf_key)
+        # a repeat named but its date not read ('und nochmals Anfang Juli'): never fall back to the earlier date
+        lost_repeat = re.search(INF_REPEAT + r"(?:\s+\S+){0,3}?\s+(?:" + INF_PREP + r"(?:" + INF_DATE_ANY + r")|positi\w*|covid|"
+                                r"corona|infiz\w*|infekt\w*|erkrankt|krank|malade|sick|ill)\b|(?:" + INF_DATE_ANY + r")\s+"
+                                + INF_REPEAT + r"\b(?!\s*(?:negati|négati))", tail[pos:]) \
+            or re.match(r"\s*,?\s*(?:und|and|et|puis|dann|then|sowie)\s+" + INF_REPEAT  # 'and again later'
+                        + r"\b(?!\s*(?:\w*impf|geimpft|vacc|boost|negati|négati))", tail[pos:])
         if not date_m:  # an illness without a readable date: no value, but never a dose or a request either
             if ta or (trig and re.fullmatch(INF_FILL, clause[trig.end():])):
                 end = max(end, m.end() + ta.end()) if ta else end
@@ -504,6 +666,24 @@ def _infections(t: str) -> list[tuple[str | None, int, int]]:
                    or re.search(INF_KIN_ANY, clause) or re.search(INF_CONTACT, clause + t[m.start():end])
                    or re.search(r"\bnegati\w*|\bnégati\w*", words)
                    or (tested and not positive))
+        # the whole sentence for a hedge, and its rest for a retraction; who had it, by the subject slot
+        sent = [c.end() for c in re.finditer(r"(?<!\d)[.!?;](?=\s|$)", t[:m.start()])]
+        rest = t[end:end + 80]
+        rcut = re.search(r"[;!]|\.(?<!\d\.)\s+(?!\d)", rest)
+        rest = rest[:rcut.start()] if rcut else rest
+        lead = t[sent[-1] if sent else 0:m.start() - len(clause)]  # 'Ich glaube, ich hatte ...': a hedge leading in
+        own = own and not (re.search(INF_HEDGE, clause + t[m.start():end])
+                           or re.search(INF_UNCONFIRMED, clause + t[m.start():end] + " " + rest)
+                           or ((re.match(r"[- ]?(?:" + INF_LOOKALIKE + r")", t[m.end():m.end() + 14])
+                                or re.search(r"\b(?:symptom\w*|symptôm\w*)\s+(?:of|von|de|du|d'un)\s*(?:the\s+|le\s+|la\s+)?$", clause))
+                               and not re.search(r"positi(?:v|f|ve)\w*", words + " " + rest)
+                               and not re.search(r"\b(?:kein\w*|no|pas\s+de|sans|ohne|without)\s+symptom", rest))
+                           or re.search(r"\b(?:glaube\w*|denke|vermute\w*|think|believe|guess|suppose|pense|crois)"
+                                        r"(?:\s+(?:ich|i|je|que|dass|that))?\s*[,:]?\s*$", lead)
+                           or re.search(INF_RETRACT, words) or re.search(INF_RETRACT, rest)
+                           or _someone_else(clause[:trig.start()] if trig else clause, trig.group(0) if trig else "",
+                                            clause[trig.end():] if trig else "")
+                           or lost_repeat)
         out.append((_inf_value(date_m) if own else None, start, end))
     return out
 
@@ -556,7 +736,10 @@ def extract(question: str) -> dict:
     ev = {}
     patient: dict = {}
     # birth date or age
-    m = re.search(r"(?:born|geb\.?|geboren|née?|né le|née le|date de naissance|dob)\s*(?:am|on|le)?\s*(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t)
+    m = re.search(r"(?:born|geb\.?|geboren|née?|né le|née le|date de naissance|d\.?o\.?b\.?|date of birth|geburtsdatum)\s*:?\s*(?:am|on|le)?\s*(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t) or \
+        re.search(r"\b(?:am|le|on)\s+(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})\s+(?:geboren|née?|born)\b", t)
+    if m and re.search(RELATIVE + r"[^.;!?]{0,25}$", t[max(0, m.start() - 40):m.start()]):
+        m = None  # 'my son was born on ...'
     bd = _date_from(m.group(1)) if m else None
     if not bd:
         m = re.search(r"(?:born|geb\.?|geboren|née?|date de naissance)\s*(?:am|on|le)?\s*(\d{1,2})\s*(?:\.|er|st|nd|rd|th)?\s*("
@@ -573,6 +756,11 @@ def extract(question: str) -> dict:
         ev["birth_date"] = span(m)
     else:
         ages = _ages(t)
+        # 'My brother, 71, ...' / 'Ma sœur, qui a 68 ans': a relative's age right after the relative is not the patient's
+        own = [(a, am) for a, am in ages
+               if not re.search(RELATIVE + r"[^.;!?]{0,20}$", t[max(0, am.start() - 40):am.start()])]
+        if own and len({a for a, _ in own}) == 1 and len(own) < len(ages):
+            ages = own
         if ages and len({a for a, _ in ages}) == 1:  # two different ages: leave it to the pharmacist
             patient["age_years"] = ages[0][0]
             ev["age_years"] = span(ages[0][1])
@@ -647,35 +835,43 @@ def extract(question: str) -> dict:
     found = []
     for v, words in VACCINE_WORDS.items():
         hits = [mm for w in words for mm in re.finditer(r"(?<![\w-])" + re.escape(w) + GERMAN_SUFFIX + r"(?![\w])", t)
-                if not any(a <= mm.start() < b for a, b in oos_spans) and not _illness(t, mm)]
+                if not any(a <= mm.start() < b for a, b in oos_spans) and not _illness(t, mm)
+                and not (w in ILLNESS_NAMES and not _vaccine_beside(t, mm))]
         if hits:
             first = min(hits, key=lambda mm: mm.start())
             found.append((first.start(), v, span(first)))
     vaccines = [v for _, v, _ in sorted(found)]
     if vaccines:
         ev["vaccines"] = " + ".join(w for _, _, w in sorted(found))
-    # sex and pregnancy
-    m = re.search(r"pregnan\w*|schwanger\w*|enceinte|grossesse", t)
+    # sex and pregnancy, read with a relative's clause blanked ('His wife is 31 weeks pregnant', 'sa femme est enceinte')
+    t_all, t = t, re.sub(RELATIVE + r"[^.;!?,]*", lambda x: " " * len(x.group()), t)
+    m = re.search(r"pregnan\w*|schwanger\w*|enceinte|grossesse|\bssw\b|"  # 'SSW' is the pregnancy week
+                  r"(?<=\d)\s*sa\b|\b\d{1,2}\s+sa\s*\+|"  # '24 SA' (semaines d'aménorrhée)
+                  r"(?:terme|accouchement)\s+prévu|geburtstermin|\bet\s+(?:am|ist|ca\.?)\s+\d|\bdue\s+(?:date|on|in)\b", t)
+    if not m and (re.search(FEMALE, t) or re.search(FEMALE_PRONOUN, t)):
+        m = re.search(r"(?<![\d.,/])\d{1,2}\s*\+\s*[0-6](?![\d%]|[.,/]\d)", t)  # a woman at '22+6': the gestational age
     if m:
         neg = re.search(r"(?:not|nicht|pas|keine?)\s+(?:\w+\s+)?" + re.escape(m.group(0)), t)
         patient["pregnant"] = not neg
         ev["pregnant"] = span(neg or m)
         week = None
-        w = re.search(r"\b(\d{1,2})\s*\.\s*(?:ssw|schwangerschaftswoche)", t)  # 'in der 28. SSW': the 28th week, 27 completed
+        # 'in der 28. SSW', '28e semaine', '28th week': the 28th week, 27 completed
+        w = re.search(r"\b(\d{1,2})\s*(?:\.\s*(?:ssw|schwangerschaftswoche)|(?:e|ème|eme|è)\s+semaine|(?:st|nd|rd|th)\s+week)\b", t)
         if w:
             week = int(w.group(1)) - 1
         else:
             w = re.search(r"\b(\d{1,2})\s*(?:sa|ssw|semaines?|weeks?|wochen?)?\s*\+\s*([0-6])\b", t) or \
-                re.search(r"\b(?:week|woche|ssw|semaine|sa|sg)\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:weeks?|wochen?|ssw|semaines?|sa)\b", t)
+                re.search(r"\b(\d{1,2})\s*(?:sa|ssw|semaines?|weeks?|wochen?)\s*(?:et|and|und|,)\s*([0-6])\s*(?:jours?|days?|tage?n?)\b", t) or \
+                re.search(r"\b(?:week|woche|ssw|semaine|sa|sg)\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:weeks?|wks?|wochen?|ssw|semaines?|sa)\b", t)
             if w:
                 week = int(next(g for g in w.groups() if g))
         if w and patient["pregnant"] and week and 1 <= week <= 42:
             patient["pregnancy_week"] = week
             ev["pregnancy_week"] = span(w)
-            if "+" in w.group():
+            if w.lastindex and w.lastindex >= 2 and w.group(2) and ("+" in w.group() or re.search(r"jour|day|tag", w.group())):
                 patient["pregnancy_day"] = int(w.group(2))
                 ev["pregnancy_day"] = span(w)
-        d = re.search(r"\b(?:due|termin|terme|et|geburtstermin|accouchement)\D{0,15}?(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t)
+        d = re.search(r"\b(?:due|termin|terme|et|geburtstermin|accouchement|dpa)\D{0,15}?(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t)
         dd = _date_from(d.group(1)) if d else None
         if d and dd:
             patient["due_date"] = dd.isoformat()
@@ -699,11 +895,15 @@ def extract(question: str) -> dict:
     if "pregnant" not in patient:
         # French 'son' is the possessive ('son carnet'), not the English noun
         male_rx = MALE.replace("|son|", "|") if _detect_lang(t) == "fr" else MALE
-        male = re.search(male_rx, t) or re.search(MALE_PRONOUN, t)
+        male = next((x for x in re.finditer(male_rx, t) if not re.search(RELATIVE + r"$", t[max(0, x.start() - 12):x.end()])), None) \
+            or re.search(MALE_PRONOUN, t) or re.search(
+            r"\b\d{1,3}\s*(?:j|jahre?|ans|y|yo|yrs?)?\.?\s*,\s*(?:m|h)\b(?![.'’]?\w)|\b(?:mr|hr)\b\.?|\bm\.\s+(?=[a-zà-ÿ]{2,})|"
+            r"\brésident\b|\bdialysé\b|\b(?:pour|avec|chez) lui\b|(?:^|[\s,;(])\d{2}\s?m(?=[\s,;)]|$)|\b(?:pat|pt)\.?\s+m\b", t)
         female = re.search(FEMALE, t) or re.search(FEMALE_PRONOUN, t)
         if male and not female:
             patient["pregnant"] = False
             ev["pregnant"] = span(male)
+    t = t_all
     # nursing home
     m = re.search(r"pflegeheim|altersheim|nursing home|care home|\bems\b|établissement médico-social|home médicalisé|long-term care", t)
     if m:
@@ -864,7 +1064,10 @@ def extract(question: str) -> dict:
                     and not re.search(r"\b(?:before|prior to|earlier than|avant|vor|bevor)\b[^.;]{0,40}?"
                                       r"(?:this pregnancy|cette grossesse|dieser schwangerschaft)", words)
                     and not re.search(r"\b(?:kein\w*|nicht|nie|no|not|never|pas|jamais|will|soll\w*|prévu\w*|termin|"
-                                      r"possibly|maybe|vielleicht|peut-être|if|whether|ob|to be|geplant|planned|scheduled)\b", words)):
+                                      r"possibly|maybe|vielleicht|peut-être|if|whether|ob|to be|geplant|planned|scheduled)\b",
+                                      # only the part that names the dose: ', but the date was not written down' is no negation
+                                      " ".join(part for part in re.split(r"\b(?:but|aber|mais|jedoch|however|cependant)\b", words)
+                                               if re.search(r"\b" + PERTUSSIS_DOSE + r"\b", part)))):
                 patient["pertussis_this_pregnancy"] = True
                 ev["pertussis_this_pregnancy"] = span(clause)
                 break
@@ -881,7 +1084,8 @@ def extract(question: str) -> dict:
         if not w or re.search(r"impf|vakzin|auffrisch|booster|spritz|schutz|vacc", w.group(0)):  # 'Tetanusimpfung': a dose
             return False
         a, b = mm.start() + w.start(), mm.start() + w.end()
-        sick = r"(?:infekt\w*|infektion\w*|erkrank\w*|infection\w*|infected|infizier\w*|krank\w*|disease|illness|maladie\w*)"
+        sick = (r"(?:infekt\w*|infektion\w*|erkrank\w*|infection\w*|infected|infizier\w*|krank\w*|disease|illness|maladie\w*|"
+                r"(?:i|she|he|we)\s+caught|caught|attrapé\w*|eingefangen)")
         return bool(re.match(r"[- ]?" + sick, t[b:b + 16]) or re.search(sick + r"$", w.group(0))
                     or re.search(r"\b" + sick + r"\b", t[mm.start():a]))
 
@@ -909,10 +1113,11 @@ def extract(question: str) -> dict:
         when = (r"(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2}|(" + MONTH_RX + r")\s+((?:19|20)\d{2})\b|((?:19|20)\d{2})\b|"
                 r"(?:vor|il y a)\s+(\d{1,2})\s+(?:jahren|ans)|(\d{1,2})\s+(?:years?|jahre?n?|ans)\s+(?:ago|her))")
         for mm in re.finditer(r"(?:last|letzte\w*|dernier\w*|derniè\w*)\s+(?:\w+\s+){0,2}?(?:" + alt + r")\w*.{0,30}?" + when, t):
-            if ill(mm, alt):
+            if ill(mm, alt) or _not_a_dose(t, mm):
                 continue
             full, mon, mon_y, year, ago1, ago2 = mm.group(1), mm.group(2), mm.group(3), mm.group(4), mm.group(5), mm.group(6)
             d = _date_from(full) if full and not (mon or year or ago1 or ago2) else None
+            d = d or (_exact_day(t, mm) if not (ago1 or ago2) else None)
             if d:
                 lo = hi = d
             elif mon and mon_y and _month(mon):
@@ -929,10 +1134,10 @@ def extract(question: str) -> dict:
         # the vaccine before "the last": "3 FSME-Impfungen, die letzte am 12.04.2015", "3 vaccins FSME, le dernier le ..."
         for mm in re.finditer(r"(?:" + alt + r")[\w-]*[^.;?]{0,40}?\b(?:letzte\w*|last|dernier\w*|derniè\w*)\s+"
                               r"(?:(?:one|dose|dosis|impfung|injection)\s+)?(?:(?:am|on|le|im|en|in)\s+)?" + when, t):
-            if any(a <= mm.start() < b for a, b in taken) or ill(mm, alt):
+            if any(a <= mm.start() < b for a, b in taken) or ill(mm, alt) or _not_a_dose(t, mm):
                 continue
             full, mon, mon_y, year = mm.group(1), mm.group(2), mm.group(3), mm.group(4)
-            d = _date_from(full) if full and not (mon or year) else None
+            d = (_date_from(full) if full and not (mon or year) else None) or _exact_day(t, mm)
             if d:
                 lo = hi = d
             elif mon and mon_y and _month(mon):
@@ -956,21 +1161,6 @@ def extract(question: str) -> dict:
             else:
                 continue
             add(v, lo, hi, mm)
-        # without "last", an exact date after the vaccine in the same sentence: "laut Impfpass Boostrix am 17.04.2018",
-        # "a eu une dose de Boostrix le 15/09/2026", "recalls a Shingrix dose on 2026-09-10", "had a flu shot on ...";
-        # not a planned, refused or open-ended dose, a birth date or a due date
-        rx = (r"(?:" + alt + r")[\w-]*([^.;?!]{0,45}?)\b(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})\b")
-        for mm in re.finditer(rx, t):
-            if any(a <= mm.start() < b or a < mm.end() <= b for a, b in taken) or ill(mm, alt):
-                continue
-            if re.search(r"(?<![\w-])(?:" + others + "|" + alt + r")", mm.group(1)) or re.search(
-                    r"\b(?:geplant\w*|planned|scheduled|prévu\w*|nächste\w*|next|prochain\w*|termin\w*|will|soll\w*|"
-                    r"kein\w*|nicht|nie|no|not|never|pas|jamais|seit|since|depuis|bis|until|jusqu\w*|geboren|born|née?|"
-                    r"due|terme|accouchement|geburt\w*|ab|from|à partir)\b", mm.group(1)):
-                continue
-            d = _date_from(mm.group(2))
-            if d:
-                add(v, d, d, mm)
         cnt = r"\s*(?:x|mal|fois|doses?|dosen|impfungen|injections?)\b"
         n = re.search(r"\b(\d)" + cnt + r"\s*(?:\w+\s+){0,2}?(?:" + alt + r")|(?:" + alt + r")\w*[^.;?]{0,40}?\b(\d)" + cnt +
                       r"|\b(\d)\s+(?:(?:vaccins?|vaccinations?)\s+(?:contre\s+(?:l'|la\s+|le\s+)?)?)?(?:" + alt +
@@ -983,6 +1173,100 @@ def extract(question: str) -> dict:
                 hist.insert(len(hist) - 1, {"vaccine": "tbe", "date": date(last.year - 3 - i, 1, 1).isoformat(), "source": "patient"})
                 dates = [(j + 1 if j >= len(hist) - 2 else j, a, b) for j, a, b in dates]
             ev["history"].append(span(n))
+    # without "last": an exact date and a vaccine in the same clause count as a dose given on that day only when the
+    # clause says it was given or recorded ('Boostrix am 17.04.2018 erhalten', 'laut Impfpass', 'a eu une dose de',
+    # 'the clinic gave me', 'recalls a dose on') or lists it tersely ('Tetanus 12.03.2019'), and says nothing that
+    # makes it no dose: a plan, a refusal, a cancellation, a birth or due date, an illness, a negation, 'since'
+    exact = (r"(?P<num>\d{1,2}[./]\d{1,2}[./](?:19|20)\d{2}|(?:19|20)\d{2}-\d{2}-\d{2})|"
+             r"(?P<d1>\d{1,2})\.?\s*(?:er\s+)?(?P<m1>" + MONTH_RX + r")\s+(?P<y1>(?:19|20)\d{2})|"
+             r"(?P<m2>" + MONTH_RX + r")\s+(?P<d2>\d{1,2})(?:st|nd|rd|th)?,?\s+(?P<y2>(?:19|20)\d{2})")
+    given = (r"\b(?:erhalten|bekommen|bekam|erhielt|verabreicht|geimpft|impfte|gespritzt|gegeben|gemacht|eingetragen|"
+             r"dokumentiert|vermerkt|steht|laut|gem\.|dosis|reçu\w*|eu|fait\w*|administr\w*|injecté\w*|vaccinée?s?|"
+             r"indique|mentionne|inscrit\w*|noté\w*|figure|selon|dose|received|got|had|given|gave|administered|lists?|"
+             r"listed|shows?|showed|recorded|documented|remembers?|remembered|recalls?|recalled|according|shot|jab|"
+             r"vaccinated|injected|getting|hx|anamnese|anamnèse|history|antécédents|hatte|hat|habe)\b|" + RECORD_WORDS + r"|:")
+    no_dose = (r"\b(?:geplant\w*|plan\w*|scheduled?|booked|gebucht|reserv\w*|prévu\w*|termin\w*|rendez-vous|rdv|"
+               r"appointment|nächste\w*|next|prochain\w*|will|werde\w*|wird|soll\w*|vais|va|going|kein\w*|nicht|nie|"
+               r"no|not|never|pas|jamais|refus\w*|declin\w*|abgelehnt|verweigert|lehnte|cancel\w*|annul\w*|abgesagt|"
+               r"storniert|verpasst|missed|manqu\w*|empfohlen|recommended|recommandé\w*|discuss\w*|besprochen|"
+               r"discuté\w*|parl\w*|seit|since|depuis|bis|until|jusqu\w*|ab|from|partir|geboren|geb|born|dob|d\.o\.b|née?|"
+               r"birth|naissance|jahrgang|due|terme|accouchement|geburt\w*|entbindung\w*|recover\w*|genesen|guéri\w*|"
+               r"erkrankt|krank\w*|malade|sick|ill|infect\w*|infiz\w*|positi\w*|test\w*|wanted|wollte|voulai\w*|"
+               r"souhait\w*|möchte|would|could|könnte|pourrai\w*|maybe|vielleicht|peut-être|if|ob|si|offered|angeboten|"
+               r"proposé\w*|wait\w*|warte\w*|attend\w*)\b|n'|" + NOT_A_DOSE)
+    vac_alt = {v: "|".join(re.escape(w) for w in sorted(ws, key=len, reverse=True)) for v, ws in VACCINE_WORDS.items()}
+    vac_rx = {v: re.compile(r"(?<![\w-])(?:" + alt_v + r")" + GERMAN_SUFFIX + r"(?![\w])") for v, alt_v in vac_alt.items()}
+    exact_rx = re.compile(exact)
+    seen = {(h["vaccine"], h["date"]) for h in hist}
+
+    def vac_hits(lo, hi):
+        out = []
+        for v, rx in vac_rx.items():
+            for x in rx.finditer(t, lo, hi):
+                if ill(x, vac_alt[v]) or (x.group().split("-")[0] in ILLNESS_NAMES and not _vaccine_beside(t, x)):
+                    continue
+                if _illness_at(t, x.start(), x.end()) and not re.match(
+                        r"[- ]?(?:\w*impf\w*|shot|jab|vacc\w*|dos[ei]s?|spritze|booster|rappel|piqûre|injection)", t[x.end():x.end() + 14]) \
+                        and not re.search(r"impf|vacc|booster|rappel", x.group(), re.I):
+                    continue  # 'a fait une coqueluche le 02.10.2026', 'had covid on 3 May': the illness, not a dose
+                out.append((v, x))
+        return out
+
+    terse_gap = r"[\s:]*(?:#\s*\d+\s*|nr\.?\s*\d+\s*|(?:am|le|on|vom|du)\s*)?"
+    for sent in re.finditer(r"(?:[^.;!?]|(?<=\d)\.(?=\d)|(?<=\d)\.(?=\s*" + MONTH_RX + r"))+", t):
+        segs = [(sent.start() + g.start(), sent.start() + g.end()) for g in
+                re.finditer(r"(?:(?!\b(?:aber|mais|but|however|jedoch|cependant|sondern)\b|\b(?:und|and|et|sowie|puis)\s+"
+                            r"(?:(?:am|on|le|the|im|en|in)\s+)?\d)[^,]|,(?=\s*\d))+", sent.group())]
+        info = [(lo, hi, list(exact_rx.finditer(t, lo, hi)), vac_hits(lo, hi)) for lo, hi in segs]
+        windows, k = [], 0
+        while k < len(info):
+            lo, hi, ds, vs = info[k]
+            if k + 1 < len(info) and (bool(ds) != bool(vs)) and (bool(info[k + 1][2]) != bool(info[k + 1][3])) \
+                    and bool(ds) != bool(info[k + 1][2]):  # 'Le 27.10.2025, une dose de Comirnaty a été administrée'
+                lo2, hi2, ds2, vs2 = info[k + 1]
+                windows.append((lo, hi2, ds + ds2, vs + vs2))
+                k += 2
+                continue
+            windows.append((lo, hi, ds, vs))
+            k += 1
+        prev_vs = []
+        for lo, hi, ds, vs in windows:
+            # 'Shingrix on 17 September 2024 and 19 November 2024': a date-only part after 'and' repeats the vaccine before
+            # (the segment split stops at the conjunction's first letter, so the part starts inside 'and')
+            if ds and not vs and prev_vs and lo > 0 and re.match(r"(?:und|and|et|sowie|puis)\s", t[lo - 1:lo + 7]):
+                vs = [prev_vs[-1]]
+            if vs:
+                prev_vs = vs
+            ptxt = t[lo:hi]
+            if not ds or not vs or re.search(no_dose, ptxt) or re.search(RELATIVE, sent.group()):
+                continue
+            terse = any(0 <= d.start() - x.end() <= 12 and re.fullmatch(terse_gap, t[x.end():d.start()]) for d in ds for _, x in vs)
+            sibling = next((p for p in re.split(r"\b(?:aber|mais|but|however|jedoch|cependant|sondern)\b", sent.group())
+                            if t[lo:hi].strip()[:10] in p), "")
+            if not (terse or re.search(given, ptxt) or re.search(given, sibling)):
+                continue
+            for d in ds:
+                if any(a <= d.start() < b for a, b in taken):
+                    continue
+                before = [vx for vx in vs if vx[1].end() <= d.start()]
+                v, x = (max(before, key=lambda vx: vx[1].end()) if before
+                        else min(vs, key=lambda vx: vx[1].start()))  # the vaccine named before the date, else the first after it
+                if d.group("num"):
+                    when = _date_from(d.group("num"))
+                else:
+                    try:
+                        mon = _month(d.group("m1") or d.group("m2"))
+                        when = date(int(d.group("y1") or d.group("y2")), mon, int(d.group("d1") or d.group("d2"))) if mon else None
+                    except ValueError:
+                        when = None
+                vac = v if v != "dtp_booster" else "dT"
+                if not when or (vac, when.isoformat()) in seen:
+                    continue
+                mm = re.compile(r".+", re.S).match(t, min(x.start(), d.start()), max(x.end(), d.end()))
+                n = len(hist)
+                add(v, when, when, mm)
+                if len(hist) > n:
+                    seen.add((vac, when.isoformat()))
     # "beim Datum ist nur 2026 lesbar", "seule l'année 2026 est lisible": a dose of the vaccine named just before, dated
     # to that year; the date overlay asks for the exact date when the two ends of the year disagree
     for mm in re.finditer(r"(?:nur|only|seule(?:ment)?|lediglich)\s+(?:das\s+jahr\s+|l'année\s+|the\s+year\s+)?"
@@ -997,20 +1281,68 @@ def extract(question: str) -> dict:
             continue
         y = int(mm.group(1))
         add(v, date(y, 1, 1), date(y, 12, 31), mm)
-    # a vaccine named only inside a dated past dose is history, not a vaccine asked about, when another vaccine is asked
-    if hist and len(vaccines) > 1:
-        def asked(v):
-            return any(not any(a <= mm.start() < b for a, b in taken)
-                       for w in VACCINE_WORDS[v]
-                       for mm in re.finditer(r"(?<![\w-])" + re.escape(w) + GERMAN_SUFFIX + r"(?![\w])", t))
-        keep = [v for v in vaccines if asked(v)]
-        if keep and len(keep) < len(vaccines):
+    # vaccines asked: a vaccine named only in a dose already given, refused, cancelled or planned is not one asked about,
+    # when another vaccine is asked ('Boostrix am 17.04.2018. Grippe heute?'); a request naming 'both' keeps them all.
+    # The list follows the order of the requests.
+    if len(vaccines) > 1:
+        request = (r"\?|\b(?:heute|today|aujourd'hui|jetzt|now|maintenant|möchte|wants?|would like|souhait\w*|veut|voudrait|"
+                   r"demande\w*|asks?|asking|fragt|frage|q|possible|möglich|kann|can|could|peut|puis|darf|soll\w*|should|"
+                   r"faut|braucht|needs?|due|fällig|ok|pls|please|bitte|svp|wish\w*|wünscht|geben|give|faire|impfen|vaccinate)\b")
+        past = (r"\b(?:erhalten|bekommen|bekam|erhielt|verabreicht|geimpft|gespritzt|gegeben|gemacht|eingetragen|dokumentiert|"
+                r"hatte|reçu\w*|eu|fait\w*|administr\w*|vaccinée?|received|got|had|given|gave|administered|lists?|listed|shows?|"
+                r"recorded|documented|remembers?|recalls?|hx|anamnese|history|antécédents|refus\w*|declin\w*|abgelehnt|"
+                r"verweigert|cancel\w*|annul\w*|abgesagt|storniert|geplant|planned|scheduled|booked|gebucht|prévu\w*|"
+                r"termin\w*|rendez-vous|appointment|verpasst|missed|offered|angeboten|proposé\w*|recommended|empfohlen|"
+                r"recommandé\w*|last|letzte\w*|derni\w*|zuletzt)\b")
+        sentences = list(re.finditer(r"(?:[^.;!?]|(?<=\d)\.(?=\d))+[.;!?]?", t))
+
+        def sentence_of(pos):
+            return next((m.group() for m in sentences if m.start() <= pos < m.end()), "")
+
+        def asked_at(v):
+            pos = []
+            for w in VACCINE_WORDS[v]:
+                for mm in re.finditer(r"(?<![\w-])" + re.escape(w) + GERMAN_SUFFIX + r"(?![\w])", t):
+                    if any(a <= mm.start() < b for a, b in taken + oos_spans) or _illness(t, mm) \
+                            or (w in ILLNESS_NAMES and not _vaccine_beside(t, mm)):
+                        continue
+                    sent = sentence_of(mm.start())
+                    if re.search(request, sent) or not re.search(past, sent):
+                        pos.append(mm.start())
+            return min(pos) if pos else None
+
+        both = re.search(r"\b(?:beide[ns]?|both|les deux|tous les deux|toutes les deux|alle(?:s)? (?:zwei|drei)|all three)\b", t)
+        at = {v: asked_at(v) for v in vaccines}
+        # 'Is the second dose due?': a follow-up dose asked without its name continues the vaccine of the dose read
+        cont = (r"\b(?:second|zweite\w*|deuxième|2nd|2\.|next|nächste\w*|prochaine?|another|weitere\w*)\s+"
+                r"(?:dose|dosis|shot|impfung|injection|spritze|jab)\b|\bdose\s*(?:2|two|zwei|deux)\b|#\s*2\b")
+        any_word = r"(?<![\w-])(?:" + "|".join(re.escape(w) for ws in VACCINE_WORDS.values() for w in ws) + r")"
+        for m in sentences:
+            c = re.search(cont, m.group()) if re.search(request, m.group()) else None
+            if c and not re.match(r"\s*(?:of|de|der|du|des|von|gegen|contre|against)?\s*(?:the\s+|la\s+|le\s+)?" + any_word,
+                                  m.group()[c.end():c.end() + 30]):
+                for h in hist:
+                    v = "dtp_booster" if h["vaccine"] == "dT" else h["vaccine"]
+                    if v in at and at[v] is None:
+                        at[v] = m.start()
+        # a wound today makes tetanus a question for today, whatever else is asked ('frische Wunde, letzte Tetanus 2014')
+        wound = patient.get("injury") or any(o.get("field") == "injury" for o in open_items)
+        if wound and "dtp_booster" in at and at["dtp_booster"] is None:
+            at["dtp_booster"] = -1
+        keep = [v for v in vaccines if at[v] is not None]
+        # an open question ('Was ist jetzt fällig?', 'Which dose is due?') asks about every vaccine the text names
+        open_q = re.search(r"\b(?:was\s+ist\s+(?:jetzt\s+|heute\s+|noch\s+)?(?:fällig|dran|nötig|empfohlen)|welche\w*\s+"
+                           r"(?:dosis|dosen|impfung\w*|der\s+beiden|davon)|what\s+(?:is|'s)\s+(?:due|needed|recommended)|"
+                           r"which\s+(?:vaccines?|doses?|shots?|ones?|of\s+the)|quel(?:le)?s?\s+(?:vaccins?|doses?)|"
+                           r"qu['’]est-ce\s+qui\s+est\s+(?:dû|due|nécessaire|recommandé|à\s+faire)|que\s+faut-il\s+(?:faire|donner|vacciner)|"
+                           r"what\s+(?:should|do)\s+(?:we|i)\s+(?:give|do))\b", t)
+        if keep and not both and not open_q:
+            keep.sort(key=lambda v: at[v])
             found = [f for f in found if f[1] in keep]
             vaccines = keep
-            ev["vaccines"] = " + ".join(w for _, _, w in sorted(found))
+            ev["vaccines"] = " + ".join(w for _, v, w in sorted(found, key=lambda f: at[f[1]]))
     if hist:
         patient["history"] = hist
-        patient.setdefault("vaccination_record_available", True)
     basic = r"(?:grundimmunisierung|grundserie|basic (?:series|immuni[sz]ation|vaccination)|primary series|primovaccination|vaccination de base|série de base)"
     full = r"(vollständig\w*|complete|complète|komplett\w*|full|entière)"
     m = re.search(basic + r"[\s:=-]*(?:\w+[\s:]+){0,2}?(un|in|not |nicht |pas )?" + full, t) or \
@@ -1023,6 +1355,21 @@ def extract(question: str) -> dict:
     if m:
         patient["dt_basic_complete"] = not (m.group(1) or "").strip()
         ev["dt_basic_complete"] = span(m)
+    # a vaccination status the pharmacist states ('letzte dT vor 11 Jahren', 'nie gegen Gürtelrose geimpft', 'Grundserie
+    # komplett') is a known status: the record question is asked only when nothing about past doses is said
+    if "vaccination_record_available" not in patient:
+        vw = "|".join(re.escape(w) for ws in VACCINE_WORDS.values() for w in ws)
+        stated = re.search(r"\b(?:letzte\w*|last|derni\w*|zuletzt|seit\w*|since|depuis)\s+(?:[\w-]+\s+){0,2}?(?:dos\w*|impfung\w*|shot|jab|"
+                           r"vaccin\w*|(?:" + vw + r"))(?![\w-])|"
+                           r"\b(?:nie|niemals|never|jamais)\b[^.;!?]{0,30}?(?:geimpft|vaccinated|vacciné\w*|dos\w*|"
+                           r"(?:" + vw + r")(?![\w-]))", t)
+        recalled = re.search(r"\b(?:laut\s+(?:patient\w*|kund\w*|ihr\w*|ihm|eigene\w*)|sagt|meint|erinnert|"
+                             r"selon\s+(?:le|la|lui|elle)|d['’]après\s+(?:le|la|lui|elle)|dit|se\s+souvient|"
+                             r"according\s+to\s+(?:the\s+)?(?:patient|client|customer|him|her)|says|recalls|remembers|"
+                             r"from\s+memory|aus\s+dem\s+gedächtnis|de\s+mémoire)\b", t)
+        if (hist or stated or "dt_basic_complete" in patient) and not recalled:
+            patient["vaccination_record_available"] = True
+            ev["vaccination_record_available"] = span(stated) if stated else (ev.get("history") or ev.get("dt_basic_complete") or "")
     # 'no vaccine and no fact read' is reported as such, unless the question asks about vaccination in general
     general = re.search(GENERAL_VACCINE, t)
     recognised = bool(vaccines or oos or patient or general or not t.strip())

@@ -313,3 +313,201 @@ def test_reader_probe_round_five_german_am_and_french_possessive():
     assert extract("Kundin, schwanger in der 30. SSW, letzte Boostrix-Dosis am 01.11.2025. Soll sie heute Boostrix bekommen?")["language"] == "de"
     r = extract("Patient de 61 ans avec son carnet. Il a une BPCO. Grippe aujourd'hui ?")
     assert r["evidence"].get("pregnant") != "son"
+
+
+# Round six: a date beside a vaccine is a dose only when its clause says the dose was given or recorded, or lists it
+# tersely, and says nothing that makes it no dose (a plan, a refusal, a birth or due date, an illness, 'since').
+@pytest.mark.parametrize("text", [
+    "I had planned to get Shingrix on 2026-08-24, but the appointment was cancelled. Shingrix today?",
+    "For the RSV vaccine, DOB 1952-03-14, I live in Chur. RSV here?",
+    "Toujours enceinte. Pour le vaccin VRS, 2026-12-02 était la date prévue de l'accouchement. VRS possible ?",
+    "I declined the Shingrix dose on 2025-09-18. Can I get Shingrix today?",
+    "Elle a refusé Shingrix le 08/09/2026. Shingrix aujourd'hui ?",
+    "I recovered from pneumonia on 2025-02-11. RSV vaccine here?",
+])
+def test_reader_probe_round_six_no_dose(text):
+    assert not extract(text)["patient"].get("history")
+
+
+@pytest.mark.parametrize("text, vaccine, when", [
+    ("Am 14.09.2024 wurde mir Shingrix verabreicht. Grippeimpfung heute?", "herpes_zoster", "2024-09-14"),
+    ("The clinic gave me a pneumococcal vaccine on 6 May 2023. Shingrix here?", "pneumococcal", "2023-05-06"),
+    ("71j, ZH, Tetanus 11.03.2019, Grippe?", "dT", "2019-03-11"),
+    ("Mein Impfausweis ist verloren, aber die Grippeimpfung bekam ich am 20.10.2025. Pneumokokken?", "influenza", "2025-10-20"),
+])
+def test_reader_probe_round_six_dose_in_any_order(text, vaccine, when):
+    hist = extract(text)["patient"].get("history") or []
+    assert [(h["vaccine"], h["date"]) for h in hist] == [(vaccine, when)]
+
+
+@pytest.mark.parametrize("text, field, want", [
+    ("Ich bin am 12.03.1994 geboren und wohne in Chur. RSV?", "birth_date", "1994-03-12"),
+    ("Ich habe keine Milz mehr. Meningokokken ACWY?", "conditions", ["asplenia"]),
+    ("Mein Impfausweis ist unauffindbar. Grippe?", "vaccination_record_available", False),
+    ("My vaccination record is at home. Shingrix here?", "vaccination_record_available", False),
+    ("Enceinte de 29 semaines et 3 jours. VRS ?", "pregnancy_day", 3),
+])
+def test_reader_probe_round_six_facts(text, field, want):
+    assert extract(text)["patient"].get(field) == want
+
+
+def test_reader_probe_round_six_pneumonia_is_the_illness_and_booster_stays_german():
+    assert "pneumococcal" not in extract("I recovered from pneumonia last year. RSV vaccine here?")["vaccines"]
+    assert extract("Luzern, 74, Tetanusimpfung am 12.02.2020 bekommen. RSV-Booster möglich?")["language"] == "de"
+
+
+# Round seven (blind probe set, dev half): doses in written-out dates and in either order, the vaccine named before a
+# date wins it, a vaccine named only in a past or refused dose is not one asked about, and ages and sexes in short notes.
+@pytest.mark.parametrize("text, doses", [
+    ("Die letzte FSME-Dosis war am 9. Mai 2017. FSME heute?", [("tbe", "2017-05-09")]),
+    ("Her last pertussis shot was Boostrix on 21 February 2023. Flu jab OK?", [("dT", "2023-02-21")]),
+    ("Le 11.09.2025, une dose de Spikevax a été administrée. Grippe possible ?", [("covid19", "2025-09-11")]),
+    ("She had TBE vaccines on 02.06.2022 and Shingrix on 3 March 2024. Anything for ticks?",
+     [("tbe", "2022-06-02"), ("herpes_zoster", "2024-03-03")]),
+    ("Hx: Shingrix #1 14.05.2026, flu 28 Sep 2025. Q: Shingrix #2 today?",
+     [("herpes_zoster", "2026-05-14"), ("influenza", "2025-09-28")]),
+    ("Grippe faite le 17 octobre 2025, rappel diTePer le 4 mai 2016. Zona ?", [("influenza", "2025-10-17"), ("dT", "2016-05-04")]),
+    ("Covid-Impfung hatte sie am 11.01.2022. RSV heute?", [("covid19", "2022-01-11")]),
+])
+def test_reader_round_seven_doses(text, doses):
+    hist = extract(text)["patient"].get("history") or []
+    assert sorted((h["vaccine"], h["date"]) for h in hist) == sorted(doses)
+
+
+@pytest.mark.parametrize("text, vaccines", [
+    ("Er hat Prevenar am 09.11.2025 abgelehnt. Grippe und Covid heute?", ["influenza", "covid19"]),
+    ("Flu jab is booked for 12 December 2026. Is Prevenar 20 fine today?", ["pneumococcal"]),
+    ("Vacciné covid le 03.10.2025. Can he get Arexvy and a covid booster today?", ["rsv", "covid19"]),
+    ("Möchte heute Grippe. Shingrix-Termin abgesagt. Kann ich heute beides geben?", ["influenza", "herpes_zoster"]),
+    ("She already received her Boostrix in this pregnancy. Can I give the flu vaccine today?", ["influenza"]),
+])
+def test_reader_round_seven_vaccines_asked(text, vaccines):
+    assert extract(text)["vaccines"] == vaccines
+
+
+@pytest.mark.parametrize("text, field, want", [
+    ("Herr Brunner (63) aus Olten. Grippe?", "age_years", 63),
+    ("old lady 91 from Riehen, flu today?", "age_years", 91),
+    ("Pat. 70 J., m, Baden. Grippe?", "pregnant", False),
+    ("Mr 69ans Bienne, grippe ?", "pregnant", False),
+    ("Résident d'un EMS, 90 ans. La grippe pour lui ?", "pregnant", False),
+    ("Kundin aus Bulle, 50. Grippe?", "canton", "FR"),
+    ("A woman from Altdorf, 42. Flu?", "canton", "UR"),
+    ("Retired, no spleen problems, flu?", "conditions", None),
+    ("She had her spleen removed in 2019. MenACWY?", "conditions", ["asplenia"]),
+    ("Her vaccination booklet can't be found. Flu?", "vaccination_record_available", False),
+    ("Elle n'a pas son carnet sur elle. Grippe ?", "vaccination_record_available", False),
+    ("Grippe am 14.10.2025 laut Patient. Pneumokokken heute?", "vaccination_record_available", None),
+    ("Hatte eine Lungenentzündung und ist wieder gesund. Grippe?", "conditions", None),
+])
+def test_reader_round_seven_facts(text, field, want):
+    assert extract(text)["patient"].get(field) == want
+
+
+def test_reader_round_seven_pertussis_this_pregnancy_with_a_but():
+    assert extract("Pregnant, 30 weeks. She received Boostrix earlier in this pregnancy, but the date was not noted. "
+                   "Flu today?")["patient"].get("pertussis_this_pregnancy") is True
+    assert extract("Schwanger, 30. SSW. Sie hat aber Boostrix in dieser Schwangerschaft nicht bekommen. Grippe?")[
+        "patient"].get("pertussis_this_pregnancy") is None
+
+
+# Round 8: a fact the text does not state is never read as one (a relative's dose, a refused or planned shot,
+# an illness, a titer, a birth date) and a coordinated second date keeps its vaccine.
+@pytest.mark.parametrize("text, doses", [
+    ("Ich bekam am 03.04.2018 Boostrix und am 21.10.2025 die Grippeimpfung. Tetanus heute?",
+     [("dT", "2018-04-03"), ("influenza", "2025-10-21")]),
+    ("On 2 November 2024 I had the flu jab and on 14 June 2020 Boostrix. Shingles today?",
+     [("influenza", "2024-11-02"), ("dT", "2020-06-14")]),
+    ("He got Shingrix on 5 August 2025 and 9 October 2025. Flu today?",
+     [("herpes_zoster", "2025-08-05"), ("herpes_zoster", "2025-10-09")]),
+    ("Shingrix am 02.02.2025 und am 30.04.2025 erhalten. Grippe?",
+     [("herpes_zoster", "2025-02-02"), ("herpes_zoster", "2025-04-30")]),
+    ("Received Shingrix dose 1 on 2026-08-15. Second dose due? Flu too?", [("herpes_zoster", "2026-08-15")]),
+    ("Mein Bruder hat am 11.05.2024 Shingrix bekommen. Ich bin 66, Gürtelrose heute?", []),
+    ("Mon frère, 70 ans, a reçu Shingrix le 07/03/2024. J'ai 63 ans, le zona pour moi ?", []),
+    ("Die FSME-Impfung am 04.09.2025 habe ich abgelehnt. Grippe heute?", []),
+    ("I declined the covid booster on 01/10/2025. Flu today?", []),
+    ("Last tetanus titer on 12/03/2025. Tetanus booster possible?", []),
+    ("Dernière sérologie tétanos le 15/01/2025. Rappel possible ?", []),
+    ("I caught the flu on 3 January 2025. Can I get a tetanus booster?", []),
+    ("Been putting off my second shingles shot since 01/09/2025. Flu today?", []),
+    ("My daughter was born on 04/04/2004. I'm 60. Flu shot?", []),
+])
+def test_reader_round_eight_doses(text, doses):
+    hist = extract(text)["patient"].get("history") or []
+    assert sorted((h["vaccine"], h["date"]) for h in hist) == sorted(doses)
+
+
+@pytest.mark.parametrize("text, field, want", [
+    ("Meine Identitätskarte ist im Auto, geht die Grippeimpfung trotzdem? Asthma habe ich keins.", "conditions", None),
+    ("Meine Identitätskarte ist im Auto, geht die Grippeimpfung trotzdem?", "vaccination_record_available", None),
+    ("J'ai mon carnet de rendez-vous pour la grippe. Possible aujourd'hui ?", "vaccination_record_available", None),
+    ("My son was born on 01/02/2003. I am 61. Flu?", "age_years", 61),
+])
+def test_reader_round_eight_facts(text, field, want):
+    assert extract(text)["patient"].get(field) == want
+
+
+def test_reader_round_eight_relatives_dose_is_not_the_patients_age():
+    p = extract("I am 59 and want the shingles vaccine. My brother, 71, got Shingrix on 02/02/2024.")["patient"]
+    assert p.get("age_years") == 59
+    assert not p.get("history")
+
+
+# Round 8b: a stated history counts as a known vaccination status unless the patient only recalls it; an ordinal
+# pregnancy week is the week in progress (completed weeks one less) in every language
+@pytest.mark.parametrize("text, want", [
+    ("Uri, Mann, 50, letzte dT vor 12 Jahren. Booster?", True),
+    ("Jura, Kundin 66, nie gegen Gürtelrose geimpft. Shingrix?", True),
+    ("Grippe am 10.10.2025 laut Kundin. Pneumokokken heute?", None),
+    ("Flu shot in October 2025, she says. Pneumococcal today?", None),
+    ("Monsieur 70 ans, grippe ?", None),
+])
+def test_reader_round_eight_stated_status(text, want):
+    assert extract(text)["patient"].get("vaccination_record_available") is want
+
+
+@pytest.mark.parametrize("text, week", [
+    ("Enceinte, 31e semaine. Grippe ?", 30),
+    ("pregnant, 31st week, flu?", 30),
+    ("31. SSW, Grippe?", 30),
+    ("31 weeks pregnant, flu?", 31),
+])
+def test_reader_round_eight_ordinal_pregnancy_week(text, week):
+    p = extract(text)["patient"]
+    assert p.get("pregnant") is True and p.get("pregnancy_week") == week
+
+
+@pytest.mark.parametrize("text, vaccines", [
+    ("40 Jahre, Bern, frische Schnittwunde, letzte Tetanus 2013, Grippe?", ["dtp_booster", "influenza"]),
+    ("cut on the hand today, last tetanus shot 2011, flu as well?", ["dtp_booster", "influenza"]),
+    ("40 Jahre, Bern, letzte Tetanus 2013, Grippe?", ["influenza"]),
+])
+def test_reader_round_eight_wound_keeps_tetanus(text, vaccines):
+    assert extract(text)["vaccines"] == vaccines
+
+
+# Round 9: a relative's pregnancy is not the patient's; a lost or forgotten booklet in more wordings; an illness beside a
+# date is no dose; pregnancy written only as 'SA', 'N+D' or a due date; terse ages
+@pytest.mark.parametrize("text, field, want", [
+    ("Man, 72, Chur, COPD. Arexvy? His partner is 29 weeks pregnant.", "pregnant", False),
+    ("Herr 66, Grippe? Seine Tochter ist schwanger.", "pregnant", False),
+    ("Frau Keller 40, den Impfausweis findet sie nicht mehr. Grippe?", "vaccination_record_available", False),
+    ("70j, m, het s Impfbüechli dihei vergässe. Grippe?", "vaccination_record_available", False),
+    ("Mme Favre, 26 SA, Sion. Grippe ?", "pregnant", True),
+    ("Woman, 35, 25+3, flu today?", "pregnancy_week", 25),
+    ("Mme 29 ans, terme prévu le 10.03.2027. Coqueluche ?", "due_date", "2027-03-10"),
+    ("pt 61 m Bern, flu?", "age_years", 61),
+    ("Pat w 52 Chur, Grippe?", "age_years", 52),
+    ("44F Zug, flu?", "age_years", 44),
+])
+def test_reader_round_nine_facts(text, field, want):
+    assert extract(text)["patient"].get(field) == want
+
+
+@pytest.mark.parametrize("text", [
+    "Elle a fait une coqueluche le 05.09.2026, confirmée par PCR. Abrysvo ?",
+    "Mann 71, Lungenentzündung am 4. März 2026 und Covid am 9. Juli 2026. Pneumokokken?",
+])
+def test_reader_round_nine_illness_is_no_dose(text):
+    assert not extract(text)["patient"].get("history")

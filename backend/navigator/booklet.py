@@ -5,8 +5,7 @@ expiry, a row box). Everything that decides what an entry means is plain code he
 product name stands for (the engine's own product list), which calendar date a handwritten date is, and whether the
 entry is unclear. Two reads of the same photo run in parallel; where they disagree on a date or a vaccine, the entry
 is unclear and both readings are offered. An unclear entry is never sent to /api/decide as confirmed: the pharmacist
-confirms it first (pack README: "If an entry cannot be read with certainty, your assistant should say so rather than
-guess").
+confirms it first (the pack README asks that an uncertain reading be stated as uncertain, never guessed).
 
 Providers, chosen by environment:
   BOOKLET_PROVIDER=anthropic (default): the Anthropic Python SDK (pip install anthropic); credentials from
@@ -206,9 +205,15 @@ def _vaccine(row: dict) -> tuple[str | None, str | None]:
     table it is written in."""
     product = (row.get("product_raw") or "").strip()
     comp = resolve_dose_name(product)
+    hv = heading_vaccine(row.get("section_heading"))
+    # 'BiTePer + Polio', 'bTPa-IPV' in the diphtheria-tetanus table: a misspelled combination keeps only its polio word,
+    # yet the table and the 'TePer'/'TPa' fragment say it is a tetanus combination; a polio-only name stays 'other'
+    if comp and DOSE_ALIASES.get(comp, comp) == "other" and hv == "dtp_booster" \
+            and set(re.findall(r"[a-zà-ÿ]+", product.lower())) & {"polio", "ipv"} \
+            and re.search(r"te\s*-?\s*per|tpa?(?![a-z])|(?<![a-z])d?t[ée]?p|dite|tetan", product.lower()):
+        return hv, hv
     if comp:
         return product, DOSE_ALIASES.get(comp, comp)
-    hv = heading_vaccine(row.get("section_heading"))
     return (hv, hv) if hv else (None, None)
 
 
