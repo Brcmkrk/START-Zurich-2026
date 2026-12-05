@@ -142,8 +142,6 @@ def main(argv=None):
     base = args.engine.rstrip("/")
     if urlparse(base).hostname not in LOCAL_HOSTS:
         ap.error("--engine must be a local address (127.0.0.1): nothing from the call leaves this laptop")
-    if args.lang == "en" and not args.text:
-        ap.error("no licence-checked English Piper voice yet: use --lang de or fr, or --text")
     io = TextIO() if args.text else AudioIO(args)
     print(f"call: lang={args.lang} canton={args.canton.upper()} engine={base}\n  {HELP_CONFIRM}")
     Call(args.lang, args.canton.upper(), VoiceAdapter(base, timeout=30), engine_client(base), io,

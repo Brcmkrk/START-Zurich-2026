@@ -46,6 +46,7 @@ $py = "$env:USERPROFILE\voice-venv\Scripts\python.exe"
 # voices: download <name>.onnx, <name>.onnx.json and MODEL_CARD from
 #   https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/
 #   https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/
+#   https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/medium/
 ```
 
 At run time Whisper loads with `HF_HUB_OFFLINE=1` (no Hub calls).
@@ -115,3 +116,4 @@ Standard library only. The live scenes run when the engine answers on `127.0.0.1
 | [Piper / piper-tts](https://github.com/OHF-Voice/piper1-gpl) | GPL-3.0-or-later | separate process over 127.0.0.1, never imported or copied |
 | Voice `de_DE-thorsten-medium` | CC0 (Thorsten-Voice dataset; rdh base, CC0) | downloaded, outside the repo |
 | Voice `fr_FR-siwis-medium` | CC BY 4.0: SIWIS French Speech Synthesis Database (University of Edinburgh datashare); base model trained on Hi-Fi TTS (CC BY 4.0) | downloaded, outside the repo; credit given here |
+| Voice `en_US-ljspeech-medium` | trained on the LJ Speech dataset, public domain (MODEL_CARD). Other English voices were not used: `en_GB-alan` is not licensed for commercial use, `en_US-lessac` has a separate Blizzard licence | downloaded, outside the repo |
