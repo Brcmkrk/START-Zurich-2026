@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 
 from eval.voice_score import VoiceAdapter  # the engine's field reader (POST /api/ask), shared with the voice eval
 from voice.dialogue import PATIENT_KEYS, Call, EngineError
+from voice.events import Tap
 from voice.llm import DEFAULT_MODEL, DEFAULT_URL, LLMError, Ollama
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -118,6 +119,8 @@ class AudioIO:
         self.stt = audio.Whisper(args.lang)
         self.tts = audio.Piper(args.lang)
         self.heard_at = None
+        self.timing = {}            # last stt_ms / tts_ms / first_sound_ms, for the live monitor
+        self.on_first_sound = None  # called when a reply starts to play
 
     def say(self, text: str):
         print(f"assistant> {text}")
@@ -126,7 +129,11 @@ class AudioIO:
         if self.heard_at is not None:
             print(f"  [latency] end of speech -> first sound {time.perf_counter() - self.heard_at:.1f} s "
                   f"(tts {time.perf_counter() - t0:.1f} s)")
+            self.timing.update(first_sound_ms=round((time.perf_counter() - self.heard_at) * 1000),
+                               tts_ms=round((time.perf_counter() - t0) * 1000))
             self.heard_at = None
+        if self.on_first_sound:
+            self.on_first_sound()
         self.audio.play(self.speaker, pcm, self.tts.rate)  # blocking: nothing is recorded while we speak
 
     def listen(self):
@@ -136,6 +143,7 @@ class AudioIO:
             return ""
         self.heard_at = time.perf_counter()
         text = self.stt(clip)
+        self.timing = {"stt_ms": round((time.perf_counter() - self.heard_at) * 1000)}
         print(f"caller (whisper, {time.perf_counter() - self.heard_at:.1f} s)> {text}")
         return text
 
@@ -156,6 +164,9 @@ def main(argv=None):
     ap.add_argument("--llm-url", default=DEFAULT_URL, help="Ollama base URL (local only)")
     ap.add_argument("--auto-confirm", action=argparse.BooleanOptionalAction, default=True,
                     help="llm brain: confirm without the console when reader and LLM agree (default on)")
+    ap.add_argument("--monitor", action="store_true",
+                    help="live call monitor: a page on 127.0.0.1 with the transcript, facts and verdicts (memory only)")
+    ap.add_argument("--monitor-port", type=int, default=8765, help="port of the live monitor on 127.0.0.1")
     args = ap.parse_args(argv)
 
     base = args.engine.rstrip("/")
@@ -169,16 +180,32 @@ def main(argv=None):
             print(f"LLM ready ({llm.check():.0f} ms)")
         except LLMError as e:
             ap.error(str(e))
-    io = TextIO() if args.text else AudioIO(args)
-    log = lambda s: print(f"  [{s}]")  # noqa: E731
+    monitor = None
+    if args.monitor:
+        from voice.monitor import Monitor
+        try:
+            monitor = Monitor(port=args.monitor_port).start()
+        except OSError as e:
+            ap.error(f"--monitor: cannot listen on 127.0.0.1:{args.monitor_port} ({e})")
+        print(f"live monitor: {monitor.url} (this laptop only, nothing is stored)")
+    tap = Tap(monitor.publish if monitor else None, args.lang)  # no monitor: every tap.x(y) returns y unchanged
+    io = tap.io(TextIO() if args.text else AudioIO(args))
+    log = tap.log(lambda s: print(f"  [{s}]"))
+    reader, engine, llm = tap.reader(VoiceAdapter(base, timeout=30)), tap.engine(engine_client(base)), tap.llm(llm)
     print(f"call: lang={args.lang} canton={args.canton.upper()} engine={base} brain={args.brain}\n  {HELP_CONFIRM}")
     if llm is None:
-        call = Call(args.lang, args.canton.upper(), VoiceAdapter(base, timeout=30), engine_client(base), io, log=log)
+        call = Call(args.lang, args.canton.upper(), reader, engine, io, log=log)
     else:
         from voice.brain import LLMCall
-        call = LLMCall(args.lang, args.canton.upper(), VoiceAdapter(base, timeout=30), engine_client(base), io, llm,
+        call = LLMCall(args.lang, args.canton.upper(), reader, engine, io, llm,
                        log=log, auto_confirm=args.auto_confirm, conditions=meta_conditions(base))
-    call.run()
+    tap.started(args.canton.upper(), args.brain, "text" if args.text else "audio")
+    try:
+        call.run()
+    finally:
+        tap.ended()
+        if monitor:
+            monitor.close()
 
 
 if __name__ == "__main__":
