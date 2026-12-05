@@ -606,6 +606,14 @@
       "pending": "PDF-Export und QR-Code folgen in einem späteren Schritt."
     }
   },
+  "patientSheet": {
+    "open": "Für die Person ({{language}})",
+    "language": {
+      "de": "Deutsch",
+      "fr": "Französisch",
+      "en": "Englisch"
+    }
+  },
   "voice": {
     "title": "Spracheingabe (lokal)",
     "description": "Sprechen oder tippen Sie, was die Person sagt. Erkannte Angaben kommen erst nach Ihrer Bestätigung ins Formular.",

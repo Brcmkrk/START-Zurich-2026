@@ -606,6 +606,14 @@
       "pending": "L’export PDF et le code QR suivront dans une étape ultérieure."
     }
   },
+  "patientSheet": {
+    "open": "Pour la personne ({{language}})",
+    "language": {
+      "de": "allemand",
+      "fr": "français",
+      "en": "anglais"
+    }
+  },
   "voice": {
     "title": "Saisie vocale (locale)",
     "description": "Parlez ou tapez ce que dit la personne. Les données reconnues n’entrent dans le formulaire qu’après votre confirmation.",

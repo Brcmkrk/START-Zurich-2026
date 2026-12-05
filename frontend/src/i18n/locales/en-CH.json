@@ -606,6 +606,14 @@
       "pending": "PDF export and QR code will follow in a later step."
     }
   },
+  "patientSheet": {
+    "open": "For the patient ({{language}})",
+    "language": {
+      "de": "German",
+      "fr": "French",
+      "en": "English"
+    }
+  },
   "voice": {
     "title": "Voice input (local)",
     "description": "Speak or type what the person says. Recognised details go into the form only after you confirm them.",
