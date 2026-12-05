@@ -125,7 +125,8 @@ class Hook(unittest.TestCase):
         self.assertEqual(llm[0]["fields"], {"vaccines": ["herpes_zoster"], "age_years": 55})
         self.assertEqual(llm[0]["intent"], "vaccination")
         self.assertEqual(sent(ev)[0]["age_years"], (55, "reader+llm"))
-        self.assertIn("auto", [e["action"] for e in ev if e["type"] == "operator"])
+        # the first decision, and every fact that changes the answer, goes to the pharmacist: nothing is "auto" here
+        self.assertEqual([e["action"] for e in ev if e["type"] == "operator"], ["confirmed", "confirmed"])
         self.assertIsNotNone(next(e for e in ev if e["type"] == "latency")["llm_ms"])
 
     def test_only_ids_numbers_and_yes_no_are_fact_values(self):

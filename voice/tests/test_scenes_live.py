@@ -94,6 +94,10 @@ class Scenes(unittest.TestCase):
                                  "Ah, attendez... euh, je prends du méthotrexate.", ""])
         self.assertEqual(verdict(c.results[1], "herpes_zoster")[2:4],
                          ("followup_doses_only", "canton.VD.herpes_zoster.followup"))
+        # after methotrexate the running engine (datapack-2026-12-02) gives the VD immunodeficiency rule, not the
+        # follow-up-doses rule (docs/PHONE_TEST_SCRIPT.md scene D, updated 5 Dec)
+        self.assertEqual(verdict(c.results[-1], "herpes_zoster")[2:4], ("doctor_needed", "canton.VD.immunodeficiency"))
+        self.assertEqual(c.results[-1]["vaccines"][0]["status"], "doctor_needed")
         for got, want in ((verdict(c.results[1], "herpes_zoster"), B), (verdict(c.results[-1], "herpes_zoster"), C)):
             self.assertEqual(got[:2] + got[4:], want[:2] + want[4:])  # recommended + coverage equal B / C
         print("\nD:", *io.said[1:], sep="\n  ")

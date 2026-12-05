@@ -32,7 +32,7 @@ CLOSING = {
 class CollectCall(LLMCall):
     """LLMCall that ends with the callback sentence instead of a read-back of the verdicts."""
 
-    def engine_turn(self, prefix, lead, info) -> bool:
+    def engine_turn(self, prefix, info) -> bool:
         while True:
             t0 = time.perf_counter()
             res = self.decide()
@@ -45,16 +45,14 @@ class CollectCall(LLMCall):
             if q and field in self.patient:
                 known = volunteered(q, " ".join(self.heard))
                 if known is not None and self.patient.get(field) is None:
-                    self.patient[field] = known[0]
-                    if not self.confirm_turn([], [f"'{field}' taken from what the caller already said"]
-                                             if not self.auto_confirm else []):
+                    self.patient[field] = known[0]  # a text rule, as in LLMCall: the pharmacist looks
+                    if not self.confirm([f"'{field}' taken from what the caller already said: check"]):
                         return False
+                    self.confirmed = self.matters()
                     continue
                 if q.get("options"):
                     self.pending = q
-                    head = ([("llm", lead), ("fixed", self.t("question_plain"))] if lead
-                            else [("fixed", self.t("question"))])
-                    self.speak(prefix + head + [("engine", ask_text(q, self.lang))])
+                    self.speak(prefix + [("fixed", self.t("question")), ("engine", ask_text(q, self.lang))])
                     return True
             # No question left that the phone can ask (a date, the dose history: the pharmacist asks on the callback).
             self.pending = None

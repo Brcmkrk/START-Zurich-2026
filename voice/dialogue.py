@@ -40,6 +40,8 @@ TEXT = {
         "off_topic": "Ich kann nur bei Impffragen helfen; dabei hilft Ihnen die Apothekerin gern.",
         "cov_today": "Kosten heute:",
         "cov_2027": "Ab dem 1. Januar 2027:",
+        "cov_both": "Kosten, heute und ab 2027:",
+        "what_else": "Was möchten Sie noch wissen?",
     },
     "fr": {
         "hello": "Bonjour, vous parlez avec l'assistant automatique de la pharmacie ; rien n'est enregistré. Je donne "
@@ -63,6 +65,8 @@ TEXT = {
         "off_topic": "Je ne peux aider que pour les vaccinations ; la pharmacienne vous aidera volontiers pour cela.",
         "cov_today": "Prise en charge aujourd'hui :",
         "cov_2027": "Dès le 1er janvier 2027 :",
+        "cov_both": "Prise en charge, aujourd'hui et dès 2027 :",
+        "what_else": "Que voulez-vous savoir ?",
     },
     "en": {
         "hello": "Hello, you are talking to the pharmacy's automatic assistant; nothing is recorded. I give general "
@@ -86,6 +90,8 @@ TEXT = {
         "off_topic": "I can only help with vaccinations; the pharmacist can help you with that.",
         "cov_today": "Costs today:",
         "cov_2027": "From 1 January 2027:",
+        "cov_both": "Costs, today and from 2027:",
+        "what_else": "What would you like to know?",
     },
 }
 
@@ -118,6 +124,28 @@ NAME_CUE = r"(?:mein name ist|ich hei(?:ss|ß)e|je m'appelle|mon nom est|my name
 ID_CUE = (r"(?:versichert\w*nummer|versicherungsnummer|ahv[- ]?nummer|kartennummer|num[ée]ro d'assur[ée]|"
           r"num[ée]ro avs|insurance number|social security number)[^.;!?]*")
 LONG_NUMBER = r"\d[\d .'/-]{3,}\d"  # 756.000.123, 12.03.1971: never an age
+# A personal name: one to three capitalised words that are not a vaccine or a filler the caller says before it.
+_CAP = r"[A-ZÄÖÜÀÂÉÈÊÎÔÛÇ][a-zäöüàâéèêëîïôûùçß'-]+"
+_NOT_NAME = (r"(?!(?:Grippe|Covid|Corona|Influenza|G[üu]rtelrose|Zona|Zoster|Herpes|Shingles|FSME|RSV|Tetanus|"
+             r"Pneumo\w*|Mening\w*|Flu|Diabetiker\w*|Raucher\w*|Rentner\w*|Schwanger\w*|Pregnant|Enceinte|"
+             r"About|Calling|Here|Wegen|Pour|Au|Le|La|Les|De|Du|Des|Die|Der|Das|Den|Dem|The|A|An|For|Ich|I)\b)")
+_NAME = rf"{_NOT_NAME}{_CAP}(?:[ -]+{_NOT_NAME}{_CAP}){{0,2}}"
+TITLE_NAME = (r"\b(?:Frau|Herr|Herrn|Mr|Mrs|Ms|Miss|Madame|Monsieur|Mme|Mlle|Dr)\.?\s+" + _NAME)
+# "hier ist / this is / ici / c'est Anna Meier": one capitalised word is a name here.
+INTRO_NAME = (r"(?i:\b(?:hier (?:ist|spricht)|am apparat ist|this is|speaking is|ici|c'est|it'?s)\s+)" + _NAME)
+# "ich bin / I am / je suis Anna Meier": two capitalised words (German nouns after "ich bin" are capitalised too).
+SELF_NAME = (r"(?i:\b(?:ich bin|i am|i'm|je suis)\s+)" + _NOT_NAME + _CAP + r"[ -]+" + _NOT_NAME + _CAP)
+_MONTHS = (r"jan(?:uar|uary|vier)?|j[äa]nner|feb(?:ruar|ruary)?|f[ée]vrier|m[äa]rz|march|mars|april|avril|mai|may|"
+           r"juni|june|juin|juli|july|juillet|august|ao[ûu]t|sept(?:ember|embre)?|okt(?:ober)?|oct(?:ober|obre)?|"
+           r"nov(?:ember|embre)?|dez(?:ember)?|dec(?:ember)?|d[ée]cembre")
+BIRTH = (r"(?i:\b(?:geboren|geburtsdatum|jahrgang|born|date of birth|birthday|date de naissance|n[ée]e?\b(?= (?:le|en|am|"
+         r"in|on)\b)))(?i:\s+(?:am|im|in|on|the|le|en|is|ist|est|of|:))*(?i:[\s,.:]*(?:\d{1,4}(?:st|nd|rd|th|er)?\.?|"
+         + _MONTHS + r"))*")
+YEAR = r"\b(?:19\d\d|20[0-2]\d)\b"  # a birth year is never an age
+STREET = (r"(?i:\b[\wäöüéèà-]*(?:strasse|straße|str\.|gasse|weg|platz|allee|street|road|avenue|lane)\s*\d+\s*[a-z]?\b"
+          r"|\b\d+\s*,?\s*(?:rue|avenue|chemin|route|place)\s+(?:de |du |des |la |le |l')?[\wéèà-]+"
+          r"|\b(?:rue|avenue|chemin|route|place)\s+(?:de |du |des |la |le |l')?[\wéèà-]+(?:\s+\d+\w?)?)")
+LIVE_AT = r"(?i:\b(?:ich wohne|wohne (?:in|an|am)|i live (?:at|in|on)|my address|meine adresse|j'habite|mon adresse)[^.;!?]*)"
 AGE_RX = (r"(?:\bich bin|\bbin|\bj'ai|\bi am|\bi'm|\baged?)\s+(\d{1,3})\b(?!\s*(?:mal|fois|times|dosen|doses)\b)",
           r"\b(\d{1,3})\s*(?:jahre|jährig|ans|years|yo)\b")
 
@@ -151,11 +179,13 @@ def numbers(text: str, lang: str) -> str:
                       flags=re.IGNORECASE)
         text = re.sub(rf"\b({alt(TEENS_DE)}|{alt(TENS_DE)})\b", lambda m: str(num(m[1])), text, flags=re.IGNORECASE)
     elif lang == "fr":
+        text = re.sub(rf"\b(?:{alt(TENS_FR)})(?:\s*(?:\.\.\.|…)|-(?![a-zà-ÿ]))", "…", text, flags=re.IGNORECASE)
         def fr(m):
             return str(TENS_FR[m[1].lower()] + (UNITS_FR[m[3].lower()] if m[3] else 1 if m[2] else 0))
         text = re.sub(rf"\b({alt(TENS_FR)})(?:([- ]et[- ]un)|[- ]({alt(UNITS_FR)}))?\b", fr, text,
                       flags=re.IGNORECASE)
     elif lang == "en":
+        text = re.sub(rf"\b(?:{alt(TENS_EN)})(?:\s*(?:\.\.\.|…)|-(?![a-z]))", "…", text, flags=re.IGNORECASE)  # cut off
         def en(m):
             return str(TENS_EN[m[1].lower()] + (UNITS_EN[m[2].lower()] if m[2] else 0))
         text = re.sub(rf"\b({alt(TENS_EN)})(?:[- ]({alt(UNITS_EN)}))?\b", en, text, flags=re.IGNORECASE)
@@ -172,8 +202,14 @@ def redact(text: str) -> tuple:
     clean = text
     for rx in (NAME_CUE, ID_CUE, LONG_NUMBER):
         clean = re.sub(rx, " ", clean, flags=re.IGNORECASE)
-    clean = re.sub(r"\s+", " ", clean).strip()
-    return clean, clean != re.sub(r"\s+", " ", text).strip()
+    for rx in (BIRTH, YEAR, LIVE_AT, STREET, TITLE_NAME, INTRO_NAME, SELF_NAME):  # case matters for the names
+        clean = re.sub(rx, " ", clean)
+    removed = re.sub(r"\W+", "", clean) != re.sub(r"\W+", "", text)
+    if removed:  # tidy the holes: "Hallo, , ich" -> "Hallo, ich"
+        clean = re.sub(r"\s+([,.;!?])", r"\1", clean)
+        clean = re.sub(r"([,;.])(?:\s*[,;.])+", r"\1", clean)
+        clean = re.sub(r"^[\s,;.]+", "", clean)
+    return re.sub(r"\s+", " ", clean).strip(), removed
 
 
 def ages(text: str) -> list:
@@ -226,10 +262,17 @@ def volunteered(question: dict, text: str):
     return None
 
 
+ABBREV = r"(?:Art|Abs|Ziff|lit|Nr|Bst|ca|bzw|vgl|z\.\s?B|u\.a|al|ch|cf|resp|St|Dr|Prof|Mr|Mrs|Ms|e\.g|i\.e|etc|no)\."
+
+
 def first_sentence(text: str) -> str:
+    """Up to the first full stop that ends a sentence: not after 'Art.' or another abbreviation, and only before a
+    capital letter ('Art. 12a KLV' and '1.1.2027' stay whole)."""
     text = (text or "").strip()
-    m = re.search(r"(?<=[.!?])\s", text)
-    return text[:m.start()] if m else text
+    for m in re.finditer(r"[.!?](?=\s+[A-ZÄÖÜÀÂÉÈÊÎÔÇ])", text):
+        if not re.search(rf"\b{ABBREV}$", text[:m.end()]):
+            return text[:m.end()]
+    return text
 
 
 def speakable(text: str) -> str:

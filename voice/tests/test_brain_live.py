@@ -12,7 +12,7 @@ import urllib.request
 from eval.voice_score import VoiceAdapter
 from voice.brain import VERDICT_RX, LLMCall, digits
 from voice.llm import DEFAULT_MODEL, LLMError, Ollama
-from voice.phone_loop import engine_client, meta_conditions
+from voice.phone_loop import engine_client, meta_conditions, no_proxy_for_local
 from voice.tests.test_dialogue import ScriptIO
 from voice.tests.test_scenes_live import B, C, ENGINE, engine_up, verdict
 
@@ -45,6 +45,7 @@ SCENES = {
 class LiveBrain(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        no_proxy_for_local()
         cls.llm = Ollama(MODEL)
         cls.llm.check()  # load once
         cls.conditions = meta_conditions(ENGINE)
@@ -65,6 +66,8 @@ class LiveBrain(unittest.TestCase):
             engine_numbers |= digits(json.dumps(r, ensure_ascii=False), c.lang)
         for segs, line in zip(c.spoken, io.said):
             self.assertEqual(" ".join(t for _, t in segs), line)
+            if any(src == "engine" for src, _ in segs):  # no model words next to engine text
+                self.assertNotIn("llm", [src for src, _ in segs], line)
             for src, txt in segs:
                 if src != "llm":
                     continue
