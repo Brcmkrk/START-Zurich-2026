@@ -188,7 +188,7 @@ this laptop's microphone and hangs up when it stops. Seen in Windows' own microp
 Desktop is on that list; Phone Link did not appear on it during a call on 5 Dec 2026, so with Phone Link a person
 presses the button.
 
-**Callback mode (`--callback`):** the agent collects and the pharmacist answers.
+**Callback mode (default with the llm brain):** the agent collects and the pharmacist answers. `--no-callback` (or `--brain rules`) reads the engine's verdict to the caller: for tests only, never on a phone line (decision on issue #43).
 
 ```powershell
 & $py -m voice.phone_loop --lang en --canton ZH --standby --ask-language --callback --output "CABLE Input"
@@ -218,6 +218,9 @@ presses the button.
   `POST /calls/done` with `{"id": "..."}` removes an entry once the pharmacist called back.
 - The entry holds what `/api/decide` gets and nothing else: no name, no phone number, no transcript. The pharmacist
   finds the number in the pharmacy phone's own call list, by `received_at`.
+- The inbox lives in memory as long as the loop runs. With `--standby` the loop runs call after call. Without it
+  (one call), the loop does not quit after the call while an entry waits: it keeps the inbox up until the pharmacist
+  has marked every entry called back, then exits. Ctrl+C quits at once and forgets the inbox.
 - The inbox is in memory (at most 50 entries) and is gone when the loop stops. Pages on `localhost` / `127.0.0.1`
   (the pharmacist's screen in the app) may read it and tick entries off; other sites get no answer the browser lets
   them read. The call buttons (answer, hang up, confirm) follow the same rule.

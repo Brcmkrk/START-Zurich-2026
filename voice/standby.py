@@ -15,7 +15,7 @@ import threading
 import time
 import warnings
 
-from voice.events import safe
+from voice.events import safe, safe_note
 
 RING_LEVEL = 0.006   # RMS above this is sound (the level audio.record_turn starts a turn at)
 BLOCK_S = 0.1
@@ -156,7 +156,7 @@ class Desk:
             self.log(f"! {n}")
         error = None
         while True:
-            self.publish({"type": "operator_needed", "notes": notes, "error": error,
+            self.publish({"type": "operator_needed", "notes": [safe_note(n) for n in notes], "error": error,
                           "fields": {k: safe(v) for k, v in state.items()}})
             line = None
             while line is None:

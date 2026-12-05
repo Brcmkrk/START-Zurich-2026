@@ -248,6 +248,21 @@ class Monitor:
             self.hub.calls = [c for c in self.hub.calls if c["id"] != call_id]
         self.hub.publish(self.hub.inbox())
 
+    def pending(self) -> int:
+        """How many calls wait for a callback."""
+        with self.hub.lock:
+            return len(self.hub.calls)
+
+    def wait_until_empty(self, timeout: float | None = None, interval: float = 0.5) -> bool:
+        """Block until the pharmacist has marked every call called back (True), or until timeout (False). Keeps a
+        one-call run alive so the pharmacist's screen can still read the inbox after the caller hung up."""
+        end = None if timeout is None else time.monotonic() + timeout
+        while self.pending():
+            if end is not None and time.monotonic() >= end:
+                return False
+            time.sleep(interval if end is None else max(0.0, min(interval, end - time.monotonic())))
+        return True
+
     def start(self):
         self.thread = threading.Thread(target=self.server.serve_forever, name="call-monitor", daemon=True)
         self.thread.start()

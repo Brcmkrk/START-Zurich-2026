@@ -365,6 +365,20 @@ class Standby(unittest.TestCase):
         mon.actions["hangup"]({})
         self.assertIsNone(desk.confirm(state, []))
 
+    def test_the_page_never_gets_raw_model_text_in_operator_notes(self):
+        desk, mon = self.desk()
+        mon.actions["confirm"]({"line": ""})
+        desk.confirm({"age_years": 55}, [
+            "LLM fact dropped: immunodeficiency='I take Methotrexat since my Dr. Muster said so'",
+            "LLM failed (model answer is not JSON: 'Sure! You are eligible, see you at Hauptstrasse 5')",
+            "DISAGREE immunodeficiency: reader 'none' / model 'moderate'"])
+        notes = [e for e in mon.events if e["type"] == "operator_needed"][0]["notes"]
+        text = " ".join(notes)
+        for word in ("Methotrexat", "Muster", "eligible", "Hauptstrasse"):
+            self.assertNotIn(word, text)
+        self.assertEqual(notes[0], "LLM fact dropped: immunodeficiency='…'")
+        self.assertEqual(notes[2], "DISAGREE immunodeficiency: reader 'none' / model 'moderate'")  # ids stay
+
     def test_hang_up_from_the_page_ends_the_call(self):
         desk, mon = self.desk()
         io = desk.attach(ScriptIO(["Gürtelrose, ich bin 55 Jahre alt.", "Nein."]))
@@ -556,6 +570,19 @@ class Inbox(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertEqual([e["type"] for e in a],
                          ["inbox", "call_started", "assistant_said", "caller_heard", "operator_needed"])
+
+    def test_a_one_call_run_keeps_the_inbox_until_the_pharmacist_called_back(self):
+        self.assertEqual(self.mon.pending(), 0)
+        self.assertTrue(self.mon.wait_until_empty(timeout=0.1))          # nothing waiting: returns at once
+        entry = self.mon.add_call({"language": "en", "vaccines": ["influenza"], "patient": {}, "complete": True,
+                                   "open_question": None, "headline": None, "engine": []})
+        self.assertEqual(self.mon.pending(), 1)
+        self.assertFalse(self.mon.wait_until_empty(timeout=0.3, interval=0.05))   # still waiting for the callback
+        self.assertEqual(json.loads(self.request("/calls")[2])["calls"][0]["id"], entry["id"])  # still readable
+        threading.Timer(0.2, lambda: self.request("/calls/done", self.APP,
+                                                  json.dumps({"id": entry["id"]}).encode())).start()
+        self.assertTrue(self.mon.wait_until_empty(timeout=5, interval=0.05))
+        self.assertEqual(self.mon.pending(), 0)
 
     def test_a_page_opened_later_gets_the_inbox_and_close_forgets_it(self):
         self.mon.add_call({"language": "en", "vaccines": ["rsv"], "patient": {}, "complete": True,
