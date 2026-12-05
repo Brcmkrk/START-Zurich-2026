@@ -574,7 +574,6 @@ MUNICIPALITIES = {
     "embrach": "ZH",
     "emmen": "LU",
     "emmetten": "NW",
-    "ems": "GR",
     "endingen": "AG",
     "engelberg": "OW",
     "ennetbaden": "AG",

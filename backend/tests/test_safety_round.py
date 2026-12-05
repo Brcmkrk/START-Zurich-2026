@@ -615,3 +615,73 @@ def test_places_table_is_complete():
     from navigator.places import MUNICIPALITIES, AMBIGUOUS
     assert len(set(MUNICIPALITIES.values())) == 26
     assert MUNICIPALITIES["moutier"] == "JU" and "court" not in MUNICIPALITIES and "buchs" in AMBIGUOUS
+
+
+# Round 12: a relative's facts stay off the patient; the home town decides the canton; doses dated relative to today
+@pytest.mark.parametrize("text, absent", [
+    ("Ich wohne in Thun. Mein Vater, 84, lebt im Altersheim. Kann ich mich gegen Grippe impfen lassen?",
+     ["age_years", "nursing_home_resident"]),
+    ("Ma fille habite à Sion. Elle a 9 ans et du diabète. Pour moi, le vaccin grippe est possible ?",
+     ["age_years", "conditions", "canton"]),
+    ("Woman from Aarau. Her baby was born on 3 March 2025. Is a tetanus booster due for her?", ["birth_date"]),
+    ("J'habite à Nyon. Est-ce qu'il me faut le vaccin contre le zona ?", ["pregnant"]),
+])
+def test_reader_round_twelve_relative_facts(text, absent):
+    patient = extract(text)["patient"]
+    assert not any(patient.get(f) for f in absent), patient
+
+
+@pytest.mark.parametrize("text, want", [
+    ("I live in Fideris. The hospital in Zurich removed my spleen. ACWY?", "GR"),
+    ("Monsieur habite à Cevio. Il passe Noël à Leysin. Grippe ?", "TI"),
+    ("Hallau ist mein Wohnort. Grippe?", "SH"),
+    ("Giswil resident, 69. Pneumococcal?", "OW"),
+    ("Patiente de 72 ans, domiciliée en EMS à Lausanne. VRS ?", "VD"),
+])
+def test_reader_round_twelve_home_town(text, want):
+    assert extract(text)["patient"].get("canton") == want
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Gestern hier gegen Grippe geimpft. Heute Covid?", [("influenza", "2026-12-04")]),
+    ("Elle a reçu le vaccin grippe hier. Covid aujourd'hui ?", [("influenza", "2026-12-04")]),
+    ("I had my flu shot two days ago. Covid today?", [("influenza", "2026-12-03")]),
+    ("Ma soeur a reçu le vaccin grippe hier. Et pour moi ?", []),
+    ("Ich war gestern hier. Grippe?", []),
+    ("On her record: 16 Oct 2025 pneumococcal vaccine given, 18 Nov 2026 RSV appointment cancelled. RSV today?",
+     [("pneumococcal", "2025-10-16")]),
+])
+def test_reader_round_twelve_dose_dates(text, want):
+    got = extract(text)["patient"].get("history", [])
+    assert [(h["vaccine"], h["date"]) for h in got] == want
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Mis Impfbüechli findi nüme. Zecke?", False),
+    ("She left her vaccination card on the kitchen table. Shingles?", False),
+    ("Don't know her vaccination status. Flu?", False),
+    ("Client says she's pregnant. Record in hand: 14 Nov 2024 flu given. RSV?", True),
+    ("The discharge note says she had Boostrix on 18 October 2023. Tetanus due?", True),
+    ("Cliente vaccinée contre la grippe en octobre 2025. Grippe cet hiver ?", True),
+    ("Sie ist nicht gegen Grippe geimpft. Grippe heute?", None),
+    ("She says she had a flu shot on 3 October 2025. Covid?", None),
+])
+def test_reader_round_twelve_record(text, want):
+    assert extract(text)["patient"].get("vaccination_record_available") == want
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Pat. 24+3 schwanger. Gestern Boostrix erhalten. RSV?", True),
+    ("Enceinte, terme le 15.03.2027, Boostrix reçu le 02.12.2026. VRS ?", True),
+    ("Schwanger 30. SSW. Boostrix am 07.06.2022 in der letzten Schwangerschaft. Keuchhusten?", None),
+    ("33F 29 weeks pregnant, Td on 18 November 2026. Whooping cough?", None),
+])
+def test_reader_round_twelve_pertussis_by_date(text, want):
+    assert extract(text)["patient"].get("pertussis_this_pregnancy") == want
+
+
+def test_reader_round_twelve_vaccines_asked():
+    assert extract("Impfausweis: Shingrix am 03.02.2025 und 14.04.2025 erhalten. Welche Impfungen sind jetzt fällig?")["vaccines"] == []
+    assert extract("Her dad had his pneumococcal jab on 14 May 2025. She wants the same jab. OK?")["vaccines"] == ["pneumococcal"]
+    assert extract("Son diabète lui a abîmé les reins. Pneumocoque ?")["patient"]["conditions"] == ["diabetes_organ"]
+    assert extract("Date of birth 5 Dec 1961. Shingles?")["patient"]["birth_date"] == "1961-12-05"
