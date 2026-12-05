@@ -325,13 +325,19 @@ def _ollama_chat(model: str, image: bytes, page: bool) -> dict:
     return _json_of(content)
 
 
-def _repeating(text: str, reps: int = 4, shortest: int = 40, longest: int = 600) -> bool:
-    """The text ends in the same stretch written `reps` times over: a model caught in a loop. A table row of the
-    schema is longer than `shortest` characters, and real rows differ at least in their date, so four identical
-    stretches in a row are not a booklet (Bora, #82: qwen3-vl:4b looped past 2,800 tokens on one spread)."""
+def _repeating(text: str, rows: int = 12, reps: int = 4, shortest: int = 40, longest: int = 1200) -> bool:
+    """The text ends in one stretch written over and over: a model caught in a loop (Bora, #82: qwen3-vl:4b looped
+    past 2,800 tokens on one spread). A real page can repeat a row: several illegible doses of one product give
+    identical rows, and the most filled lines in one printed table of the data-pack booklets (the organisers' new ones
+    included) is 10. So the repeats must hold at least `rows` objects (a schema row is one object; 12 is more than a
+    full table) and number at least `reps`: one row looping is stopped after 12 rows, a cycle of 5 rows after 4
+    cycles. `longest` (characters) bounds the cycle: about 10 schema rows, caught well below the token cap."""
     for p in range(shortest, min(longest, len(text) // reps) + 1):
         tail = text[-p:]
-        if all(text[-(k + 1) * p:-k * p] == tail for k in range(1, reps)):
+        n = max(reps, -(-rows // max(1, tail.count("{"))))
+        if n * p > len(text):
+            continue
+        if all(text[-(k + 1) * p:-k * p] == tail for k in range(1, n)):
             return True
     return False
 
@@ -340,16 +346,25 @@ def _stream(req: urllib.request.Request, limit: float) -> str | None:
     """The model's answer, read as Ollama streams it. Stops the call when it runs past `limit` seconds in all or
     starts repeating itself, so a stuck read fails in minutes instead of running to the token cap at a few tokens
     a second; returns None when the output was cut at the token cap. One JSON object per line; a server that answers
-    in one piece (stream off) is one line too."""
+    in one piece (stream off) sends one object, which may span several lines, and is parsed whole."""
     start = time.monotonic()
     parts: list[str] = []
     checked = 0
     reason = None
     with _open(req, limit) as resp:
-        for line in resp:
+        lines = iter(resp)
+        for line in lines:
             if not line.strip():
                 continue
-            r = json.loads(line)
+            try:
+                r = json.loads(line)
+            except ValueError:
+                r = json.loads(line + b"".join(lines))  # one object over several lines, e.g. pretty-printed
+                if r.get("error"):
+                    raise RuntimeError(f"the reader failed: {r['error']}")
+                parts.append((r.get("message") or {}).get("content") or "")
+                reason = r.get("done_reason") or reason
+                break
             if r.get("error"):
                 raise RuntimeError(f"the reader failed: {r['error']}")
             parts.append((r.get("message") or {}).get("content") or "")

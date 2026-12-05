@@ -61,11 +61,16 @@ export function BookletStatus({ booklet, counted }: { booklet: BookletState; cou
     );
   }
   if (!booklet.pages) return null;
+  // A page the reader failed on was not read: it is counted once, as failed, never in "pages read".
+  const read = booklet.pages - booklet.failed;
+  const parts = [
+    read > 0 ? t('bookletSummary', { pages: read, count: counted }) : '',
+    booklet.toCheck.length ? t('bookletPending', { count: booklet.toCheck.length }) : '',
+    booklet.failed ? t('bookletFailed', { count: booklet.failed }) : '',
+  ];
   return (
     <p className="cx-booklet-note" role="status">
-      {t('bookletSummary', { pages: booklet.pages, count: counted })}
-      {booklet.toCheck.length ? ` ${t('bookletPending', { count: booklet.toCheck.length })}` : ''}
-      {booklet.failed ? ` ${t('bookletFailed', { count: booklet.failed })}` : ''}
+      {parts.filter(Boolean).join(' ')}
     </p>
   );
 }

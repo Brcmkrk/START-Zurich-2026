@@ -716,6 +716,8 @@ test.describe('booklet scans on the Impfberatung', () => {
     await openCounter(page);
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
     await expect(page.getByText(/1 Seite konnte nicht gelesen werden\./)).toBeVisible();
+    // The failed page is not also reported as read (Codex's reproduction of #103).
+    await expect(page.getByText(/gelesen:/)).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.getByRole('button', { name: 'Beurteilen' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');

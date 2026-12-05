@@ -97,7 +97,7 @@ def test_a_read_that_repeats_itself_is_stopped_before_the_cap(monkeypatch):
     monkeypatch.setattr(booklet, "_open", lambda req, timeout: Loop())
     with pytest.raises(ValueError, match="repeated itself"):
         booklet._ollama_chat("qwen3-vl:4b-instruct", b"img", True)
-    assert len(seen) < 10  # stopped within a few rows of the loop starting
+    assert len(seen) < 20  # stopped within a few rows past a full table
 
 
 def test_a_read_past_the_time_limit_is_stopped(monkeypatch):
@@ -119,7 +119,51 @@ def test_a_read_cut_at_the_cap_fails(monkeypatch):
 def test_real_rows_that_differ_only_in_the_date_are_no_loop():
     rows = "".join(f'{{"date": "{d}.3.20", "product": "Boostrix", "legible": "clear", "note": null}}, ' for d in range(1, 31))
     assert not booklet._repeating(rows)
-    assert booklet._repeating(rows + '{"date": "?", "product": "Boostrix", "legible": "clear", "note": null}, ' * 4)
+    assert booklet._repeating(rows + '{"date": "?", "product": "Boostrix", "legible": "clear", "note": null}, ' * 16)
+
+
+def _cycle_caught_after(k):
+    """Characters written before a loop through k different rows is stopped (None: never)."""
+    rows = [f'{{"date": "?", "date_alt": null, "product": "Product{i}", "lot": null, "exp": null, "legible": "illegible", '
+            f'"note": null}}, ' for i in range(k)]
+    text = '{"person": {}, "tables": [{"heading": "X", "rows": ['
+    for n in range(400):
+        text += rows[n % k]
+        if booklet._repeating(text):
+            return len(text)
+    return None
+
+
+def test_a_loop_through_several_rows_is_stopped_well_below_the_cap():
+    # The cap is 2,200 tokens, about 7,000 characters of this schema. A cycle of up to 10 rows must stop before it.
+    for k in (1, 2, 3, 5, 6, 10):
+        at = _cycle_caught_after(k)
+        assert at is not None and at < 5000, (k, at)
+
+
+def test_a_table_of_identical_illegible_rows_is_no_loop():
+    # Codex's reproduction of #103: four illegible doses of one product on one date are a plausible page, and a
+    # full table of them (the largest printed table in the data pack, new booklets included, has 10 filled lines)
+    # must not be stopped either.
+    row = '{"date": "?", "date_alt": null, "product": "Boostrix", "lot": null, "exp": null, "legible": "illegible", "note": null}, '
+    head = '{"person": {}, "tables": [{"heading": "Tetanus", "rows": ['
+    for n in (4, 7, 11):
+        assert not booklet._repeating(head + row * n), n
+
+
+def test_a_pretty_printed_answer_in_one_piece_is_read(monkeypatch):
+    text = _answer(3)
+    whole = json.dumps({"message": {"content": text}, "done": True, "done_reason": "stop"}, indent=2)
+    monkeypatch.setattr(booklet, "_open", lambda req, timeout: _Stream(whole.encode()))
+    out = booklet._ollama_chat("gemma4:e4b", b"img", True)
+    assert len(out["tables"][0]["rows"]) == 3
+
+
+def test_a_pretty_printed_answer_cut_at_the_cap_fails(monkeypatch):
+    whole = json.dumps({"message": {"content": '{"person": {}, "tab'}, "done": True, "done_reason": "length"}, indent=2)
+    monkeypatch.setattr(booklet, "_open", lambda req, timeout: _Stream(whole.encode()))
+    with pytest.raises(ValueError, match="cut off"):
+        booklet._ollama_chat("gemma4:e4b", b"img", True)
 
 
 def test_the_openai_path_drops_model_boxes(monkeypatch):
