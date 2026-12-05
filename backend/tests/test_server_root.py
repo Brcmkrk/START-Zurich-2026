@@ -20,3 +20,25 @@ def test_an_unknown_route_names_the_routes():
     status, body = server.handle("GET", "/nope", None)
     assert status == 404
     assert "POST /api/ask" in body["error"]["message"]
+
+
+def test_the_root_says_when_the_table_is_missing(monkeypatch):
+    monkeypatch.setattr(server, "_table", lambda: None)
+    status, body = server.handle("GET", "/", None)
+    assert status == 200 and body["table_loaded"] is False and "ok" not in body
+
+
+def test_a_head_request_gets_the_json_headers_without_a_body():
+    import threading
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/", method="HEAD")
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert r.status == 200
+            assert r.headers["Content-Type"].startswith("application/json")
+            assert r.read() == b""
+    finally:
+        srv.shutdown()

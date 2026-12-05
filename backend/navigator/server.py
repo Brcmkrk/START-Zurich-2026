@@ -57,7 +57,7 @@ def _route(method: str, path: str, body: bytes | None, content_type: str | None 
     path = path.split("?", 1)[0].rstrip("/") or "/"
     if method == "GET" and path in ("/", "/api"):
         # A browser opened on the engine's own port: say what this server is and where the app runs.
-        return 200, {"service": "navigator decision engine", "ok": True,
+        return 200, {"service": "navigator decision engine",
                      "table_loaded": _table() is not None,
                      "routes": [f"{m} {r}" for m, r in ROUTES],
                      "app": "The pharmacist app is the frontend: from frontend/, run `npm run dev` and open "
@@ -124,7 +124,7 @@ def _route(method: str, path: str, body: bytes | None, content_type: str | None 
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _send(self, status: int, payload: dict):
+    def _send(self, status: int, payload: dict, body: bool = True):
         data = json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -132,13 +132,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
-        self.wfile.write(data)
+        if body:
+            self.wfile.write(data)
 
     def do_OPTIONS(self):
         self._send(204, {})
 
     def do_GET(self):
         self._send(*handle("GET", self.path, None))
+
+    def do_HEAD(self):
+        self._send(*handle("GET", self.path, None), body=False)
 
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)

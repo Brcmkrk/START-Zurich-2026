@@ -119,7 +119,26 @@ def test_a_read_cut_at_the_cap_fails(monkeypatch):
 def test_real_rows_that_differ_only_in_the_date_are_no_loop():
     rows = "".join(f'{{"date": "{d}.3.20", "product": "Boostrix", "legible": "clear", "note": null}}, ' for d in range(1, 31))
     assert not booklet._repeating(rows)
-    assert booklet._repeating(rows + '{"date": "?", "product": "Boostrix", "legible": "clear", "note": null}, ' * 12)
+    assert booklet._repeating(rows + '{"date": "?", "product": "Boostrix", "legible": "clear", "note": null}, ' * 16)
+
+
+def _cycle_caught_after(k):
+    """Characters written before a loop through k different rows is stopped (None: never)."""
+    rows = [f'{{"date": "?", "date_alt": null, "product": "Product{i}", "lot": null, "exp": null, "legible": "illegible", '
+            f'"note": null}}, ' for i in range(k)]
+    text = '{"person": {}, "tables": [{"heading": "X", "rows": ['
+    for n in range(400):
+        text += rows[n % k]
+        if booklet._repeating(text):
+            return len(text)
+    return None
+
+
+def test_a_loop_through_several_rows_is_stopped_well_below_the_cap():
+    # The cap is 2,200 tokens, about 7,000 characters of this schema. A cycle of up to 10 rows must stop before it.
+    for k in (1, 2, 3, 5, 6, 10):
+        at = _cycle_caught_after(k)
+        assert at is not None and at < 5000, (k, at)
 
 
 def test_a_table_of_identical_illegible_rows_is_no_loop():
