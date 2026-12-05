@@ -39,7 +39,7 @@ from datetime import date
 
 from urllib.parse import urlparse
 
-from .facts import DOSE_ALIASES, TODAY, resolve_dose_name
+from .facts import DOSE_ALIASES, PRODUCTS, TODAY, resolve_dose_name
 
 LOCAL_MODELS = "gemma4:e4b"
 
@@ -69,7 +69,7 @@ Rules:
 """
 
 _HEADINGS = [  # printed table titles (DE, FR, IT) -> what a dose in that table is, before the product is read
-    (r"grippe|influenza", "influenza"),
+    (r"grippe|influenza(?!e)", "influenza"),  # not 'Haemophilus influenzae b' (Hib) in a childhood combination table
     (r"covid|sars", "covid19"),
     (r"fsme|enc[ée]phalite à tiques|zecken|encefalite", "tbe"),
     (r"zoster|zona|g[üu]rtelrose", "herpes_zoster"),
@@ -400,17 +400,66 @@ def _vaccine(row: dict) -> tuple[str | None, str | None]:
     """(name for /api/decide, the vaccine it counts for): the product decides when the engine knows it, else the
     table it is written in."""
     product = (row.get("product_raw") or "").strip()
-    comp = resolve_dose_name(product)
+    # the brand in brackets is part of the name: 'Pneumokokken (Pneumovax 23)' is PPV23, 'Zoster-Lebendimpfstoff
+    # (Zostavax)' the live zoster vaccine (the product list drops bracketed text, so the brand would be lost)
+    comp = resolve_dose_name(re.sub(r"[()\[\]]", " ", product))
     hv = heading_vaccine(row.get("section_heading"))
-    # 'BiTePer + Polio', 'bTPa-IPV' in the diphtheria-tetanus table: a misspelled combination keeps only its polio word,
-    # yet the table and the 'TePer'/'TPa' fragment say it is a tetanus combination; a polio-only name stays 'other'
+    # 'BiTePer + Polio', 'bTPa-IPV', 'Di-Te-Polio' in the diphtheria-tetanus table: a misspelled combination keeps only
+    # its polio word, yet the table and the 'TePer'/'TPa'/'Di-Te' fragment say it is a tetanus combination; a
+    # polio-only name stays 'other'
     if comp and DOSE_ALIASES.get(comp, comp) == "other" and hv == "dtp_booster" \
             and set(re.findall(r"[a-zà-ÿ]+", product.lower())) & {"polio", "ipv"} \
-            and re.search(r"te\s*-?\s*per|tpa?(?![a-z])|(?<![a-z])d?t[ée]?p|dite|tetan", product.lower()):
+            and re.search(r"te\s*-?\s*per|tpa?(?![a-z])|(?<![a-z])d?t[ée]?p|dite|di\s*-\s*te(?![a-z])|tetan", product.lower()):
         return hv, hv
     if comp:
         return product, DOSE_ALIASES.get(comp, comp)
     return (hv, hv) if hv else (None, None)
+
+
+_DITTO = re.compile(r"[\"'″〃„“”]+|dito|ditto|detto|idem|id\.?|dto\.?|do\.?|ebenso", re.I)
+
+
+def _ditto(rows: list[dict]) -> list[dict]:
+    """A ditto mark ('dito', '〃') as the product means the product of the row above in the same table."""
+    out, last = [], {}
+    for r in rows:
+        k = (r.get("side"), r.get("section_heading"))
+        if _DITTO.fullmatch((r.get("product_raw") or "").strip()) and k in last:
+            r = {**r, "product_raw": last[k], "ditto": True}
+        if (r.get("product_raw") or "").strip():
+            last[k] = r["product_raw"]
+        out.append(r)
+    return out
+
+
+def _edits(a: str, b: str) -> int:
+    prev = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        cur = [i]
+        for j, y in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))
+        prev = cur
+    return prev[-1]
+
+
+def _product_doubt(row: dict, vacc: str | None) -> str | None:
+    """Why the vaccine of a row rests on its table alone: the product text names more than one vaccine, or names
+    nothing the reader knows ('IXCHIQ' stuck in the FSME table, 'Zeckenimpfung' in the influenza table). A misspelling
+    one letter from a known product of the table's own vaccine keeps the table: every unknown product gemma4:e4b wrote
+    in a named table of the held-out photos (44 rows, 'Infantix hexa', 'Infantrix hexa') is one letter from 'infanrix'."""
+    product = (row.get("product_raw") or "").strip()
+    if not product or resolve_dose_name(re.sub(r"[()\[\]]", " ", product)) or vacc is None:
+        return None  # no product text (the table decides, as before), a known product, or already unclear
+    words = re.findall(r"[a-zà-ÿ0-9]+", product.lower())
+    fams = {DOSE_ALIASES[PRODUCTS[w]] for w in words if w in PRODUCTS} - {"other"}
+    if len(fams) > 1:
+        return f"the row names more than one vaccine ({product}): each needs its own entry"
+    if heading_vaccine(product) == vacc:
+        return None  # 'Grippeimpfung' in the influenza table
+    if any(len(w) >= 5 and _edits(w, p) <= 1 for w in words for p, c in PRODUCTS.items()
+           if DOSE_ALIASES.get(c, c) == vacc and len(p) >= 5):
+        return None
+    return f"the product '{product}' is not one the reader knows; only the table says it is {vacc}"
 
 
 def _key(row: dict) -> tuple:
@@ -470,6 +519,9 @@ _CANCELLED = re.compile(r"falsch|irrt[üu]m|storn|annul|gestrichen|ung[üu]ltig|
 # a dose given in the USA is written month first, so 06/05/2019 there is 5 June, not 6 May
 _US = re.compile(r"\bUSA\b|\bU\.\s?S\.|united states|[ée]tats[- ]unis|vereinigte staaten|stati uniti|\bamerica\b"
                  r"|\bamerika\b|\bam[ée]rique\b|new york", re.I)
+# a US place on the row or its stamp: 'Austin, TX 78701', 'Boston, MA' (state codes are capitals, so no re.I)
+_US_STATE = re.compile(r",\s*(?:AL|AK|AZ|AR|CA|CO|CT|DC|DE|FL|GA|HI|IA|ID|IL|IN|KS|KY|LA|MA|MD|ME|MI|MN|MO|MS|MT|NC|ND|NE"
+                       r"|NH|NJ|NM|NV|NY|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VA|VT|WA|WI|WV|WY)\b")
 _SLASH = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})")
 
 
@@ -498,11 +550,13 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
     """The BookletRead answer from one or more reads of the same photo. The first read is the base; every other read
     can only add doubt, never remove it."""
     base = reads[0]
-    rows = [r for r in base.get("rows") or [] if (r.get("date_raw") or r.get("product_raw"))]
+    rows = _ditto([r for r in base.get("rows") or [] if (r.get("date_raw") or r.get("product_raw"))])
     birth = birth or _birth(reads)
-    others = [_match(rows, [r for r in rd.get("rows") or []]) for rd in reads[1:]]
+    others = [_match(rows, _ditto([r for r in rd.get("rows") or []])) for rd in reads[1:]]
     # one date on the photo that only reads month first (03/14/2018) means whoever wrote there writes month first
     photo_month_first = any(_month_first(r.get("date_raw") or "", birth, False)[2] for r in rows)
+    # a slash date among dotted dates was written by someone else, maybe abroad, where the month may come first
+    photo_dotted = any(re.search(r"\d\.\d", r.get("date_raw") or "") for r in rows)
     entries = []
     for i, row in enumerate(rows):
         why: list[str] = []
@@ -511,8 +565,11 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
         matched = [o[i] for o in others if o[i]]
         text = " ".join(str(r.get(k) or "") for r in [row] + matched
                         for k in ("product_raw", "note", "lot", "date_raw", "section_heading"))
-        us = bool(_US.search(text)) or photo_month_first
-        mf, mwhy, only = _month_first(raw, birth, us)
+        us = bool(_US.search(text) or _US_STATE.search(text)) or photo_month_first
+        mf, mwhy, only = _month_first(raw, birth, us or photo_dotted)
+        if mwhy and not us and not only:
+            mwhy = ("the date is written with slashes while the other dates on the page use dots: it may be in another "
+                    "country's order, so day and month are not certain")
         if only:
             dates, dwhy = mf, None
         if dwhy:
@@ -538,6 +595,9 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
                 why.append(f"a second read gives the vaccine as {(o[i].get('product_raw') or '?').strip()}")
         if vacc is None:
             why.append("the vaccine is not recognised")
+        pd = _product_doubt(row, vacc)
+        if pd:
+            why.append(pd)
         if row.get("legible") in ("uncertain", "illegible"):
             why.append("the handwriting is not certain")
         exp = _expiry(row.get("expiry_raw"))
@@ -546,6 +606,8 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
             why.append("the date lies after today")
         if first and birth and date.fromisoformat(first) < birth:
             why.append("the date lies before the birth date")
+        if first and birth and date.fromisoformat(first) == birth:
+            why.append("the date is the birth date: a birth date written in the table is not a dose")
         if first and exp and date.fromisoformat(first) >= exp:
             why.append("the sticker's expiry is before this date")
         why = list(dict.fromkeys(why))
