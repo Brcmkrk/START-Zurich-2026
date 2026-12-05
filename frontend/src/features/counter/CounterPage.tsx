@@ -19,7 +19,7 @@ import { BookletPanel, BookletPick, BookletStatus } from './BookletPanel';
 import { BookletCheck } from './BookletCheck';
 import { CounterLensProvider, CounterLensViewer } from '../evidence-lens/counter/CounterLens';
 import { factName, factText, fmtDate, type Lang, keepPunct } from './format';
-import { groupCitations, ROWS, toneOf, verdictOf, type RowKey } from './model';
+import { groupCitations, ROWS, showYearOnly, toneOf, verdictOf, type RowKey } from './model';
 import { COUNTER_NS, EXAMPLES } from './strings';
 import { useCounter, type CallOrigin } from './useCounter';
 import { useMeta } from './useMeta';
@@ -403,6 +403,11 @@ export function CounterPage() {
                     facts={s.facts}
                     vaccines={s.vaccines}
                     patientLang={s.patientLang ?? lang}
+                    shown={(d, l) =>
+                      showYearOnly(d, s.booklet.years, (year) =>
+                        i18n.t('yearOnlyDate', { ns: COUNTER_NS, lng: `${l}-CH`, year }),
+                      )
+                    }
                     onClose={() => setSheetOpen(false)}
                   />
                   {s.decision.coadministration && s.decision.vaccines.length > 1 ? (

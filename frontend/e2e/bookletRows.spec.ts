@@ -84,6 +84,16 @@ async function mockApi(page: Page, booklet: unknown, dependsOnDay: (b: Body) => 
     bodies.push(body);
     const d = structuredClone(DECIDE);
     d.language = body.language;
+    // the engine quotes the last tetanus dose in its reason, as it writes dates in each language
+    const dt = (body.patient.history ?? []).find((h) => h.vaccine === 'dtp_booster');
+    if (dt) {
+      const [y, m, day] = dt.date.split('-');
+      const flu = d.vaccines.find((v: any) => v.vaccine === 'influenza');
+      flu.recommended = {
+        ...flu.recommended,
+        reason: body.language === 'en' ? `Last dose ${dt.date}.` : `Letzte Dosis ${day}.${m}.${y}.`,
+      };
+    }
     if (dependsOnDay(body)) {
       const hz = d.vaccines.find((v: any) => v.vaccine === 'herpes_zoster');
       hz.recommended = { ...hz.recommended, value: 'due_later' };
@@ -165,6 +175,9 @@ test.describe('booklet rows: a year written alone, a row struck out', () => {
     await expect(panel.getByText(/01\.01\.1981/)).toHaveCount(0);
     await expect(dt.getByRole('button', { name: /Im Impfausweis anzeigen: .*1981 \(nur Jahr\)/ })).toBeVisible();
     await expect(panel.getByText('1 Seite(n) gelesen: 3 Einträge, davon 2 beurteilt.')).toBeVisible();
+    // the engine's own text names the year, never the day the dose is sent with
+    await expect(page.locator('.cx-main')).toContainText('Letzte Dosis 1981 (nur Jahr).');
+    await expect(page.locator('.cx-main')).not.toContainText('01.01.1981');
     await expect(page.getByText('Im Impfausweis nachsehen')).toHaveCount(0);
 
     // a language switch asks again with the same facts: the year-only check does not run again
@@ -172,6 +185,8 @@ test.describe('booklet rows: a year written alone, a row struck out', () => {
     await page.getByRole('button', { name: /^EN,/ }).click();
     await expect(dt).toContainText('1981 (year only)');
     await expect.poll(() => bodies.at(-1)?.language).toBe('en');
+    await expect(page.locator('.cx-main')).toContainText('Last dose 1981 (year only).');
+    await expect(page.locator('.cx-main')).not.toContainText('1981-01-01');
     expect(bodies.filter((b) => history(b).includes('dtp_booster 1981-12-31')).length).toBe(probes);
 
     // the pharmacist counts the struck row anyway: a dose with its one exact date, confirmed

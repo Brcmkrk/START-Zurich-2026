@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BookletEntry, Decision, Dose, VaccineDecision } from '../types/api';
 import {
+  addBookletRows,
   blankFacts,
   bookletDoses,
   checkYears,
@@ -391,5 +392,50 @@ describe('showYearOnly', () => {
     expect(out.vaccines[0]!.recommended.value).toBe('recommended');
     // nothing counted from a year alone: the decision is returned as it came
     expect(showYearOnly(d, [year({})], String)).toBe(d);
+  });
+});
+
+describe('addBookletRows', () => {
+  const crossedRow = (page: number, id: string) => ({
+    id,
+    page,
+    vaccine: 'influenza',
+    product: 'Vaxigrip',
+    dates: ['2019-11-02'],
+    dateRaw: '2.11.19',
+    remark: 'falscher Patient',
+    note: 'falscher Patient',
+    rest: null,
+  });
+
+  it('a page read again adds nothing; a second like row on the same page stays in view', () => {
+    const first = addBookletRows(noBooklet(), [crossedRow(1, 'p1-a')], [year({ id: 'p1-y', page: 1 })]);
+    expect(first.crossed.map((c) => c.id)).toEqual(['p1-a']);
+    expect(first.years.map((y) => y.id)).toEqual(['p1-y']);
+    expect(first.toCheck).toEqual([]);
+    // the same page read again as page 2: nothing new
+    const again = addBookletRows(first, [crossedRow(2, 'p2-a')], [year({ id: 'p2-y', page: 2 })]);
+    expect([again.crossed.length, again.years.length, again.toCheck]).toEqual([1, 1, []]);
+    // two doses written "1981" on one page: the first is checked from the year, the second needs its own date
+    const two = addBookletRows(noBooklet(), [], [year({ id: 'p1-a', page: 1 }), year({ id: 'p1-b', page: 1 })]);
+    expect(two.years.map((y) => y.id)).toEqual(['p1-a']);
+    expect(two.toCheck).toEqual([{ ...yearCheck(year({ id: 'p1-b', page: 1 })), sameYear: true }]);
+    // two like crossed-out rows on one page are both listed
+    expect(addBookletRows(noBooklet(), [crossedRow(1, 'p1-a'), crossedRow(1, 'p1-b')], []).crossed).toHaveLength(2);
+  });
+});
+
+describe('showYearOnly and the sources', () => {
+  it('never rewrites a quoted source', () => {
+    const d = decision(vac('dtp_booster', 'recommended'));
+    const quote = { doc_id: 'plan', page: 3, quote: 'Stichtag 01.01.1981 laut Plan', url: null };
+    d.vaccines[0]!.recommended = {
+      ...d.vaccines[0]!.recommended,
+      reason: 'Letzte Dosis 01.01.1981',
+      citations: [quote] as never,
+    };
+    const out = showYearOnly(d, [year({ state: 'counted', date: '1981-01-01' })], (y) => String(y) + ' (nur Jahr)');
+    expect(out.vaccines[0]!.recommended.reason).toBe('Letzte Dosis 1981 (nur Jahr)');
+    expect(out.vaccines[0]!.recommended.citations).toEqual([quote]);
   });
 });

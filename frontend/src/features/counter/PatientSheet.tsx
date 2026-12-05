@@ -126,6 +126,8 @@ interface Props {
   vaccines: VaccineId[];
   /** The patient's language: the language the question was asked in. */
   patientLang: Lang;
+  /** How the counter shows a decision (a year-only dose named by its year): applied to the sheet's own decision too. */
+  shown?: (d: Decision, lang: Lang) => Decision;
   onClose: () => void;
 }
 
@@ -134,7 +136,7 @@ interface Props {
  * doctor, who pays, the next date, the source), no product names, printable and savable as PDF. Its QR code opens the
  * static patient page; the code's # fragment holds only vaccines, verdicts and the next date, never a personal fact.
  */
-export function PatientSheet({ open, decision, facts, vaccines, patientLang, onClose }: Props) {
+export function PatientSheet({ open, decision, facts, vaccines, patientLang, shown, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [lang, setLang] = useState<Lang>(patientLang);
@@ -156,7 +158,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
     let live = true;
     apiClient
       .post<Decision>('/decide', { language: lang, vaccines: vaccines.length ? vaccines : null, patient: patientBody(facts) })
-      .then((d) => live && setFetched({ lang, base: decision, decision: d }))
+      .then((d) => live && setFetched({ lang, base: decision, decision: shown ? shown(d, lang) : d }))
       .catch(() => live && setFetched({ lang, base: decision, decision: null }));
     return () => {
       live = false;

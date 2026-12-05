@@ -33,6 +33,7 @@ import {
   doubtsOf,
   onlyYear,
   showYearOnly,
+  addBookletRows,
 } from './model';
 import { COUNTER_NS } from './strings';
 
@@ -434,6 +435,8 @@ export function useCounter(lang: Lang) {
         asked.add(k);
         return true;
       });
+      // a page read twice lists a crossed-out row once and checks a year-only entry once
+      const rows = addBookletRows(x.booklet, crossed, years);
       const booklet: BookletState = {
         ...x.booklet,
         pages: x.booklet.pages + files.length,
@@ -443,20 +446,9 @@ export function useCounter(lang: Lang) {
         other: [...x.booklet.other, ...other].filter(
           (o, i, all) => all.findIndex((y) => y.product === o.product && y.dateRaw === o.dateRaw) === i,
         ),
-        toCheck: [...x.booklet.toCheck, ...fresh],
-        // a page read twice lists a crossed-out row once and checks a year-only entry once
-        crossed: [...x.booklet.crossed, ...crossed].filter(
-          (c, i, all) =>
-            all.findIndex((y) => y.vaccine === c.vaccine && y.dateRaw === c.dateRaw && y.product === c.product) === i,
-        ),
-        years: [
-          ...x.booklet.years,
-          ...years.filter(
-            (y, i, all) =>
-              !x.booklet.years.some((o) => o.vaccine === y.vaccine && o.year === y.year && o.product === y.product) &&
-              all.findIndex((o) => o.vaccine === y.vaccine && o.year === y.year && o.product === y.product) === i,
-          ),
-        ],
+        toCheck: [...x.booklet.toCheck, ...fresh, ...rows.toCheck],
+        crossed: rows.crossed,
+        years: rows.years,
         notes: { ...x.booklet.notes, ...notes },
         reading: false,
         progress: null,

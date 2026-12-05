@@ -307,6 +307,8 @@ export interface CheckEntry {
   year?: number;
   /** For a year-only entry: the answers (cell keys) that differ between the first and the last possible day. */
   depends?: string[];
+  /** A year-only entry like another one on the same page (two doses written "1975"): it needs its own date. */
+  sameYear?: boolean;
 }
 
 /**
@@ -763,6 +765,35 @@ export function withYearChecks(toCheck: CheckEntry[], years: YearEntry[]): Check
   return out;
 }
 
+/**
+ * Crossed-out rows and year-only entries of newly read pages, added to the case's own. A page read again (a row like
+ * one from another page) adds nothing. A second year-only entry like one on the same page (two doses written "1975")
+ * is not counted from the year alone: it goes to the check list, where the pharmacist types its date or strikes it.
+ */
+export function addBookletRows(
+  have: Pick<BookletState, 'crossed' | 'years'>,
+  crossed: CrossedEntry[],
+  years: YearEntry[],
+): { crossed: CrossedEntry[]; years: YearEntry[]; toCheck: CheckEntry[] } {
+  const outC = [...have.crossed];
+  for (const c of crossed)
+    if (
+      !outC.some(
+        (o) => o.page !== c.page && o.vaccine === c.vaccine && o.dateRaw === c.dateRaw && o.product === c.product,
+      )
+    )
+      outC.push(c);
+  const outY = [...have.years];
+  const toCheck: CheckEntry[] = [];
+  for (const y of years) {
+    const like = (o: YearEntry) => o.vaccine === y.vaccine && o.year === y.year && o.product === y.product;
+    if (outY.some((o) => o.page !== y.page && like(o))) continue;
+    if (outY.some((o) => o.page === y.page && like(o))) toCheck.push({ ...yearCheck(y), sameYear: true });
+    else outY.push(y);
+  }
+  return { crossed: outC, years: outY, toCheck };
+}
+
 /** Fields of a decision that are codes or machine dates, never text for a person: left exactly as sent. */
 const CODE_FIELDS = new Set([
   'value',
@@ -779,7 +810,7 @@ const CODE_FIELDS = new Set([
 /**
  * The decision as shown: where the engine's texts quote the day a year-only dose is sent with ("Letzte Dosis
  * 01.01.1981", "Last dose 1981-01-01"), they name the year instead ("1981 (nur Jahr)"), so no screen and no patient
- * sheet states a day the booklet does not show. Values, codes and due dates are left as they are.
+ * sheet states a day the booklet does not show. Values, codes, due dates and the quoted sources are left as they are.
  */
 export function showYearOnly(d: Decision, years: YearEntry[], label: (year: number) => string): Decision {
   const swap = new Map<string, string>();
@@ -795,6 +826,7 @@ export function showYearOnly(d: Decision, years: YearEntry[], label: (year: numb
     'g',
   );
   const walk = (x: unknown, key?: string): unknown => {
+    if (key === 'citations') return x; // the sources, quoted word for word
     if (typeof x === 'string') return key && CODE_FIELDS.has(key) ? x : x.replace(rx, (m) => swap.get(m) ?? m);
     if (Array.isArray(x)) return x.map((v) => walk(v));
     if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v, k)]));

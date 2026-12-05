@@ -77,7 +77,9 @@ function CheckCard({
       {year != null ? (
         <div className="cx-check-why cx-check-year">
           <p>{t('checkYear', { year })}</p>
-          {e.depends?.length ? (
+          {e.sameYear ? (
+            <p>{t('checkYearTwice')}</p>
+          ) : e.depends?.length ? (
             <>
               <p>{t('checkYearDepends')}</p>
               <ul className="cx-check-depends">
