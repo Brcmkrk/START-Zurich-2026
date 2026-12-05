@@ -7,7 +7,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-const DECIDE = JSON.parse(readFileSync(new URL('../../contracts/examples/decide.success.json', import.meta.url), 'utf8'));
+const DECIDE = JSON.parse(
+  readFileSync(new URL('../../contracts/examples/decide.success.json', import.meta.url), 'utf8'),
+);
 const KEY = 'vaxguide.pharmacyCanton';
 const META = {
   today: DECIDE.today,

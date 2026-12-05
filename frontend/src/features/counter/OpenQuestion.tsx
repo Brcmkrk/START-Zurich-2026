@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Question } from '../../types/api';
 import { REFERENCE_DATE } from '../../lib/config';
@@ -38,6 +38,19 @@ export function OpenQuestion({
 }: Props) {
   const { t } = useTranslation(COUNTER_NS);
   const headId = useId();
+  // What the card asks. When it changes and the control that answered went away with the old card (focus on
+  // <body>), the new card's heading takes focus, so a keyboard or screen-reader user stays at the question.
+  const asks = missing.length ? `missing:${missing[0]}` : question ? `q:${question.field}` : 'done';
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const a = document.activeElement;
+    if (a && a !== document.body) return;
+    document.getElementById(headId)?.focus();
+  }, [asks, headId]);
 
   if (missing.length) {
     return (
@@ -55,7 +68,7 @@ export function OpenQuestion({
   if (!question) {
     return (
       <section className="cx-q" data-tone="done" aria-labelledby={headId}>
-        <h2 id={headId} className="cx-q-text">
+        <h2 id={headId} className="cx-q-text" tabIndex={-1}>
           {openCount ? t('restOpen', { count: openCount }) : t('allAnswered')}
         </h2>
         <p className="cx-q-sub">{openCount ? t('restOpenSub') : t('allAnsweredSub')}</p>
@@ -116,11 +129,12 @@ function CantonPicker({
   const id = useId();
   const [stored, setStored] = useState(loadPharmacyCanton);
   const [remember, setRemember] = useState(false);
+  const select = useRef<HTMLSelectElement>(null);
   // only a canton the engine knows is offered; a stale or edited value shows no button
   const home = meta?.cantons.find((c) => c.code === stored);
   return (
     <>
-      <h2 id={headId} className="cx-q-text">
+      <h2 id={headId} className="cx-q-text" tabIndex={-1}>
         <label htmlFor={id}>{t('needCanton')}</label>
       </h2>
       {home ? (
@@ -134,6 +148,9 @@ function CantonPicker({
             onClick={() => {
               savePharmacyCanton(null);
               setStored(null);
+              setRemember(false);
+              // the link goes away with the button: the canton list keeps the focus
+              select.current?.focus();
             }}
           >
             {t('pharmacyCantonChange')}
@@ -142,12 +159,14 @@ function CantonPicker({
       ) : null}
       <select
         id={id}
+        ref={select}
         className="cx-select"
         defaultValue=""
         onChange={(e) => {
           const c = e.target.value;
           if (!c) return;
-          if (remember) savePharmacyCanton(c);
+          // only a tick the pharmacist can see counts: with the button shown there is no box
+          if (remember && !home) savePharmacyCanton(c);
           onPick(c);
         }}
       >
@@ -182,7 +201,7 @@ function AgeInput({ headId, onSet }: { headId: string; onSet: (n: number) => voi
         if (Number.isInteger(n) && n >= 0 && n <= 120) onSet(n);
       }}
     >
-      <h2 id={headId} className="cx-q-text">
+      <h2 id={headId} className="cx-q-text" tabIndex={-1}>
         <label htmlFor={id}>{t('needAge')}</label>
       </h2>
       <div className="cx-inline">
