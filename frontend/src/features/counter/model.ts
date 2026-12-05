@@ -1,4 +1,4 @@
-import type { BookletEntry, BookletPerson, Citation, Decision, Dose, Verdict, VaccineDecision, VaccineId } from '../../types/api';
+import type { BookletCrop, BookletEntry, BookletPerson, Citation, Decision, Dose, Verdict, VaccineDecision, VaccineId } from '../../types/api';
 import { isIsoDate } from '../../lib/date';
 
 /** The words the engine read for each fact: one string ("a + b") or a list of strings. */
@@ -42,6 +42,8 @@ export interface Facts {
   pregnancy_week: number | null;
   due_date: string | null;
   immunodeficiency: 'none' | 'moderate' | 'severe' | null;
+  /** "Weakened immune system: yes" without a severity (a phone call, a typed question); the engine refers it. */
+  immunodeficiency_present: boolean | null;
   conditions: string[] | null;
   nursing_home_resident: boolean | null;
   vaccination_record_available: boolean | null;
@@ -63,6 +65,7 @@ export const blankFacts = (): Facts => ({
   pregnancy_week: null,
   due_date: null,
   immunodeficiency: null,
+  immunodeficiency_present: null,
   conditions: null,
   nursing_home_resident: null,
   vaccination_record_available: null,
@@ -177,6 +180,9 @@ export function applyAnswer(facts: Facts, field: string, value: unknown): Facts 
     const next = value === 'none' || value == null ? known : [...new Set([...known, String(value)])];
     return { ...facts, conditions: next };
   }
+  // a severity replaces a bare "yes" / "no" to "weakened immune system"
+  if (field === 'immunodeficiency')
+    return { ...facts, immunodeficiency: value as Facts['immunodeficiency'], immunodeficiency_present: value == null ? null : value !== 'none' };
   const m = DOSE_Q.exec(field);
   if (!m) return { ...facts, [field]: value } as Facts;
   const i = Number(m[1]);
@@ -236,9 +242,44 @@ export function groupCitations(cites: Citation[] | undefined): CiteGroup[] {
 /* ---------- booklet scans ---------- */
 
 /** A booklet entry that did not become a dose: what the reader saw, for a look at the booklet. */
+/**
+ * An entry for a vaccine the engine does not assess (`counts_for: "other"`): listed as read, not assessed, so the
+ * pharmacist sees the reader worked. Never a dose: it never goes into `patient.history` and never changes a verdict.
+ */
+export interface OtherEntry {
+  page: number;
+  product: string | null;
+  heading: string | null;
+  /** The calendar date when the reader is sure of it; otherwise null, and the date is shown as written. */
+  date: string | null;
+  dateRaw: string;
+  /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
+  crop?: BookletCrop | null;
+}
+
 export interface UnreadEntry {
   page: number;
   text: string;
+  /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
+  crop?: BookletCrop | null;
+}
+
+/**
+ * Where a booklet entry stands: the page it was read from, the reader's row box as sent and what it read. Kept per
+ * dose (BookletState.sources) so the evidence lens can open the page an entry came from; never sent to the engine.
+ */
+export interface EntrySource {
+  page: number;
+  crop: BookletCrop | null;
+  dateRaw: string;
+  product: string | null;
+}
+
+/** A scan of this case as it was sent to the reader (upright), for the evidence lens. Memory only. */
+export interface BookletImage {
+  page: number;
+  name: string;
+  file: File;
 }
 
 /** Why the reader is not sure of an entry, as kinds the screen names in the pharmacist's language. */
@@ -260,12 +301,16 @@ export interface CheckEntry {
   /** The reader's reason as written, for anything the kinds do not cover. */
   reason: string | null;
   note: string | null;
+  /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
+  crop?: BookletCrop | null;
 }
 
 export interface BookletState {
   pages: number;
   failed: number;
   unread: UnreadEntry[];
+  /** Entries for vaccines the engine does not assess: listed as read, not assessed; never doses. */
+  other: OtherEntry[];
   /** Entries the reader is not sure of, in reading order: the pharmacist answers these before they count. */
   toCheck: CheckEntry[];
   /** The reader's note per dose (`doseKey`), shown under the dose: crossed out, copied entry, a remark. */
@@ -273,22 +318,32 @@ export interface BookletState {
   /** Doses the pharmacist kept from the check list (`doseKey`). */
   checked: string[];
   reading: boolean;
-  /** While reading: pages done and pages chosen, for the progress line. */
-  progress: { done: number; total: number } | null;
+  /**
+   * While reading: pages done and pages chosen, for the progress line, and the chosen photos themselves (in memory, for
+   * the reading card's picture only; never sent anywhere but the local reader).
+   */
+  progress: { done: number; total: number; files?: readonly File[] } | null;
   /** The owner as printed on each page read: fills only what the question left open (see withBooklet). */
   persons: BookletPerson[];
+  /** The scans of this case, upright as sent to the reader, by page: the evidence lens shows them. Memory only. */
+  images: BookletImage[];
+  /** Where each dose read from the booklet stands (`doseKey`): page and the reader's row box. */
+  sources: Record<string, EntrySource>;
 }
 
 export const noBooklet = (): BookletState => ({
   pages: 0,
   failed: 0,
   unread: [],
+  other: [],
   toCheck: [],
   notes: {},
   checked: [],
   reading: false,
   progress: null,
   persons: [],
+  images: [],
+  sources: {},
 });
 
 /** One value every page agrees on, or null (pages that disagree give no prefill, as in the form's reader). */
@@ -344,15 +399,27 @@ export function doubtsOf(reason: string | null | undefined): DoubtKind[] {
 export function bookletDoses(
   entries: BookletEntry[],
   page: number,
-): { doses: Dose[]; toCheck: CheckEntry[]; unread: UnreadEntry[]; notes: Record<string, string> } {
+): { doses: Dose[]; toCheck: CheckEntry[]; unread: UnreadEntry[]; other: OtherEntry[]; notes: Record<string, string> } {
   const doses: Dose[] = [];
   const toCheck: CheckEntry[] = [];
   const unread: UnreadEntry[] = [];
+  const other: OtherEntry[] = [];
   const notes: Record<string, string> = {};
   for (const e of entries) {
     // v0.5 readers say what the entry counts for (null: nothing the engine assesses); older ones give the heading only
     const vaccine = e.counts_for !== undefined ? e.counts_for : e.vaccine;
-    if (vaccine === 'other') continue;
+    if (vaccine === 'other') {
+      // read, not assessed: shown to the pharmacist, never a dose
+      other.push({
+        page,
+        product: e.product ?? null,
+        heading: e.section_heading ?? null,
+        date: !e.unclear && e.date && isIsoDate(e.date) ? e.date : null,
+        dateRaw: e.date_raw,
+        ...(e.crop ? { crop: e.crop } : {}),
+      });
+      continue;
+    }
     const note = e.note?.trim() || null;
     const dates = [...new Set([e.date, ...(e.alternatives ?? [])].filter((d): d is string => !!d && isIsoDate(d)))];
     if (vaccine && !e.unclear && e.date && isIsoDate(e.date)) {
@@ -370,13 +437,27 @@ export function bookletDoses(
         doubts: doubtsOf(e.unclear_reason),
         reason: e.unclear_reason,
         note,
+        ...(e.crop ? { crop: e.crop } : {}),
       });
     } else {
       const text = [e.product, e.date_raw, note].filter((x) => x && x.trim()).join(' · ');
-      if (text) unread.push({ page, text });
+      if (text) unread.push({ page, text, ...(e.crop ? { crop: e.crop } : {}) });
     }
   }
-  return { doses, toCheck, unread, notes };
+  return { doses, toCheck, unread, other, notes };
+}
+
+/**
+ * Where each dose bookletDoses counts stands in the booklet (`doseKey`): the page and the reader's row box as sent,
+ * so the evidence lens can open it. Never sent to the engine.
+ */
+export function bookletSources(entries: BookletEntry[], page: number): Record<string, EntrySource> {
+  const out: Record<string, EntrySource> = {};
+  for (const d of bookletDoses(entries, page).doses) {
+    const e = entries.find((x) => x.date === d.date && (x.counts_for !== undefined ? x.counts_for : x.vaccine) === d.vaccine);
+    if (e) out[doseKey(d)] = { page, crop: e.crop ?? null, dateRaw: e.date_raw, product: e.product ?? null };
+  }
+  return out;
 }
 
 /** Adds doses the list does not hold yet (same vaccine and day); a dose already confirmed stays confirmed. */

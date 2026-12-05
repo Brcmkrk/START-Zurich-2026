@@ -18,6 +18,7 @@ import {
   type Facts,
   type Evidence,
   bookletDoses,
+  bookletSources,
   mergeDoses,
   type BookletState,
   doseKey,
@@ -69,6 +70,18 @@ export interface CounterState {
   patientLang: Lang | null;
   /** Booklet scans read for this case: pages, entries that could not become a dose, reading state. */
   booklet: BookletState;
+  /** The phone call this case was opened from (the voice agent's callback queue), or null for a typed case. */
+  call: CallOrigin | null;
+}
+
+/** Where a case opened from the callback queue came from: shown on the counter, never sent to the engine. */
+export interface CallOrigin {
+  id: string;
+  receivedAt: string;
+  language: Lang;
+  complete: boolean;
+  /** The question the call ended on, in the caller's words, when it ended before every answer. */
+  openQuestion: string | null;
 }
 
 const initial = (): CounterState => ({
@@ -88,6 +101,7 @@ const initial = (): CounterState => ({
   busy: false,
   error: null,
   booklet: noBooklet(),
+  call: null,
 });
 
 function toError(e: unknown): CounterError {
@@ -286,12 +300,15 @@ export function useCounter(lang: Lang) {
     (field: string, value: unknown) => {
       const x = ref.current;
       const before = field === 'vaccines' ? x.vaccines : (x.facts as unknown as Record<string, unknown>)[field];
-      if (JSON.stringify(before ?? null) === JSON.stringify(value ?? null)) return false;
+      const bare = field === 'immunodeficiency' && x.facts.immunodeficiency_present != null && value == null;
+      if (!bare && JSON.stringify(before ?? null) === JSON.stringify(value ?? null)) return false;
       let facts = x.facts;
       let vaccines = x.vaccines;
       if (field === 'vaccines') vaccines = value as VaccineId[];
       else facts = { ...facts, [field]: value } as Facts;
       if (field === 'age_years' && value != null) facts = { ...facts, birth_date: null };
+      // a severity chosen at the bar replaces a bare "yes" / "no"; "unknown" clears both
+      if (field === 'immunodeficiency') facts = { ...facts, immunodeficiency_present: value == null ? null : value !== 'none' };
       const evidence = { ...x.evidence };
       delete evidence[field];
       if (field === 'age_years' || field === 'birth_date') delete evidence.age_years;
@@ -335,30 +352,40 @@ export function useCounter(lang: Lang) {
       const { signal } = reads.current;
       setS((x) => ({
         ...x,
-        booklet: { ...x.booklet, reading: true, progress: { done: 0, total: files.length } },
+        booklet: { ...x.booklet, reading: true, progress: { done: 0, total: files.length, files } },
         error: null,
       }));
       const doses = [] as Facts['history'];
       const toCheck = [] as BookletState['toCheck'];
       const unread = [] as BookletState['unread'];
+      const other = [] as BookletState['other'];
       const persons = [] as BookletState['persons'];
       const notes: BookletState['notes'] = {};
+      const sources: BookletState['sources'] = {};
+      const images: BookletState['images'] = [];
       let failed = 0;
       for (const [i, f] of files.entries()) {
+        const page = ref.current.booklet.pages + i + 1;
         try {
-          const r = await readBooklet(await uprightScan(f), langRef.current, signal);
+          // the evidence lens shows the scan exactly as the reader got it, so a row box and the picture match
+          const upright = await uprightScan(f);
           if (signal.aborted) return;
-          const got = bookletDoses(r.entries, ref.current.booklet.pages + i + 1);
+          images.push({ page, name: f.name, file: upright });
+          const r = await readBooklet(upright, langRef.current, signal);
+          if (signal.aborted) return;
+          const got = bookletDoses(r.entries, page);
           doses.push(...got.doses);
           toCheck.push(...got.toCheck);
           unread.push(...got.unread);
+          other.push(...got.other);
           Object.assign(notes, got.notes);
+          Object.assign(sources, bookletSources(r.entries, page));
           if (r.person) persons.push(r.person);
         } catch (e) {
           if (signal.aborted) return;
           failed += 1;
         }
-        setS((x) => ({ ...x, booklet: { ...x.booklet, progress: { done: i + 1, total: files.length } } }));
+        setS((x) => ({ ...x, booklet: { ...x.booklet, progress: { done: i + 1, total: files.length, files } } }));
       }
       const x = ref.current;
       // a page read twice (or two photos of one page) asks about an unsure entry once, and never about a dose the
@@ -376,11 +403,17 @@ export function useCounter(lang: Lang) {
         pages: x.booklet.pages + files.length,
         failed: x.booklet.failed + failed,
         unread: [...x.booklet.unread, ...unread],
+        // a page read twice lists its not-assessed entries once
+        other: [...x.booklet.other, ...other].filter(
+          (o, i, all) => all.findIndex((y) => y.product === o.product && y.dateRaw === o.dateRaw) === i,
+        ),
         toCheck: [...x.booklet.toCheck, ...fresh],
         notes: { ...x.booklet.notes, ...notes },
         reading: false,
         progress: null,
         persons: [...x.booklet.persons, ...persons],
+        images: [...x.booklet.images, ...images],
+        sources: { ...x.booklet.sources, ...sources },
       };
       const facts = withBooklet({ ...x.facts, history: mergeDoses(x.facts.history, doses) }, booklet);
       if (asking.current) {
@@ -420,9 +453,17 @@ export function useCounter(lang: Lang) {
       }
       const dose = { vaccine: entry.vaccine, date, product: entry.product, source: 'booklet' as const, confirmed: true };
       const notes = entry.note ? { ...x.booklet.notes, [doseKey(dose)]: entry.note } : x.booklet.notes;
+      // the kept dose still opens the page it was read from in the evidence lens
+      const source = { page: entry.page, crop: entry.crop ?? null, dateRaw: entry.dateRaw, product: entry.product };
       setS((y) => ({
         ...y,
-        booklet: { ...y.booklet, toCheck, notes, checked: [...y.booklet.checked, doseKey(dose)] },
+        booklet: {
+          ...y.booklet,
+          toCheck,
+          notes,
+          checked: [...y.booklet.checked, doseKey(dose)],
+          sources: { ...y.booklet.sources, [doseKey(dose)]: source },
+        },
       }));
       void refresh({ ...x.facts, history: mergeDoses(x.facts.history, [dose]) }, x.vaccines, {
         field: '_check',
@@ -444,6 +485,32 @@ export function useCounter(lang: Lang) {
         from: dose.vaccine,
         to: dose.date,
       });
+    },
+    [refresh],
+  );
+
+  /**
+   * Opens a phone call from the callback queue as a new case: the facts the caller gave go to /api/decide exactly as
+   * typed facts do, and the engine asks for the rest. No booklet came with the call; one can still be added.
+   */
+  const openCall = useCallback(
+    (call: CallOrigin, facts: Facts, vaccines: VaccineId[]) => {
+      ++seq.current;
+      reads.current.abort();
+      reads.current = new AbortController();
+      asking.current = 0;
+      pending.current = null;
+      const next: CounterState = {
+        ...initial(),
+        call,
+        facts,
+        vaccines,
+        patientLang: call.language,
+        missing: stillMissing(['canton', 'age'], facts),
+      };
+      ref.current = next;
+      setS(next);
+      void refresh(facts, vaccines, null);
     },
     [refresh],
   );
@@ -473,5 +540,5 @@ export function useCounter(lang: Lang) {
     if (x.decision) void refresh(x.facts, x.vaccines, null, true);
   }, [lang, refresh]);
 
-  return { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose };
+  return { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose, openCall };
 }

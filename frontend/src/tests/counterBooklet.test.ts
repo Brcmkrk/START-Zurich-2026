@@ -99,8 +99,18 @@ describe('bookletDoses', () => {
     expect(unread).toEqual([{ page: 2, text: 'Pocken · 1977' }]);
   });
 
-  it('"other" is not sent; counts_for null means nothing the engine assesses', () => {
-    expect(bookletDoses([entry({ counts_for: 'other' })], 1)).toEqual({ doses: [], toCheck: [], unread: [], notes: {} });
+  it('"other" is listed as read, not assessed, and never a dose; counts_for null means nothing the engine assesses', () => {
+    expect(bookletDoses([entry({ counts_for: 'other' })], 1)).toEqual({
+      doses: [],
+      toCheck: [],
+      unread: [],
+      other: [{ page: 1, product: 'Encepur', heading: 'FSME', date: '2016-05-02', dateRaw: '2.5.16' }],
+      notes: {},
+    });
+    // an unsure date is shown as written, never as a calendar date
+    expect(bookletDoses([entry({ counts_for: 'other', unclear: true })], 2).other).toEqual([
+      { page: 2, product: 'Encepur', heading: 'FSME', date: null, dateRaw: '2.5.16' },
+    ]);
     expect(bookletDoses([entry({ counts_for: null })], 1).doses).toEqual([]);
   });
 

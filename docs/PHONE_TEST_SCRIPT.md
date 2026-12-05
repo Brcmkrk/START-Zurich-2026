@@ -132,10 +132,13 @@ Engine results, VD:
 | Step | recommended | pharmacy | coverage today / from 2027-01-01 |
 |---|---|---|---|
 | "non" | `not_recommended` (`hz.rec.age65`) | `followup_doses_only` (`canton.VD.herpes_zoster.followup`) | `not_covered` / `not_covered` (`okp.no_indication`) |
-| méthotrexate | `recommended` (`hz.rec.age50_immunodeficiency`) | `followup_doses_only` (same rule) | `covered_with_medical_order` (`okp.before_reform`) / `covered_with_medical_order` (`okp.art4a_1bis.immuno`) |
+| méthotrexate | `recommended` (`hz.rec.age50_immunodeficiency`) | `doctor_needed` (`canton.VD.immunodeficiency`) | `covered_with_medical_order` (`okp.before_reform`) / `covered_with_medical_order` (`okp.art4a_1bis.immuno`) |
 
 Compare with B and C: `recommended` and `coverage` values and rule_ids must be **identical**. `pharmacy` differs by
-canton (ZH `allowed` / `doctor_needed`, VD `followup_doses_only` both times): expected, not a bug. Cross-check if
+canton (ZH `allowed` then `doctor_needed`; VD `followup_doses_only` then `doctor_needed` with rule
+`canton.VD.immunodeficiency`): expected, not a bug. (Until 5 Dec this table said `followup_doses_only` for
+the méthotrexate step too; the running engine, same `rules_version`, gives the VD immunodeficiency rule,
+re-checked with a direct `POST /api/decide`.) Cross-check if
 time allows: the same French call with canton `ZH` gave exactly the German ZH verdicts (`allowed` then
 `doctor_needed`, rule `canton.ZH.immunodeficiency`), only the text was French.
 

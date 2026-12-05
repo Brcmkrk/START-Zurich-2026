@@ -15,7 +15,8 @@
     "counter": "Conseil en vaccination",
     "assessment": "Anamnèse détaillée",
     "sources": "Sources de référence",
-    "about": "À propos de VaxGuide CH"
+    "about": "À propos de VaxGuide CH",
+    "voice": "Agent vocal"
   },
   "language": {
     "label": "Langue",
@@ -1489,6 +1490,9 @@
     }
   },
   "incomingCalls": {
+    "wantsPerson": "Souhaite parler à une personne : rappeler",
+    "checkFirst": "À vérifier d’abord",
+    "vaccinesField": "Vaccins",
     "title": "Appels entrants",
     "description": "Pré-vérifications téléphoniques pour le rappel. Aucun nom ni numéro enregistré.",
     "allVaccines": "Tous les 8 vaccins",
@@ -1497,6 +1501,138 @@
     "statusLabel": "Statut",
     "noFactsYet": "Aucune donnée saisie",
     "open": "Ouvrir",
-    "calledBack": "Rappelé"
+    "calledBack": "Rappelé",
+    "caller": "Personne appelante · {{time}}",
+    "named": "{{name}} · {{time}}",
+    "cleared": "Rappel effectué : {{caller}}",
+    "replace": {
+      "title": "Remplacer le cas en cours ?",
+      "body": "L’appel remplace le cas du conseil en vaccination et les saisies du formulaire. Ce qui s’y trouve sera perdu.",
+      "cancel": "Annuler",
+      "confirm": "Ouvrir l’appel"
+    }
+  },
+  "voiceAgent": {
+    "title": "Agent vocal",
+    "intro": "L'agent téléphonique de cet ordinateur : suivre un appel en direct, vérifier les données avant d'interroger le moteur, et rappeler.",
+    "privacy": "Affiché sur cet ordinateur seulement, en mémoire uniquement. Rien n'est écrit sur le disque ; avec les rappels, les réponses restent sous « Appels entrants » jusqu'à ce que vous les cochiez ou que la boucle vocale s'arrête.",
+    "statusLabel": "Statut",
+    "status": {
+      "off": "Agent arrêté",
+      "idle": "Pas d'appel",
+      "standby": "En attente",
+      "ringing": "Appel entrant",
+      "call": "Appel en cours"
+    },
+    "offTitle": "L'agent vocal est arrêté",
+    "offText": "Démarrez la boucle vocale sur cet ordinateur (voir voice/README.md). Cette vue se connecte toute seule.",
+    "idleTitle": "Pas d'appel",
+    "idleText": "La boucle vocale tourne sans attente : un appel démarre depuis sa console.",
+    "standbyTitle": "En attente d'un appel",
+    "standbyText": "Acceptez l'appel sur cet ordinateur et l'agent le prend. S'il ne démarre pas tout seul, appuyez sur le bouton.",
+    "ringingTitle": "Appel entrant",
+    "ringingText": "Il y a du son sur la ligne. Acceptez l'appel dans l'application téléphone, puis laissez l'agent le prendre.",
+    "answer": "Laisser l'agent IA répondre",
+    "answering": "Démarrage de l'agent …",
+    "hangup": "Raccrocher",
+    "hangupHint": "Termine l'appel au prochain tour. Terminez l'appel lui-même dans l'application téléphone.",
+    "callLine": "{{lang}} · canton {{canton}} · {{brain}} · {{mode}}",
+    "brain": {
+      "llm": "LLM",
+      "rules": "questions fixes"
+    },
+    "mode": {
+      "audio": "audio",
+      "text": "texte"
+    },
+    "notTaken": "La boucle vocale n'a pas pris la demande. Tourne-t-elle avec --standby ?",
+    "conversation": "Conversation",
+    "noCall": "Pas encore d'appel.",
+    "waitingGreeting": "En attente de la salutation …",
+    "ended": "Appel terminé.",
+    "endedQueued": "Appel terminé. Les réponses sont sous « Appels entrants », en mémoire uniquement.",
+    "who": {
+      "agent": "Agent",
+      "caller": "Personne appelante"
+    },
+    "silence": "(silence)",
+    "removed": "Un nom ou un numéro a été retiré avant toute lecture.",
+    "note": {
+      "language": "Langue de l'appel : {{lang}}.",
+      "auto": "Confirmé automatiquement : le lecteur et le LLM concordent.",
+      "confirmed": "L'opérateur a confirmé les données.",
+      "corrected": "L'opérateur a corrigé : {{fields}}.",
+      "hung_up": "L'opérateur a raccroché.",
+      "guard": "Une phrase du LLM a été remplacée par une question fixe ({{reason}})."
+    },
+    "facts": {
+      "title": "Données recueillies",
+      "caption": "Données envoyées au moteur et qui les a dites",
+      "field": "Champ",
+      "value": "Valeur",
+      "source": "Source",
+      "none": "Aucune donnée envoyée.",
+      "unknown": "Inconnu, envoyé comme null : {{fields}}.",
+      "heard": "Entendu à ce tour : {{parts}}",
+      "nothingNew": "rien de nouveau",
+      "changed": "modifié à ce tour"
+    },
+    "fields": {
+      "vaccines": "Vaccins",
+      "canton": "Canton",
+      "age_years": "Âge (ans)",
+      "pregnant": "Enceinte",
+      "immunodeficiency": "Immunodéficience",
+      "immunodeficiency_present": "Immunodéficience présente",
+      "conditions": "Maladies",
+      "vaccination_record_available": "Carnet de vaccination disponible"
+    },
+    "source": {
+      "reader": "lecteur",
+      "llm": "LLM",
+      "reader_llm": "lecteur + LLM",
+      "operator": "opérateur",
+      "answer": "réponse de la personne",
+      "loop": "boucle",
+      "pharmacy": "réglage de la pharmacie"
+    },
+    "operator": {
+      "title": "Opérateur : vérifier avant d'interroger le moteur",
+      "label": "Corrections",
+      "hint": "Entrée seule confirme tel quel. Pour corriger, tapez champ=valeur, par exemple immunodeficiency=moderate age_years=55.",
+      "proposed": "Proposé : {{fields}}",
+      "confirm": "Confirmer"
+    },
+    "question": {
+      "title": "Le moteur demande",
+      "options": "Réponses"
+    },
+    "verdicts": {
+      "title": "Résultats du moteur",
+      "none": "Pas encore de résultat.",
+      "changed": "Résultat modifié",
+      "was": "avant : {{value}}"
+    },
+    "cells": {
+      "recommended": "Recommandé",
+      "pharmacy": "En pharmacie",
+      "coverage_today": "Prise en charge aujourd'hui",
+      "coverage_2027": "Prise en charge dès 2027"
+    },
+    "timings": {
+      "title": "Temps par tour",
+      "turn": "Tour",
+      "stt_ms": "Parole en texte",
+      "reader_ms": "Lecteur",
+      "llm_ms": "LLM",
+      "engine_ms": "Moteur",
+      "operator_ms": "Opérateur",
+      "tts_ms": "Texte en parole",
+      "first_sound_ms": "Fin de parole au premier son"
+    },
+    "badge": {
+      "ringing": "appel qui sonne",
+      "waiting": "rappels en attente : {{count}}"
+    }
   }
 }

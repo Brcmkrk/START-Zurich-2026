@@ -1,0 +1,160 @@
+/*
+ * Voice agent view and its top-bar badge. Same tokens as the counter (styles/index.css :root): white ground, black
+ * type, hairline rules, square corners. The flash yellow marks what just changed, as on voice/monitor/index.html.
+ */
+.va-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  vertical-align: middle;
+}
+.va-badge--dot {
+  min-width: 12px;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+  border-color: var(--no);
+  background: var(--no);
+  animation: va-pulse 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .va-badge--dot {
+    animation: none;
+  }
+}
+@keyframes va-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.va-status-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  background: var(--ink-2);
+}
+.va-status-dot[data-status='call'] {
+  background: var(--yes);
+}
+.va-status-dot[data-status='ringing'] {
+  background: var(--no);
+}
+.va-status-dot[data-status='standby'] {
+  background: var(--accent);
+}
+
+.va-desk[data-status='ringing'] {
+  background: var(--flash);
+}
+
+.va-log {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.va-bubble {
+  max-width: 86%;
+  padding: 10px 14px;
+  margin: 0 0 12px;
+  border: 1px solid var(--rule);
+}
+.va-bubble--agent {
+  background: var(--later-wash);
+}
+.va-bubble--caller {
+  margin-left: auto;
+  border-color: var(--ink);
+}
+.va-who {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin-bottom: 2px;
+}
+.va-aside {
+  font-size: 14px;
+  color: var(--ink-2);
+  margin: -4px 0 12px;
+}
+
+.va-fresh td {
+  background: var(--flash);
+}
+.va-tag {
+  display: inline-block;
+  font-size: 12px;
+  padding: 1px 7px;
+  border: 1px solid var(--rule);
+  color: var(--ink-2);
+}
+.va-tag--llm {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.va-tag--operator {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.va-card {
+  border: 1px solid var(--ink);
+}
+.va-card--flipped {
+  outline: 4px solid var(--flash);
+}
+.va-cells {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.va-cell {
+  padding: 8px 14px;
+  border-top: 1px solid var(--rule);
+}
+.va-cell:nth-child(2n + 1) {
+  border-right: 1px solid var(--rule);
+}
+.va-cell--changed {
+  background: var(--flash);
+}
+.va-was {
+  font-size: 13px;
+  color: var(--ink-2);
+  text-decoration: line-through;
+  margin-right: 6px;
+}
+.va-tone-yes {
+  color: var(--yes);
+}
+.va-tone-cond {
+  color: var(--cond);
+}
+.va-tone-no {
+  color: var(--no);
+}
+.va-tone-stop {
+  color: var(--stop);
+}
+.va-tone-later {
+  color: var(--later);
+}
+.va-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
