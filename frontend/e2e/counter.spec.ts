@@ -675,6 +675,11 @@ test.describe('booklet scans on the Impfberatung', () => {
     await panel.locator('input[name="counter-scans"]').setInputFiles({ ...SCAN, name: 'seite-2.jpg' });
     await expect(panel.getByText('2 Seite(n) gelesen: 1 Impfung mit Datum. 1 Eintrag ist zu bestätigen.')).toBeVisible();
 
+    // Each read decides once and then previews every option of the open question. Those previews are still on their
+    // way when the summary line shows; counted before they land, they looked like requests the strike sent (main on
+    // DACHS: expected 5, received 8). Wait for both reads' requests, then count.
+    const perRead = 1 + (DECIDE.question?.options?.length ?? 0);
+    await expect.poll(() => bodies.length).toBe(2 * perRead);
     const before = bodies.length;
     await page.getByRole('button', { name: 'Streichen, keine gültige Impfung' }).click();
     await expect(page.getByText('Im Impfausweis nachsehen')).toHaveCount(0);
@@ -682,6 +687,8 @@ test.describe('booklet scans on the Impfberatung', () => {
 
     await panel.getByRole('button', { name: 'Streichen' }).click();
     await expect.poll(() => bodies.at(-1)?.patient.history ?? []).toEqual([]);
+    // the first request after the strike is the sure dose's: the struck entry was never sent, not even late
+    expect(bodies[before].patient.history ?? []).toEqual([]);
     await expect(panel.getByText('Shingrix')).toHaveCount(0);
   });
 
@@ -721,5 +728,406 @@ test.describe('booklet scans on the Impfberatung', () => {
     await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.getByRole('button', { name: 'Beurteilen' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+  });
+});
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Audit fixes on the counter: out-of-scope answers (I3), unplaced booklet entries, the reading banner, the last-dose
+ * date question (I1), booklet corrections, and the patient sheet's next date (I2). The engine is mocked: each test
+ * overrides only the fields it needs on a copy of the contract example.
+ * ------------------------------------------------------------------------------------------------------------- */
+
+const ALL8: [string, string][] = [
+  ['influenza', 'Grippe'],
+  ['covid19', 'Covid-19'],
+  ['tbe', 'FSME'],
+  ['herpes_zoster', 'Gürtelrose'],
+  ['dtp_booster', 'Tetanus'],
+  ['pneumococcal', 'Pneumokokken'],
+  ['meningococcal_acwy', 'Meningokokken'],
+  ['rsv', 'RSV'],
+];
+const META8 = { ...META, vaccines: ALL8.map(([id, l]) => ({ id, label: { de: l, fr: l, en: l } })) };
+
+/** A decision with no open question: every answer settled, as far as the engine is concerned. */
+function settled() {
+  const d = structuredClone(DECIDE);
+  d.question = null;
+  return d;
+}
+
+async function askOutOfScope(page: Page, read: Record<string, unknown>, answer: string, decision: unknown = null) {
+  await page.route('**/api/ask', (r) =>
+    r.fulfill({
+      json: {
+        language: 'de',
+        recognised: true,
+        missing: [],
+        read: {
+          language: 'de',
+          vaccines: [],
+          out_of_scope: [{ vaccine: 'hpv', words: 'HPV' }],
+          patient: { canton: 'ZH', age_years: 25 },
+          evidence: { age_years: '25-jährige', canton: 'Zürich' },
+          open: [],
+          recognised: true,
+          ...read,
+        },
+        decision,
+        answer,
+      },
+    }),
+  );
+}
+
+const HPV_ANSWER = 'HPV: gehört nicht zu den acht Impfungen dieses Werkzeugs, dazu gibt es hier keine Antwort.';
+
+test.describe('a question outside the eight vaccines (I3)', () => {
+  test('names the vaccine, shows the engine\'s answer and where to check, never "everything is known"', async ({ page }) => {
+    const bodies = await mockApi(page);
+    await askOutOfScope(page, {}, HPV_ANSWER);
+    await askExample(page, '25-jährige Frau aus Zürich, wohne in Zürich, möchte HPV-Impfung.');
+    await expect(page.getByRole('heading', { name: 'HPV: nicht in diesem Werkzeug' })).toBeVisible();
+    await expect(page.getByText(HPV_ANSWER)).toBeVisible();
+    // the engine gave no pointer: the general places to check, from the plan's own references
+    await expect(page.getByText(/Schweizerischen Impfplan 2026.*Reisemedizin \(EKRM\)/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Impfungen/ })).toContainText('HPV (nicht im Umfang)');
+    const body = await page.locator('body').innerText();
+    expect(body).not.toContain('[object Object]');
+    expect(body).not.toContain('alle acht');
+    await expect(page.getByText('Alles Nötige ist bekannt')).toHaveCount(0);
+    await expect(page.getByText('Keine offene Angabe ändert das Ergebnis.')).toHaveCount(0);
+    await expect(page.getByRole('complementary').getByRole('heading', { name: 'Keine Beurteilung hier' })).toBeVisible();
+    // nothing is assessed for "all eight" behind the person's back
+    expect(bodies).toHaveLength(0);
+    await noHorizontalScroll(page, 'out of scope');
+  });
+
+  test('a pointer from the engine is shown with the vaccine, and replaces the general one', async ({ page }) => {
+    await mockApi(page);
+    const pointer = 'Reiseimpfung: reisemedizinische Beratung';
+    await askOutOfScope(
+      page,
+      { out_of_scope: [{ vaccine: 'yellow_fever', words: 'Gelbfieber', pointer }] },
+      'Gelbfieber: gehört nicht zu den acht Impfungen dieses Werkzeugs.',
+    );
+    await askExample(page, 'Frau 30, wohne in Zürich, Gelbfieber-Impfung für Reise nach Brasilien?');
+    await expect(page.getByRole('heading', { name: 'Gelbfieber: nicht in diesem Werkzeug' })).toBeVisible();
+    await expect(page.getByText(`Gelbfieber: ${pointer}`)).toBeVisible();
+    await expect(page.locator('.cx-engine-answer-where')).toHaveCount(0);
+  });
+
+  test('beside vaccines it assesses: the decision stands, the other vaccine is named with its pointer', async ({ page }) => {
+    await mockApi(page);
+    await askOutOfScope(
+      page,
+      { vaccines: ['influenza', 'herpes_zoster'], out_of_scope: [{ vaccine: 'hpv', words: 'HPV', pointer: 'Impfplan 2026, Kapitel HPV' }] },
+      'Grippe: ... (the long decision summary)',
+      DECIDE,
+    );
+    await askExample(page, 'Frau 55, wohne in Zürich, Grippe, Gürtelrose und HPV?');
+    await expect(page.getByText('Nicht im Umfang: HPV (Impfplan 2026, Kapitel HPV)')).toBeVisible();
+    await expect(page.locator('[data-key="influenza.recommended"]')).toBeVisible();
+    await expect(page.getByText('(the long decision summary)')).toHaveCount(0);
+    expect(await page.locator('body').innerText()).not.toContain('[object Object]');
+  });
+
+  test('with a booklet already read, an out-of-scope question still decides nothing for all eight', async ({ page }) => {
+    const bodies = await mockApi(page);
+    await page.route('**/api/booklet/read', (r) => r.fulfill({ json: BOOKLET }));
+    await askOutOfScope(page, {}, HPV_ANSWER);
+    await openCounter(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await expect(page.getByText(SUMMARY)).toBeVisible();
+    const afterScan = bodies.length;
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('Frau 25, wohne in Zürich, HPV?');
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByRole('heading', { name: 'HPV: nicht in diesem Werkzeug' })).toBeVisible();
+    await expect(page.getByText(HPV_ANSWER)).toBeVisible();
+    await expect(page.locator('[data-key="influenza.recommended"]')).toHaveCount(0);
+    expect(bodies.length).toBe(afterScan);
+  });
+});
+
+const UNPLACED = {
+  person: null,
+  entries: [
+    { id: 'u1', vaccine: null, section_heading: 'Andere', date: '2024-10-21', date_raw: '21.10.2024', product: 'Pevamar 20',
+      lot: null, expiry_raw: null, confidence: 0.5, unclear: true, unclear_reason: 'the vaccine is not recognised',
+      alternatives: [], counts_for: null },
+    { id: 'u2', vaccine: null, section_heading: 'Andere', date: null, date_raw: 'Herbst 2023', product: 'Typhim',
+      lot: null, expiry_raw: null, confidence: 0.5, unclear: true, unclear_reason: 'the vaccine is not recognised',
+      alternatives: [], counts_for: null },
+  ],
+};
+
+test.describe('booklet entries the reader could not place', () => {
+  test('make the screen provisional until each is assigned a vaccine or left out', async ({ page }) => {
+    const bodies = await mockApi(page);
+    await page.route('**/api/meta', (r) => r.fulfill({ json: META8 }));
+    await page.route('**/api/decide', (r) => {
+      bodies.push(r.request().postDataJSON());
+      return r.fulfill({ json: settled() });
+    });
+    await page.route('**/api/booklet/read', (r) => r.fulfill({ json: UNPLACED }));
+    await askExample(page);
+    const panel = page.getByRole('region', { name: 'Impfausweis' });
+    await panel.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    const banner = page.getByText(
+      'Vorläufig: 2 Einträge im Impfausweis sind keiner Impfung zugeordnet. Antworten können sich ändern.',
+    );
+    await expect(banner).toBeVisible();
+    const rail = page.getByRole('complementary');
+    await expect(rail.getByRole('heading', { name: 'Noch 2 Einträge zuordnen' })).toBeVisible();
+    await expect(page.getByText('Alles Nötige ist bekannt')).toHaveCount(0);
+
+    // the first: assign the vaccine; the date the reader read is already filled in
+    await panel.getByRole('button', { name: 'Impfung zuordnen' }).first().click();
+    await panel.getByLabel('Impfung', { exact: true }).selectOption('pneumococcal');
+    await expect(panel.getByLabel('Datum im Ausweis')).toHaveValue('2024-10-21');
+    await panel.getByRole('button', { name: 'Zuordnen', exact: true }).click();
+    await expect
+      .poll(() => bodies.at(-1)?.patient.history)
+      .toEqual([{ vaccine: 'pneumococcal', date: '2024-10-21', product: 'Pevamar 20', source: 'booklet', confirmed: true }]);
+    await expect(page.getByText(/^Vorläufig: 1 Eintrag im Impfausweis ist keiner Impfung zugeordnet/)).toBeVisible();
+
+    // the second is no dose of the eight: left out, and nothing is sent for it
+    const sent = bodies.length;
+    await panel.getByRole('button', { name: 'Weglassen' }).click();
+    await expect(page.getByText(/^Vorläufig/)).toHaveCount(0);
+    // the rail is back to the engine's own state (here: answers left open with their reason in the cell)
+    await expect(rail.getByRole('heading', { name: /Einträge? zuordnen/ })).toHaveCount(0);
+    await expect(rail.getByRole('heading', { name: /bleib(t|en) offen|Alles Nötige ist bekannt/ })).toBeVisible();
+    expect(bodies.length).toBe(sent);
+  });
+});
+
+test.describe('while the booklet is read', () => {
+  for (const width of [1440, 375]) {
+    test(`the reading banner stands above the answers in the first viewport, the answers dimmed (${width} px)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: width > 600 ? 900 : 812 });
+      await mockApi(page);
+      let release!: () => void;
+      const held = new Promise<void>((ok) => (release = ok));
+      await page.route('**/api/booklet/read', async (r) => {
+        await held;
+        await r.fulfill({ json: BOOKLET });
+      });
+      await askExample(page);
+      await page.getByRole('region', { name: 'Impfausweis' }).locator('input[name="counter-scans"]').setInputFiles(SCAN);
+      const banner = page.getByText('Impfausweis wird gelesen (Seite 1 von 1). Antworten können sich noch ändern.');
+      await expect(banner).toBeVisible();
+      const b = (await banner.boundingBox())!;
+      const sheet = (await page.locator('.cx-sheetwrap').boundingBox())!;
+      const question = (await page.getByRole('complementary').boundingBox())!;
+      expect(b.y, 'banner above the question').toBeLessThan(question.y);
+      const vh = page.viewportSize()!.height;
+      expect(b.y + b.height, 'banner inside the first viewport').toBeLessThanOrEqual(vh);
+      expect(b.y, 'banner above the answers').toBeLessThan(sheet.y);
+      await expect(page.locator('.cx-sheetwrap')).toHaveAttribute('aria-busy', 'true');
+      await expect
+        .poll(() => page.locator('.cx-sheetwrap').evaluate((e) => Number(getComputedStyle(e).opacity)))
+        .toBeLessThan(1);
+      await expect(page.getByRole('complementary').getByText('Alles Nötige ist bekannt')).toHaveCount(0);
+      await noHorizontalScroll(page, `reading ${width}`);
+      release();
+      await expect(banner).toHaveCount(0);
+      await expect(page.locator('.cx-sheetwrap')).not.toHaveAttribute('aria-busy', 'true');
+    });
+  }
+});
+
+/** I1: the tetanus booster with a booklet but no date in it: the engine asks for the last dose's date. */
+function lastDoseQ() {
+  const d = structuredClone(DECIDE);
+  d.question = {
+    field: 'last_dose.dtp_booster',
+    text: 'Wann war die letzte Tetanusimpfung (Datum im Impfausweis)?',
+    input: 'date',
+    options: [{ value: 'unknown', label: 'Unbekannt, nicht im Ausweis' }],
+    changes: ['herpes_zoster.recommended'],
+  };
+  return d;
+}
+
+test.describe('the last dose date (I1)', () => {
+  async function setup(page: Page) {
+    const bodies = await mockApi(page);
+    await page.route('**/api/decide', (r) => {
+      const body = r.request().postDataJSON();
+      bodies.push(body);
+      const p = body.patient ?? {};
+      const answered = (p.history ?? []).some((h: any) => h.vaccine === 'dtp_booster') || p.vaccination_record_available === false;
+      return r.fulfill({ json: answered ? settled() : lastDoseQ() });
+    });
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de', recognised: true, missing: [], answer: '',
+          read: { language: 'de', vaccines: ['influenza', 'herpes_zoster'], out_of_scope: [], open: [], recognised: true,
+            patient: { canton: 'ZH', age_years: 40, vaccination_record_available: true }, evidence: { age_years: 'bin 40', canton: 'Zürich' } },
+          decision: lastDoseQ(),
+        },
+      }),
+    );
+    await askExample(page, 'Ich bin 40, wohne in Zürich, Impfausweis dabei. Tetanus fällig?');
+    return bodies;
+  }
+
+  test('a date answers it as a dose the person states', async ({ page }) => {
+    const bodies = await setup(page);
+    const rail = page.getByRole('complementary');
+    await expect(rail.getByRole('heading', { name: /letzte Tetanusimpfung/ })).toBeVisible();
+    const date = rail.getByRole('textbox', { name: /letzte Tetanusimpfung/ }).or(rail.locator('input[type="date"]'));
+    await expect(date).toHaveAttribute('aria-label', /letzte Tetanusimpfung/);
+    await expect(rail.getByRole('button', { name: /^Unbekannt/ })).toBeVisible();
+    await expect(rail.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+    await date.fill('2012-05-01');
+    await rail.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect(page.getByText(/Letzte Dosis .*: 01\.05\.2012/)).toBeVisible();
+    await expect(rail.getByRole('heading', { name: /letzte Tetanusimpfung/ })).toHaveCount(0);
+    expect(bodies.at(-1).patient.history).toEqual([
+      { vaccine: 'dtp_booster', date: '2012-05-01', source: 'patient', confirmed: true },
+    ]);
+    expect(bodies.every((b) => !('last_dose.dtp_booster' in (b.patient ?? {})))).toBe(true);
+  });
+
+  test('"unknown" means no record to look in: assessed without it', async ({ page }) => {
+    const bodies = await setup(page);
+    const rail = page.getByRole('complementary');
+    await rail.getByRole('button', { name: /^Unbekannt/ }).click();
+    await expect(page.getByText(/Letzte Dosis .*: unbekannt, ohne Impfausweis beurteilt/)).toBeVisible();
+    await expect(rail.getByRole('heading', { name: /letzte Tetanusimpfung/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Impfausweis da/ })).toContainText('Nein');
+    expect(bodies.at(-1).patient.vaccination_record_available).toBe(false);
+    expect(bodies.at(-1).patient.history ?? []).toEqual([]);
+  });
+});
+
+/** A real (tiny) PNG, so the crop can be drawn. */
+const PHOTO = {
+  name: 'seite-1.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAIAAADmAupWAAAAY0lEQVR4nO3PsQkAMAwDwQyW/clYKVPFncGCUy/4W7vcKZf4XYnRwMDAwFHRwMDADzwzq+8LnBANDAwMHBUNDFyAZ2b1fYETooGBgYGjooGBC/DMrL4vcEI0MDAwcFQ0MPB/F0UIDB50eycnAAAAAElFTkSuQmCC',
+    'base64',
+  ),
+};
+
+test.describe('correcting a booklet read on the counter', () => {
+  test('the crop of the entry, a corrected vaccine, a missed dose added and a read dose changed', async ({ page }) => {
+    const bodies = await mockApi(page);
+    await page.route('**/api/meta', (r) => r.fulfill({ json: META8 }));
+    const read = structuredClone(BOOKLET);
+    Object.assign(read.entries[1]!, { crop: { x: 0.1, y: 0.4, w: 0.6, h: 0.15 }, note: 'written in the herpes_zoster table' });
+    await page.route('**/api/booklet/read', (r) => r.fulfill({ json: read }));
+    await openCounter(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles(PHOTO);
+    await expect(page.getByText(SUMMARY)).toBeVisible();
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+
+    const check = page.getByRole('complementary');
+    const crop = check.getByRole('img', { name: 'Ausschnitt aus Seite 1: FSME' });
+    await expect(crop).toBeVisible();
+    await expect.poll(() => crop.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(1);
+    // the reader's own English note, in the pharmacist's language
+    await expect(check.getByText('Vermerk: steht in der Tabelle Gürtelrose')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('written in the');
+
+    // the booklet says tetanus, not FSME: corrected, and the FSME product is not sent with it
+    await check.getByLabel('Impfung laut Ausweis').selectOption('dtp_booster');
+    await check.getByRole('button', { name: '11.06.2019' }).click();
+    await expect.poll(() => bodies.at(-1)?.patient.history?.[1]).toEqual({
+      vaccine: 'dtp_booster', date: '2019-06-11', product: null, source: 'booklet', confirmed: true,
+    });
+
+    const panel = page.getByRole('region', { name: 'Impfausweis' });
+    // a dose the reader missed
+    await panel.getByRole('button', { name: '+ Impfung ergänzen' }).click();
+    await panel.getByLabel('Impfung', { exact: true }).selectOption('tbe');
+    await panel.getByLabel('Datum im Ausweis').fill('2022-04-02');
+    await panel.getByRole('button', { name: 'Ergänzen' }).click();
+    await expect
+      .poll(() => bodies.at(-1)?.patient.history?.find((h: any) => h.vaccine === 'tbe'))
+      .toEqual({ vaccine: 'tbe', date: '2022-04-02', product: null, source: 'booklet', confirmed: true });
+    await expect(page.getByText('Impfausweis: FSME vom 02.04.2022 ergänzt')).toBeVisible();
+
+    // a read dose with the wrong day
+    await panel.getByRole('button', { name: /Gürtelrose vom 10\.11\.2025 ändern/ }).click();
+    await panel.getByLabel('Datum im Ausweis').fill('2025-11-12');
+    await panel.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect.poll(() => bodies.at(-1)?.patient.history?.filter((h: any) => h.vaccine === 'herpes_zoster')).toEqual([
+      { vaccine: 'herpes_zoster', date: '2025-11-12', product: 'Shingrix', source: 'booklet', confirmed: true },
+    ]);
+    await noHorizontalScroll(page, 'booklet corrections');
+  });
+});
+
+/** I2: shingles due now with its second dose two months after today's; a tetanus booster sent to the doctor. */
+function sheetDecision() {
+  const d = structuredClone(DECIDE);
+  const hz = d.vaccines.find((v: any) => v.vaccine === 'herpes_zoster');
+  Object.assign(hz, { status: 'due_now', next_due: null, next_if_given_today: '2027-02-05' });
+  hz.recommended = { ...hz.recommended, value: 'recommended', reason: 'Ab 65: 2 Dosen dTpa +0, +2 Mt (unbekannter Status).' };
+  hz.pharmacy = { ...hz.pharmacy, value: 'allowed' };
+  const flu = d.vaccines.find((v: any) => v.vaccine === 'influenza');
+  Object.assign(flu, { status: 'doctor_needed', next_due: null, next_if_given_today: null });
+  flu.pharmacy = { ...flu.pharmacy, value: 'doctor_needed' };
+  return d;
+}
+
+test.describe('the patient sheet (I2)', () => {
+  test('the next date if vaccinated today, a doctor\'s appointment, plain words and a calendar file', async ({ page }) => {
+    await mockApi(page);
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de', recognised: true, missing: [], answer: '',
+          read: { language: 'de', vaccines: ['influenza', 'herpes_zoster'], out_of_scope: [], open: [], recognised: true,
+            patient: { canton: 'ZH', age_years: 66 }, evidence: { age_years: 'bin 66', canton: 'Zürich' } },
+          decision: sheetDecision(),
+        },
+      }),
+    );
+    await page.route('**/api/decide', (r) => r.fulfill({ json: { ...sheetDecision(), language: r.request().postDataJSON().language } }));
+    await askExample(page, 'Ich bin 66 und wohne in Zürich. Gürtelrose und Grippe?');
+    await page.getByRole('button', { name: 'Für die Person (Deutsch)', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Ihre Impfübersicht' });
+    const hz = sheet.locator('.ps-vac').filter({ hasText: 'Gürtelrose' });
+    await expect(hz.getByText('5. Februar 2027')).toBeVisible();
+    await expect(hz.getByText('falls heute geimpft')).toBeVisible();
+    await expect(hz.getByText('Diese Impfung wird Ihnen jetzt empfohlen.')).toBeVisible();
+    const flu = sheet.locator('.ps-vac').filter({ hasText: 'Grippe' });
+    await expect(flu.getByText('Termin in der Arztpraxis vereinbaren')).toBeVisible();
+    const text = await sheet.locator('.ps').innerText();
+    expect(text).not.toContain('Kein weiterer Termin');
+    expect(text).not.toMatch(/dTpa|\+0|unbekannter Status/);
+    // the calendar file for the next dose, on this device
+    const download = page.waitForEvent('download');
+    await sheet.getByRole('button', { name: /In den Kalender \(\.ics\): Gürtelrose/ }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('herpes_zoster-2027-02-05.ics');
+    const ics = await (await import('node:fs/promises')).readFile((await file.path())!, 'utf8');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270205');
+    // the print copy has no buttons, and the operator is told the QR code points to this machine only
+    await expect(sheet.locator('.ps button')).toHaveCount(0);
+    await expect(sheet.getByText(/VITE_PATIENT_PAGE_URL/)).toBeVisible();
+    // in French: no German left on the sheet
+    await page.locator('dialog.cx-ps-dialog').getByRole('button', { name: 'FR', exact: true }).click();
+    const fr = page.getByRole('dialog', { name: 'Votre résumé de vaccination' });
+    await expect(fr.locator('.ps').getByText('si la vaccination est faite aujourd’hui')).toBeVisible();
+    await expect(fr.getByText('Prendre rendez-vous chez le médecin')).toBeVisible();
+    expect(await fr.locator('.ps').innerText()).not.toMatch(/Termin|falls heute|Arztpraxis|empfohlen\b/);
+    await noSevereA11y(page, 'patient sheet with reminders');
+  });
+
+  test('the phone page says the date holds if vaccinated today, and offers the reminder', async ({ page }) => {
+    await page.goto('/p/index.html?l=de#hz.RAN.20270205t~flu.RDN');
+    await expect(page.getByText('Nächster Termin (falls heute geimpft)')).toBeVisible();
+    await expect(page.getByText('5. Februar 2027')).toBeVisible();
+    await expect(page.getByText('Termin in der Arztpraxis vereinbaren')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Kalendererinnerung hinzufügen' })).toHaveCount(1);
   });
 });
