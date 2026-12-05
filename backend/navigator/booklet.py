@@ -462,6 +462,38 @@ def _crop(box) -> dict:
     return {"x": x, "y": y, "w": min(w, 1 - x), "h": min(h, 1 - y)}
 
 
+# A row whose own text says it was struck out or entered by mistake ('falscher Patient', 'annulé', 'storniert'): the
+# reader often copies that remark into the note and keeps the row, so the remark alone decides it is not a given dose.
+_CANCELLED = re.compile(r"falsch|irrt[üu]m|storn|annul|gestrichen|ung[üu]ltig|\bcrossed|\bstruck|\bstrike|cancel|\bvoid\b"
+                        r"|wrong patient|erreur|\bbarr[ée]|\bray[ée]|\bbiff|\bfehler|fehleintrag|faux patient|nicht verabreicht|nicht geimpft"
+                        r"|non administr|non effectu|errore|sbagliat", re.I)
+# a dose given in the USA is written month first, so 06/05/2019 there is 5 June, not 6 May
+_US = re.compile(r"\bUSA\b|\bU\.\s?S\.|united states|[ée]tats[- ]unis|vereinigte staaten|stati uniti|\bamerica\b"
+                 r"|\bamerika\b|\bam[ée]rique\b|new york", re.I)
+_SLASH = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})")
+
+
+def _month_first(raw: str, birth: date | None, us: bool) -> tuple[list[str], str | None, bool]:
+    """The month-first readings of a slash date and why they matter: (dates, reason, day-first is impossible)."""
+    m = _SLASH.fullmatch(re.sub(r"\s+", "", raw or ""))
+    if not m:
+        return [], None, False
+    a, b = int(m.group(1)), int(m.group(2))
+    found = []
+    for y in _year(m.group(3), birth):
+        try:
+            found.append(date(y, a, b).isoformat())
+        except ValueError:
+            pass
+    if not found:
+        return [], None, False
+    if b > 12:  # 03/14/2018: no 14th month, so it can only be month first
+        return found, "the date is written month first (US order)", True
+    if a != b and us:
+        return found, "the date is written with slashes in a US context: day and month order are not certain", False
+    return [], None, False
+
+
 def entries_from(reads: list[dict], birth: date | None = None) -> dict:
     """The BookletRead answer from one or more reads of the same photo. The first read is the base; every other read
     can only add doubt, never remove it."""
@@ -469,13 +501,28 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
     rows = [r for r in base.get("rows") or [] if (r.get("date_raw") or r.get("product_raw"))]
     birth = birth or _birth(reads)
     others = [_match(rows, [r for r in rd.get("rows") or []]) for rd in reads[1:]]
+    # one date on the photo that only reads month first (03/14/2018) means whoever wrote there writes month first
+    photo_month_first = any(_month_first(r.get("date_raw") or "", birth, False)[2] for r in rows)
     entries = []
     for i, row in enumerate(rows):
         why: list[str] = []
         raw = (row.get("date_raw") or "").strip()
         dates, dwhy = parse_date(raw, birth)
+        matched = [o[i] for o in others if o[i]]
+        text = " ".join(str(r.get(k) or "") for r in [row] + matched
+                        for k in ("product_raw", "note", "lot", "date_raw", "section_heading"))
+        us = bool(_US.search(text)) or photo_month_first
+        mf, mwhy, only = _month_first(raw, birth, us)
+        if only:
+            dates, dwhy = mf, None
         if dwhy:
             why.append(dwhy)
+        if mwhy:
+            dates += [d for d in mf if d not in dates]
+            why.append(mwhy)
+        hit = _CANCELLED.search(" ".join(str(r.get(k) or "") for r in [row] + matched for k in ("note", "product_raw", "date_raw")))
+        if hit:
+            why.append(f"the row may be crossed out or entered by mistake ('{hit.group(0)}' is written next to it)")
         for alt in [row.get("date_alt")] + [o[i].get("date_raw") for o in others if o[i]]:
             if alt and alt.strip() != raw:
                 more, _ = parse_date(alt, birth)
