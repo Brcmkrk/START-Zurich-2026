@@ -315,6 +315,34 @@ test.describe('booklet rows: a year written alone, a row struck out', () => {
     expect(history(bodies.at(-1))).toEqual(['herpes_zoster 2025-03-04']);
   });
 
+  test('a year-only dose the pharmacist corrects to its day counts once, on that day, and the year check never adds it back', async ({
+    page,
+  }) => {
+    const bodies = await mockApi(page, { person: PERSON, entries: [YEAR_DT, SURE_HZ] });
+    await scanAndStart(page);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await page.getByRole('combobox', { name: 'In welchem Kanton wird geimpft?' }).selectOption('ZH');
+    await expect.poll(() => history(bodies.at(-1))).toEqual(['herpes_zoster 2023-09-18', 'dtp_booster 1981-01-01']);
+    const panel = page.getByRole('region', { name: /^(Impfausweis|Vaccination booklet)$/ });
+    const dt = panel.locator('li.cx-dose', { hasText: 'Td-pur' });
+    await expect(dt).toContainText('1981 (nur Jahr)');
+
+    // the correction names the dose by its year, and offers no day the booklet does not show
+    await dt.getByRole('button', { name: /1981 \(nur Jahr\) ändern/ }).click();
+    const date = panel.getByLabel('Datum im Ausweis');
+    await expect(date).toHaveValue('');
+    await date.fill('1981-06-15');
+    await panel.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect.poll(() => history(bodies.at(-1))).toEqual(['herpes_zoster 2023-09-18', 'dtp_booster 1981-06-15']);
+    await expect(panel.locator('li.cx-dose', { hasText: 'Td-pur' })).toHaveCount(1);
+    await expect(panel.getByText('1981 (nur Jahr)')).toHaveCount(0);
+
+    // a later change of facts keeps the typed day and never adds the 1 January dose back
+    await setCanton(page, 'BE');
+    await expect.poll(() => bodies.at(-1)?.patient.canton).toBe('BE');
+    expect(history(bodies.at(-1))).toEqual(['herpes_zoster 2023-09-18', 'dtp_booster 1981-06-15']);
+  });
+
   test('a struck row counted with an unsure date goes to the check list; one without a vaccine cannot be counted', async ({
     page,
   }) => {

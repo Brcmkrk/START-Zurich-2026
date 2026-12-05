@@ -564,7 +564,10 @@ export function useCounter(lang: Lang) {
       const x = ref.current;
       const key = doseKey(dose);
       const kept = without ? x.facts.history.filter((h) => h !== without) : x.facts.history;
-      setS((y) => ({ ...y, booklet: { ...booklet, checked: [...booklet.checked.filter((k) => k !== key), key] } }));
+      const next = { ...booklet, checked: [...booklet.checked.filter((k) => k !== key), key] };
+      // the year-only check in refresh reads the booklet from ref: it sees this one, not the one before
+      ref.current = { ...ref.current, booklet: next };
+      setS((y) => ({ ...y, booklet: next }));
       void refresh({ ...x.facts, history: mergeDoses(kept, [dose]) }, x.vaccines, {
         field,
         from: dose.vaccine,
@@ -621,11 +624,38 @@ export function useCounter(lang: Lang) {
       if (old.vaccine === vaccine && old.date === date && (old.product ?? null) === product) return;
       const dose: Dose = { ...old, vaccine, date, product, confirmed: true };
       const notes = { ...x.booklet.notes };
-      if (notes[key] && doseKey(dose) !== key) {
-        notes[doseKey(dose)] = notes[key]!;
-        delete notes[key];
+      const sources = { ...x.booklet.sources };
+      // a dose counted from a year written alone: the pharmacist's day replaces it, and the year check never adds
+      // the first day of that year back; the corrected dose still opens the row it was read from
+      const year = x.booklet.years.find(
+        (y) => y.state === 'counted' && y.date && doseKey({ vaccine: y.vaccine, date: y.date }) === key,
+      );
+      const years = year ? x.booklet.years.filter((y) => y !== year) : x.booklet.years;
+      const source =
+        sources[key] ??
+        (year
+          ? {
+              page: year.page,
+              crop: year.crop ?? null,
+              ...(year.half ? { half: year.half } : {}),
+              dateRaw: year.dateRaw,
+              product: year.product,
+            }
+          : undefined);
+      if (doseKey(dose) !== key) {
+        if (notes[key]) {
+          notes[doseKey(dose)] = notes[key]!;
+          delete notes[key];
+        }
+        delete sources[key];
       }
-      putDose(dose, { ...x.booklet, notes, checked: x.booklet.checked.filter((k) => k !== key) }, old, '_edit');
+      if (source) sources[doseKey(dose)] = source;
+      putDose(
+        dose,
+        { ...x.booklet, notes, sources, years, checked: x.booklet.checked.filter((k) => k !== key) },
+        old,
+        '_edit',
+      );
     },
     [putDose],
   );

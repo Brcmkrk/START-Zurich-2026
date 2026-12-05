@@ -367,7 +367,7 @@ export function BookletPanel({
                     lang={lang}
                     busy={busy}
                     vaccine={d.vaccine}
-                    date={d.date}
+                    date={yearOf(key) ? null : d.date}
                     product={d.product ?? null}
                     minDate={minDate}
                     submit={t('editSave')}
