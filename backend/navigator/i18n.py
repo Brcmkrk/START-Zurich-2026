@@ -218,7 +218,7 @@ CALC = {
                      "Last COVID dose and confirmed infection: at least 6 months after the later date, in the next autumn/winter season"),
     "tbe_doses": ("FSME-Dosen, letzte, nächste fällig", "Doses FSME, dernière, prochaine", "TBE doses, last, next due"),
     "hz_rule": ("65. Geburtstag, Immunstatus", "65e anniversaire, statut immunitaire", "65th birthday, immune status"),
-    "hz_doses": ("Shingrix-Dosen, nächste", "Doses Shingrix, prochaine", "Shingrix doses, next"),
+    "hz_doses": ("Gürtelrose-Impfdosen, nächste", "Doses contre le zona, prochaine", "Shingles vaccine doses, next"),
     "dtp_interval": ("Letzte Dosis, Alter damals, Intervall, nächste fällig", "Dernière dose, âge alors, intervalle, prochaine", "Last dose, age then, interval, next due"),
     "men_doses": ("MenACWY-Dosen (MenC zählt nicht)", "Doses MenACWY (MenC ne compte pas)", "MenACWY doses (MenC does not count)"),
     "rsv_ga": ("Geburtstermin, Schwangerschaftswoche an diesem Datum", "Terme, semaine de grossesse à cette date", "Due date, pregnancy week on this date"),

@@ -206,6 +206,74 @@ UNKNOWN_STATUS = (r"wei(?:ss|ß)\s+nicht,?\s+welche\s+impfung|ne\s+sais\s+pas\s+
                   r"don'?t\s+know\s+(?:which|what)\s+(?:vaccin|shots)|impfstatus\s+(?:ist\s+)?unbekannt|statut\s+vaccinal\s+inconnu")
 
 
+# spelled-out ages ("forty-four", "fourty four", "vierundvierzig", "quarante-quatre"), read the same way as digits
+_EN_U = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
+_EN_T = {"ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+         "seventeen": 17, "eighteen": 18, "nineteen": 19}
+_EN_X = {"twenty": 20, "thirty": 30, "forty": 40, "fourty": 40, "fifty": 50, "sixty": 60, "seventy": 70,
+         "eighty": 80, "ninety": 90}
+_DE_U = {"ein": 1, "eins": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9}
+_DE_T = {"zehn": 10, "elf": 11, "zwölf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16,
+         "siebzehn": 17, "achtzehn": 18, "neunzehn": 19}
+_DE_X = {"zwanzig": 20, "dreissig": 30, "dreißig": 30, "vierzig": 40, "fünfzig": 50, "sechzig": 60, "siebzig": 70,
+         "achtzig": 80, "neunzig": 90}
+_FR_U = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9}
+_FR_T = {"dix": 10, "onze": 11, "douze": 12, "treize": 13, "quatorze": 14, "quinze": 15, "seize": 16}
+_FR_X = {"vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60, "septante": 70,
+         "huitante": 80, "octante": 80, "nonante": 90}
+
+
+def _alt(*ds) -> str:
+    return "|".join(sorted({k for d in ds for k in d}, key=len, reverse=True))
+
+
+NUMWORD_RX = (r"(?:(?:%s)(?:[\s-]+(?:et[\s-]+)?(?:%s))?|(?:%s)|(?:quatre[\s-]vingts?)(?:[\s-]+(?:%s|%s))?|"
+              r"(?:(?:%s)und)?(?:%s)|(?:%s)|(?:%s))") % (
+    _alt(_EN_X, _FR_X), _alt(_EN_U, _FR_U, _FR_T), _alt(_EN_T), _alt(_FR_U), _alt(_FR_T),
+    _alt(_DE_U), _alt(_DE_X), _alt(_DE_T, _FR_T), _alt(_EN_U, _FR_U, _DE_U))
+
+
+def _numword(w: str) -> int | None:
+    """The value of a spelled-out number from 1 to 99 in EN, DE or FR, or None."""
+    w = re.sub(r"[\s-]+", " ", w.strip().lower())
+    m = re.fullmatch(r"(?:(%s)und)?(%s)" % (_alt(_DE_U), _alt(_DE_X)), w)
+    if m:
+        return _DE_X[m.group(2)] + (_DE_U[m.group(1)] if m.group(1) else 0)
+    m = re.fullmatch(r"quatre vingts?(?: (\w+))?", w)
+    if m:
+        r = m.group(1)
+        return 80 + (_FR_U.get(r) or _FR_T.get(r) or 0) if r else 80
+    parts = [p for p in w.split(" ") if p != "et"]
+    tens = {**_EN_X, **_FR_X}
+    if parts[0] in tens:
+        v = tens[parts[0]]
+        if len(parts) == 2:
+            u = {**_EN_U, **_FR_U, **_FR_T}.get(parts[1])
+            return v + u if u else None
+        return v if len(parts) == 1 else None
+    if len(parts) == 1:
+        for d in (_EN_U, _EN_T, _DE_U, _DE_T, _FR_U, _FR_T):
+            if parts[0] in d:
+                return d[parts[0]]
+    return None
+
+
+def _ages_spelled(t: str) -> list[tuple[int, re.Match]]:
+    """Ages written as words, only where the wording makes it an age ("I am forty-four", "ich bin vierzig",
+    "j'ai quarante ans", "forty-four years old")."""
+    out = []
+    n = r"\b(" + NUMWORD_RX + r")\b"
+    pats = [r"(?:\b(?:i am|i'm|ist|bin|is|est|aged?|im alter von|âgée? de)\s+)" + n + r"(?!\s*(?:-|\s)?(?:times|mal|fois|doses?|dosen|weeks?|wochen?|semaines?|months?|monate?n?|mois)\b)",
+            r"\bj'ai\s+" + n + r"\s+ans\b",
+            n + r"[\s-]*(?:years?[\s-]*old|year-old|jahre\s+alt|jährig\w*)"]
+    for pat in pats:
+        for m in re.finditer(pat, t):
+            v = _numword(m.group(1))
+            if v:
+                out.append((v, m))
+    return out
+
+
 def _ages(t: str) -> list[tuple[int, re.Match]]:
     """Every stated age of the person, skipping ages at an event ('Boostrix mit 25', 'à 25 ans') and durations
     ('vor 12 Jahren', 'il y a 12 ans', 'alle 10 Jahre', '10 Jahre her')."""
@@ -232,6 +300,8 @@ def _ages(t: str) -> list[tuple[int, re.Match]]:
     for pat in pats:
         for m in re.finditer(pat, t):
             out.append((int(m.group(1)), m))
+    if not out:
+        out = _ages_spelled(t)
     return [(a, m) for a, m in out if 0 < a < 120]
 
 
