@@ -133,8 +133,8 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
   const ref = useRef<HTMLDialogElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [lang, setLang] = useState<Lang>(patientLang);
-  // The engine's answer in another language than the counter's, keyed by that language.
-  const [fetched, setFetched] = useState<{ lang: Lang; decision: Decision | null } | null>(null);
+  // The engine's answer in another language than the counter's, keyed by that language and the counter's case.
+  const [fetched, setFetched] = useState<{ lang: Lang; base: Decision; decision: Decision | null } | null>(null);
 
   useEffect(() => setLang(patientLang), [patientLang, open]);
 
@@ -151,14 +151,14 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
     let live = true;
     apiClient
       .post<Decision>('/decide', { language: lang, vaccines: vaccines.length ? vaccines : null, patient: patientBody(facts) })
-      .then((d) => live && setFetched({ lang, decision: d }))
-      .catch(() => live && setFetched({ lang, decision: null }));
+      .then((d) => live && setFetched({ lang, base: decision, decision: d }))
+      .catch(() => live && setFetched({ lang, base: decision, decision: null }));
     return () => {
       live = false;
     };
   }, [open, lang, decision, facts, vaccines]);
 
-  const mine = fetched?.lang === lang ? fetched : null;
+  const mine = fetched?.lang === lang && fetched.base === decision ? fetched : null;
   const d = decision.language === lang ? decision : (mine?.decision ?? null);
   const state = d ? 'idle' : mine ? 'failed' : 'loading';
   const S = SHEET[lang];

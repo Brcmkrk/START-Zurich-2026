@@ -279,6 +279,30 @@ test.describe('counter screen', () => {
     await expect(dialog).toBeHidden();
   });
 
+  test('the sheet in another language never shows the answer of an earlier case', async ({ page }) => {
+    await mockApi(page);
+    await askExample(page);
+    const dialog = page.locator('dialog.cx-ps-dialog');
+    await page.getByRole('button', { name: 'Für die Person' }).click();
+    await dialog.getByRole('button', { name: 'FR', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Votre résumé de vaccination' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Schliessen' }).or(dialog.getByRole('button', { name: 'Fermer' })).click();
+    // the case changes: the open question is answered
+    await page.getByRole('complementary').getByRole('button', { name: /^Nein/ }).click();
+    await expect(page.locator('[data-key="herpes_zoster.recommended"]')).toHaveAttribute('data-tone', 'no');
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route('**/api/decide', async (r) => {
+      await held;
+      return r.fallback();
+    });
+    await page.getByRole('button', { name: 'Für die Person' }).click();
+    await dialog.getByRole('button', { name: 'FR', exact: true }).click();
+    await expect(dialog.locator('.ps')).toHaveCount(0);
+    release();
+    await expect(dialog.locator('.ps')).toHaveCount(1);
+  });
+
   test('public patient page: reads only the fragment and offers a calendar reminder', async ({ page }) => {
     await page.goto('/p/index.html?l=en#dtp.LQP.20270102~flu.RAP~bogus.ZZZ');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your vaccination summary');
