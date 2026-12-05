@@ -1,8 +1,10 @@
 /**
- * Types mirrored from the API contract: contracts/openapi.yaml on branch task/contract (f55f17e, JR), which is newer
- * than the copy on main (it drops `it`, adds product_has_ipv, heart_failure_covid_criterion and the on_request
- * status). Do not add fields here that the contract does not have: change the contract first (AGENTS.md section 6).
- * All clinical and regulatory logic stays in the FastAPI backend.
+ * Types mirrored from the API contract v0.5: contracts/openapi.yaml on branch task/contract-main (63d847b, JR, PR #56).
+ * It adds the Patient facts birth_month, pregnancy_day, covid19_infection, immunodeficiency_present and
+ * pertussis_this_pregnancy, /api/ask (AskRequest, AskRead, AskResponse), and the booklet reader's counts_for, note,
+ * person and reads. Do not add fields here that the contract does not have: change the contract first (AGENTS.md
+ * section 6). Runtime validation of responses lives in lib/api/schemas.ts. All clinical and regulatory logic stays in
+ * the FastAPI backend.
  */
 
 export const VACCINE_IDS = [
@@ -31,9 +33,12 @@ export interface Dose {
   date: string;
   product?: string | null;
   /** patient = said by the patient: counts for the medical history, not as a vaccination record for OKP. */
-  source: DoseSource;
-  /** false = read by the booklet reader and not yet confirmed. */
-  confirmed: boolean;
+  source?: DoseSource;
+  /**
+   * false = read by the booklet reader and not yet confirmed: the engine evaluates with and without the entry and
+   * leaves differing verdicts open (unknown.history_confirmed).
+   */
+  confirmed?: boolean;
 }
 
 /** Every field except canton may be null = unknown. The engine asks only for unknowns that change a verdict. */
@@ -54,6 +59,16 @@ export interface Patient {
   dt_basic_complete?: boolean | null;
   /** Only with heart failure: NT-proBNP above 125 pg/ml or a cardiomyopathy (COVID-19 criterion). */
   heart_failure_covid_criterion?: boolean | null;
+  /** Month (1-12) of the last birthday when only the age is known; narrows the birth date. */
+  birth_month?: number | null;
+  /** Days (0-6) past pregnancy_week (32+4 = week 32, day 4). */
+  pregnancy_day?: number | null;
+  /** Confirmed COVID-19 infection: none_recent, YYYY-MM or YYYY-MM-DD (not after the case date); null = unknown. */
+  covid19_infection?: string | null;
+  /** An immunodeficiency or immunosuppressive therapy is stated without its severity. */
+  immunodeficiency_present?: boolean | null;
+  /** A pertussis-containing dose was given in this pregnancy, date unknown. */
+  pertussis_this_pregnancy?: boolean | null;
   history: Dose[];
 }
 
@@ -63,7 +78,8 @@ export interface DecideRequest {
   /** Omit for all 8. */
   vaccines?: VaccineId[];
   patient: Patient;
-  product_has_ipv?: boolean;
+  /** dT booster product contains polio (dTpa-IPV). Contract default false; null = unknown. */
+  product_has_ipv?: boolean | null;
 }
 
 export interface Citation {
@@ -169,4 +185,94 @@ export interface Meta {
 
 export interface ApiErrorBody {
   error: { code: string; message: string; field?: string | null };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// /api/ask (contract v0.5). Types only: the frontend does not call it yet.
+
+export interface AskRequest {
+  /** Free text as typed at the counter (de, fr or en). */
+  question: string;
+  language?: ApiLang;
+  /** Facts the pharmacist has answered (same keys as Patient, all optional). A non-null value wins over the text. */
+  patient?: Partial<Patient>;
+  vaccines?: VaccineId[];
+  product_has_ipv?: boolean | null;
+}
+
+export interface AskOpenItem {
+  item: string;
+  field?: string;
+  words: string;
+  candidates: string[];
+}
+
+/** What the reader took from the text, with the words each fact came from. */
+export interface AskRead {
+  language: ApiLang;
+  vaccines: VaccineId[];
+  out_of_scope: { vaccine: string; words: string }[];
+  patient: Partial<Patient>;
+  evidence: Record<string, unknown>;
+  open: AskOpenItem[];
+  /** [i, first day, last day]; i indexes patient.history. */
+  dates: [number, string, string][];
+  birth_year: [string, string] | null;
+  recognised: boolean;
+}
+
+export interface AskResponse {
+  language: ApiLang;
+  read: AskRead;
+  recognised: boolean;
+  missing: ('canton' | 'age')[];
+  decision: Decision | null;
+  answer: string;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// /api/booklet/read (contract v0.5)
+
+export interface BookletCrop {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface BookletEntry {
+  id: string;
+  vaccine: string | null;
+  section_heading: string;
+  date: string | null;
+  date_raw: string;
+  product: string | null;
+  lot: string | null;
+  /** Sticker EXP, never a vaccination date. */
+  expiry_raw: string | null;
+  confidence: number;
+  unclear: boolean;
+  unclear_reason: string | null;
+  /** Other readings of an unclear date (ISO). */
+  alternatives: string[];
+  /** v0.5: the VaccineId this entry counts for (the product decides over the table heading), other, or null. */
+  counts_for?: string | null;
+  /** v0.5: what the pharmacist should know about this entry, e.g. written in another vaccine's table. */
+  note?: string | null;
+  crop?: BookletCrop;
+}
+
+/** v0.5: the owner's details as printed in the booklet, for the pharmacist to compare with the person present. */
+export interface BookletPerson {
+  birth_date: string | null;
+  birth_date_raw: string | null;
+  canton: string | null;
+}
+
+export interface BookletRead {
+  booklet_id: string;
+  entries: BookletEntry[];
+  person?: BookletPerson | null;
+  /** v0.5: independent transcriptions of the photo; entries where they disagree are unclear. */
+  reads?: number;
 }

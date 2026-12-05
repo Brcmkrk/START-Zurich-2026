@@ -1,18 +1,24 @@
-import { useId, useRef, type JSX } from 'react';
+import { useId, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Printer } from 'lucide-react';
-import { Button, DemoBadge } from '../../components/ui';
+import { FileDown, Printer, QrCode, UserRound } from 'lucide-react';
+import { Alert, Button, DemoBadge } from '../../components/ui';
+import { currentLocale, isLocale, type Locale } from '../../i18n';
 import { formatIsoDate, isIsoDate } from '../../lib/date';
-import type { Decision, Verdict } from '../../types/api';
+import type { AssessmentResult } from '../results/types';
+import { buildExplanation, COVERAGE_2027_DATE, renderText, type ExplanationText } from './explanationModel';
+import { PatientLanguagePicker } from './PatientLanguagePicker';
 
 /** Minimal print styles for the printed sheet: system fonts only, nothing loaded from outside. */
 const PRINT_CSS = `
   @page { margin: 18mm; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #000; font-size: 12pt;
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #000; font-size: 13pt;
          line-height: 1.45; margin: 0; }
-  h2 { font-size: 18pt; margin: 0 0 6pt; }
-  h3 { font-size: 13pt; margin: 14pt 0 4pt; }
-  p, li { margin: 0 0 4pt; }
+  h3 { font-size: 18pt; margin: 0 0 6pt; }
+  h4 { font-size: 14pt; margin: 14pt 0 4pt; }
+  h5 { font-size: 12pt; margin: 8pt 0 2pt; }
+  p, li, dd { margin: 0 0 4pt; }
+  dt { font-weight: 700; margin-top: 6pt; }
+  dd { margin-left: 0; }
   ul { padding-left: 16pt; margin: 0; }
   svg { display: none; }
   [data-badge] { display: inline-block; border: 1px solid #000; padding: 1pt 4pt; font-weight: 700; }
@@ -20,7 +26,7 @@ const PRINT_CSS = `
   article { break-inside: avoid; }
 `;
 
-/** Prints only the explainer: a hidden same-origin frame gets a copy of its text, prints, and is removed. */
+/** Prints only the sheet: a hidden same-origin frame gets a copy of its text, prints, and is removed. */
 function printSheet(node: HTMLElement, title: string, lang: string) {
   const copy = node.cloneNode(true) as HTMLElement;
   copy.querySelectorAll('[data-print-hide]').forEach((el) => el.remove());
@@ -55,100 +61,219 @@ function printSheet(node: HTMLElement, title: string, lang: string) {
   }
 }
 
-/**
- * Plain-language explainer for the person (#22, part A). Every sentence about the person's situation is a text
- * field of the engine's decision (headline, reasons, question, disclaimer); the frontend only adds headings from
- * the locale files. It decides nothing and adds no rule. "Print" opens the browser dialog, where it can also be
- * saved as PDF. A QR code is not included: it would need a new dependency.
- */
-export function PatientExplainer({ decision, demo }: { decision: Decision; demo: boolean }): JSX.Element {
-  const { t, i18n } = useTranslation();
-  const headingId = useId();
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const locale = i18n.language;
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="font-semibold">{label}</dt>
+      <dd className="mt-0.5">{children}</dd>
+    </div>
+  );
+}
 
-  function reasonLine(label: string, verdict: Verdict | undefined) {
-    if (!verdict?.reason) return null;
-    return (
-      <li>
-        <span className="font-semibold">{label}:</span> {verdict.reason}
-      </li>
-    );
-  }
+/**
+ * Information for the patient (STEP 3 §13, part A). A separate panel the pharmacist opens with a toggle; the
+ * professional view stays as it is. Every sentence is a fixed, reviewed template chosen by one engine value
+ * (explanationModel.ts); engine free text and product names never appear. The patient language is picked here,
+ * independently of the interface language, and changes only the wording: values, dates and evidence stay the same.
+ *
+ * Unavailable while there is no result or the result is stale (the inputs changed after the last assessment).
+ * "PDF exportieren" and "QR-Code anzeigen" are reserved for STEP 4 and shown disabled. "Drucken" prints exactly
+ * the structured sheet shown on screen.
+ */
+export function PatientExplainer({
+  result,
+  stale,
+  demo,
+}: {
+  result: AssessmentResult | null;
+  stale: boolean;
+  demo: boolean;
+}): JSX.Element {
+  const { t, i18n } = useTranslation();
+  const ids = { heading: useId(), panel: useId(), note: useId(), pending: useId() };
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [patientLocale, setPatientLocale] = useState<Locale>(() =>
+    isLocale(i18n.language) ? i18n.language : currentLocale(),
+  );
+
+  const explanation = useMemo(() => (result ? buildExplanation(result) : null), [result]);
+  const pt = useMemo(() => i18n.getFixedT(patientLocale), [i18n, patientLocale]);
+  const available = explanation !== null && !stale;
+  const showSheet = open && available;
+
+  const say = (text: ExplanationText) => renderText(pt, text, patientLocale);
+  const date = (iso: string) => formatIsoDate(iso, patientLocale, 'long');
+  const vaccineName = (id: string) => pt(`vaccines.${id}`, { defaultValue: id });
 
   return (
-    <section aria-labelledby={headingId} className="rounded-md border border-line bg-surface p-4 shadow-sm sm:p-5">
-      <div ref={sheetRef} className="flex flex-col gap-3 text-ink">
+    <section aria-labelledby={ids.heading} className="rounded-md border border-line bg-surface p-4 shadow-sm sm:p-5">
+      <div className="flex flex-col gap-3 text-ink">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id={headingId} className="text-xl font-semibold leading-tight">
-            {t('explainer.title')}
-          </h2>
-          <div data-print-hide="">
-            <Button
-              variant="secondary"
-              icon={<Printer aria-hidden="true" className="size-5 shrink-0" />}
-              onClick={() => {
-                if (sheetRef.current) printSheet(sheetRef.current, t('explainer.printTitle'), locale);
-              }}
-            >
-              {t('explainer.print')}
-            </Button>
+          <div className="min-w-0">
+            <h2 id={ids.heading} className="text-xl font-semibold leading-tight">
+              {t('patientInfo.title')}
+            </h2>
+            <p className="mt-1 text-[15px] leading-snug text-ink-muted">{t('patientInfo.intro')}</p>
           </div>
+          <Button
+            variant={showSheet ? 'secondary' : 'primary'}
+            icon={<UserRound aria-hidden="true" className="size-5 shrink-0" />}
+            aria-expanded={showSheet}
+            aria-controls={ids.panel}
+            aria-describedby={available ? undefined : ids.note}
+            disabled={!available}
+            onClick={() => setOpen((o) => !o)}
+          >
+            {showSheet ? t('patientInfo.back') : t('patientInfo.show')}
+          </Button>
         </div>
 
-        {demo && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span data-badge="">
-              <DemoBadge label={t('results.demoBadge')} />
-            </span>
-            <p className="font-semibold">{t('explainer.demoNotice')}</p>
+        {stale && explanation !== null ? (
+          <div id={ids.note}>
+            <Alert tone="warning">{t('patientInfo.staleNote')}</Alert>
           </div>
-        )}
-
-        <p data-muted="" className="text-[15px] leading-snug text-ink-muted">
-          {t('explainer.note')}
-        </p>
-        {isIsoDate(decision.today) && (
-          <p data-muted="" className="text-[15px] text-ink-muted">
-            {t('explainer.asOf', { date: formatIsoDate(decision.today, locale, 'long') })}
+        ) : explanation === null ? (
+          <p id={ids.note} className="text-[15px] leading-snug text-ink-muted">
+            {t('patientInfo.noResult')}
           </p>
-        )}
+        ) : null}
 
-        {decision.headline && <p className="text-lg font-semibold leading-snug">{decision.headline}</p>}
+        <div id={ids.panel} hidden={!showSheet}>
+          {showSheet && explanation && (
+            <div className="flex flex-col gap-4 rounded-md border-2 border-primary bg-page p-4 sm:p-5">
+              <PatientLanguagePicker value={patientLocale} onChange={setPatientLocale} />
+              <p className="text-[15px] leading-snug text-ink-muted">{t('patientInfo.templateNote')}</p>
 
-        {decision.vaccines.map((v) => (
-          <article key={v.vaccine} className="border-t border-line pt-3">
-            <h3 className="text-lg font-semibold leading-tight">
-              {v.label ?? t(`vaccines.${v.vaccine}`, { defaultValue: v.vaccine })}
-              <span className="font-normal text-ink-muted">
-                {' – '}
-                {t(`status.${v.status}`, { defaultValue: v.status })}
-              </span>
-            </h3>
-            <ul className="mt-2 flex flex-col gap-1.5">
-              {reasonLine(t('explainer.recommendation'), v.recommended)}
-              {reasonLine(t('explainer.pharmacy'), v.pharmacy)}
-              {reasonLine(t('explainer.costsToday'), v.coverage.today)}
-              {reasonLine(t('explainer.costs2027'), v.coverage.from_2027_01_01)}
-              {v.next_due && isIsoDate(v.next_due) && (
-                <li className="font-semibold">{t('explainer.nextDose', { date: formatIsoDate(v.next_due, locale, 'long') })}</li>
-              )}
-            </ul>
-          </article>
-        ))}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  icon={<Printer aria-hidden="true" className="size-5 shrink-0" />}
+                  onClick={() => {
+                    if (sheetRef.current) printSheet(sheetRef.current, pt('patientInfo.printTitle'), patientLocale);
+                  }}
+                >
+                  {t('patientInfo.print')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled
+                  aria-describedby={ids.pending}
+                  icon={<FileDown aria-hidden="true" className="size-5 shrink-0" />}
+                >
+                  {t('patientInfo.export.pdf')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled
+                  aria-describedby={ids.pending}
+                  icon={<QrCode aria-hidden="true" className="size-5 shrink-0" />}
+                >
+                  {t('patientInfo.export.qr')}
+                </Button>
+              </div>
+              <p id={ids.pending} className="-mt-2 text-[15px] leading-snug text-ink-muted">
+                {t('patientInfo.export.pending')}
+              </p>
 
-        {decision.question?.text && (
-          <div className="border-t border-line pt-3">
-            <h3 className="text-lg font-semibold leading-tight">{t('explainer.openQuestion')}</h3>
-            <p className="mt-1">{decision.question.text}</p>
-          </div>
-        )}
+              <div
+                ref={sheetRef}
+                lang={patientLocale}
+                data-testid="patient-sheet"
+                className="flex flex-col gap-4 rounded-md border border-line bg-surface p-4 text-lg leading-relaxed sm:p-6"
+              >
+                <h3 className="text-2xl font-semibold leading-tight">{pt('patientInfo.title')}</h3>
 
-        {decision.disclaimer && (
-          <p data-muted="" className="border-t border-line pt-3 text-[15px] leading-snug text-ink-muted">
-            {decision.disclaimer}
-          </p>
-        )}
+                {demo && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span data-badge="">
+                      <DemoBadge label={pt('results.demoBadge')} />
+                    </span>
+                    <p className="font-semibold">{pt('patientInfo.demoNotice')}</p>
+                  </div>
+                )}
+
+                {isIsoDate(explanation.assessmentDate) && (
+                  <p data-muted="" className="text-ink-muted">
+                    {pt('patientInfo.asOf', { date: date(explanation.assessmentDate) })}
+                  </p>
+                )}
+
+                {explanation.partial && (
+                  <p className="rounded-sm border-l-4 border-warning bg-warning-soft px-3 py-2 font-semibold">
+                    {pt('patientInfo.partialNote')}
+                  </p>
+                )}
+
+                {explanation.vaccines.map((v) => (
+                  <article key={v.vaccineId} className="border-t border-line pt-4">
+                    <h4 className="text-xl font-semibold leading-tight">{vaccineName(v.vaccineId)}</h4>
+                    <dl className="mt-2 flex flex-col gap-2">
+                      <Row label={pt('patientInfo.label.status')}>{say(v.status)}</Row>
+                      {v.recommendation && (
+                        <Row label={pt('patientInfo.label.recommendation')}>{say(v.recommendation)}</Row>
+                      )}
+                      {v.pharmacy && <Row label={pt('patientInfo.label.pharmacy')}>{say(v.pharmacy)}</Row>}
+                      {(v.requirements.length > 0 || v.historyNeedsClarification) && (
+                        <Row label={pt('patientInfo.label.important')}>
+                          <ul className="flex list-disc flex-col gap-1 pl-5 font-semibold">
+                            {v.requirements.map((r) => (
+                              <li key={r.key}>{say(r)}</li>
+                            ))}
+                            {v.historyNeedsClarification && <li>{pt('patientInfo.history.clarify')}</li>}
+                          </ul>
+                        </Row>
+                      )}
+                      <Row
+                        label={
+                          isIsoDate(explanation.assessmentDate)
+                            ? pt('patientInfo.label.costsToday', { date: date(explanation.assessmentDate) })
+                            : pt('patientInfo.label.costsTodayNoDate')
+                        }
+                      >
+                        {say(v.coverage.today)}
+                      </Row>
+                      <Row label={pt('patientInfo.label.costs2027', { date: date(COVERAGE_2027_DATE) })}>
+                        {say(v.coverage.from2027)}
+                      </Row>
+                    </dl>
+                    <p data-muted="" className="mt-2 text-base text-ink-muted">
+                      {say(v.coverage.condition)}
+                    </p>
+                    {v.nextDue && <p className="mt-2 font-semibold">{say(v.nextDue)}</p>}
+                    {v.nextSteps.length > 0 && (
+                      <>
+                        <h5 className="mt-3 font-semibold">{pt('patientInfo.label.nextSteps')}</h5>
+                        <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
+                          {v.nextSteps.map((s) => (
+                            <li key={s.key}>{say(s)}</li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </article>
+                ))}
+
+                {explanation.notEvaluated.length > 0 && (
+                  <div className="border-t border-line pt-4">
+                    <h4 className="text-xl font-semibold leading-tight">{pt('patientInfo.notEvaluated')}</h4>
+                    <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+                      {explanation.notEvaluated.map((id) => (
+                        <li key={id}>{vaccineName(id)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-1 border-t border-line pt-4">
+                  {explanation.closing.map((c) => (
+                    <p key={c.key}>{say(c)}</p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

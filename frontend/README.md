@@ -1,10 +1,10 @@
 # VaxGuide CH: frontend
 
-The pharmacist's screen for VaxGuide CH. It collects the facts about one person, sends them to the FastAPI
-decision engine and shows what the engine answers: for each vaccine, whether it is recommended, whether the pharmacy
-may give it in this canton, and whether compulsory health insurance pays today and from 1 January 2027, each with
-its sources and calculation. The frontend contains **no medical, cantonal or insurance rules**. Every verdict comes
-from the backend.
+The pharmacist's screen for VaxGuide CH. It collects the facts about one person, sends them to the decision engine
+(`backend/`, a Python standard-library HTTP server) and shows what the engine answers: for each vaccine, whether it is
+recommended, whether the pharmacy may give it in this canton, and whether compulsory health insurance pays today and
+from 1 January 2027, each with its sources and calculation. The frontend contains **no medical, cantonal or insurance
+rules**. Every verdict comes from the backend.
 
 Stack: React 19, Vite 6, TypeScript (strict), Tailwind CSS 4, React Hook Form + Zod, react-i18next,
 TanStack Query, Vitest + Testing Library, Playwright.
@@ -27,16 +27,18 @@ Run everything from `frontend/` (Node 20 or newer).
 `npm run e2e` does **not** build. Playwright serves the existing `dist/` with `vite preview` on port 4173 (or reuses a
 server already running there), so build first, or you will test an old build. Each test runs twice: `desktop`
 (1440×900) and `phone` (Pixel 7). The e2e tests never need the backend: they answer `/api/**` with the contract
-examples in `../contracts/examples/` or refuse the connection. If Chromium is missing: `npx playwright install chromium`.
+examples in `../contracts/examples/`, with recorded engine answers (`src/features/results/fixtures/recorded/`), or
+refuse the connection. `e2e/live.spec.ts` is the exception and runs only with `LIVE_API=1` (see STEP 3). If Chromium
+is missing: `npx playwright install chromium`.
 
 ## Backend connection
 
 The browser only ever calls relative paths under `/api`. Vite forwards them to the backend in dev and preview:
 
 ```sh
-# default target: http://localhost:8000
-VITE_API_PROXY_TARGET=http://localhost:8001 npm run dev     # macOS / Linux / Git Bash
-$env:VITE_API_PROXY_TARGET='http://localhost:8001'; npm run dev   # PowerShell
+# default target: http://127.0.0.1:8000 (an IPv4 address: on Windows "localhost" may resolve to ::1 first)
+VITE_API_PROXY_TARGET=http://127.0.0.1:8001 npm run dev     # macOS / Linux / Git Bash
+$env:VITE_API_PROXY_TARGET='http://127.0.0.1:8001'; npm run dev   # PowerShell
 ```
 
 `VITE_API_BASE` (default `/api`) changes the path prefix the app calls, for a deployment where the API sits elsewhere
@@ -61,28 +63,278 @@ frontend/
       ui/                  UI kit: Button, Field, TextInput, Select, ChoiceGroup, CheckboxGroup, Dialog,
                            Disclosure, Alert, Panel, StatusBadge, DemoBadge, CitationList, LoadingState, ...
     features/
-      assessment/          the form (patient facts, vaccination history), Zod schema, error mapping
-      results/             verdict cards, calculation, the decisive question, decision runner
+      assessment/          page with the five numbered sections, provisional models (model.ts), form schema,
+                           patient section, canton combobox, review-and-assess, controls for #39, voice bridge
+      history/             section 1: upload / manual / unavailable + completeness of the history
+      booklet/             booklet images in memory (imageStore), upload, extraction, mobile inbox, demo fixtures
+      records/             section 2: records table, record editor (date precision), image viewer
+      safety/              section 4: Yes / No / Unknown questions, dynamic questions asked by the backend
+      results/             STEP 3 results: lifecycle (useAssessment), summary, one row per vaccine, evidence
+                           drawer, calculation, conflicts, follow-up question, recorded engine fixtures
+      counter/             the counter screen (nav item "Schalter"): question in, answers per vaccine
       replay/              offline replay of a recorded engine answer
-      booklet/             vaccination booklet photo -> candidate entries for the pharmacist to confirm
       voice/               voice input: transcription request + local field extraction
-      patient-export/      plain-language explanation for the person
-      sources/             reference sources view (from /api/meta)
+      patient-export/      patient information from fixed templates, with its own language
+      sources/             source catalogue D01–D05 / T01 and the reference sources view (from /api/meta)
       about/               about this prototype
     i18n/                  i18next setup and locales/de-CH.json, fr-CH.json, en-CH.json
     lib/
       api/                 fetch client and one module per endpoint
       security/            preferences.ts: the only code allowed to touch localStorage
-      config.ts            reference date (2026-12-05), canton codes, API base
+      config.ts            reference date (2026-12-05), canton codes, upload limits, demo date, API base
       date.ts              ISO date checks and timezone-safe formatting
+      datePrecision.ts     exact / month / year / unknown dates, never padded
+      age.ts, cantons.ts   completed years from calendar parts; 26 cantons with localised names and search
     styles/index.css       Tailwind 4 theme tokens (colours, type, focus ring)
     types/api.ts           TypeScript types for the contract
     tests/                 unit, component and privacy tests (+ setup.ts)
   e2e/
-    app.spec.ts            end-to-end flows (this team)
-    visual.spec.ts         visual checks and screenshots (owned separately)
-  legacy-src/              earlier screens kept only for porting; not built or tested
+    app.spec.ts            STEP 1 and STEP 2 flows
+    step3.spec.ts          STEP 3 scenarios against recorded engine answers
+    live.spec.ts           two flows against the real engine (only with LIVE_API=1)
+    counter.spec.ts        the counter screen
+    support.ts             shared helpers
 ```
+
+## STEP 2: assessment workflow
+
+One page, five numbered sections that can be collapsed and revisited, each with a discreet status (icon + text):
+
+1. **Vaccination history**: upload the booklet, enter records manually, or note that no record is available; plus
+   how complete the history is (complete / partial / none documented / unknown). Nothing here is mandatory except the
+   completeness answer, and "Unknown completeness" is a valid answer.
+2. **Review extracted information**: editable table of records with explicit verification states (verified, needs
+   review, unreadable, information missing, excluded). Automatic values stay visibly unconfirmed until the
+   pharmacist confirms or corrects them.
+3. **Patient information**: date of birth or age in completed years (checked against each other on the assessment
+   date), the pharmacy canton (searchable, never preselected, never taken from an address) and the assessment date.
+4. **Health and safety**: Yes / No / Unknown, nothing preselected; unanswered, Unknown and No are different states.
+   The engine's follow-up question appears here too when it is one of these questions.
+5. **Review and assess**: what will be sent, what is missing (Required / Conditionally required), what needs review,
+   and what the contract cannot carry yet. The button is "Impfstatus beurteilen" / "Évaluer le statut vaccinal" /
+   "Assess vaccination status". Incomplete histories and Unknown answers never block it.
+
+**Assessment date.** Visible and editable. The default is the contract's "today" (5 Dec 2026). One click sets the
+demonstration date 1 Jan 2027, which is then labelled as such. The frontend sends the date as `today`; the backend
+decides which rules apply (it already reports coverage for today and from 1 Jan 2027).
+
+**Clearing.** "Beurteilung löschen" remounts the page: form, records, images (object URLs revoked) and the
+in-flight request (aborted) are gone, and a late answer is dropped (`session.isCurrentSession`).
+
+**Live flip control (#39).** `useAssessmentControls()` from `features/assessment/controls.ts` gives
+`getValues()`, `patch({ birthDate | ageYears | canton | assessmentDate | immunodeficiencySeverity | safety })` and
+`resubmit()`; values go through the same validation and mapping as typed input.
+
+**Mobile image inbox.** `useBookletImageInbox()` from `features/booklet/mobileInbox.ts` is the seam for the mobile
+team: `addImages([{ file, name }])` takes images through the same path as a local upload (type, size and page
+limits, duplicate detection). There is no pairing protocol and no public upload URL in the frontend.
+
+**Demo booklet fixtures (A to G).** `features/booklet/fixtures/scenarios.ts` holds synthetic structured records for
+the scenarios in the spec (combination vaccines, year-only dates, uncertain allergy note, incomplete TBE series,
+French notes, wrong page heading, duplicate page). They are used only through the demo adapter, only after the
+pharmacist chooses them, and always carry a demo badge. They contain no assessments.
+
+## STEP 3: results, evidence and the backend integration
+
+The results column shows what the engine answered, and nothing more. In order:
+
+1. Lifecycle.
+2. Header: what the result is based on, and how valid it is.
+3. Summary counts.
+4. Restrictions and open information.
+5. The engine's follow-up question.
+6. One collapsible row per vaccine.
+7. The entered facts.
+8. The patient information.
+
+The frontend never decides indication, due dose, pharmacy permission, coverage or medical order.
+
+### Integration status (measured on 2026-12-05)
+
+**Tested live against the real engine.** These ran once on 2026-12-05 and both passed. The engine was the
+`task/2-engine` branch at `7e51c7c`, with the data pack, at `http://127.0.0.1:8000`; the app was the production build
+behind the `vite preview` proxy. The live checks are `e2e/live.spec.ts`:
+
+- Shingles, ZH, age 66, one documented dose. The request carries the vaccine and the dose. The page shows the
+  engine's decision id, ruleset version, status, next date, recommendation and pharmacy values. The source drawer
+  shows the engine's verbatim quote.
+- Assessment date 1 Jan 2027. The engine answers 422 and the page shows the unsupported-date state, with no result.
+
+**Tested only with recorded engine answers.** This covers every other STEP 3 scenario in `e2e/step3.spec.ts`. The
+answers are real responses from the same engine and data pack, recorded once into
+`src/features/results/fixtures/recorded/` (its README lists the engine commit and the request behind each file) and
+served with `page.route`:
+
+- the 14 spec scenarios,
+- a conflict case,
+- accessibility (axe) in DE and FR,
+- privacy.
+
+The timeout, 503, malformed-JSON and missing-evidence cases are built in the test. Unit tests use the contract
+examples and the same recordings.
+
+### Contract and view model
+
+- **Contract.** Contract v0.5 is the engine's contract, from #56 (`contracts/openapi.yaml`, branch
+  `task/contract-main`). The frontend copy is `src/types/api.ts`. Its `info.version` still reads 0.4.0.
+- **Validation.** Every `/api/decide` answer is checked at runtime with Zod (`src/lib/api/schemas.ts`). An answer of
+  the wrong shape is a "malformed answer" state, and nothing from it is shown.
+- **Optional fields.** Fields asked from the backend but not shipped yet are optional and light up when present:
+  - per-source publisher, type, language and dates;
+  - T01 row key and verification status;
+  - a next-due window;
+  - step citations;
+  - `dataset_date`.
+- **View model.** `toAssessmentResult()` (`src/lib/api/adapters.ts`) turns a `Decision` into the view model in
+  `src/features/results/types.ts`. Each vaccine gets six independent dimensions:
+  - status;
+  - recommendation;
+  - pharmacy;
+  - coverage on the assessment date;
+  - coverage from 1 Jan 2027;
+  - the medical-order line.
+  The presentation tables (`STATUS_PRESENTATION` and the others) map one engine value to one label and tone. No
+  dimension is combined with another to derive a third.
+- **Not evaluated.** A requested vaccine that is missing from the answer is "not evaluated", never "up to date".
+- **Summary buckets.** They come from the engine's status alone, and each vaccine is counted once.
+- **Medical-order line.** It is a display mapping only:
+  - coverage `covered_with_medical_order` shows "Ärztliche Anordnung erforderlich";
+  - pharmacy `doctor_needed` shows "Ärztliche Abklärung erforderlich";
+  - otherwise the line says the service did not supply it separately.
+- **Next date.** Shown exactly as supplied. "Overdue" appears only if the engine says so, never inferred from a past
+  date.
+- **Evidence.** A quote is shown verbatim under "Originaltext der Quelle", in a `lang`-marked blockquote. T01 rows are
+  labelled as dataset extracts and `RULE` citations as rule text.
+  - Empty quotes are dropped. A conclusion left without any passage is marked as not authoritative.
+  - Links are https only, from hosts in the source catalogue or `/api/meta`, opened on click with
+    `rel="noopener noreferrer"`.
+- **Conflicts.** Shown only when the engine sends `conflicts[]`: both passages, which one it applied, and a label for
+  its `precedence_rule` (`lex_superior`, `lex_specialis`; other identifiers are shown as given). No precedence logic
+  runs in TypeScript.
+- **Engine text.** Reasons, headline, question, options and calculation steps are plain text in the engine's
+  language. If that differs from the interface (as in the offline replay), they are labelled with their language,
+  never presented as translated.
+- **Lifecycle.** The states come from `useAssessment()`:
+  - validating and submitting (elapsed seconds; no percentage);
+  - a notice after 30 s, and abort plus timed out after 60 s (`API_TIMEOUTS`);
+  - failed, cancelled, completed or incomplete;
+  - follow-up required;
+  - stale.
+  Answers that arrive after a cancel, a timeout, a clear, a language switch or a newer request are discarded (request
+  id and session generation). Nothing is retried automatically.
+- **Stale results.** Any change to age, birth date, canton, assessment date, a safety answer or a record makes the
+  result stale at once. It stays readable but marked, and the patient information is disabled until the person is
+  assessed again.
+- **Patient information.** Built from fixed templates, one per engine value (`features/patient-export`). It contains
+  no engine free text and no product names.
+  - Its language is chosen independently of the interface. Changing it changes the wording only, never values or
+    dates.
+  - "PDF exportieren" and "QR-Code anzeigen" are visible but disabled until STEP 4.
+- **Booklet reader v0.5.**
+  - `counts_for` (the reader's own product-based classification) takes precedence over the table heading, and
+    `note` is kept verbatim.
+  - `person.birth_date` prefills the birth date as unconfirmed. Pages that disagree give no prefill.
+  - A page with `reads` below 2 was transcribed only once, so the agreement check did not run. Every entry from it
+    is flagged unclear, excluded from "confirm all clearly readable", and the page is named in a notice.
+  - The booklet fetch has no timeout on purpose: a local read can take minutes.
+
+### Backend dependencies (reported on #56 and #2)
+
+1. **No conflict for NE pneumococcal.** The engine returns `conflicts: []`. The T01 disagreement with the pharmacy
+   association's overview appears only inside a quote, so the UI shows no conflict and does not build one from quote
+   text.
+2. **Empty citations.** 12 citations (T01 `National_2027!B5`, from the `canton.<X>.immunodeficiency` rules) have an
+   empty `quote` and `url`. The UI drops them; the engine should fill them from the data pack.
+3. **`/api/meta` sources.** They lack `page` and `quote`, which the contract's `Citation` requires. The frontend
+   accepts both shapes. The contract needs a `Source` schema, or the engine needs to add the fields.
+4. **Dose counts as yes/no.** Calculation values render a count of 1 or 0 as "ja/nein" ("Dosen: ja"), an engine i18n
+   bug. The UI shows engine text verbatim, so the bug is visible.
+5. **Assessment date.** `today` other than 2026-12-05 is refused with 422. The 2027 rules are visible only as
+   `coverage.from_2027_01_01`, shown with its own date label. The 1 Jan 2027 demonstration preset says so.
+6. **Pharmacy enum.** The contract's pharmacy values have no "not allowed in this canton", so the §14 term "In diesem
+   Kanton nicht erlaubt" has no engine value to label. Nothing is invented.
+7. **Missing patient fields.** There are no contract fields for:
+   - immunosuppressive treatment;
+   - a previous severe reaction;
+   - allergies;
+   - recent infection;
+   - occupational or travel reasons;
+   - post-exposure;
+   - an existing medical order.
+   These answers are kept and listed as not sent.
+8. **Partial dates.** Year-only and month-only dose dates cannot be sent (`Dose.date` is a full date). They are kept
+   and listed as not sent.
+9. **Precedence direction.** Applying D03 over D02 as `lex_superior` is an open question on #2.
+
+### Server-side protections (needed in any real deployment)
+
+The frontend avoids storage, URLs and logs for patient data. It sends `cache: 'no-store'` and `credentials:
+'same-origin'`, shows no server message text, and has no service worker. **That alone does not make the app secure.**
+A deployment also needs:
+
+- HTTPS only, with HSTS.
+- CORS restricted to the app's own origin (or no CORS, by serving the API behind the same origin).
+- `Cache-Control: no-store` on every `/api/*` response.
+- No logging of request bodies, patient facts or booklet images.
+- Request size limits and rate limiting.
+- A security header set (CSP without inline scripts, `X-Content-Type-Options`, `Referrer-Policy: no-referrer`).
+
+### Translation review (no professional or clinical validation)
+
+- **German terms.** Every German term of the §14 table appears in `de-CH.json`, except "In diesem Kanton nicht
+  erlaubt" (see dependency 6). This was checked by script against the locale files.
+- **Locale files.** DE, FR and EN have identical key sets, and every engine enum value has a label in all three.
+- **Gender-neutral wording.** German pairs the forms ("Patientinnen und Patienten", "Ihre Ärztin oder Ihren Arzt").
+  French pairs pharmacists and patients in patient text, but uses the generic "patients" in labels.
+- **English medical order.** Professional labels say "medical prescription"; the patient templates say "medical
+  order". Both should be checked against the §14 table.
+- **Not validated.** The translations are not validated by clinicians or professional translators; the About page
+  says so.
+
+### Known limitations
+
+- **Narrow results column.** On wide screens the results sit in a sticky column with its own scrollbar. The rows,
+  summary and conflict panel adapt to its width with container queries, but long results mean scrolling inside the
+  column.
+- **Fixtures in the bundle.** The recorded engine answers ship in the production bundle as separate chunks. They are
+  loaded only by the explicit demonstration path.
+- **Printing.** It uses a hidden same-origin frame holding a copy of the sheet. PDF and QR are STEP 4.
+- **Bundle size.** The main bundle is still over 500 kB.
+
+### Run
+
+```sh
+npm run typecheck && npm test                     # types, unit and component tests
+npm run build && npx playwright test              # e2e on desktop + phone; live.spec.ts is skipped
+# live round trip (engine running on 127.0.0.1:8000 with the data pack):
+npm run build
+LIVE_API=1 VITE_API_PROXY_TARGET=http://127.0.0.1:8000 npx playwright test e2e/live.spec.ts --project=desktop
+```
+
+## Contract mapping (frontend model -> API contract)
+
+Provisional frontend models (`features/assessment/model.ts`): `AssessmentInput`, `VaccinationRecord`,
+`SafetyAnswer`, `DynamicQuestion`, all validated with Zod. `lib/api/assessmentAdapter.ts` maps the form to the
+contract's `DecideRequest` and reports what it cannot send (`previewUnsent`), shown in section 5.
+
+| Frontend | Contract | Notes |
+|---|---|---|
+| `assessmentDate` | `today` | the backend decides the ruleset |
+| `canton` | `patient.canton` | |
+| `birthDate` / `ageYears` | `patient.birth_date` / `patient.age_years` | age only when there is no birth date |
+| `historyStatus` | `patient.vaccination_record_available` | complete, partial -> true; none documented -> false; unknown -> null |
+| records (verified or needs review, exact date, core category) | `patient.history[]` | `vaccine` via `CORE_TO_CONTRACT`, `product` = name as written, `source` booklet or pharmacist, `confirmed` = verified |
+| records with month, year or unknown date | **not sent** | `Dose.date` needs a full date: question to the backend on #2 |
+| antigen components, dose annotation | **not sent** | no field in `Dose` yet |
+| historical categories (MMR, hepatitis, HPV, polio, Hib, other) | **not sent** | no contract id |
+| `safety.pregnancy` | `patient.pregnant` | unanswered or Unknown -> null |
+| `safety.immunodeficiency` + degree | `patient.immunodeficiency` | No -> none; Yes + moderate or severe -> that; else null |
+| `safety.wound_tetanus` | `patient.injury` | |
+| `safety.exposure_risk` | `patient.contact_with_risk_persons` | |
+| `safety.chronic_conditions` + codes | `patient.conditions` | codes from `/api/meta` |
+| immunosuppressive treatment, severe vaccine reaction, allergies, recent infection, occupational/travel, post-exposure, medical order | **not sent** | no contract field yet; shown in section 5 |
+| booklet notes (e.g. allergy "Penicillin?"), booklet birth date | not in `BookletRead` | the demo adapter provides them; asked on #2 |
+| `vaccines` | `vaccines` | [] = all 8 |
 
 ## Privacy architecture
 
@@ -138,9 +390,9 @@ and both sides.
 
 | Endpoint | Used by | Status |
 |---|---|---|
-| `GET /api/meta` | Reference sources view (cantons, vaccines, conditions, sources) | in the contract; no example file yet |
-| `POST /api/decide` | Assessment results, the decisive question | in the contract (`decide.request.json`, `decide.success.json`, `error.json`) |
-| `POST /api/booklet/read` | Booklet photo reader | in the contract (`booklet.success.json`) |
+| `GET /api/meta` | Reference sources view, source catalogue for evidence links, safety conditions | in the contract; recorded answer in `src/features/results/fixtures/recorded/meta.json` (its `sources` lack `page` and `quote`, see STEP 3) |
+| `POST /api/decide` | Assessment results, evidence, conflicts, the follow-up question | in the contract v0.5 (`decide.request.json`, `decide.success.json`, `error.json`); tested live on 2026-12-05 (STEP 3) |
+| `POST /api/booklet/read` | Booklet reader, one call per page image (JPG, PNG; no PDF in the contract) | in the contract (`booklet.success.json`) |
 | `POST /api/voice/transcribe` | Voice input | **not in the contract yet**: shape assumed from the voice PR, see `src/lib/api/voice.ts` |
 
 Error handling: a JSON body `{ "error": { "code", "message", "field" } }` becomes an `ApiError` and, when `field`

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AssessmentFormValues } from '../features/assessment/schema';
 import type { Decision } from '../types/api';
@@ -8,7 +8,9 @@ import type { ExtraFacts } from '../lib/api/decide';
  * The temporary assessment session. Everything lives in React memory and is gone when the tab closes.
  * Nothing here is written to localStorage, sessionStorage, IndexedDB, the URL or a persistent cache.
  *
- * `sessionId` changes on every clear: the assessment page is keyed by it, so the form remounts empty.
+ * `sessionId` changes on every clear: the assessment page is keyed by it, so the form remounts empty (and its
+ * booklet images, object URLs and in-flight requests are released). `isCurrentSession` lets an answer that arrives
+ * after a clear see that its session is gone, so it can never repopulate the cleared assessment.
  */
 
 /** live = answered by /api/decide for these facts; replay = recorded engine output for a fixed fictional person. */
@@ -22,6 +24,8 @@ export interface AnsweredFact {
 
 export interface AssessmentSession {
   sessionId: number;
+  /** False for a session that has been cleared since (late answers must be dropped). */
+  isCurrentSession: (id: number) => boolean;
   /** The last submitted, validated form values (in memory). */
   submitted: AssessmentFormValues | null;
   /** Facts answered through the engine's follow-up question that have no form field (field -> value). */
@@ -48,6 +52,8 @@ const SessionContext = createContext<AssessmentSession | null>(null);
 export function AssessmentSessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [sessionId, setSessionId] = useState(0);
+  const currentId = useRef(0);
+  const isCurrentSession = useCallback((id: number) => id === currentId.current, []);
   const [submitted, setSubmitted] = useState<AssessmentFormValues | null>(null);
   const [extraFacts, setExtraFacts] = useState<ExtraFacts>({});
   const [extraAnswers, setExtraAnswers] = useState<Record<string, AnsweredFact>>({});
@@ -89,7 +95,8 @@ export function AssessmentSessionProvider({ children }: { children: ReactNode })
     setDecisionSource(null);
     setReplayMode(false);
     setJustCleared(true);
-    setSessionId((id) => id + 1);
+    currentId.current += 1;
+    setSessionId(currentId.current);
     queryClient.getMutationCache().clear();
     queryClient.removeQueries({ queryKey: ['assessment'] });
   }, [queryClient]);
@@ -97,6 +104,7 @@ export function AssessmentSessionProvider({ children }: { children: ReactNode })
   const value = useMemo<AssessmentSession>(
     () => ({
       sessionId,
+      isCurrentSession,
       submitted,
       extraFacts,
       extraAnswers,
@@ -113,6 +121,7 @@ export function AssessmentSessionProvider({ children }: { children: ReactNode })
     }),
     [
       sessionId,
+      isCurrentSession,
       submitted,
       extraFacts,
       extraAnswers,

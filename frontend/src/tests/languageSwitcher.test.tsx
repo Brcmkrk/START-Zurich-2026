@@ -14,9 +14,9 @@ describe('LanguageSwitcher', () => {
   it('shows DE / FR / EN with German pressed by default', () => {
     render(<LanguageSwitcher />);
     expect(screen.getByRole('group', { name: 'Sprache' })).toBeInTheDocument();
-    const de = screen.getByRole('button', { name: 'Deutsch (DE)' });
-    const fr = screen.getByRole('button', { name: 'Français (FR)' });
-    const en = screen.getByRole('button', { name: 'English (EN)' });
+    const de = screen.getByRole('button', { name: 'DE, Deutsch' });
+    const fr = screen.getByRole('button', { name: 'FR, Français' });
+    const en = screen.getByRole('button', { name: 'EN, English' });
     expect(de).toHaveAttribute('aria-pressed', 'true');
     expect(fr).toHaveAttribute('aria-pressed', 'false');
     expect(en).toHaveAttribute('aria-pressed', 'false');
@@ -30,15 +30,15 @@ describe('LanguageSwitcher', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     render(<LanguageSwitcher />);
 
-    await user.click(screen.getByRole('button', { name: 'Français (FR)' }));
+    await user.click(screen.getByRole('button', { name: 'FR, Français' }));
     expect(document.documentElement.lang).toBe('fr-CH');
     expect(screen.getByRole('group', { name: 'Langue' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /\(FR\)$/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /\(DE\)$/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /^FR,/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^DE,/ })).toHaveAttribute('aria-pressed', 'false');
 
-    await user.click(screen.getByRole('button', { name: /\(EN\)$/ }));
+    await user.click(screen.getByRole('button', { name: /^EN,/ }));
     expect(document.documentElement.lang).toBe('en-CH');
-    expect(screen.getByRole('button', { name: /\(EN\)$/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^EN,/ })).toHaveAttribute('aria-pressed', 'true');
 
     expect(new Set(setItem.mock.calls.map(([key]) => key))).toEqual(new Set(['vaxguide.language']));
     expect(window.localStorage.getItem('vaxguide.language')).toBe('en-CH');

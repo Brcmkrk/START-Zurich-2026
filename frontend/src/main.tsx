@@ -1,10 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/source-sans-3/400.css';
-import '@fontsource/source-sans-3/600.css';
-import '@fontsource/source-sans-3/700.css';
+import '@fontsource-variable/archivo/wdth.css';
 import './styles/index.css';
 import './i18n';
+import './lib/install';
 import { AppProviders } from './app/providers';
 import { App } from './app/App';
 

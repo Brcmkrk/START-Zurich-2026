@@ -3,10 +3,16 @@
     "name": "VaxGuide CH",
     "subtitle": "Impf-Navigator für Apotheken",
     "skipToContent": "Zum Inhalt springen",
-    "prototypeBadge": "Prototyp"
+    "prototypeBadge": "Prototyp",
+    "remoteApi": {
+      "title": "Achtung: Der Beurteilungsdienst läuft nicht auf diesem Gerät",
+      "body": "Diese Version sendet die Angaben an {{base}}. Patientenangaben würden damit dieses Gerät verlassen. Für den Einsatz in der Apotheke nur einen lokalen Dienst verwenden."
+    },
+    "install": "App installieren"
   },
   "nav": {
     "label": "Hauptnavigation",
+    "counter": "Schalter",
     "assessment": "Neue Beurteilung",
     "sources": "Referenzquellen",
     "about": "Über"
@@ -37,9 +43,7 @@
   },
   "assessment": {
     "title": "Neue Beurteilung",
-    "intro": "Angaben erfassen, beurteilen lassen und mit Quellen beraten. Ziel: rund 30 Sekunden.",
-    "referenceDate": "Stichtag: {{date}}",
-    "referenceDateHint": "Vorgabe der Fallstudie",
+    "intro": "Fünf kurze Abschnitte: Impfverlauf, Überprüfung, Person, Sicherheit, Beurteilung.",
     "clear": "Beurteilung löschen",
     "submit": "Beurteilen",
     "submitting": "Wird beurteilt …",
@@ -51,23 +55,27 @@
       "body": "Alle Angaben und Ergebnisse dieser Beurteilung werden aus diesem Browserfenster entfernt. Dies kann nicht rückgängig gemacht werden.",
       "confirm": "Löschen",
       "cancel": "Abbrechen"
-    }
+    },
+    "assessmentDateLine": "Beurteilungsdatum: {{date}}",
+    "changeDate": "Ändern"
   },
   "patient": {
     "title": "Angaben zur Person",
-    "description": "Nur fiktive Daten verwenden. Was nicht bekannt ist, als «Unbekannt» markieren.",
+    "description": "Nur was die Beurteilung braucht: kein Name, keine Adresse, keine Versichertennummer.",
     "canton": {
       "label": "Kanton der Apotheke",
       "placeholder": "Kanton wählen",
-      "hint": "Die kantonalen Regeln für Impfungen in Apotheken unterscheiden sich."
+      "hint": "Der Kanton, in dem geimpft würde, nicht der Wohnkanton der Person."
     },
     "birthDate": {
       "label": "Geburtsdatum",
-      "hint": "Oder nur das Alter angeben."
+      "hint": "Oder nur das Alter angeben.",
+      "fromBooklet": "Aus dem Impfausweis übernommen, noch nicht bestätigt.",
+      "confirm": "Geburtsdatum bestätigen"
     },
     "ageYears": {
-      "label": "Alter in Jahren",
-      "hint": "Nur nötig, wenn das Geburtsdatum fehlt."
+      "label": "Alter in vollendeten Jahren",
+      "hint": "Nur wenn das Geburtsdatum nicht bekannt ist. Daraus wird kein Geburtsdatum abgeleitet."
     },
     "pregnant": {
       "legend": "Schwangerschaft"
@@ -85,6 +93,19 @@
     "vaccines": {
       "legend": "Gewünschte Impfungen",
       "hint": "Keine Auswahl: Alle 8 Impfungen werden beurteilt."
+    },
+    "assessmentDate": {
+      "label": "Beurteilungsdatum",
+      "hint": "Der Tag, an dem geimpft würde.",
+      "demoBadge": "Demonstrationsdatum",
+      "caseDate": "Stichtag der Fallstudie ({{date}})",
+      "demoDate": "Demonstration: {{date}}",
+      "note": "Datenstand {{dataset}}. Die neue Vergütungsregelung gilt ab {{framework}}. Welche Regeln für dieses Datum gelten, entscheidet der Beurteilungsdienst.",
+      "demoDateLimit": "Hinweis: Der derzeitige Beurteilungsdienst beurteilt nur den Stichtag {{date}}. Mit diesem Datum liefert er kein Ergebnis. Die Kostenübernahme ab 1. Januar 2027 zeigt jedes Ergebnis separat an."
+    },
+    "voice": {
+      "show": "Spracheingabe (lokal) öffnen",
+      "hide": "Spracheingabe schliessen"
     }
   },
   "history": {
@@ -105,10 +126,36 @@
     },
     "otherVaccine": "{{value}} (Angabe aus Impfausweis)",
     "product": "Produkt: {{product}}",
-    "unconfirmed": "Noch nicht bestätigt"
+    "unconfirmed": "Noch nicht bestätigt",
+    "modeLegend": "Wie wird der Impfverlauf erfasst?",
+    "modeHint": "Keine der Optionen ist zwingend: Sie können Impfungen jederzeit manuell erfassen.",
+    "modes": {
+      "upload": "Impfausweis hochladen",
+      "manual": "Impfungen manuell erfassen",
+      "unavailable": "Kein Impfausweis verfügbar"
+    },
+    "uploadHeading": "Seiten des Impfausweises",
+    "manualHeading": "Manuelle Eingabe",
+    "manualAlsoShow": "Impfungen zusätzlich manuell erfassen",
+    "manualAlsoHide": "Manuelle Eingabe ausblenden",
+    "unavailableInfo": "Es ist kein Impfausweis verfügbar. Die Beurteilung läuft ohne dokumentierte Impfungen weiter; was daraus folgt, entscheidet der Beurteilungsdienst. Bitte geben Sie unten die Vollständigkeit an.",
+    "completenessLegend": "Vollständigkeit des Impfverlaufs",
+    "completenessHint": "Eine leere Seite im Impfausweis bedeutet nicht, dass die Person nie geimpft wurde.",
+    "completeness": {
+      "complete": "Vollständiger Impfverlauf vorhanden",
+      "partial": "Teilweiser Impfverlauf vorhanden",
+      "none_documented": "Kein dokumentierter Impfverlauf",
+      "unknown": "Vollständigkeit unbekannt"
+    },
+    "appliedNew_one": "{{count}} Eintrag wurde zur Überprüfung in Abschnitt 2 übernommen.",
+    "appliedNew_other": "{{count}} Einträge wurden zur Überprüfung in Abschnitt 2 übernommen.",
+    "appliedReplaced_one": "Das neue Auslesen hat {{count}} zuvor ausgelesenen Eintrag ersetzt. Manuell erfasste Einträge bleiben erhalten.",
+    "appliedReplaced_other": "Das neue Auslesen hat {{count}} zuvor ausgelesene Einträge ersetzt. Manuell erfasste Einträge bleiben erhalten.",
+    "birthDatePrefilled": "Das Geburtsdatum aus dem Impfausweis wurde in Abschnitt 3 als nicht bestätigt vorausgefüllt. Bitte bestätigen oder korrigieren Sie es dort.",
+    "birthDateInexact": "Im Impfausweis steht das Geburtsdatum nur als «{{text}}». Es wurde nicht vorausgefüllt: Bitte geben Sie in Abschnitt 3 das Geburtsdatum oder das Alter ein."
   },
   "results": {
-    "title": "Ergebnis",
+    "title": "Ergebnisse der Beurteilung",
     "empty": "Das Ergebnis erscheint hier, sobald Sie die Angaben beurteilen lassen.",
     "notConnectedTitle": "Beurteilungsdienst nicht erreichbar",
     "notConnectedBody": "Der Beurteilungsdienst antwortet nicht. Ihre Angaben bleiben erhalten. Versuchen Sie es erneut oder zeigen Sie die aufgezeichnete Offline-Demo.",
@@ -127,6 +174,7 @@
     "loading": "Beurteilung wird erstellt …",
     "summaryTitle": "Erfasste Angaben",
     "errorTitle": "Die Beurteilung konnte nicht erstellt werden",
+    "provenance": "Herkunft der Antwort",
     "rulesVersion": "Regelstand: {{version}}",
     "decisionId": "Entscheid-Nr. {{id}}",
     "coadministration": "Gleichzeitige Verabreichung",
@@ -142,7 +190,149 @@
     "answeredFacts": "Antworten auf Rückfragen",
     "engineTexts": "Begründungen und Quellen stammen unverändert vom Beurteilungsdienst.",
     "calculationRule": "Regel {{rule}}",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "notSupplied": "Vom Beurteilungsdienst nicht geliefert",
+    "open": "Mit den vorliegenden Angaben nicht beurteilbar.",
+    "notEvaluated": "Nicht beurteilt",
+    "notEvaluatedBody": "Der Beurteilungsdienst hat zu dieser Impfung keine Antwort geliefert. Das bedeutet nicht, dass der Impfstatus aktuell ist.",
+    "notAuthoritative": "Nicht massgebend: Für diese Schlussfolgerung wurde keine Quellenstelle geliefert.",
+    "reasonLabel": "Begründung des Beurteilungsdienstes",
+    "rule": "Regel {{rule}}",
+    "sourcesButton": "Quellen anzeigen ({{n}})",
+    "sourcesButtonFor": "Quellen anzeigen ({{n}}): {{conclusion}}",
+    "drawerTitle": "Quellen: {{vaccine}}",
+    "vaccinesTitle": "Impfungen",
+    "dimension": {
+      "status": "Impfstatus",
+      "recommendation": "Impfempfehlung",
+      "pharmacy": "Impfbefugnis in der Apotheke",
+      "coverage_today": "Kostenübernahme am Beurteilungsdatum",
+      "coverage_2027": "Kostenübernahme ab 1. Januar 2027",
+      "medical_order": "Ärztliche Abklärung oder Anordnung",
+      "next_due": "Nächste Impfung",
+      "coadministration": "Gleichzeitige Verabreichung"
+    },
+    "coverage": {
+      "insurer": "Obligatorische Krankenpflegeversicherung (OKP)",
+      "todayLabel": "Kostenübernahme am {{date}}",
+      "from2027Label": "Kostenübernahme ab 1. Januar 2027",
+      "from2027Note": "Gilt erst ab 1. Januar 2027, nicht für das Beurteilungsdatum {{date}}."
+    },
+    "medicalOrder": {
+      "notSupplied": "Vom Beurteilungsdienst nicht separat angegeben"
+    },
+    "indicator": {
+      "restriction": "Einschränkung",
+      "open": "Angaben fehlen"
+    },
+    "engineLanguage": {
+      "de": "Text des Beurteilungsdienstes auf Deutsch",
+      "fr": "Text des Beurteilungsdienstes auf Französisch",
+      "en": "Text des Beurteilungsdienstes auf Englisch",
+      "it": "Text des Beurteilungsdienstes auf Italienisch"
+    },
+    "header": {
+      "birthDate": "Geburtsdatum (bestätigt)",
+      "age": "Alter in vollendeten Jahren",
+      "canton": "Kanton der Apotheke",
+      "assessmentDate": "Beurteilungsdatum",
+      "rulesetVersion": "Regelstand",
+      "datasetDate": "Datenstand der Quellen",
+      "datasetNotSupplied": "Nicht angegeben",
+      "datasetNote": "Der Datenstand ist das Datum der Datensammlung, nicht das Beurteilungsdatum.",
+      "decisionId": "Beurteilungs-Nr.",
+      "validity": "Gültigkeit des Ergebnisses:"
+    },
+    "validity": {
+      "current": "Aktuell für die beurteilten Angaben",
+      "stale": "Veraltet: Angaben geändert",
+      "incomplete": "Unvollständig: Angaben fehlen",
+      "demo": "Demonstrationsdaten"
+    },
+    "actions": {
+      "edit": "Beurteilung bearbeiten",
+      "new": "Neue Beurteilung",
+      "reassess": "Erneut beurteilen",
+      "expandAll": "Alle aufklappen",
+      "collapseAll": "Alle zuklappen"
+    },
+    "summary": {
+      "title": "Übersicht",
+      "action_needed": "Handlungsbedarf",
+      "up_to_date": "Impfstatus aktuell",
+      "needs_review": "Prüfung erforderlich",
+      "other": "Mit eigener Einstufung (z. B. noch nicht fällig): {{n}}",
+      "not_evaluated": "Nicht beurteilt: {{n}}",
+      "note": "Jede Impfung wird genau einmal gezählt, nach dem Impfstatus des Beurteilungsdienstes. Die Übersicht ist keine klinische Rangfolge."
+    },
+    "safety": {
+      "restrictionsTitle": "Einschränkungen",
+      "restrictionsIntro": "Für diese Impfungen meldet der Beurteilungsdienst eine Einschränkung:",
+      "openTitle": "Offene Angaben",
+      "openIntro": "Für diese Impfungen fehlen Angaben. Diese Punkte sind mit den vorliegenden Angaben nicht beurteilbar:"
+    },
+    "lifecycle": {
+      "validating": "Angaben werden geprüft …",
+      "submitting": "Beurteilung läuft",
+      "elapsed": "{{seconds}} s vergangen",
+      "cancel": "Abbrechen",
+      "ready": "Ergebnis der Beurteilung angezeigt.",
+      "slowTitle": "Die Beurteilung dauert länger als üblich",
+      "slowBody": "Seit {{seconds}} Sekunden keine Antwort. Sie können warten oder abbrechen. Nach {{limit}} Sekunden ohne Antwort wird die Anfrage abgebrochen.",
+      "timeoutTitle": "Keine Antwort des Beurteilungsdienstes",
+      "timeoutBody": "Nach {{limit}} Sekunden ohne Antwort wurde die Anfrage abgebrochen. Es wird kein Ergebnis angezeigt. Ihre Angaben bleiben erhalten.",
+      "cancelledTitle": "Beurteilung abgebrochen",
+      "cancelledBody": "Es wird kein Ergebnis angezeigt. Ihre Angaben bleiben erhalten.",
+      "staleTitle": "Angaben geändert: Ergebnis veraltet",
+      "staleBody": "Das Ergebnis gilt für die zuvor beurteilten Angaben, nicht für die aktuellen. Beurteilen Sie erneut. Bis dahin sind Rückfrage und Patienteninformation gesperrt.",
+      "malformedTitle": "Antwort des Beurteilungsdienstes nicht lesbar",
+      "malformedBody": "Die Antwort entsprach nicht dem vereinbarten Format und wird deshalb nicht angezeigt. Ihre Angaben bleiben erhalten.",
+      "serverTitle": "Fehler beim Beurteilungsdienst",
+      "serverBody": "Der Beurteilungsdienst konnte keine Beurteilung erstellen. Ihre Angaben bleiben erhalten.",
+      "invalidInputTitle": "Eine Angabe wurde nicht akzeptiert",
+      "invalidInputBody": "Der Beurteilungsdienst hat eine Angabe zurückgewiesen. Das betroffene Feld ist im Formular markiert. Es wird kein Ergebnis angezeigt.",
+      "invalidField": "Vom Beurteilungsdienst nicht akzeptiert. Bitte prüfen.",
+      "unsupportedDateTitle": "Beurteilungsdatum nicht unterstützt",
+      "unsupportedDateBody": "Der Beurteilungsdienst beurteilt dieses Datum nicht. Es werden keine Ergebnisse angezeigt. Wählen Sie in Abschnitt 3 ein anderes Beurteilungsdatum.",
+      "unsupportedDateField": "Dieses Beurteilungsdatum wird vom Beurteilungsdienst nicht unterstützt.",
+      "changeDate": "Beurteilungsdatum ändern"
+    },
+    "nextDueView": {
+      "inRow": "Nächste Impfung:",
+      "window": "Zwischen {{earliest}} und {{latest}}",
+      "earliest": "Frühestens {{date}}",
+      "latest": "Spätestens {{date}}",
+      "notDeterminable": "Nicht bestimmbar",
+      "overdue": "Überfällig (laut Beurteilungsdienst)"
+    }
+  },
+  "followUp": {
+    "title": "Rückfrage des Beurteilungsdienstes",
+    "incompleteTitle": "Unvollständige Beurteilung",
+    "intro": "Diese Angabe fehlt und kann das Ergebnis ändern.",
+    "field": "Gefragte Angabe (Feld): {{field}}",
+    "answerStatus": "Antwort:",
+    "unanswered": "Noch nicht beantwortet",
+    "unknown": "Unbekannt",
+    "unknownRecorded": "Als «Unbekannt» vermerkt. Die betroffenen Punkte bleiben offen.",
+    "unknownHint": "«Unbekannt» wird nur hier vermerkt und nicht gesendet: Der Beurteilungsdienst behandelt eine fehlende Angabe bereits als unbekannt.",
+    "changeAnswer": "Antwort ändern",
+    "changes": "Diese Antwort kann ändern:",
+    "answerLabel": "Antwort",
+    "apply": "Übernehmen",
+    "invalidNumber": "Bitte eine ganze Zahl eingeben.",
+    "noneOfThese": "Nichts davon",
+    "search": "Optionen filtern",
+    "searchCount": "{{shown}} von {{total}} Optionen",
+    "noMatch": "Keine Option passt zum Filter.",
+    "applySelection": "Auswahl übernehmen ({{n}})",
+    "replayDisabled": "In der Offline-Demo oder bei veralteten Ergebnissen kann die Rückfrage nicht beantwortet werden.",
+    "openTitle": "Offene Punkte",
+    "why": "Begründung:",
+    "verify": "Zu prüfen:",
+    "verifyQuestion": "Die Rückfrage oben beantworten oder die Angabe bei der Person oder im Impfausweis klären.",
+    "verifyGeneric": "Die fehlenden Angaben bei der Person oder im Impfausweis klären und erneut beurteilen.",
+    "partialNote": "Ergebnisse, die nicht von fehlenden Angaben abhängen, bleiben unten sichtbar."
   },
   "question": {
     "title": "Entscheidende Rückfrage",
@@ -160,7 +350,7 @@
     "show": "Aufgezeichnete Offline-Demo zeigen",
     "exit": "Offline-Demo beenden",
     "badge": "Demonstrationsdaten: Aufzeichnung",
-    "notice": "Aufgezeichnete Antwort des Beurteilungsdienstes für eine feste fiktive Person: Kanton {{canton}}, Geburtsdatum {{birthDate}}, {{vaccines}}, Stichtag {{today}}. Nicht Ihre Eingabe. Die Texte wurden auf Deutsch aufgezeichnet."
+    "notice": "Aufgezeichnete Antwort für eine fiktive Person (Kanton {{canton}}, {{vaccines}}). Nicht Ihre Eingabe."
   },
   "status": {
     "due_now": "Jetzt fällig",
@@ -183,7 +373,7 @@
     "doctor_needed": "Ärztliche Abklärung nötig",
     "followup_doses_only": "Nur Folgedosen",
     "covered_pharmacy": "Übernommen (Apotheke)",
-    "covered_with_medical_order": "Übernommen mit ärztlicher Verordnung",
+    "covered_with_medical_order": "Übernommen mit ärztlicher Anordnung",
     "not_covered": "Nicht übernommen",
     "same_visit_ok": "Am gleichen Termin möglich"
   },
@@ -253,13 +443,20 @@
     "dateAfterReference": "Das Datum darf nicht nach dem Stichtag liegen.",
     "ageRange": "Bitte ein Alter zwischen 0 und 120 Jahren eingeben.",
     "vaccineRequired": "Bitte die Impfung wählen.",
-    "dateRequired": "Bitte das Datum eingeben."
+    "dateRequired": "Bitte das Datum eingeben.",
+    "assessmentDateRequired": "Bitte das Beurteilungsdatum eingeben.",
+    "dateAfterAssessment": "Das Datum darf nicht nach dem Beurteilungsdatum liegen.",
+    "birthDateUnconfirmed": "Bitte das aus dem Impfausweis übernommene Geburtsdatum bestätigen oder korrigieren.",
+    "ageMismatch": "Alter und Geburtsdatum passen am Beurteilungsdatum nicht zusammen.",
+    "historyStatusRequired": "Bitte angeben, wie vollständig der Impfverlauf ist («Unbekannt» ist möglich).",
+    "answerRequired": "Bitte mit Ja, Nein oder Unbekannt antworten.",
+    "dateUnknownHasValue": "Ein unbekanntes Datum kann keinen Wert haben."
   },
   "booklet": {
     "title": "Impfausweis einlesen",
-    "description": "Foto des Impfausweises wählen oder aufnehmen. Unklare Einträge bestätigen Sie selbst, bevor sie in die Impfgeschichte kommen.",
-    "fileLabel": "Foto des Impfausweises",
-    "fileHint": "Bilddatei oder Kamera. Das Foto bleibt nur im Arbeitsspeicher dieses Browserfensters.",
+    "description": "Gescannte Seiten des Impfausweises hochladen. Unklare Einträge bestätigen Sie selbst, bevor sie in die Impfgeschichte kommen.",
+    "fileLabel": "Scan des Impfausweises",
+    "fileHint": "Bilddatei (JPG oder PNG), eine Doppelseite pro Datei. Das Bild bleibt nur im Arbeitsspeicher dieses Browserfensters.",
     "loadExample": "Aufgezeichnetes Beispiel laden",
     "reading": "Impfausweis wird gelesen …",
     "previewAlt": "Vorschau des gewählten Impfausweis-Fotos",
@@ -268,6 +465,7 @@
     "failedTitle": "Das Foto konnte nicht gelesen werden",
     "demoNotice": "Aufgezeichnetes, synthetisches Beispiel aus dem API-Vertrag. Kein echter Impfausweis.",
     "entriesTitle": "Gelesene Einträge",
+    "details": "Details zu Eintrag {{index}}",
     "entry": "Eintrag {{index}}",
     "read": "Gelesen als: «{{raw}}»",
     "date": "Datum: {{date}}",
@@ -293,21 +491,99 @@
     "pending_one": "{{count}} Eintrag braucht noch Ihre Bestätigung.",
     "pending_other": "{{count}} Einträge brauchen noch Ihre Bestätigung.",
     "nothingToAdd": "Noch kein bestätigter Eintrag zum Übernehmen.",
-    "remove": "Impfausweis entfernen"
+    "remove": "Impfausweis entfernen",
+    "singleRead": "Nur einmal gelesen, nicht gegengeprüft"
   },
-  "explainer": {
-    "title": "Erklärung für die Person",
-    "note": "Neutrale Information in einfacher Sprache zum Mitgeben. Die Texte stammen aus der Beurteilung. Die Entscheidung trifft die Fachperson in der Apotheke.",
-    "demoNotice": "Beruht auf Demonstrationsdaten. Nicht für eine echte Person verwenden.",
-    "asOf": "Stand: {{date}}",
-    "recommendation": "Empfehlung",
-    "pharmacy": "Impfung in der Apotheke",
-    "costsToday": "Kostenübernahme durch die Grundversicherung (OKP) heute",
-    "costs2027": "Kostenübernahme durch die Grundversicherung (OKP) ab 1. Januar 2027",
-    "nextDose": "Nächste Dosis: {{date}}",
-    "openQuestion": "Noch zu klären",
-    "print": "Drucken oder als PDF speichern",
-    "printTitle": "VaxGuide CH – Erklärung für die Person"
+  "patientInfo": {
+    "title": "Information für Patientinnen und Patienten",
+    "intro": "Eine einfache Zusammenfassung des Ergebnisses für die Patientin oder den Patienten, in grösserer Schrift und in der gewünschten Sprache.",
+    "show": "Patienteninformation anzeigen",
+    "back": "Zurück zur Fachansicht",
+    "languageLabel": "Sprache der Patienteninformation",
+    "languageHint": "Ändert nur den Text der Patienteninformation, nicht die Sprache der Oberfläche. Werte und Daten bleiben gleich.",
+    "templateNote": "Die Patienteninformation besteht aus festen Textbausteinen, einem pro Ergebnis der Beurteilung. Sie enthält keine frei formulierten Sätze und keine Produktnamen. Bitte vor der Weitergabe durchlesen.",
+    "staleNote": "Die Angaben wurden seit der letzten Beurteilung geändert. Die Patienteninformation ist erst nach einer neuen Beurteilung wieder verfügbar.",
+    "noResult": "Die Patienteninformation ist verfügbar, sobald eine Beurteilung vorliegt.",
+    "partialNote": "Noch nicht alle Fragen sind geklärt. Diese Information ist deshalb unvollständig.",
+    "demoNotice": "Demonstration mit synthetischen Daten. Nicht für Patientinnen und Patienten bestimmt.",
+    "asOf": "Stand der Beurteilung: {{date}}",
+    "notEvaluated": "Nicht beurteilt",
+    "print": "Drucken",
+    "printTitle": "Information für Patientinnen und Patienten",
+    "label": {
+      "status": "Ergebnis",
+      "recommendation": "Empfehlung",
+      "pharmacy": "Impfung in der Apotheke",
+      "important": "Wichtig",
+      "costsToday": "Kosten (Stand {{date}})",
+      "costsTodayNoDate": "Kosten heute",
+      "costs2027": "Kosten ab {{date}}",
+      "nextSteps": "Nächste Schritte"
+    },
+    "status": {
+      "due_now": "Impfung jetzt fällig.",
+      "booster_due": "Auffrischimpfung fällig.",
+      "catch_up": "Nachholimpfung erforderlich.",
+      "up_to_date": "Impfstatus aktuell, gemäss den geprüften Unterlagen.",
+      "due_later": "Noch nicht fällig.",
+      "not_recommended": "Nicht angezeigt, gemäss den gemachten Angaben.",
+      "info_missing": "Angaben fehlen. Eine Aussage ist noch nicht möglich.",
+      "doctor_needed": "Ärztliche Abklärung erforderlich.",
+      "on_request": "Auf Wunsch möglich.",
+      "unknown": "Kein Ergebnis übermittelt."
+    },
+    "recommendation": {
+      "recommended": "Für Ihre Situation empfohlen.",
+      "optional_on_request": "Auf Wunsch möglich.",
+      "not_recommended": "Für Ihre Situation nicht empfohlen.",
+      "due_later": "Erst zu einem späteren Zeitpunkt empfohlen.",
+      "needs_info": "Für eine Empfehlung fehlen noch Angaben.",
+      "unknown": "Keine Angabe zur Empfehlung übermittelt."
+    },
+    "pharmacy": {
+      "allowed": "Impfung in der Apotheke möglich.",
+      "followup_doses_only": "In der Apotheke sind nur Folgeimpfungen erlaubt.",
+      "doctor_needed": "Ohne ärztliche Abklärung ist eine Impfung in der Apotheke nicht möglich.",
+      "needs_info": "Ob in der Apotheke geimpft werden kann, ist noch offen.",
+      "unknown": "Keine Angabe übermittelt."
+    },
+    "coverage": {
+      "covered_pharmacy": "Die obligatorische Krankenpflegeversicherung (OKP) kann die Kosten übernehmen, wenn die Bedingungen erfüllt sind.",
+      "covered_with_medical_order": "Die obligatorische Krankenpflegeversicherung (OKP) kann die Kosten nur mit ärztlicher Anordnung übernehmen, wenn die Bedingungen erfüllt sind.",
+      "not_covered": "Die obligatorische Krankenpflegeversicherung (OKP) übernimmt die Kosten in Ihrer Situation nicht.",
+      "needs_info": "Ob die obligatorische Krankenpflegeversicherung (OKP) die Kosten übernimmt, ist noch offen.",
+      "not_supplied": "Keine Angabe zu den Kosten übermittelt.",
+      "unknown": "Angabe zu den Kosten nicht verfügbar."
+    },
+    "coverageCondition": "Die Kostenübernahme ist nicht garantiert; Ihre Krankenkasse entscheidet. Franchise und Selbstbehalt können anfallen.",
+    "requirement": {
+      "doctor": "Ärztliche Abklärung erforderlich.",
+      "medicalOrderToday": "Ärztliche Anordnung erforderlich, damit die Kosten übernommen werden können.",
+      "medicalOrder2027": "Ab {{date}}: ärztliche Anordnung erforderlich, damit die Kosten übernommen werden können."
+    },
+    "history": {
+      "clarify": "Einige Angaben zur Impfgeschichte sind noch offen und müssen geklärt werden."
+    },
+    "nextDue": {
+      "date": "Nächster Termin laut Beurteilung: {{date}}.",
+      "window": "Nächster Termin laut Beurteilung: zwischen {{from}} und {{to}}.",
+      "earliest": "Nächster Termin laut Beurteilung: frühestens am {{date}}."
+    },
+    "next": {
+      "discussVaccination": "Besprechen Sie die Impfung mit Ihrer Apothekerin oder Ihrem Apotheker.",
+      "seeDoctor": "Wenden Sie sich für eine Abklärung an Ihre Ärztin oder Ihren Arzt.",
+      "askMedicalOrder": "Fragen Sie Ihre Ärztin oder Ihren Arzt nach einer ärztlichen Anordnung, wenn die Krankenkasse die Kosten übernehmen soll.",
+      "bringRecords": "Bringen Sie Ihren Impfausweis oder andere Impfunterlagen mit, falls vorhanden."
+    },
+    "closing": {
+      "pharmacist": "Bei Fragen hilft Ihnen Ihre Apothekerin oder Ihr Apotheker weiter.",
+      "notAdvice": "Diese Information ersetzt kein Beratungsgespräch."
+    },
+    "export": {
+      "pdf": "PDF exportieren",
+      "qr": "QR-Code anzeigen",
+      "pending": "PDF-Export und QR-Code folgen in einem späteren Schritt."
+    }
   },
   "voice": {
     "title": "Spracheingabe (lokal)",
@@ -342,18 +618,713 @@
     "unavailableBody": "Der Beurteilungsdienst ist nicht erreichbar. Die Quellen erscheinen, sobald er verbunden ist.",
     "empty": "Der Beurteilungsdienst hat keine Quellen gemeldet.",
     "count_one": "{{count}} Quelle",
-    "count_other": "{{count}} Quellen"
+    "count_other": "{{count}} Quellen",
+    "catalogueTitle": "Quellenkatalog",
+    "catalogueIntro": "Die Dokumente, auf die sich der Beurteilungsdienst stützt. Die Angaben hier belegen noch keine einzelne Aussage; die genauen Textstellen stehen bei jedem Ergebnis unter «Quellen anzeigen».",
+    "catalogueStatic": "Angezeigt wird der feste Quellenkatalog. Links und weitere Angaben des Beurteilungsdienstes erscheinen, sobald er verbunden ist.",
+    "noLink": "Kein freigegebener Link",
+    "openLink": "Quelle öffnen ({{host}})",
+    "passagesTitle": "Vom Beurteilungsdienst gemeldete Textstellen",
+    "field": {
+      "publisher": "Herausgeber",
+      "version": "Version der Quelle",
+      "publicationDate": "Veröffentlicht",
+      "effectiveDate": "Gültig ab",
+      "type": "Art",
+      "language": "Originalsprache",
+      "pages": "Seiten",
+      "purpose": "Verwendung"
+    },
+    "type": {
+      "official_recommendation": "Offizielle Empfehlung",
+      "legal_reference": "Rechtliches Referenzdokument",
+      "commentary": "Erläuterung der Behörde",
+      "industry_overview": "Branchenübersicht",
+      "bulletin": "Bulletin",
+      "dataset": "Datensatz",
+      "rule_text": "Regeltext des Beurteilungsdienstes"
+    },
+    "language": {
+      "de": "Deutsch",
+      "fr": "Französisch",
+      "it": "Italienisch",
+      "en": "Englisch"
+    },
+    "t01Title": "Kantonale Tabelle (T01)",
+    "t01Intro": "Die Tabelle des Hackathon-Datensatzes fasst zusammen, welche Impfungen Apotheken in den 26 Kantonen verabreichen dürfen. Zitate daraus erscheinen als Datensatzauszug, nicht als Originaltext eines Erlasses.",
+    "t01SheetsTitle": "Tabellenblätter",
+    "sheet": {
+      "Overview": "Übersicht je Impfung und Kanton: Y (ja), N (nein) oder F (nur Folgeimpfungen).",
+      "Rules": "Eine Zeile je Kanton und Impfung: Impfbefugnis, Mindestalter, Bedingungen, Quelle und Link.",
+      "Cantons": "Allgemeine Bedingungen je Kanton mit Quelle und Quellendatum.",
+      "National_2027": "Bundesweite Regeln ab 1. Januar 2027, darunter wann für die OKP eine ärztliche Anordnung nötig ist.",
+      "README": "Aufbau der Tabelle, Umgang mit abweichenden Quellen und Stand der Daten."
+    },
+    "t01RulesTitle": "Spalten im Blatt «Rules»",
+    "columnHeader": {
+      "name": "Spalte (wie im Datensatz)",
+      "meaning": "Bedeutung"
+    },
+    "col": {
+      "canton": "Kanton (Kürzel)",
+      "vaccine": "Impfung",
+      "pharmacist": "Ob Apothekerinnen und Apotheker diese Impfung verabreichen dürfen",
+      "minAge": "Mindestalter",
+      "prescription": "Ob eine ärztliche Verschreibung nötig ist",
+      "note": "Hinweis zu dieser Impfung im Kanton",
+      "pharmaSuisse": "Angabe der pharmaSuisse-Übersicht vom 11. November 2026, zum Vergleich",
+      "status": "Status der Zeile laut Datensatz",
+      "source": "Kantonale Quelle",
+      "sourceUrl": "Link zur Quelle",
+      "sourceDate": "Datum der Quelle"
+    },
+    "precedenceTitle": "Hinweis des Datensatzes zu abweichenden Quellen",
+    "precedenceNote": "Laut Datensatz übernimmt die Tabelle den kantonalen Text, wo dieser und die pharmaSuisse-Übersicht voneinander abweichen.",
+    "precedenceScope": "Das ist eine Aussage des Datensatzes, keine Regel dieser Anwendung. Welche Quelle in einer Beurteilung gilt, entscheidet der Beurteilungsdienst und zeigt es unter «Widersprüchliche Quellen»."
   },
   "about": {
     "title": "Über VaxGuide CH",
     "purpose": "VaxGuide CH unterstützt Apothekerinnen und Apotheker dabei, Impfstatus, Impfmöglichkeit in der Apotheke und Kostenübernahme durch die Grundversicherung (OKP) rasch und mit Quellenangabe zu klären.",
     "prototypeTitle": "Prototyp",
-    "prototype": "Entwickelt am START Hack League Zürich 2026 für die GSK-Challenge. Nur fiktive Patientendaten. Kein offizieller Dienst. Die Entscheidung trifft immer die Fachperson.",
+    "prototype": "Prototyp, entwickelt am START Hack League Zürich 2026. Nur fiktive Patientendaten. Kein offizieller Dienst. Die Entscheidung trifft immer die Fachperson.",
     "privacyTitle": "Datenschutz",
     "privacy": "Angaben bleiben nur im Arbeitsspeicher dieses Browserfensters. Gespeichert wird nur die gewählte Sprache. Keine Analyse- oder Tracking-Dienste.",
     "translationsTitle": "Übersetzungen",
     "translations": "Die Übersetzungen der Benutzeroberfläche sind nicht klinisch validiert.",
     "rulesTitle": "Regeln und Quellen",
     "rules": "Medizinische und rechtliche Regeln liegen ausschliesslich im Beurteilungsdienst und sind mit offiziellen Quellen belegt. Die Oberfläche trifft keine eigenen Entscheidungen."
+  },
+  "catalogue": {
+    "influenza": "Grippe (Influenza)",
+    "covid19": "COVID-19",
+    "tbe": "Frühsommer-Meningoenzephalitis (FSME)",
+    "herpes_zoster": "Herpes zoster (Gürtelrose)",
+    "dtap_booster": "Diphtherie, Tetanus, Pertussis – Auffrischimpfung (mit oder ohne Polio)",
+    "pneumococcal": "Pneumokokken",
+    "meningococcal": "Meningokokken",
+    "rsv": "RSV (Respiratorisches Synzytial-Virus)",
+    "mmr": "Masern, Mumps, Röteln (MMR)",
+    "hepatitis_a": "Hepatitis A",
+    "hepatitis_b": "Hepatitis B",
+    "hpv": "HPV (humane Papillomaviren)",
+    "polio": "Kinderlähmung (Poliomyelitis)",
+    "hib": "Haemophilus influenzae Typ b (Hib)",
+    "other": "Andere oder nicht identifizierte Impfung",
+    "group": {
+      "core": "Beurteilte Impfungen",
+      "historical": "Nur Impfverlauf"
+    }
+  },
+  "antigen": {
+    "diphtheria": "Diphtherie",
+    "tetanus": "Tetanus",
+    "pertussis": "Pertussis (Keuchhusten)",
+    "polio": "Poliomyelitis",
+    "hib": "Hib",
+    "hepatitis_a": "Hepatitis A",
+    "hepatitis_b": "Hepatitis B",
+    "measles": "Masern",
+    "mumps": "Mumps",
+    "rubella": "Röteln",
+    "varicella": "Varizellen (Windpocken)",
+    "hpv": "HPV",
+    "influenza": "Influenza",
+    "covid19": "COVID-19",
+    "tbe": "FSME",
+    "herpes_zoster": "Herpes zoster",
+    "pneumococcal": "Pneumokokken",
+    "meningococcal_acwy": "Meningokokken ACWY",
+    "meningococcal_b": "Meningokokken B",
+    "meningococcal_c": "Meningokokken C",
+    "rsv": "RSV",
+    "other": "Andere"
+  },
+  "datePrecision": {
+    "exact": "Genaues Datum",
+    "month": "Monat und Jahr",
+    "year": "Nur Jahr",
+    "unknown": "Datum unbekannt",
+    "unknownDate": "Datum unbekannt",
+    "format": {
+      "exact": "TT.MM.JJJJ",
+      "month": "MM.JJJJ",
+      "year": "JJJJ"
+    }
+  },
+  "demoScenario": {
+    "A": "Historische Kombinationsimpfstoffe",
+    "B": "Unvollständiges Datum und Impfserie",
+    "C": "Unsichere Allergie-Notiz",
+    "D": "Unvollständige FSME-Dokumentation",
+    "E": "Kombinationsimpfstoffe und französische Notizen",
+    "F": "Impfung auf der falschen Seite",
+    "G": "Dieselbe Seite zweimal hochgeladen",
+    "synthetic": "Synthetische Demonstrationsdaten, nicht aus einem echten Impfausweis gelesen."
+  },
+  "unsent": {
+    "title": "Nicht an den Beurteilungsdienst gesendet",
+    "reason": {
+      "date_not_exact": "Das Datum ist nicht genau (nur Monat oder Jahr). Der Beurteilungsdienst braucht derzeit ein genaues Datum.",
+      "date_unknown": "Datum unbekannt.",
+      "not_assessable_category": "Nur im Impfverlauf erfasst; diese Impfung beurteilt der Beurteilungsdienst nicht.",
+      "not_identified": "Impfung nicht identifiziert.",
+      "excluded": "Von der Beurteilung ausgeschlossen.",
+      "unreadable": "Unleserlich.",
+      "information_missing": "Angaben fehlen.",
+      "no_contract_field": "Erfasst, aber der Beurteilungsdienst kann diese Angabe noch nicht entgegennehmen."
+    }
+  },
+  "upload": {
+    "dropzone": "Bilder der Seiten des Impfausweises hierher ziehen oder auswählen:",
+    "choose": "Bilder auswählen",
+    "camera": "Foto aufnehmen",
+    "limits": "JPG oder PNG, bis {{size}} MB pro Bild, höchstens {{pages}} Seiten.",
+    "privacy": "Die Bilder bleiben im Speicher dieses Browserfensters. Sie werden erst gesendet, wenn Sie «Impfausweis auslesen» wählen, und nur an den Ausweisleser dieser Anwendung.",
+    "empty": "Noch keine Seite hinzugefügt.",
+    "pagesList": "Seiten des Impfausweises ({{count}})",
+    "pageLabel": "Seite {{page}}",
+    "previewAlt": "Impfausweis, Seite {{page}}",
+    "sizeMb": "{{value}} MB",
+    "source": {
+      "local": "Datei",
+      "camera": "Kamera",
+      "mobile": "Vom Mobilgerät"
+    },
+    "moveUp": "Seite {{page}} nach oben verschieben",
+    "moveDown": "Seite {{page}} nach unten verschieben",
+    "replace": "Seite {{page}} ersetzen",
+    "remove": "Seite {{page}} entfernen",
+    "duplicate": "Gleicher Inhalt wie Seite {{page}}: möglicherweise doppelt hochgeladen. Einträge daraus werden als mögliche Duplikate markiert.",
+    "duplicateRemove": "Doppelte Seite {{page}} entfernen",
+    "rejectedTitle": "Einige Dateien wurden nicht hinzugefügt",
+    "rejected": {
+      "type": "{{name}}: Es können nur JPG- und PNG-Bilder hinzugefügt werden.",
+      "size": "{{name}}: grösser als {{size}} MB.",
+      "limit": "{{name}}: Es können höchstens {{pages}} Seiten hinzugefügt werden."
+    },
+    "announce": {
+      "added_one": "{{count}} Bild hinzugefügt.",
+      "added_other": "{{count}} Bilder hinzugefügt.",
+      "duplicates_one": "{{count}} Bild hat denselben Inhalt wie eine frühere Seite.",
+      "duplicates_other": "{{count}} Bilder haben denselben Inhalt wie frühere Seiten.",
+      "rejected_one": "{{count}} Datei wurde nicht hinzugefügt.",
+      "rejected_other": "{{count}} Dateien wurden nicht hinzugefügt.",
+      "removed": "Seite {{page}} entfernt.",
+      "moved": "Seite {{from}} ist jetzt Seite {{to}}.",
+      "replaced": "Seite {{page}} ersetzt."
+    },
+    "status": {
+      "ready": "Bereit zum Hochladen",
+      "processing": "Wird verarbeitet",
+      "complete": "Auslesen abgeschlossen",
+      "review_required": "Überprüfung erforderlich",
+      "failed": "Auslesen fehlgeschlagen"
+    }
+  },
+  "extraction": {
+    "read": "Impfausweis auslesen",
+    "readHint_one": "Sendet {{count}} Seite an den Ausweisleser dieser Anwendung.",
+    "readHint_other": "Sendet {{count}} Seiten an den Ausweisleser dieser Anwendung.",
+    "needImages": "Fügen Sie mindestens ein Seitenbild hinzu, um den Impfausweis auszulesen.",
+    "processing": "Die Seiten des Impfausweises werden ausgelesen …",
+    "processingDemo": "Der Demonstrations-Impfausweis wird geladen …",
+    "failedTitle": "Auslesen fehlgeschlagen",
+    "unavailable": "Der Ausweisleser dieser Anwendung ist nicht erreichbar, daher wurde nichts ausgelesen. Es wurden keine synthetischen Daten eingesetzt.",
+    "rejected": "Der Ausweisleser konnte die Bilder nicht auslesen.",
+    "rejectedInput": "Der Ausweisleser hat das Bild nicht angenommen. Bitte prüfen Sie Format und Grösse des Bildes.",
+    "failedNext": "Erfassen Sie die Impfungen manuell («Impfungen zusätzlich manuell erfassen»), versuchen Sie es später erneut oder verwenden Sie ausdrücklich die synthetischen Demonstrationsdaten unten.",
+    "doneTitle": "Auslesen abgeschlossen: Überprüfung erforderlich",
+    "demoDoneTitle": "Demonstrations-Impfausweis geladen: Überprüfung erforderlich",
+    "doneRecords_one": "{{count}} Eintrag wurde ausgelesen. Er bleibt unbestätigt, bis Sie ihn bestätigen.",
+    "doneRecords_other": "{{count}} Einträge wurden ausgelesen. Sie bleiben unbestätigt, bis Sie sie bestätigen.",
+    "demoRecords_one": "{{count}} synthetischer Eintrag geladen. Er bleibt unbestätigt, bis Sie ihn bestätigen.",
+    "demoRecords_other": "{{count}} synthetische Einträge geladen. Sie bleiben unbestätigt, bis Sie sie bestätigen.",
+    "pagesFailed_one": "Seite {{pages}} konnte nicht ausgelesen werden.",
+    "pagesFailed_other": "Seiten {{pages}} konnten nicht ausgelesen werden.",
+    "singleReadPages_one": "Seite {{pages}}: Nur einmal gelesen, nicht gegengeprüft: bitte jeden Eintrag prüfen.",
+    "singleReadPages_other": "Seiten {{pages}}: Nur einmal gelesen, nicht gegengeprüft: bitte jeden Eintrag prüfen.",
+    "notes_one": "{{count}} Notiz aus dem Impfausweis wird in Abschnitt 4 zur Bestätigung oder Klärung angezeigt.",
+    "notes_other": "{{count}} Notizen aus dem Impfausweis werden in Abschnitt 4 zur Bestätigung oder Klärung angezeigt.",
+    "reviewNext": "Prüfen Sie die Einträge in Abschnitt 2.",
+    "demoBadge": "Demonstrationsdaten",
+    "demoExplain": "Synthetische Demonstrations-Impfausweise zum Ausprobieren der Überprüfung (Szenarien A–G). Sie werden nicht aus Ihren Bildern gelesen und enthalten keine echten Patientendaten.",
+    "scenarioLabel": "Demonstrationsszenario",
+    "scenarioOption": "{{id}}: {{title}}",
+    "useDemo": "Demonstrationsdaten verwenden (synthetisch)",
+    "demoNotice": "Synthetischer Demonstrations-Impfausweis, Szenario {{id}} ({{title}}). Nicht aus Ihren Bildern gelesen, keine echten Patientendaten.",
+    "demoShow": "Demonstrationsdaten anzeigen (synthetisch)",
+    "demoHide": "Demonstrationsdaten ausblenden"
+  },
+  "review": {
+    "notAnswered": "Nicht beantwortet",
+    "missing": "Fehlt",
+    "ageValue_one": "{{count}} Jahr",
+    "ageValue_other": "{{count}} Jahre",
+    "unidentified": "Nicht identifizierte Impfung",
+    "label": {
+      "historyMode": "Erfassung des Impfverlaufs",
+      "historyStatus": "Verfügbarkeit des Impfverlaufs",
+      "ageOrBirthDate": "Geburtsdatum oder Alter",
+      "birthDateConfirm": "Geburtsdatum aus dem Impfausweis bestätigen",
+      "immunodeficiencySeverity": "Ausmass der Immunschwäche",
+      "records": "Impfeinträge",
+      "recordVaccine": "Eintrag {{index}}: Impfung",
+      "recordDate": "Eintrag {{index}}: Impfdatum",
+      "bookletNotes": "Vermerke im Impfausweis"
+    },
+    "severity": {
+      "moderate": "Mässig",
+      "severe": "Schwer",
+      "unknown": "Ausmass unbekannt"
+    },
+    "historyStatus": {
+      "complete": "Vollständiger Impfverlauf vorhanden",
+      "partial": "Teilweiser Impfverlauf vorhanden",
+      "none_documented": "Kein dokumentierter Impfverlauf",
+      "unknown": "Vollständigkeit unbekannt"
+    },
+    "tag": {
+      "required": "Erforderlich",
+      "conditional": "Bedingt erforderlich",
+      "optional": "Optional",
+      "unknown": "Unbekannt",
+      "needs_review": "Überprüfung erforderlich"
+    },
+    "recordCounts": "{{verified}} überprüft, {{needsReview}} zu überprüfen",
+    "recordIssues": "{{unresolved}} unleserlich oder unvollständig, {{excluded}} ausgeschlossen, {{duplicates}} mögliche Duplikate",
+    "missingTitle_one": "1 erforderliche Angabe fehlt",
+    "missingTitle_other": "{{count}} erforderliche Angaben fehlen",
+    "nothingMissing": "Alle erforderlichen Angaben sind erfasst. Unbekannte Antworten und unvollständige Impfverläufe werden als solche übermittelt.",
+    "unresolvedTitle": "Offene Punkte aus dem Impfausweis",
+    "unresolvedBody": "{{needsReview}} Einträge erfordern eine Überprüfung, {{unresolved}} sind unleserlich oder unvollständig, {{duplicates}} sind mögliche Duplikate. Nicht überprüfte Einträge werden als unbestätigt übermittelt und gelten nie als überprüfter Impfverlauf.",
+    "goToRecords": "Zu den Einträgen",
+    "unsentTitle_one": "1 Angabe wird nicht an den Beurteilungsdienst übermittelt",
+    "unsentTitle_other": "{{count}} Angaben werden nicht an den Beurteilungsdienst übermittelt",
+    "unsentIntro": "Sie bleiben für Sie sichtbar. Die aktuelle Schnittstelle des Beurteilungsdienstes kann sie noch nicht übernehmen; sie werden weder geschätzt noch umgewandelt.",
+    "serviceUnavailableTitle": "Beurteilungsdienst nicht verbunden",
+    "serviceUnavailableBody": "Es wird kein Ergebnis angezeigt, weil der Beurteilungsdienst nicht geantwortet hat. Ihre Angaben bleiben erhalten.",
+    "submit": "Impfstatus beurteilen",
+    "submitHint": "Unbekannte Antworten sind erlaubt: Der Beurteilungsdienst fragt nach, was zählt.",
+    "safety": {
+      "pregnancy": "Schwangerschaft",
+      "immunodeficiency": "Immunschwäche",
+      "immunosuppressive_treatment": "Immunsuppressive Behandlung",
+      "severe_vaccine_reaction": "Frühere schwere allergische Reaktion auf eine Impfung",
+      "allergies": "Relevante Allergien",
+      "chronic_conditions": "Chronische Erkrankungen",
+      "recent_infection": "Kürzliche Infektion",
+      "exposure_risk": "Relevante Expositionsrisiken",
+      "occupational_travel": "Berufs- oder reisebedingte Impfung",
+      "post_exposure": "Postexpositionelle Impfung",
+      "wound_tetanus": "Verletzung (Tetanusprophylaxe)",
+      "medical_order": "Vorhandene ärztliche Anordnung"
+    }
+  },
+  "steps": {
+    "stepNumber": "Abschnitt {{step}}:",
+    "askedByService": "Vom Beurteilungsdienst gefragt",
+    "status": {
+      "complete": "Vollständig",
+      "attention": "Angaben prüfen",
+      "not_started": "Nicht begonnen",
+      "optional": "Optional"
+    },
+    "history": {
+      "title": "Impfverlauf",
+      "description": "Impfausweis hochladen, Einträge manuell erfassen oder festhalten, dass kein Impfausweis vorliegt."
+    },
+    "review": {
+      "title": "Erfasste Angaben überprüfen",
+      "description": "Jeden Eintrag bestätigen oder korrigieren. Nur bestätigte Einträge gelten als überprüfter Impfverlauf.",
+      "nothing": "Noch keine Einträge zu überprüfen."
+    },
+    "patient": {
+      "title": "Angaben zur Person",
+      "description": "Nur was die Beurteilung braucht: kein Name, keine Adresse, keine Versichertennummer."
+    },
+    "safety": {
+      "title": "Gesundheits- und Sicherheitsfragen",
+      "description": "Zuerst die wichtigsten Fragen, weitere Fragen nur bei Bedarf."
+    },
+    "final": {
+      "title": "Prüfen und beurteilen",
+      "description": "Kurze Kontrolle, bevor die Beurteilung angefordert wird."
+    }
+  },
+  "cantonPicker": {
+    "placeholder": "Name oder Kürzel eingeben, z. B. ZH",
+    "listLabel": "Kantone",
+    "noMatch": "Kein Kanton gefunden.",
+    "resultCount_one": "1 Kanton",
+    "resultCount_other": "{{count}} Kantone"
+  },
+  "records": {
+    "summary": "{{total}} Einträge: {{verified}} überprüft, {{open}} noch offen.",
+    "bulkConfirm": "Alle gut lesbaren Einträge bestätigen ({{count}})",
+    "bulkConfirmHint": "Nur Einträge mit Impfstoff und Datum, die die automatische Erkennung nicht als unklar markiert hat und die keine möglichen Duplikate sind. Alle anderen bleiben zur einzelnen Überprüfung offen.",
+    "undo": "Rückgängig",
+    "removed": "Eintrag entfernt: {{record}}.",
+    "empty": "Es wurden keine Impfeinträge erfasst. Dies belegt nicht, dass die Person ungeimpft ist.",
+    "captionManual": "Manuell erfasste Impfeinträge",
+    "captionReview": "Zu überprüfende Impfeinträge",
+    "col": {
+      "date": "Impfdatum",
+      "recorded": "Impfstoff wie eingetragen",
+      "category": "Kategorie und Antigenkomponenten",
+      "dose": "Dosis",
+      "page": "Quellseite",
+      "status": "Überprüfungsstatus",
+      "actions": "Aktionen"
+    },
+    "asRead": "Gelesen: «{{text}}»",
+    "notRecorded": "Nicht eingetragen",
+    "notIdentified": "Nicht identifiziert",
+    "antigens": "Komponenten: {{list}}",
+    "page": "Seite {{page}}",
+    "manualSource": "Manuelle Eingabe",
+    "demoBadge": "Synthetische Demodaten",
+    "unclear": "Von der automatischen Erkennung als unklar markiert",
+    "unclearWithReason": "Unklar: {{reason}}",
+    "duplicate": "Mögliches Duplikat",
+    "duplicateOfPage": "Mögliches Duplikat eines Eintrags auf Seite {{page}}",
+    "actions": {
+      "confirm": "Bestätigen",
+      "confirmLabel": "Eintrag bestätigen: {{record}}",
+      "edit": "Bearbeiten",
+      "editLabel": "Eintrag bearbeiten: {{record}}",
+      "details": "Details",
+      "detailsLabel": "Details anzeigen: {{record}}",
+      "hideDetailsLabel": "Details ausblenden: {{record}}",
+      "include": "Wieder in die Beurteilung aufnehmen",
+      "exclude": "Von der Beurteilung ausschliessen",
+      "remove": "Eintrag entfernen",
+      "removeDuplicate": "Dieses Duplikat entfernen"
+    },
+    "origin": {
+      "manual": "Manuell erfasst",
+      "confirmed": "Von der Apotheke bestätigt",
+      "automatic": "Automatisch gelesen, noch nicht bestätigt"
+    },
+    "add": "Impfeintrag hinzufügen",
+    "otherNotes": "Weitere Notizen im Impfausweis (wie eingetragen)",
+    "announce": {
+      "confirmed": "Eintrag bestätigt: {{record}}.",
+      "bulkConfirmed": "{{count}} Einträge bestätigt.",
+      "included": "Eintrag wieder in die Beurteilung aufgenommen: {{record}}.",
+      "excluded": "Eintrag von der Beurteilung ausgeschlossen: {{record}}.",
+      "restored": "Eintrag wiederhergestellt: {{record}}.",
+      "saved": "Eintrag gespeichert und bestätigt: {{record}}.",
+      "added": "Eintrag hinzugefügt: {{record}}."
+    },
+    "details": {
+      "extractedText": "Aus dem Impfausweis gelesener Text",
+      "originalDate": "Datum wie eingetragen",
+      "alternatives": "Andere mögliche Lesarten des Datums",
+      "expiry": "Verfalldatum auf der Etikette",
+      "expiryValue": "{{text}} (Verfalldatum des Produkts, kein Impfdatum)",
+      "lot": "Charge (Lot)",
+      "confidence": "Sicherheit der Erkennung",
+      "confidenceValue": "{{value}}, wie von der automatischen Erkennung angegeben",
+      "confidenceMissing": "Kein Wert von der automatischen Erkennung geliefert: Überprüfung erforderlich",
+      "sectionHeading": "Seitenüberschrift",
+      "sectionHeadingValue": "«{{text}}» (nur angezeigt; nicht zur Bestimmung des Impfstoffs verwendet)",
+      "region": "Position auf der Seite",
+      "regionValue": "Im Seitenbild markiert",
+      "note": "Notiz",
+      "duplicate": "Mögliches Duplikat",
+      "duplicateValue": "Gleicher Eintrag wie {{record}} auf Seite {{page}}. Nur entfernen, wenn es dieselbe Impfung ist.",
+      "none": "Keine weiteren Angaben."
+    },
+    "image": {
+      "alt": "Impfausweis, Seite {{page}}",
+      "enlarge": "Impfausweis Seite {{page}} vergrössern",
+      "enlargeShort": "Vergrössern",
+      "title": "Impfausweis, Seite {{page}}",
+      "regionHint": "Der Rahmen zeigt, wo die automatische Erkennung den Eintrag gefunden hat."
+    },
+    "editor": {
+      "addTitle": "Impfeintrag hinzufügen",
+      "editTitle": "Eintrag prüfen und korrigieren",
+      "category": "Impfstoffkategorie",
+      "categoryPlaceholder": "Kategorie wählen",
+      "groupOther": "Andere",
+      "originalName": "Impfstoff wie eingetragen",
+      "originalNameHint": "Wie im Impfausweis geschrieben, z. B. ein Markenname oder eine Abkürzung. Wird nicht übersetzt.",
+      "dose": "Angaben zur Dosis",
+      "doseHint": "Wie eingetragen, z. B. «1/2» oder «1. Dosis».",
+      "precisionLegend": "Wie genau ist das Datum?",
+      "date": "Impfdatum",
+      "dateHint": "Format: {{format}}. Keinen Tag und keinen Monat ergänzen, der nicht eingetragen ist.",
+      "unknownDateNote": "Der Eintrag wird ohne Datum gespeichert.",
+      "note": "Notiz",
+      "antigens": "Antigenkomponenten",
+      "antigensNone": "Keine gewählt",
+      "antigensHide": "Komponenten ausblenden",
+      "antigensChange": "Komponenten ändern",
+      "antigensHint": "Bei Kombinationsimpfstoffen jede eingetragene Komponente wählen.",
+      "errors": {
+        "category": "Kategorie wählen (bei Unklarheit die Option für einen anderen oder nicht identifizierten Impfstoff).",
+        "dateRequired": "Datum eingeben oder als unbekannt markieren.",
+        "dateFormat": "Datum im Format {{format}} eingeben oder die Genauigkeit ändern.",
+        "dateAfterAssessment": "Das Datum liegt nach dem Beurteilungsdatum.",
+        "summary": "Der Eintrag wurde nicht gespeichert. Bitte die markierten Felder prüfen."
+      },
+      "add": "Eintrag hinzufügen",
+      "save": "Speichern und bestätigen",
+      "cancel": "Abbrechen"
+    }
+  },
+  "verification": {
+    "verified": "Überprüft",
+    "needs_review": "Überprüfung erforderlich",
+    "unreadable": "Unleserlich",
+    "information_missing": "Angaben fehlen",
+    "excluded": "Von der Beurteilung ausgeschlossen"
+  },
+  "safety": {
+    "intro": "Mit Ja, Nein oder Unbekannt beantworten. Nichts ist vorausgefüllt, und nichts wird aus Alter, Geschlecht oder Name abgeleitet. «Unbekannt» ist eine gültige Antwort.",
+    "required": "Erforderlich",
+    "optional": "Optional",
+    "notAnswered": "Nicht beantwortet",
+    "requestedTitle": "Vom Beurteilungsdienst gefragt",
+    "requestedReason": "Der Beurteilungsdienst braucht diese Antwort, um die Beurteilung abzuschliessen.",
+    "essentialTitle": "Abklärungsfragen",
+    "moreShow": "Weitere Fragen ({{count}} beantwortet)",
+    "moreHide": "Weitere Fragen ausblenden",
+    "moreIntro": "Nur beantworten, wenn sie zutreffen. Der Beurteilungsdienst fragt danach, wenn sie ein Ergebnis ändern.",
+    "hint": {
+      "pregnancy": "Fragen, wo es zutreffen kann. Nichts wird aus Alter oder eingetragenem Geschlecht abgeleitet."
+    },
+    "answer": {
+      "yes": "Ja",
+      "no": "Nein",
+      "unknown": "Unbekannt"
+    },
+    "q": {
+      "pregnancy": "Schwangerschaft: Ist die Person schwanger?",
+      "immunodeficiency": "Immunschwäche: Liegt eine Immunschwäche vor?",
+      "immunosuppressive_treatment": "Erhält die Person eine immunsuppressive Behandlung?",
+      "severe_vaccine_reaction": "Hatte die Person schon einmal eine schwere allergische Reaktion auf eine Impfung?",
+      "allergies": "Bestehen relevante Allergien?",
+      "chronic_conditions": "Besteht eine relevante chronische Erkrankung?",
+      "recent_infection": "Hatte die Person kürzlich eine Infektion?",
+      "exposure_risk": "Hat die Person regelmässig Kontakt mit Risikopersonen oder mit Säuglingen unter 6 Monaten?",
+      "occupational_travel": "Ist die Impfung beruflich oder für eine Reise nötig?",
+      "post_exposure": "Handelt es sich um eine Impfung nach einer möglichen Exposition (postexpositionell)?",
+      "wound_tetanus": "Liegt heute eine Wunde vor (Tetanusprophylaxe)?",
+      "medical_order": "Liegt für diese Impfung bereits eine ärztliche Anordnung vor?"
+    },
+    "short": {
+      "pregnancy": "Schwangerschaft",
+      "immunodeficiency": "Immunschwäche",
+      "immunosuppressive_treatment": "Immunsuppressive Behandlung",
+      "severe_vaccine_reaction": "Schwere allergische Reaktion auf eine Impfung",
+      "allergies": "Allergien",
+      "chronic_conditions": "Chronische Erkrankung",
+      "recent_infection": "Kürzliche Infektion",
+      "exposure_risk": "Kontakt mit Risikopersonen",
+      "occupational_travel": "Beruf oder Reise",
+      "post_exposure": "Impfung nach Exposition",
+      "wound_tetanus": "Wunde (Tetanus)",
+      "medical_order": "Ärztliche Anordnung"
+    },
+    "options": {
+      "wound_tetanus": {
+        "none": "Keine Wunde",
+        "clean_minor": "Saubere, kleine Wunde",
+        "other_wound": "Andere Wunde",
+        "unknown": "Unbekannt"
+      }
+    },
+    "severity": {
+      "legend": "Wie ausgeprägt ist die Immunschwäche?",
+      "moderate": "Mässig",
+      "severe": "Schwer",
+      "unknown": "Unbekannt"
+    },
+    "conditions": {
+      "legend": "Welche Erkrankungen?",
+      "hint": "Liste des Beurteilungsdienstes.",
+      "loading": "Liste der Erkrankungen wird geladen …",
+      "unavailable": "Die Liste der Erkrankungen ist nicht verfügbar, weil der Beurteilungsdienst nicht erreichbar ist. Die Antwort «Ja» bleibt erhalten."
+    },
+    "bookletNote": {
+      "title": "Notiz im Impfausweis",
+      "page": "Seite {{page}}",
+      "body": "Bitte mit der Person bestätigen oder klären. Die Notiz wird wie eingetragen angezeigt und gilt nicht als Antwort."
+    },
+    "demoLabel": "Synthetische Demodaten",
+    "notSentYet": "Wird für die Apotheke festgehalten. Der Beurteilungsdienst wertet diese Antwort noch nicht aus."
+  },
+  "evidence": {
+    "view": "Quellen anzeigen",
+    "supports": "Diese Quellen stützen: {{conclusion}}",
+    "count_one": "{{count}} Quellenangabe",
+    "count_other": "{{count}} Quellenangaben",
+    "originalText": "Originaltext der Quelle",
+    "datasetExtract": "Auszug aus dem Hackathon-Datensatz (kantonale Tabelle), kein Originaltext eines Erlasses",
+    "ruleText": "Regeltext des Beurteilungsdienstes, keine Originalquelle",
+    "noExcerpt": "Keine Textstelle geliefert.",
+    "notSupplied": "nicht angegeben",
+    "openSource": "Offizielle Quelle öffnen",
+    "opensNewWindow": "(öffnet in neuem Fenster)",
+    "kind": {
+      "document": "Dokument",
+      "dataset_extract": "Datensatzauszug",
+      "rule_text": "Regeltext"
+    },
+    "quality": {
+      "cantonal_source": "Mit kantonaler Quelle belegt",
+      "secondary_only": "Nur mit Sekundärquelle belegt",
+      "resolved_conflict": "Quellenkonflikt aufgelöst",
+      "unresolved_conflict": "Quellenkonflikt nicht aufgelöst",
+      "verification_required": "Überprüfung erforderlich",
+      "not_supplied": "Quellenqualität nicht angegeben"
+    },
+    "field": {
+      "publisher": "Herausgeber",
+      "version": "Version der Quelle",
+      "publicationDate": "Veröffentlicht",
+      "effectiveDate": "Gültig ab",
+      "page": "Seite",
+      "section": "Abschnitt",
+      "table": "Tabelle",
+      "rowKey": "Zeile",
+      "ruleId": "Regel-ID",
+      "supports": "Stützt"
+    },
+    "dimension": {
+      "status": "Impfstatus",
+      "recommendation": "Impfempfehlung",
+      "pharmacy": "Impfbefugnis in der Apotheke",
+      "coverage_today": "Kostenübernahme am Beurteilungsdatum",
+      "coverage_2027": "Kostenübernahme ab 1. Januar 2027",
+      "medical_order": "Ärztliche Anordnung"
+    },
+    "missing": {
+      "title": "Keine Quellenangabe für diese Aussage",
+      "body": "Der Beurteilungsdienst hat für diese Aussage keine Textstelle geliefert. Sie gilt deshalb nicht als belegt.",
+      "bodyFor": "Der Beurteilungsdienst hat für «{{conclusion}}» keine Textstelle geliefert. Die Aussage gilt deshalb nicht als belegt.",
+      "verify": "Prüfen Sie die offizielle Quelle unter «Referenzquellen», bevor Sie sich darauf stützen."
+    }
+  },
+  "calculation": {
+    "show": "Berechnung anzeigen",
+    "hide": "Berechnung ausblenden",
+    "heading": "Berechnung des Beurteilungsdienstes",
+    "intro": "Die Schritte stehen genau so da, wie der Beurteilungsdienst sie geliefert hat. Die Anwendung rechnet nichts selbst.",
+    "stepsLabel": "Berechnungsschritte",
+    "step": "Schritt {{index}}",
+    "ruleId": "Regel-ID: {{id}}",
+    "showStepSources_one": "Quelle zu diesem Schritt anzeigen ({{count}})",
+    "showStepSources_other": "Quellen zu diesem Schritt anzeigen ({{count}})",
+    "hideStepSources": "Quellen zu diesem Schritt ausblenden",
+    "result": "Ergebnis laut Beurteilungsdienst",
+    "nextDate": "Nächstes Datum: {{date}}",
+    "window": "Zeitraum: {{earliest}} bis {{latest}}",
+    "earliest": "Frühestens: {{date}}",
+    "latest": "Spätestens: {{date}}",
+    "overdue": "Überfällig",
+    "noDate": "Der Beurteilungsdienst hat kein nächstes Datum geliefert.",
+    "missing": "Angaben fehlen: Mit den vorliegenden Angaben ist die Berechnung unvollständig.",
+    "empty": "Der Beurteilungsdienst hat für diese Impfung keine Berechnung geliefert."
+  },
+  "conflict": {
+    "title": "Widersprüchliche Quellen",
+    "intro": "Zwei Quellen sagen hier Verschiedenes. Beide werden gezeigt; welche gilt, hat der Beurteilungsdienst entschieden.",
+    "applied": "Vom Beurteilungsdienst angewendet",
+    "notApplied": "Nicht angewendet",
+    "precedence": "Begründung des Beurteilungsdienstes",
+    "rule": {
+      "lex_superior": "Die höherrangige Quelle geht vor.",
+      "lex_specialis": "Die speziellere Quelle geht vor."
+    },
+    "ruleId": "Kennung: {{id}}",
+    "noPrecedence": "Der Beurteilungsdienst hat keine Begründung geliefert.",
+    "limitation": "Die Rangfolge legt der Beurteilungsdienst fest, nicht diese Anwendung. Prüfen Sie im Zweifel beide Originaltexte, besonders wenn eine Quelle älter oder nur eine Sekundärquelle ist."
+  },
+  "apiError": {
+    "invalidInput": "Der Beurteilungsdienst hat eine Angabe nicht akzeptiert. Bitte prüfen Sie das markierte Feld.",
+    "server": "Der Beurteilungsdienst konnte die Anfrage nicht bearbeiten. Ihre Angaben bleiben erhalten.",
+    "unavailable": "Der Beurteilungsdienst ist zurzeit nicht erreichbar. Ihre Angaben bleiben erhalten.",
+    "timeout": "Der Beurteilungsdienst hat nicht rechtzeitig geantwortet. Die Anfrage wurde abgebrochen.",
+    "malformed": "Die Antwort des Beurteilungsdienstes war unvollständig oder fehlerhaft. Es wird nichts davon angezeigt.",
+    "retryHint": "Sie können die Beurteilung erneut starten."
+  },
+  "lifecycle": {
+    "state": {
+      "idle": "Noch keine Beurteilung",
+      "validating": "Angaben werden geprüft",
+      "submitting": "Beurteilung läuft",
+      "follow_up_required": "Rückfrage des Beurteilungsdienstes",
+      "completed": "Beurteilung abgeschlossen",
+      "incomplete": "Beurteilung unvollständig",
+      "failed": "Beurteilung fehlgeschlagen",
+      "timed_out": "Keine Antwort in der vorgesehenen Zeit",
+      "cancelled": "Beurteilung abgebrochen",
+      "stale": "Angaben geändert: Ergebnis veraltet"
+    },
+    "demo": "Demonstrationsdaten: aufgezeichnete Antwort des Beurteilungsdienstes"
+  },
+  "presentation": {
+    "status": {
+      "up_to_date": "Impfstatus aktuell",
+      "due_now": "Jetzt fällig",
+      "booster_due": "Auffrischimpfung fällig",
+      "catch_up": "Nachholimpfung erforderlich",
+      "info_missing": "Angaben fehlen",
+      "doctor_needed": "Ärztliche Abklärung erforderlich",
+      "due_later": "Noch nicht fällig",
+      "not_recommended": "Nicht angezeigt",
+      "on_request": "Auf Wunsch"
+    },
+    "recommendation": {
+      "recommended": "Empfohlen",
+      "optional_on_request": "Auf Wunsch möglich",
+      "not_recommended": "Nicht angezeigt",
+      "due_later": "Noch nicht fällig",
+      "needs_info": "Angaben fehlen"
+    },
+    "pharmacy": {
+      "allowed": "In der Apotheke erlaubt",
+      "followup_doses_only": "Nur Folgeimpfungen erlaubt",
+      "doctor_needed": "Ärztliche Abklärung erforderlich",
+      "needs_info": "Angaben fehlen"
+    },
+    "coverage": {
+      "covered_pharmacy": "Kostenübernahme durch die OKP (auch in der Apotheke)",
+      "covered_with_medical_order": "Kostenübernahme durch die OKP nur mit ärztlicher Anordnung",
+      "not_covered": "Keine Kostenübernahme durch die OKP",
+      "needs_info": "Angaben fehlen"
+    },
+    "medicalOrder": {
+      "medical_order_required": "Ärztliche Anordnung erforderlich",
+      "doctor_assessment_required": "Ärztliche Abklärung erforderlich"
+    },
+    "coadministration": {
+      "same_visit_ok": "Am gleichen Termin möglich",
+      "needs_info": "Angaben fehlen"
+    },
+    "bucket": {
+      "action_needed": "Handlungsbedarf",
+      "up_to_date": "Impfstatus aktuell",
+      "needs_review": "Prüfung erforderlich",
+      "other": "Eigene Einstufung",
+      "not_evaluated": "Nicht beurteilt"
+    },
+    "open": "Mit den vorliegenden Angaben nicht beurteilbar.",
+    "okp": "Obligatorische Krankenpflegeversicherung (OKP)",
+    "originalSourceText": "Originaltext der Quelle"
+  },
+  "sourceCatalogue": {
+    "purpose": {
+      "D01": "Indikationen, Impfschemata, Auffrisch- und Nachholimpfungen",
+      "D02": "Kostenübernahme durch die OKP (Art. 12a KLV)",
+      "D03": "Apothekenreform, Qualifikation und Ausnahmen mit ärztlicher Anordnung",
+      "D04": "Sekundäre Übersicht der kantonalen Impfbefugnisse in Apotheken",
+      "D05": "Impfung und Immunisierung gegen RSV",
+      "T01": "Kantonale Impfbefugnisse in Apotheken (26 Kantone × 8 Impfkategorien)"
+    },
+    "approvedLinksOnly": "Links werden nur zu offiziellen Seiten aus dem Quellenkatalog angezeigt."
   }
 }

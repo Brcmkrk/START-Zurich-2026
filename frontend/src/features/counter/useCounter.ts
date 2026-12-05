@@ -1,0 +1,311 @@
+import type { Lang } from './format';
+import i18n from '../../i18n';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiClient, ApiError, ServiceUnavailableError } from '../../lib/api/client';
+import type { Decision, VaccineId } from '../../types/api';
+import {
+  applyAnswer,
+  blankFacts,
+  diffCells,
+  factOfField,
+  normalizeQuestion,
+  patientBody,
+  ready,
+  signature,
+  type AskResponse,
+  type Facts,
+  type Evidence,
+} from './model';
+import { COUNTER_NS } from './strings';
+
+/** What the last change did: the fact, its raw value before and after, and how many answers moved. */
+export interface Receipt {
+  field: string;
+  from: unknown;
+  to: unknown;
+  changed: number;
+  added: number;
+}
+
+export interface Preview {
+  /** Answers this option would change, and their value after it. */
+  keys: Set<string>;
+  next: Map<string, string>;
+}
+
+export interface CounterError {
+  kind: 'down' | 'input';
+  message: string;
+  field: string | null;
+}
+
+export interface CounterState {
+  askText: string;
+  evidence: Evidence;
+  outOfScope: string[];
+  recognised: boolean;
+  facts: Facts;
+  vaccines: VaccineId[];
+  missing: ('canton' | 'age')[];
+  decision: Decision | null;
+  changed: Set<string>;
+  receipt: Receipt | null;
+  /** One entry per option of the open question, in option order; null while loading. */
+  previews: (Preview | null)[] | null;
+  busy: boolean;
+  error: CounterError | null;
+  /** The language the question was asked in: the patient's language for the sheet to hand over. */
+  patientLang: Lang | null;
+}
+
+const initial = (): CounterState => ({
+  askText: '',
+  evidence: {},
+  outOfScope: [],
+  recognised: true,
+  facts: blankFacts(),
+  vaccines: [],
+  missing: [],
+  decision: null,
+  changed: new Set(),
+  receipt: null,
+  previews: null,
+  patientLang: null,
+  busy: false,
+  error: null,
+});
+
+function toError(e: unknown): CounterError {
+  if (e instanceof ApiError) return { kind: 'input', message: e.message, field: e.field };
+  if (e instanceof ServiceUnavailableError) return { kind: 'down', message: e.message, field: null };
+  return { kind: 'down', message: String(e), field: null };
+}
+
+/**
+ * The counter screen's state. Every verdict, question and citation comes from the engine; this hook only keeps the
+ * facts, asks again when one changes and works out which answers moved.
+ */
+export function useCounter(lang: Lang) {
+  const [s, setS] = useState<CounterState>(initial);
+  const ref = useRef(s);
+  ref.current = s;
+  const seq = useRef(0);
+  /** A change whose refresh has not landed yet: a newer refresh carries it instead of dropping it. */
+  const pending = useRef<Omit<Receipt, 'changed' | 'added'> | null>(null);
+  const langRef = useRef(lang);
+  langRef.current = lang;
+
+  const decide = useCallback(async (facts: Facts, vaccines: VaccineId[], language: Lang): Promise<Decision> => {
+    const d = await apiClient.post<Decision>('/decide', {
+      language,
+      ...(vaccines.length ? { vaccines } : {}),
+      patient: patientBody(facts),
+    });
+    return normalizeQuestion(d, i18n.t('noneOfThese', { ns: COUNTER_NS }));
+  }, []);
+
+  /** For each answer of the open question: which answers it would change. Runs after the table is shown. */
+  const loadPreviews = useCallback(
+    async (my: number, d: Decision, facts: Facts, vaccines: VaccineId[]) => {
+      const q = d.question;
+      if (!q?.options?.length) return;
+      setS((x) => ({ ...x, previews: q.options!.map(() => null) }));
+      const results = await Promise.all(
+        q.options.map(async (o) => {
+          try {
+            const next = await decide(applyAnswer(facts, q.field, o.value), vaccines, langRef.current);
+            return { keys: diffCells(d, next), next: signature(next) };
+          } catch {
+            return null;
+          }
+        }),
+      );
+      if (my !== seq.current) return;
+      setS((x) => ({ ...x, previews: results }));
+    },
+    [decide],
+  );
+
+  /** Asks the engine again with the current facts. `change` names the fact that moved, for the receipt. */
+  const refresh = useCallback(
+    async (
+      facts: Facts,
+      vaccines: VaccineId[],
+      change: Omit<Receipt, 'changed' | 'added'> | null,
+      langOnly = false,
+    ) => {
+      const my = ++seq.current;
+      if (!change && pending.current) {
+        change = pending.current;
+        langOnly = false; // a language switch during an answer still reports that answer's changes
+      }
+      pending.current = change;
+      if (!ready(facts)) {
+        pending.current = null;
+        setS((x) => ({
+          ...x,
+          facts,
+          vaccines,
+          decision: null,
+          previews: null,
+          error: null,
+        }));
+        return;
+      }
+      setS((x) => ({ ...x, facts, vaccines, busy: true, error: null }));
+      try {
+        const prev = ref.current.decision;
+        const d = await decide(facts, vaccines, langRef.current);
+        if (my !== seq.current) return;
+        pending.current = null;
+        setS((x) => {
+          let changed = x.changed;
+          let receipt = x.receipt;
+          if (change && !langOnly) {
+            changed = prev ? diffCells(prev, d) : new Set();
+            const before = signature(prev);
+            const added = [...signature(d).keys()].filter((k) => !before.has(k)).length;
+            receipt = { ...change, changed: changed.size, added };
+          } else if (!langOnly) {
+            changed = new Set();
+          }
+          return {
+            ...x,
+            decision: d,
+            changed,
+            receipt,
+            previews: null,
+            busy: false,
+          };
+        });
+        void loadPreviews(my, d, facts, vaccines);
+      } catch (e) {
+        if (my !== seq.current) return;
+        pending.current = null;
+        setS((x) => ({ ...x, busy: false, error: toError(e) }));
+      }
+    },
+    [decide, loadPreviews],
+  );
+
+  /** Reads a typed counter question and starts a new case from it. */
+  const ask = useCallback(
+    async (text: string) => {
+      const question = text.trim();
+      if (!question) return;
+      const my = ++seq.current;
+      pending.current = null;
+      setS((x) => ({ ...x, busy: true, error: null }));
+      try {
+        const o = await apiClient.post<AskResponse>('/ask', {
+          question,
+          language: langRef.current,
+        });
+        if (my !== seq.current) return;
+        const facts: Facts = {
+          ...blankFacts(),
+          ...(o.read.patient as Partial<Facts>),
+        };
+        facts.history = (o.read.patient?.history ?? []).map((h) => ({ ...h }));
+        const d = o.decision && normalizeQuestion(o.decision, i18n.t('noneOfThese', { ns: COUNTER_NS }));
+        setS({
+          ...initial(),
+          askText: question,
+          patientLang: o.read.language ?? o.language,
+          evidence: o.read.evidence ?? {},
+          outOfScope: o.read.out_of_scope ?? [],
+          recognised: o.recognised,
+          facts,
+          vaccines: o.read.vaccines?.length ? [...o.read.vaccines] : [],
+          missing: o.missing ?? [],
+          decision: d,
+          receipt: d
+            ? {
+                field: '_ask',
+                from: null,
+                to: null,
+                changed: 0,
+                added: signature(d).size,
+              }
+            : null,
+        });
+        if (d) void loadPreviews(my, d, facts, o.read.vaccines ?? []);
+        // `language` echoes the request; `read.language` is the language the question was written in
+        return o.read.language ?? o.language;
+      } catch (e) {
+        if (my !== seq.current) return;
+        setS((x) => ({ ...x, busy: false, error: toError(e) }));
+      }
+      return undefined;
+    },
+    [loadPreviews],
+  );
+
+  /** Sets one fact (or the vaccine list) and asks again. Returns false when nothing changed. */
+  const setFact = useCallback(
+    (field: string, value: unknown) => {
+      const x = ref.current;
+      const before = field === 'vaccines' ? x.vaccines : (x.facts as unknown as Record<string, unknown>)[field];
+      if (JSON.stringify(before ?? null) === JSON.stringify(value ?? null)) return false;
+      let facts = x.facts;
+      let vaccines = x.vaccines;
+      if (field === 'vaccines') vaccines = value as VaccineId[];
+      else facts = { ...facts, [field]: value } as Facts;
+      if (field === 'age_years' && value != null) facts = { ...facts, birth_date: null };
+      const evidence = { ...x.evidence };
+      delete evidence[field];
+      if (field === 'age_years' || field === 'birth_date') delete evidence.age_years;
+      const missing = x.missing.filter(
+        (m) => !(m === field || (m === 'age' && (field === 'age_years' || field === 'birth_date'))),
+      );
+      setS((y) => ({ ...y, evidence, missing }));
+      void refresh(facts, vaccines, {
+        field,
+        from: before ?? null,
+        to: value ?? null,
+      });
+      return true;
+    },
+    [refresh],
+  );
+
+  /** Answers the engine's open question (history[i].x answers map onto the history list). */
+  const answer = useCallback(
+    (field: string, value: unknown) => {
+      const x = ref.current;
+      const fact = factOfField(field);
+      const facts = applyAnswer(x.facts, field, value);
+      if (fact === 'history') {
+        void refresh(facts, x.vaccines, { field, from: null, to: value });
+        return;
+      }
+      setFact(field, (facts as unknown as Record<string, unknown>)[field]);
+    },
+    [refresh, setFact],
+  );
+
+  const reset = useCallback(() => {
+    ++seq.current;
+    pending.current = null;
+    setS(initial());
+  }, []);
+
+  const retry = useCallback(() => {
+    const x = ref.current;
+    if (x.decision || ready(x.facts)) void refresh(x.facts, x.vaccines, null);
+    else if (x.askText) void ask(x.askText);
+  }, [ask, refresh]);
+
+  // A language switch asks again with the same facts: texts change, values must not.
+  const firstLang = useRef(true);
+  useEffect(() => {
+    if (firstLang.current) {
+      firstLang.current = false;
+      return;
+    }
+    const x = ref.current;
+    if (x.decision) void refresh(x.facts, x.vaccines, null, true);
+  }, [lang, refresh]);
+
+  return { s, ask, setFact, answer, reset, retry };
+}

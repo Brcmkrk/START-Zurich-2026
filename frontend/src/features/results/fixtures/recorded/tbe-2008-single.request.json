@@ -1,0 +1,20 @@
+{
+  "today": "2026-12-05",
+  "language": "de",
+  "vaccines": [
+    "tbe"
+  ],
+  "patient": {
+    "canton": "BE",
+    "birth_date": "1979-08-23",
+    "history": [
+      {
+        "vaccine": "tbe",
+        "date": "2008-05-20",
+        "product": "FSME-Immun",
+        "source": "booklet",
+        "confirmed": true
+      }
+    ]
+  }
+}

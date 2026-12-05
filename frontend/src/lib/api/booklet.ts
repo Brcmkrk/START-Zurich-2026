@@ -1,44 +1,16 @@
 import { API_BASE } from '../config';
 import { ApiError, ServiceUnavailableError } from './client';
-import type { ApiErrorBody, ApiLang } from '../../types/api';
+import type { ApiErrorBody, ApiLang, BookletRead } from '../../types/api';
 
 /**
  * POST /api/booklet/read from the contract (contracts/openapi.yaml on task/contract): one booklet photo in,
  * candidate entries out. The pharmacist confirms unclear entries before anything reaches /api/decide.
  * The image is sent once and never stored by the frontend.
  *
- * BookletEntry and BookletRead mirror the contract schemas; they can move to src/types/api.ts.
+ * BookletEntry and BookletRead mirror the contract (v0.5) and live in src/types/api.ts; re-exported here.
  */
 
-export interface BookletCrop {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export interface BookletEntry {
-  id: string;
-  vaccine: string | null;
-  section_heading: string;
-  date: string | null;
-  date_raw: string;
-  product: string | null;
-  lot: string | null;
-  /** Sticker EXP, never a vaccination date. */
-  expiry_raw: string | null;
-  confidence: number;
-  unclear: boolean;
-  unclear_reason: string | null;
-  /** Other readings of an unclear date (ISO). */
-  alternatives: string[];
-  crop?: BookletCrop;
-}
-
-export interface BookletRead {
-  booklet_id: string;
-  entries: BookletEntry[];
-}
+export type { BookletCrop, BookletEntry, BookletPerson, BookletRead } from '../../types/api';
 
 /** Status codes that mean "the reader is not available here" rather than "your input is wrong". */
 const UNAVAILABLE = new Set([404, 501, 502, 503, 504]);

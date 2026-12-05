@@ -11,7 +11,7 @@ export function LanguageSwitcher() {
   const active = isLocale(i18n.language) ? i18n.language : currentLocale();
 
   return (
-    <div role="group" aria-label={t('language.label')} className="inline-flex rounded-sm border border-line-strong bg-surface p-0.5">
+    <div role="group" aria-label={t('language.label')} className="cx-lang inline-flex border border-ink bg-surface">
       {SUPPORTED_LOCALES.map((locale) => {
         const short = LOCALE_SHORT[locale];
         const code = short.toUpperCase();
@@ -22,14 +22,15 @@ export function LanguageSwitcher() {
             type="button"
             lang={locale}
             aria-pressed={pressed}
-            // Native name plus the visible code, so the accessible name contains the visible label.
-            aria-label={`${t(`language.${short}`)} (${code})`}
+            // The visible code first, then the native name: speech users say what they see (WCAG 2.5.3, axe
+            // label-content-name-mismatch rejects the code in parentheses after the name).
+            aria-label={`${code}, ${t(`language.${short}`)}`}
             onClick={() => {
               if (!pressed) void setLocale(locale);
             }}
             className={cx(
-              'inline-flex min-h-11 min-w-11 items-center justify-center rounded-[3px] px-2.5 text-[15px] font-bold leading-none',
-              pressed ? 'bg-primary text-white' : 'text-ink hover:bg-page',
+              'inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 text-[14px] font-semibold leading-none',
+              pressed ? 'bg-ink text-white' : 'text-ink hover:bg-primary-soft',
             )}
           >
             {code}

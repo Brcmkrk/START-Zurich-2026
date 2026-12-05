@@ -1,0 +1,770 @@
+{
+  "today": "2026-12-05",
+  "cantons": [
+    {
+      "code": "AG",
+      "name": "Aargau"
+    },
+    {
+      "code": "AI",
+      "name": "Appenzell Innerrhoden"
+    },
+    {
+      "code": "AR",
+      "name": "Appenzell Ausserrhoden"
+    },
+    {
+      "code": "BE",
+      "name": "Bern"
+    },
+    {
+      "code": "BL",
+      "name": "Basel-Landschaft"
+    },
+    {
+      "code": "BS",
+      "name": "Basel-Stadt"
+    },
+    {
+      "code": "FR",
+      "name": "Fribourg"
+    },
+    {
+      "code": "GE",
+      "name": "Genève"
+    },
+    {
+      "code": "GL",
+      "name": "Glarus"
+    },
+    {
+      "code": "GR",
+      "name": "Graubünden"
+    },
+    {
+      "code": "JU",
+      "name": "Jura"
+    },
+    {
+      "code": "LU",
+      "name": "Luzern"
+    },
+    {
+      "code": "NE",
+      "name": "Neuchâtel"
+    },
+    {
+      "code": "NW",
+      "name": "Nidwalden"
+    },
+    {
+      "code": "OW",
+      "name": "Obwalden"
+    },
+    {
+      "code": "SG",
+      "name": "St. Gallen"
+    },
+    {
+      "code": "SH",
+      "name": "Schaffhausen"
+    },
+    {
+      "code": "SO",
+      "name": "Solothurn"
+    },
+    {
+      "code": "SZ",
+      "name": "Schwyz"
+    },
+    {
+      "code": "TG",
+      "name": "Thurgau"
+    },
+    {
+      "code": "TI",
+      "name": "Ticino"
+    },
+    {
+      "code": "UR",
+      "name": "Uri"
+    },
+    {
+      "code": "VD",
+      "name": "Vaud"
+    },
+    {
+      "code": "VS",
+      "name": "Valais"
+    },
+    {
+      "code": "ZG",
+      "name": "Zug"
+    },
+    {
+      "code": "ZH",
+      "name": "Zürich"
+    }
+  ],
+  "vaccines": [
+    {
+      "id": "influenza",
+      "label": {
+        "de": "Grippe (saisonal)",
+        "fr": "Grippe (saisonnière)",
+        "en": "Influenza"
+      }
+    },
+    {
+      "id": "covid19",
+      "label": {
+        "de": "Covid-19",
+        "fr": "Covid-19",
+        "en": "COVID-19"
+      }
+    },
+    {
+      "id": "tbe",
+      "label": {
+        "de": "FSME (Zeckenenzephalitis)",
+        "fr": "FSME (encéphalite à tiques)",
+        "en": "TBE (tick-borne encephalitis)"
+      }
+    },
+    {
+      "id": "herpes_zoster",
+      "label": {
+        "de": "Gürtelrose (Herpes Zoster)",
+        "fr": "Zona (herpès zoster)",
+        "en": "Shingles (herpes zoster)"
+      }
+    },
+    {
+      "id": "dtp_booster",
+      "label": {
+        "de": "Diphtherie-Tetanus(-Pertussis) Auffrischung",
+        "fr": "Rappel diphtérie-tétanos(-coqueluche)",
+        "en": "Diphtheria-tetanus(-pertussis) booster"
+      }
+    },
+    {
+      "id": "pneumococcal",
+      "label": {
+        "de": "Pneumokokken",
+        "fr": "Pneumocoques",
+        "en": "Pneumococcal"
+      }
+    },
+    {
+      "id": "meningococcal_acwy",
+      "label": {
+        "de": "Meningokokken ACWY",
+        "fr": "Méningocoques ACWY",
+        "en": "Meningococcal ACWY"
+      }
+    },
+    {
+      "id": "rsv",
+      "label": {
+        "de": "RSV",
+        "fr": "VRS",
+        "en": "RSV"
+      }
+    }
+  ],
+  "conditions": [
+    {
+      "code": "heart_failure",
+      "label": {
+        "de": "Herzinsuffizienz (NYHA II)",
+        "fr": "Insuffisance cardiaque (NYHA II)",
+        "en": "Heart failure (NYHA II)"
+      },
+      "affects": [
+        "flu",
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "heart_failure_covid",
+      "label": {
+        "de": "Herzinsuffizienz NYHA II–IV mit NT-proBNP > 125 pg/ml oder Kardiomyopathie",
+        "fr": "Insuffisance cardiaque NYHA II–IV avec NT-proBNP > 125 pg/ml ou cardiomyopathie",
+        "en": "Heart failure NYHA II–IV with NT-proBNP > 125 pg/mL, or cardiomyopathy"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "heart_failure_severe",
+      "label": {
+        "de": "Herzinsuffizienz NYHA III/IV",
+        "fr": "Insuffisance cardiaque NYHA III/IV",
+        "en": "Heart failure NYHA III/IV"
+      },
+      "affects": [
+        "flu",
+        "pcv",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "chronic_heart_disease",
+      "label": {
+        "de": "Chronische Herzerkrankung",
+        "fr": "Maladie cardiaque chronique",
+        "en": "Chronic heart disease"
+      },
+      "affects": [
+        "flu"
+      ]
+    },
+    {
+      "code": "asthma",
+      "label": {
+        "de": "Asthma bronchiale",
+        "fr": "Asthme bronchique",
+        "en": "Bronchial asthma"
+      },
+      "affects": [
+        "flu"
+      ]
+    },
+    {
+      "code": "copd",
+      "label": {
+        "de": "COPD GOLD II",
+        "fr": "BPCO GOLD II",
+        "en": "COPD GOLD II"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "copd_severe",
+      "label": {
+        "de": "COPD GOLD 3-4",
+        "fr": "BPCO GOLD 3-4",
+        "en": "COPD GOLD 3-4"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "severe_asthma",
+      "label": {
+        "de": "Schweres Asthma (orale Steroide)",
+        "fr": "Asthme sévère (stéroïdes oraux)",
+        "en": "Severe asthma (oral steroids)"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "chronic_lung_disease",
+      "label": {
+        "de": "Chronische Lungenerkrankung (z. B. Lungenfibrose)",
+        "fr": "Maladie pulmonaire chronique (p. ex. fibrose)",
+        "en": "Chronic lung disease (e.g. fibrosis)"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "chronic_liver_disease",
+      "label": {
+        "de": "Chronische Lebererkrankung",
+        "fr": "Maladie hépatique chronique",
+        "en": "Chronic liver disease"
+      },
+      "affects": [
+        "flu"
+      ]
+    },
+    {
+      "code": "liver_cirrhosis",
+      "label": {
+        "de": "Leberzirrhose",
+        "fr": "Cirrhose du foie",
+        "en": "Liver cirrhosis"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv"
+      ]
+    },
+    {
+      "code": "asplenia",
+      "label": {
+        "de": "Asplenie / Funktionsstörung der Milz",
+        "fr": "Asplénie / dysfonction de la rate",
+        "en": "Asplenia / spleen dysfunction"
+      },
+      "affects": [
+        "flu",
+        "pcv",
+        "men"
+      ]
+    },
+    {
+      "code": "ckd",
+      "label": {
+        "de": "Niereninsuffizienz (GFR < 60)",
+        "fr": "Insuffisance rénale (DFG < 60)",
+        "en": "Kidney failure (GFR < 60)"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv"
+      ]
+    },
+    {
+      "code": "dialysis",
+      "label": {
+        "de": "Dialyse / terminale Niereninsuffizienz",
+        "fr": "Dialyse / insuffisance rénale terminale",
+        "en": "Dialysis / end-stage kidney disease"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "nephrotic_syndrome",
+      "label": {
+        "de": "Nephrotisches Syndrom",
+        "fr": "Syndrome néphrotique",
+        "en": "Nephrotic syndrome"
+      },
+      "affects": [
+        "flu",
+        "pcv"
+      ]
+    },
+    {
+      "code": "neurological_disease",
+      "label": {
+        "de": "Neurologische Erkrankung (z. B. Parkinson, Schlaganfall)",
+        "fr": "Maladie neurologique (p. ex. Parkinson, AVC)",
+        "en": "Neurological disease (e.g. Parkinson's, stroke)"
+      },
+      "affects": [
+        "flu"
+      ]
+    },
+    {
+      "code": "diabetes_organ",
+      "label": {
+        "de": "Diabetes mit Auswirkung auf Herz, Lunge oder Niere",
+        "fr": "Diabète avec atteinte du cœur, des poumons ou des reins",
+        "en": "Diabetes affecting heart, lungs or kidneys"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "diabetes_uncontrolled",
+      "label": {
+        "de": "Diabetes mit HbA1c ≥ 8 % oder Spätkomplikationen",
+        "fr": "Diabète avec HbA1c ≥ 8 % ou complications tardives",
+        "en": "Diabetes with HbA1c ≥ 8% or late complications"
+      },
+      "affects": [
+        "covid"
+      ]
+    },
+    {
+      "code": "obesity_35",
+      "label": {
+        "de": "Adipositas BMI 35-39",
+        "fr": "Obésité IMC 35-39",
+        "en": "Obesity BMI 35-39"
+      },
+      "affects": [
+        "covid"
+      ]
+    },
+    {
+      "code": "obesity_40",
+      "label": {
+        "de": "Adipositas BMI ≥ 40",
+        "fr": "Obésité IMC ≥ 40",
+        "en": "Obesity BMI ≥ 40"
+      },
+      "affects": [
+        "flu",
+        "covid"
+      ]
+    },
+    {
+      "code": "cardiovascular_risk_2",
+      "label": {
+        "de": "Mind. 2 kardiovaskuläre Risikofaktoren (einer davon Diabetes oder Hypertonie)",
+        "fr": "Au moins 2 facteurs de risque cardiovasculaire (dont diabète ou hypertension)",
+        "en": "2+ cardiovascular risk factors (one diabetes or hypertension)"
+      },
+      "affects": [
+        "covid"
+      ]
+    },
+    {
+      "code": "cancer_treatment",
+      "label": {
+        "de": "Krebs unter Behandlung (Chemotherapie)",
+        "fr": "Cancer sous traitement (chimiothérapie)",
+        "en": "Cancer under treatment (chemotherapy)"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "transplant",
+      "label": {
+        "de": "Organ- oder Stammzelltransplantation",
+        "fr": "Greffe d'organe ou de cellules souches",
+        "en": "Organ or stem-cell transplant"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "hiv",
+      "label": {
+        "de": "HIV-Infektion",
+        "fr": "Infection VIH",
+        "en": "HIV infection"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv"
+      ]
+    },
+    {
+      "code": "immunosuppressive_therapy",
+      "label": {
+        "de": "Immunsuppressive Therapie (z. B. Methotrexat, Biologika, Kortison)",
+        "fr": "Traitement immunosuppresseur (p. ex. méthotrexate, biologiques, cortisone)",
+        "en": "Immunosuppressive therapy (e.g. methotrexate, biologics, steroids)"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "autoimmune_immunosuppressed",
+      "label": {
+        "de": "Autoimmunkrankheit mit Immunsuppression (z. B. rheumatoide Arthritis)",
+        "fr": "Maladie auto-immune sous immunosuppression (p. ex. polyarthrite rhumatoïde)",
+        "en": "Autoimmune disease needing immunosuppression (e.g. rheumatoid arthritis)"
+      },
+      "affects": [
+        "flu",
+        "pcv",
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "complement_deficiency",
+      "label": {
+        "de": "Komplementdefekt / Eculizumab",
+        "fr": "Déficit du complément / éculizumab",
+        "en": "Complement deficiency / eculizumab"
+      },
+      "affects": [
+        "flu",
+        "pcv",
+        "men"
+      ]
+    },
+    {
+      "code": "trisomy21",
+      "label": {
+        "de": "Trisomie 21",
+        "fr": "Trisomie 21",
+        "en": "Down syndrome (trisomy 21)"
+      },
+      "affects": [
+        "covid"
+      ]
+    },
+    {
+      "code": "ischemic_heart_symptomatic",
+      "label": {
+        "de": "Symptomatische ischämische Herzkrankheit trotz Therapie",
+        "fr": "Cardiopathie ischémique symptomatique malgré traitement",
+        "en": "Symptomatic ischaemic heart disease despite treatment"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "post_mi",
+      "label": {
+        "de": "Status nach Herzinfarkt",
+        "fr": "Après infarctus du myocarde",
+        "en": "After myocardial infarction"
+      },
+      "affects": [
+        "flu",
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "mi_last_12_months",
+      "label": {
+        "de": "Herzinfarkt in den letzten 12 Monaten",
+        "fr": "Infarctus du myocarde dans les 12 derniers mois",
+        "en": "Myocardial infarction in the last 12 months"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "resistant_hypertension",
+      "label": {
+        "de": "Therapieresistente Hypertonie (> 160 mmHg) oder mit Endorganschaden",
+        "fr": "Hypertension résistante (> 160 mmHg) ou avec atteinte d'organe",
+        "en": "Treatment-resistant hypertension (> 160 mmHg) or with organ damage"
+      },
+      "affects": [
+        "covid",
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "ckd_stage4",
+      "label": {
+        "de": "Schwere Niereninsuffizienz ab Stadium 4 (GFR < 30)",
+        "fr": "Insuffisance rénale sévère dès stade 4 (DFG < 30)",
+        "en": "Severe kidney failure stage 4+ (GFR < 30)"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "stroke",
+      "label": {
+        "de": "Status nach Schlaganfall",
+        "fr": "Après AVC",
+        "en": "After stroke"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "neuromuscular_breathing",
+      "label": {
+        "de": "Neuromuskuläre Erkrankung mit eingeschränkter Atmung (z. B. Myasthenie)",
+        "fr": "Maladie neuromusculaire avec atteinte respiratoire (p. ex. myasthénie)",
+        "en": "Neuromuscular disease limiting breathing (e.g. myasthenia)"
+      },
+      "affects": [
+        "flu",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "hematologic_cancer",
+      "label": {
+        "de": "Leukämie, Lymphom oder Myelom",
+        "fr": "Leucémie, lymphome ou myélome",
+        "en": "Leukaemia, lymphoma or myeloma"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "immunosuppression_intensive",
+      "label": {
+        "de": "Intensive Immunsuppression (Prednison > 20 mg/Tag, CAR-T, Kombinationen)",
+        "fr": "Immunosuppression intensive (prednisone > 20 mg/j, CAR-T, combinaisons)",
+        "en": "Intensive immunosuppression (prednisone > 20 mg/day, CAR-T, combinations)"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "hiv_cd4_low",
+      "label": {
+        "de": "HIV mit CD4 < 200/µl",
+        "fr": "VIH avec CD4 < 200/µl",
+        "en": "HIV with CD4 < 200/µL"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "primary_immunodeficiency",
+      "label": {
+        "de": "Angeborener schwerer Immundefekt (z. B. CVID)",
+        "fr": "Déficit immunitaire congénital sévère (p. ex. CVID)",
+        "en": "Severe inborn immunodeficiency (e.g. CVID)"
+      },
+      "affects": [
+        "flu",
+        "covid",
+        "pcv",
+        "rsv_high",
+        "rsv_very_high"
+      ]
+    },
+    {
+      "code": "frailty",
+      "label": {
+        "de": "Gebrechlichkeit (Frailty)",
+        "fr": "Fragilité",
+        "en": "Frailty"
+      },
+      "affects": [
+        "rsv_high"
+      ]
+    },
+    {
+      "code": "celiac",
+      "label": {
+        "de": "Zöliakie",
+        "fr": "Maladie cœliaque",
+        "en": "Coeliac disease"
+      },
+      "affects": [
+        "pcv"
+      ]
+    },
+    {
+      "code": "cochlear_implant",
+      "label": {
+        "de": "Cochleaimplantat",
+        "fr": "Implant cochléaire",
+        "en": "Cochlear implant"
+      },
+      "affects": [
+        "pcv"
+      ]
+    }
+  ],
+  "languages": [
+    "de",
+    "fr",
+    "en"
+  ],
+  "sources": [
+    {
+      "doc_id": "D01",
+      "title": "Schweizerischer Impfplan 2026",
+      "publisher": "BAG / EKIF",
+      "version": "Stand Februar 2026",
+      "url": "https://www.bag.admin.ch/de/schweizerischer-impfplan"
+    },
+    {
+      "doc_id": "D02",
+      "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+      "publisher": "BAG",
+      "version": "vom 1. Januar 2027",
+      "url": "https://www.bag.admin.ch/de/prophylaktische-impfungen"
+    },
+    {
+      "doc_id": "D03",
+      "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+      "publisher": "BAG",
+      "version": "publiziert 24.06.2026",
+      "url": "https://www.bag.admin.ch/de/prophylaktische-impfungen"
+    },
+    {
+      "doc_id": "D04",
+      "title": "Erlaubte Impfungen in der Apotheke nach Kantonen",
+      "publisher": "pharmaSuisse",
+      "version": "Stand 11.11.2026",
+      "url": "https://pharmasuisse.org"
+    },
+    {
+      "doc_id": "D05",
+      "title": "Empfehlungen zur Impfung und Immunisierung gegen RSV, Update 2026 (BAG-Bulletin 2026)",
+      "publisher": "BAG / EKIF",
+      "version": "publiziert 29.09.2026",
+      "url": "https://www.bag.admin.ch/de/bag-bulletin-2026-1-36"
+    },
+    {
+      "doc_id": "T01",
+      "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+      "publisher": "START Global, aus kantonalem Recht und pharmaSuisse",
+      "version": "Stand 02.12.2026",
+      "url": ""
+    }
+  ]
+}

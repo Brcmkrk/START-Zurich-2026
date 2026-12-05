@@ -136,6 +136,7 @@ python eval/voice_score.py --validate                     # utterances still mat
 python eval/voice_score.py --transcripts-only             # text -> fields only (POST /api/ask); no audio
 python eval/voice_score.py --decide --wifi-off            # clips -> transcribe -> fields -> verdicts
 python eval/voice_score.py --clips D:/voice-clips --group de,fr --persona p03,p05
+python eval/voice_score.py --stt local --clips D:/tel-clips  # transcribe in-process with faster-whisper
 python -m unittest discover -s eval/tests -t .            # harness tests (fake backend, generated silence)
 ```
 
@@ -192,7 +193,8 @@ case's request, without the fields the caller must not use (persona 8), in the c
 |---|---|
 | Fields correct | for every expected field of every item: the value read equals the expected one. Lists (`vaccines`, `conditions`) compare as sets, and booleans never equal numbers. A field that was not heard counts as wrong. A failed item (HTTP error, timeout) counts all its fields wrong. Reported overall, per field, per group and per speaker. N = fields checked |
 | Same verdicts as typed | with `--decide`: the voice-built and the typed request agree when every verdict value and `rule_id` matches for every vaccine: recommended, pharmacy, coverage today and from 1 Jan 2027, plus coadministration. Citations, texts, status and the question are not compared. A voice step that failed counts as a disagreement; a typed request that failed is "not compared". N = items compared |
-| Seconds to transcript | clips: wall-clock time from sending the finished clip (the end of speech) until the transcript arrives |
+| Word error rate | clips only: (substitutions + deletions + insertions) / words of the line in `utterances.json`, summed over the clips of a group. Both sides are lowercased; punctuation, apostrophes, hyphens and the dots inside numbers split words; accents and digits stay. N = words. Lines without text (gsw placeholders) have no word error rate |
+| Seconds to transcript | clips: wall-clock time from sending the finished clip (the end of speech) until the transcript arrives. With `--stt local`: the in-process transcription only; the model load is reported once in the run facts |
 | Seconds to fields | the time above plus the `/api/ask` round trip. With `--transcripts-only`: text to fields only, so not seconds from end of speech |
 | Seconds to decision | the time to fields plus `/api/decide` on the voice-built request. Needs `--decide`, and counts only answers with HTTP 200. The pharmacist's confirmation is not included |
 | p50 / p95 / max | nearest-rank percentiles in seconds, each with its N |
@@ -209,6 +211,37 @@ Exit code 0 when the run completed: wrong fields are results, not failures. Exit
 Each run prints a Markdown summary and writes `eval/results/voice-<UTC yyyymmdd-hhmmss>-<sha>.json`, which is
 gitignored. The file holds, per item: the transcript, the fields read, the voice-built request, the wrong fields and
 the verdict paths that differ. Clip folders are not written to it. `--no-write` skips the file.
+
+### Telephone quality and local Whisper (#43)
+
+The phone demo feeds a real call (Phone Link over Bluetooth hands-free, or a G.711 line) into the local voice loop.
+To see whether Whisper copes with narrowband audio before trying a real call:
+
+```sh
+# 1. synthetic 16 kHz clips; on a laptop without a de/fr System.Speech voice, use Piper voices instead of the .ps1.
+#    Piper (GPL-3.0) runs as its own process from a separate environment (--piper-python); it is never imported.
+#    Its output varies slightly from run to run, so a regenerated clip set is a new set: score it again.
+python eval/voice/make_piper_clips.py --out C:/voice-clips/piper16 --piper-python C:/venvs/piper/Scripts/python.exe     --voice de=C:/voice-models/piper/de_DE-thorsten-medium.onnx --voice fr=C:/voice-models/piper/fr_FR-siwis-medium.onnx
+# 2. telephone copies: 8 kHz mono 16-bit, 300-3400 Hz band-pass, G.711 mu-law encode/decode (--no-mulaw to skip)
+python eval/voice/telephone_clips.py C:/voice-clips/piper16 C:/voice-clips/piper-tel8k
+# 3. the same scorer on both folders, transcribing in-process with faster-whisper small int8 on CPU
+python eval/voice_score.py --stt local --clips C:/voice-clips/piper16 --group de,fr
+python eval/voice_score.py --stt local --clips C:/voice-clips/piper-tel8k --group de,fr
+# 4. metrics-only comparison that may be committed (no audio, no transcripts)
+python eval/voice_compare.py eval/results/voice-<16k>.json eval/results/voice-<tel>.json     --label "16 kHz" --label "8 kHz telephone" --also-without p07 --note "<which voices>" --out eval/results/<date>-voice-telephone
+```
+
+- `--stt local` loads faster-whisper (`--whisper-model small`, `--whisper-compute int8`, `--whisper-device cpu`,
+  `--whisper-beam 5`, as `docs/VOICE_LOCAL.md` recommends) once, sets the language per clip (gsw as de) and records
+  the model, settings, CPU name and load time in the run facts. Fields still come from `/api/ask`.
+- faster-whisper (MIT) and piper-tts (GPL-3.0) are not eval dependencies: install them in a virtual environment outside
+  the repository and run steps 1 and 3 with its Python. Models and voices stay outside the repository too
+  (`HF_HUB_OFFLINE=1` once the Whisper model is cached). The voices: `de_DE-thorsten-medium` CC0,
+  `fr_FR-siwis-medium` CC BY 4.0 (credit SIWIS and Hi-Fi TTS); their clips are never committed.
+- Telephone clips get the speaker label `<speaker>-tel`; `voice_compare.py` lines them up with their source clip.
+- What the telephone copy leaves out: noise, echo, packet loss, automatic gain control and Bluetooth codec artefacts.
+  A real call is harder. A synthetic voice is cleaner than a caller: say so next to every number.
+- First run: `eval/results/2026-12-05-voice-telephone.md`.
 
 Not measured by this script: "no field is applied without the pharmacist's confirmation". That is a property of the
 UI and needs a frontend test. The time the agent takes to ask its follow-up question is not measured either.

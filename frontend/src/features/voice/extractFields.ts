@@ -4,7 +4,7 @@ import enCH from '../../i18n/locales/en-CH.json';
 import { CANTON_CODES, REFERENCE_DATE, type CantonCode } from '../../lib/config';
 import { isAfter, isIsoDate } from '../../lib/date';
 import type { VaccineId } from '../../types/api';
-import type { AssessmentFormValues } from '../assessment/schema';
+import type { VoiceFieldValues } from '../assessment/voiceBridge';
 
 /**
  * Reads form facts out of one spoken or typed sentence, on this device, with fixed patterns (no model, no network).
@@ -20,7 +20,7 @@ import type { AssessmentFormValues } from '../assessment/schema';
 
 export interface VoiceExtraction {
   /** Only the fields that were recognised. */
-  values: Partial<AssessmentFormValues>;
+  values: VoiceFieldValues;
   /** Immunodeficiency was mentioned without a degree: the pharmacist has to choose it in the form. */
   immunodeficiencyMentioned: boolean;
 }
@@ -191,7 +191,7 @@ function findImmunodeficiency(text: string): { value?: 'none' | 'moderate' | 'se
 
 export function extractFields(sentence: string): VoiceExtraction {
   const text = normalise(sentence);
-  const values: Partial<AssessmentFormValues> = {};
+  const values: VoiceFieldValues = {};
 
   const canton = findCanton(sentence, text);
   if (canton) values.canton = canton;

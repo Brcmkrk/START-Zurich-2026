@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "invalid_input",
+    "message": "This prototype evaluates the case date 2026-12-05 only.",
+    "field": "today"
+  }
+}

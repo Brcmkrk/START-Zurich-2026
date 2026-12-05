@@ -1,0 +1,1456 @@
+{
+  "decision_id": "d_b6383b5b8b15",
+  "today": "2026-12-05",
+  "language": "de",
+  "rules_version": "datapack-2026-12-02 / engine 0.1.0",
+  "headline": "Grippe (saisonal): Angabe fehlt · Covid-19: Angabe fehlt · FSME (Zeckenenzephalitis): Angabe fehlt · Gürtelrose (Herpes Zoster): Angabe fehlt · Diphtherie-Tetanus(-Pertussis) Auffrischung: über den Arzt · Pneumokokken: Angabe fehlt · Meningokokken ACWY: Angabe fehlt · RSV: Angabe fehlt",
+  "question": {
+    "field": "conditions",
+    "text": "Hat die Person eine dieser chronischen Erkrankungen?",
+    "options": [
+      {
+        "value": "heart_failure",
+        "label": "Herzinsuffizienz (NYHA II)"
+      },
+      {
+        "value": "heart_failure_covid",
+        "label": "Herzinsuffizienz NYHA II–IV mit NT-proBNP > 125 pg/ml oder Kardiomyopathie"
+      },
+      {
+        "value": "heart_failure_severe",
+        "label": "Herzinsuffizienz NYHA III/IV"
+      },
+      {
+        "value": "chronic_heart_disease",
+        "label": "Chronische Herzerkrankung"
+      },
+      {
+        "value": "asthma",
+        "label": "Asthma bronchiale"
+      },
+      {
+        "value": "copd",
+        "label": "COPD GOLD II"
+      },
+      {
+        "value": "copd_severe",
+        "label": "COPD GOLD 3-4"
+      },
+      {
+        "value": "severe_asthma",
+        "label": "Schweres Asthma (orale Steroide)"
+      },
+      {
+        "value": "chronic_lung_disease",
+        "label": "Chronische Lungenerkrankung (z. B. Lungenfibrose)"
+      },
+      {
+        "value": "chronic_liver_disease",
+        "label": "Chronische Lebererkrankung"
+      },
+      {
+        "value": "liver_cirrhosis",
+        "label": "Leberzirrhose"
+      },
+      {
+        "value": "asplenia",
+        "label": "Asplenie / Funktionsstörung der Milz"
+      },
+      {
+        "value": "ckd",
+        "label": "Niereninsuffizienz (GFR < 60)"
+      },
+      {
+        "value": "dialysis",
+        "label": "Dialyse / terminale Niereninsuffizienz"
+      },
+      {
+        "value": "nephrotic_syndrome",
+        "label": "Nephrotisches Syndrom"
+      },
+      {
+        "value": "neurological_disease",
+        "label": "Neurologische Erkrankung (z. B. Parkinson, Schlaganfall)"
+      },
+      {
+        "value": "diabetes_organ",
+        "label": "Diabetes mit Auswirkung auf Herz, Lunge oder Niere"
+      },
+      {
+        "value": "diabetes_uncontrolled",
+        "label": "Diabetes mit HbA1c ≥ 8 % oder Spätkomplikationen"
+      },
+      {
+        "value": "obesity_35",
+        "label": "Adipositas BMI 35-39"
+      },
+      {
+        "value": "obesity_40",
+        "label": "Adipositas BMI ≥ 40"
+      },
+      {
+        "value": "cardiovascular_risk_2",
+        "label": "Mind. 2 kardiovaskuläre Risikofaktoren (einer davon Diabetes oder Hypertonie)"
+      },
+      {
+        "value": "cancer_treatment",
+        "label": "Krebs unter Behandlung (Chemotherapie)"
+      },
+      {
+        "value": "transplant",
+        "label": "Organ- oder Stammzelltransplantation"
+      },
+      {
+        "value": "hiv",
+        "label": "HIV-Infektion"
+      },
+      {
+        "value": "immunosuppressive_therapy",
+        "label": "Immunsuppressive Therapie (z. B. Methotrexat, Biologika, Kortison)"
+      },
+      {
+        "value": "autoimmune_immunosuppressed",
+        "label": "Autoimmunkrankheit mit Immunsuppression (z. B. rheumatoide Arthritis)"
+      },
+      {
+        "value": "complement_deficiency",
+        "label": "Komplementdefekt / Eculizumab"
+      },
+      {
+        "value": "trisomy21",
+        "label": "Trisomie 21"
+      },
+      {
+        "value": "ischemic_heart_symptomatic",
+        "label": "Symptomatische ischämische Herzkrankheit trotz Therapie"
+      },
+      {
+        "value": "post_mi",
+        "label": "Status nach Herzinfarkt"
+      },
+      {
+        "value": "mi_last_12_months",
+        "label": "Herzinfarkt in den letzten 12 Monaten"
+      },
+      {
+        "value": "resistant_hypertension",
+        "label": "Therapieresistente Hypertonie (> 160 mmHg) oder mit Endorganschaden"
+      },
+      {
+        "value": "ckd_stage4",
+        "label": "Schwere Niereninsuffizienz ab Stadium 4 (GFR < 30)"
+      },
+      {
+        "value": "stroke",
+        "label": "Status nach Schlaganfall"
+      },
+      {
+        "value": "neuromuscular_breathing",
+        "label": "Neuromuskuläre Erkrankung mit eingeschränkter Atmung (z. B. Myasthenie)"
+      },
+      {
+        "value": "hematologic_cancer",
+        "label": "Leukämie, Lymphom oder Myelom"
+      },
+      {
+        "value": "immunosuppression_intensive",
+        "label": "Intensive Immunsuppression (Prednison > 20 mg/Tag, CAR-T, Kombinationen)"
+      },
+      {
+        "value": "hiv_cd4_low",
+        "label": "HIV mit CD4 < 200/µl"
+      },
+      {
+        "value": "primary_immunodeficiency",
+        "label": "Angeborener schwerer Immundefekt (z. B. CVID)"
+      },
+      {
+        "value": "frailty",
+        "label": "Gebrechlichkeit (Frailty)"
+      },
+      {
+        "value": "celiac",
+        "label": "Zöliakie"
+      },
+      {
+        "value": "cochlear_implant",
+        "label": "Cochleaimplantat"
+      }
+    ],
+    "changes": [
+      "covid19.coverage.from_2027_01_01",
+      "covid19.coverage.today",
+      "covid19.pharmacy",
+      "covid19.recommended",
+      "herpes_zoster.coverage.from_2027_01_01",
+      "herpes_zoster.coverage.today",
+      "herpes_zoster.pharmacy",
+      "herpes_zoster.recommended",
+      "influenza.coverage.from_2027_01_01",
+      "influenza.coverage.today",
+      "influenza.pharmacy",
+      "influenza.recommended",
+      "meningococcal_acwy.coverage.from_2027_01_01",
+      "meningococcal_acwy.coverage.today",
+      "meningococcal_acwy.pharmacy",
+      "meningococcal_acwy.recommended",
+      "pneumococcal.coverage.from_2027_01_01",
+      "pneumococcal.coverage.today",
+      "pneumococcal.pharmacy",
+      "pneumococcal.recommended",
+      "rsv.pharmacy",
+      "rsv.recommended",
+      "tbe.pharmacy"
+    ]
+  },
+  "vaccines": [
+    {
+      "vaccine": "influenza",
+      "label": "Grippe (saisonal)",
+      "status": "info_missing",
+      "recommended": {
+        "value": "optional_on_request",
+        "rule_id": "flu.rec.on_request",
+        "reason": "Ohne Risikofaktor nicht speziell empfohlen, aber auf Wunsch möglich.",
+        "citations": [
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 25,
+            "section": "3.1 e",
+            "quote": "Die Grippeimpfung kann auch für alle Personen in Betracht gezogen werden, die ihr Risiko für eine Grippe aus privaten und / oder beruflichen Gründen vermindern möchten.",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=25"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "needs_info",
+        "rule_id": "canton.BE.healthy_only",
+        "reason": "BE erlaubt die Apothekenimpfung nur gesunden Personen: Vorerkrankungen klären.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons)",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Healthy persons from 16 (GesV Art. 19). Since 01.01.2026: influenza, TBE, hepatitis A/B, diphtheria, tetanus, pertussis, polio, COVID-19 and further vaccinations per the Swiss vaccination plan.",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 6,
+              "section": "4.6",
+              "quote": "1 Dosis jährlich zur Abdeckung der Grippesaison",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=6"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Personen ab 6 Monaten aufgrund einer der folgenden",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Schwangere Personen und Personen, die in den letzten 4 Wochen entbunden haben",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Bewohnende und Patientinnen und Patienten in Pflegeheimen",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 6,
+              "section": "4.6",
+              "quote": "1 Dosis jährlich zur Abdeckung der Grippesaison",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=6"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Personen ab 6 Monaten aufgrund einer der folgenden",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Schwangere Personen und Personen, die in den letzten 4 Wochen entbunden haben",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Bewohnende und Patientinnen und Patienten in Pflegeheimen",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            }
+          ]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 55",
+          "rule_id": null
+        },
+        {
+          "step": "Saison 2026/27 schon geimpft?",
+          "value": "Saisonbeginn: 01.09.2026; erledigt: nein",
+          "rule_id": "flu.season"
+        }
+      ],
+      "conflicts": []
+    },
+    {
+      "vaccine": "covid19",
+      "label": "Covid-19",
+      "status": "info_missing",
+      "recommended": {
+        "value": "needs_info",
+        "rule_id": "covid.rec.risk",
+        "reason": "Unter 65 nur mit Risikoerkrankung empfohlen: klären.",
+        "citations": [
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 16,
+            "section": "1.5 e",
+            "quote": "Die Impfung gegen Covid-19 wird jährlich im Herbst / Winter (idealerweise zwischen Mitte Oktober und Dezember) für alle Personen ab 65 Jahren als ergänzende Impfung empfohlen",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=16"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 29,
+            "section": "3.1 k",
+            "quote": "Personen im Alter von ≥ 16 Jahren mit bestimmten Vorerkrankungen",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=29"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "needs_info",
+        "rule_id": "canton.BE.healthy_only",
+        "reason": "BE erlaubt die Apothekenimpfung nur gesunden Personen: Vorerkrankungen klären.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons)",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Healthy persons from 16 (GesV Art. 19). Since 01.01.2026: influenza, TBE, hepatitis A/B, diphtheria, tetanus, pertussis, polio, COVID-19 and further vaccinations per the Swiss vaccination plan.",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 17,
+              "section": "4.16",
+              "quote": "Personen ab 65 Jahren 1 Dosis im Herbst/Winter",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=17"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 17,
+              "section": "4.16",
+              "quote": "Personen ab 16 Jahren aufgrund einer der folgenden Indikationen:",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=17"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 17,
+              "section": "4.16",
+              "quote": "1 Dosis in jeder Schwangerschaft ab dem 2. Trimenon",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=17"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 17,
+              "section": "4.16",
+              "quote": "Personen ab 65 Jahren 1 Dosis im Herbst/Winter",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=17"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 17,
+              "section": "4.16",
+              "quote": "Personen ab 16 Jahren aufgrund einer der folgenden Indikationen:",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=17"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 17,
+              "section": "4.16",
+              "quote": "1 Dosis in jeder Schwangerschaft ab dem 2. Trimenon",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=17"
+            }
+          ]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 55",
+          "rule_id": null
+        }
+      ],
+      "conflicts": []
+    },
+    {
+      "vaccine": "tbe",
+      "label": "FSME (Zeckenenzephalitis)",
+      "status": "info_missing",
+      "recommended": {
+        "value": "recommended",
+        "rule_id": "tbe.rec.resident",
+        "reason": "BE liegt im FSME-Risikogebiet: empfohlen.",
+        "citations": [
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 22,
+            "section": "3.1 a",
+            "quote": "Die ganze Schweiz, mit Ausnahme des Kantons Tessin, gilt als FSME-Risikogebiet",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=22"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 22,
+            "section": "3.1 a",
+            "quote": "die in einem Risikogebiet wohnen oder sich dort zeitweise aufhalten",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=22"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "needs_info",
+        "rule_id": "canton.BE.healthy_only",
+        "reason": "BE erlaubt die Apothekenimpfung nur gesunden Personen: Vorerkrankungen klären.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons)",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Healthy persons from 16 (GesV Art. 19). Since 01.01.2026: influenza, TBE, hepatitis A/B, diphtheria, tetanus, pertussis, polio, COVID-19 and further vaccinations per the Swiss vaccination plan.",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "covered_with_medical_order",
+          "rule_id": "okp.before_reform",
+          "reason": "Vor dem 1.1.2027 zahlt die OKP nur bei ärztlicher Durchführung oder Verordnung.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 14,
+              "section": "4.11",
+              "quote": "Als FSME-Risikogebiet gilt die ganze Schweiz mit Ausnahme des Kantons Tessin.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=14"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 14,
+              "section": "4.11",
+              "quote": "danach Auffrischimpfung alle 10 Jahre",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=14"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 4,
+              "section": "2.1",
+              "quote": "Diese Änderung tritt per 1. Januar 2027 in Kraft.",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=4"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "covered_with_medical_order",
+          "rule_id": "okp.art4a_1bis.unknown_status",
+          "reason": "Ohne Impfausweis (unbekannter Status) nur auf ärztliche Anordnung.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 14,
+              "section": "4.11",
+              "quote": "Als FSME-Risikogebiet gilt die ganze Schweiz mit Ausnahme des Kantons Tessin.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=14"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 14,
+              "section": "4.11",
+              "quote": "danach Auffrischimpfung alle 10 Jahre",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=14"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 3,
+              "section": "2.1",
+              "quote": "Versicherte mit unbekanntem Impfstatus",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+            }
+          ]
+        }
+      },
+      "next_due": "2026-12-05",
+      "calculation": [
+        {
+          "step": "FSME-Dosen, letzte, nächste fällig",
+          "value": "Dosen: nein; nächste: 05.12.2026",
+          "rule_id": "tbe.schedule"
+        }
+      ],
+      "conflicts": []
+    },
+    {
+      "vaccine": "herpes_zoster",
+      "label": "Gürtelrose (Herpes Zoster)",
+      "status": "info_missing",
+      "recommended": {
+        "value": "needs_info",
+        "rule_id": "hz.rec.age50_immunodeficiency",
+        "reason": "Vor 65 nur bei Immunschwäche empfohlen: klären.",
+        "citations": [
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 24,
+            "section": "3.1 d",
+            "quote": "Personen im Alter von ≥ 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=24"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 24,
+            "section": "3.1 d",
+            "quote": "Personen im Alter von ≥ 18 Jahren, die derzeit an einer schweren Immunschwäche leiden",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=24"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 15,
+            "section": "1.5 b",
+            "quote": "Immunkompetente Personen ab dem Alter von 65 Jahren profitieren von der Impfung gegen Herpes Zoster",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "needs_info",
+        "rule_id": "canton.BE.healthy_only",
+        "reason": "BE erlaubt die Apothekenimpfung nur gesunden Personen: Vorerkrankungen klären.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons); Vaccine-specific note: Via 'further vaccinations per Swiss plan'",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Healthy persons from 16 (GesV Art. 19). Since 01.01.2026: influenza, TBE, hepatitis A/B, diphtheria, tetanus, pertussis, polio, COVID-19 and further vaccinations per the Swiss vaccination plan.",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 65 Jahren 2 Dosen im Abstand von 2 Monaten",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 18 Jahren, die derzeit an einer schweren Immunschwäche leiden",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Kostenübernahme nur bei Verwendung des adjuvantierten Subunit-Impfstoffs",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 65 Jahren 2 Dosen im Abstand von 2 Monaten",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 18 Jahren, die derzeit an einer schweren Immunschwäche leiden",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Kostenübernahme nur bei Verwendung des adjuvantierten Subunit-Impfstoffs",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            }
+          ]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 55",
+          "rule_id": null
+        },
+        {
+          "step": "65. Geburtstag, Immunstatus",
+          "value": "",
+          "rule_id": "hz.rec.age50_immunodeficiency"
+        },
+        {
+          "step": "Gürtelrose-Impfdosen, nächste",
+          "value": "Dosen: nein",
+          "rule_id": "hz.schedule"
+        }
+      ],
+      "conflicts": []
+    },
+    {
+      "vaccine": "dtp_booster",
+      "label": "Diphtherie-Tetanus(-Pertussis) Auffrischung",
+      "status": "doctor_needed",
+      "recommended": {
+        "value": "recommended",
+        "rule_id": "dtp.rec.unknown_status",
+        "reason": "Keine dokumentierte Dosis: unbekannter Status, Nachholimpfung nach ärztlicher Beurteilung.",
+        "citations": [
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 21,
+            "section": "Tabelle 4",
+            "quote": "dT(pa)-IPV-Nachholimpfschemata für unvollständig geimpfte Erwachsenen oder bei unbekanntem Impfstatus",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=21"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 21,
+            "section": "Tabelle 4, Fussnote 3",
+            "quote": "Kontrolle der Tetanustoxin-Antikörper 4 Wochen nach der Impfung",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=21"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "doctor_needed",
+        "rule_id": "dtp.unknown_status.serology",
+        "reason": "Unbekannter Status: 1 Dosis dT(pa)-IPV, dann Tetanus-Antikörper nach 4 Wochen: ärztlich.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons)",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Healthy persons from 16 (GesV Art. 19). Since 01.01.2026: influenza, TBE, hepatitis A/B, diphtheria, tetanus, pertussis, polio, COVID-19 and further vaccinations per the Swiss vaccination plan.",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 21,
+            "section": "Tabelle 4, Fussnote 3",
+            "quote": "Kontrolle der Tetanustoxin-Antikörper 4 Wochen nach der Impfung",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=21"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "covered_with_medical_order",
+          "rule_id": "okp.before_reform",
+          "reason": "Vor dem 1.1.2027 zahlt die OKP nur bei ärztlicher Durchführung oder Verordnung.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 4,
+              "section": "4.1",
+              "quote": "Alter 25–64 Jahre: Auffrischimpfung 1 Dosis alle 20 Jahre (nach letzter Dosis)",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=4"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 4,
+              "section": "2.1",
+              "quote": "Diese Änderung tritt per 1. Januar 2027 in Kraft.",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=4"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "covered_with_medical_order",
+          "rule_id": "okp.art4a_1bis.unknown_status",
+          "reason": "Ohne Impfausweis (unbekannter Status) nur auf ärztliche Anordnung.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 4,
+              "section": "4.1",
+              "quote": "Alter 25–64 Jahre: Auffrischimpfung 1 Dosis alle 20 Jahre (nach letzter Dosis)",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=4"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 3,
+              "section": "2.1",
+              "quote": "Versicherte mit unbekanntem Impfstatus",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+            }
+          ]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 55",
+          "rule_id": null
+        }
+      ],
+      "conflicts": []
+    },
+    {
+      "vaccine": "pneumococcal",
+      "label": "Pneumokokken",
+      "status": "info_missing",
+      "recommended": {
+        "value": "needs_info",
+        "rule_id": "pcv.rec.risk",
+        "reason": "Unter 65 nur bei Risikoerkrankung: klären.",
+        "citations": [
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 15,
+            "section": "1.5 d",
+            "quote": "Seit 2024 wird allen Personen im Alter von ≥ 65 Jahre eine einmalige Impfdosis mit einem zugelassenen und vergüteten konjugierten Pneumokokken-Impfstoff (PCV) als ergänzende Impfung empfohlen",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+          },
+          {
+            "doc_id": "D02",
+            "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+            "version": "vom 1. Januar 2027",
+            "page": 10,
+            "section": "4.8",
+            "quote": "Kostenübernahme der Impfung bei Personen mit einem erhöhten Risiko nur bei Kindern bis 5 Jahre sowie bei Personen ab 18 Jahren.",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=10"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "needs_info",
+        "rule_id": "canton.BE.healthy_only",
+        "reason": "BE erlaubt die Apothekenimpfung nur gesunden Personen: Vorerkrankungen klären.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons); Vaccine-specific note: Via 'further vaccinations per Swiss plan'",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Healthy persons from 16 (GesV Art. 19). Since 01.01.2026: influenza, TBE, hepatitis A/B, diphtheria, tetanus, pertussis, polio, COVID-19 and further vaccinations per the Swiss vaccination plan.",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 10,
+              "section": "4.8",
+              "quote": "Einmalig 1 Dosis eines möglichst hochvalenten konjugierten PCV",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=10"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 10,
+              "section": "4.8",
+              "quote": "Kostenübernahme der Impfung bei Personen mit einem erhöhten Risiko nur bei Kindern bis 5 Jahre sowie bei Personen ab 18 Jahren.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=10"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 10,
+              "section": "4.8",
+              "quote": "seit dem 01.01.2023 bis 31.12.2025 mit einem 13-",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=10"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 10,
+              "section": "4.8",
+              "quote": "Einmalig 1 Dosis eines möglichst hochvalenten konjugierten PCV",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=10"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 10,
+              "section": "4.8",
+              "quote": "Kostenübernahme der Impfung bei Personen mit einem erhöhten Risiko nur bei Kindern bis 5 Jahre sowie bei Personen ab 18 Jahren.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=10"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 10,
+              "section": "4.8",
+              "quote": "seit dem 01.01.2023 bis 31.12.2025 mit einem 13-",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=10"
+            }
+          ]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 55",
+          "rule_id": null
+        }
+      ],
+      "conflicts": []
+    },
+    {
+      "vaccine": "meningococcal_acwy",
+      "label": "Meningokokken ACWY",
+      "status": "info_missing",
+      "recommended": {
+        "value": "needs_info",
+        "rule_id": "men.rec.risk",
+        "reason": "Nur bei Risiko empfohlen: klären.",
+        "citations": [
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 25,
+            "section": "3.1 f",
+            "quote": "werden ab dem Alter von 2 Monaten für Personen mit medizinischen Risikofaktoren einer invasiven Erkrankung (IME) oder mit einem erhöhten Expositionsrisiko empfohlen",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=25"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "needs_info",
+        "rule_id": "canton.BE.healthy_only",
+        "reason": "BE erlaubt die Apothekenimpfung nur gesunden Personen: Vorerkrankungen klären.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons); Vaccine-specific note: Covered by the general cantonal rule (vaccines per Swiss vaccination plan); confirmed by pharmaSuisse",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Healthy persons from 16 (GesV Art. 19). Since 01.01.2026: influenza, TBE, hepatitis A/B, diphtheria, tetanus, pertussis, polio, COVID-19 and further vaccinations per the Swiss vaccination plan.",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 12,
+              "section": "4.9",
+              "quote": "Jugendliche 11-19 Jahre 1 Dosis",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=12"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 12,
+              "section": "4.9",
+              "quote": "danach Auffrischung alle 5 Jahre bei fortbestehendem Risiko",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=12"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 12,
+              "section": "4.9",
+              "quote": "Jugendliche 11-19 Jahre 1 Dosis",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=12"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 12,
+              "section": "4.9",
+              "quote": "danach Auffrischung alle 5 Jahre bei fortbestehendem Risiko",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=12"
+            }
+          ]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {
+          "step": "MenACWY-Dosen (MenC zählt nicht)",
+          "value": "Dosen: nein; MenC erhalten: nein",
+          "rule_id": "men.menc_not_acwy"
+        }
+      ],
+      "conflicts": []
+    },
+    {
+      "vaccine": "rsv",
+      "label": "RSV",
+      "status": "info_missing",
+      "recommended": {
+        "value": "needs_info",
+        "rule_id": "rsv.rec.risk",
+        "reason": "Unter 75 nur mit (sehr) hohem Risiko: klären.",
+        "citations": [
+          {
+            "doc_id": "D05",
+            "title": "Empfehlungen zur Impfung und Immunisierung gegen RSV, Update 2026 (BAG-Bulletin 2026)",
+            "version": "publiziert 29.09.2026",
+            "page": 6,
+            "section": "Erwachsene",
+            "quote": "2. Als Risikogruppenimpfung für Personen zwischen 65 und 74 Jahren mit einem hohen Risiko für eine schwere RSV-Erkrankung.",
+            "url": "https://www.bag.admin.ch/de/bag-bulletin-2026-1-36"
+          },
+          {
+            "doc_id": "D05",
+            "title": "Empfehlungen zur Impfung und Immunisierung gegen RSV, Update 2026 (BAG-Bulletin 2026)",
+            "version": "publiziert 29.09.2026",
+            "page": 6,
+            "section": "Erwachsene",
+            "quote": "3. Als Risikogruppenimpfung für Patientinnen und Patienten im Alter von 18 bis 64 Jahren mit einem sehr hohen Risiko",
+            "url": "https://www.bag.admin.ch/de/bag-bulletin-2026-1-36"
+          },
+          {
+            "doc_id": "D05",
+            "title": "Empfehlungen zur Impfung und Immunisierung gegen RSV, Update 2026 (BAG-Bulletin 2026)",
+            "version": "publiziert 29.09.2026",
+            "page": 10,
+            "section": "Tabelle 3",
+            "quote": "Tabelle 3: Impfempfehlungen gegen RSV für Personen mit hohem und sehr hohem Risiko für schwere RSV-Erkrankungen.",
+            "url": "https://www.bag.admin.ch/de/bag-bulletin-2026-1-36"
+          },
+          {
+            "doc_id": "D05",
+            "title": "Empfehlungen zur Impfung und Immunisierung gegen RSV, Update 2026 (BAG-Bulletin 2026)",
+            "version": "publiziert 29.09.2026",
+            "page": 9,
+            "section": "Tabelle 3",
+            "quote": "Gebrechliche Personen und Personen, die in Pflegeheimen oder anderen Langzeit-Pflegeeinrichtungen leben",
+            "url": "https://www.bag.admin.ch/de/bag-bulletin-2026-1-36"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "needs_info",
+        "rule_id": "canton.BE.healthy_only",
+        "reason": "BE erlaubt die Apothekenimpfung nur gesunden Personen: Vorerkrankungen klären.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons); Vaccine-specific note: Covered by the general cantonal rule (vaccines per Swiss vaccination plan); confirmed by pharmaSuisse",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons BE · Gesundheitsverordnung BE (BSG 811.111) Art. 19; summary by Apothekerverband des Kantons Bern (01.01.2026)",
+            "quote": "Healthy persons from 16 (GesV Art. 19). Since 01.01.2026: influenza, TBE, hepatitis A/B, diphtheria, tetanus, pertussis, polio, COVID-19 and further vaccinations per the Swiss vaccination plan.",
+            "url": "https://apobern.ch/dienstleistungen/"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "not_covered",
+          "rule_id": "okp.rsv.adults",
+          "reason": "RSV-Impfung für Erwachsene wird nicht bezahlt (ausser Schwangere Woche 32 bis 36).",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 21,
+              "section": "4.20",
+              "quote": "Keine Kostenübernahme der RSV-Impfung für erwachsene Personen - unabhängig vom Alter und von Risikofaktoren - ausser für schwangere Personen in der 32 0/7–36 0/7 Schwangerschaftswoche",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=21"
+            },
+            {
+              "doc_id": "D05",
+              "title": "Empfehlungen zur Impfung und Immunisierung gegen RSV, Update 2026 (BAG-Bulletin 2026)",
+              "version": "publiziert 29.09.2026",
+              "page": 11,
+              "section": "Vergütung",
+              "quote": "Per 2026 und bis auf weiteres nicht vergütet sind die RSV-Impfungen für nicht-schwangere Personen.",
+              "url": "https://www.bag.admin.ch/de/bag-bulletin-2026-1-36"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "not_covered",
+          "rule_id": "okp.rsv.adults",
+          "reason": "RSV-Impfung für Erwachsene wird nicht bezahlt (ausser Schwangere Woche 32 bis 36).",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 21,
+              "section": "4.20",
+              "quote": "Keine Kostenübernahme der RSV-Impfung für erwachsene Personen - unabhängig vom Alter und von Risikofaktoren - ausser für schwangere Personen in der 32 0/7–36 0/7 Schwangerschaftswoche",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=21"
+            },
+            {
+              "doc_id": "D05",
+              "title": "Empfehlungen zur Impfung und Immunisierung gegen RSV, Update 2026 (BAG-Bulletin 2026)",
+              "version": "publiziert 29.09.2026",
+              "page": 11,
+              "section": "Vergütung",
+              "quote": "Per 2026 und bis auf weiteres nicht vergütet sind die RSV-Impfungen für nicht-schwangere Personen.",
+              "url": "https://www.bag.admin.ch/de/bag-bulletin-2026-1-36"
+            }
+          ]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 55",
+          "rule_id": null
+        }
+      ],
+      "conflicts": []
+    }
+  ],
+  "coadministration": {
+    "value": "same_visit_ok",
+    "rule_id": "coadmin.inactivated",
+    "reason": "Gleichzeitig möglich: zwischen inaktivierten Impfstoffen ist kein Abstand nötig (verschiedene Injektionsstellen).",
+    "citations": [
+      {
+        "doc_id": "D01",
+        "title": "Schweizerischer Impfplan 2026",
+        "version": "Stand Februar 2026",
+        "page": 43,
+        "section": "Abstände",
+        "quote": "Bei inaktivierten Impfstoffen oder sequentieller Gabe von inaktivierten und Lebendimpfstoffen ist ein solcher Abstand nicht nötig",
+        "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=43"
+      }
+    ]
+  },
+  "disclaimer": "Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet."
+}
