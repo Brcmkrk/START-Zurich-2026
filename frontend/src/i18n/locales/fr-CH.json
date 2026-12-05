@@ -7,6 +7,7 @@
   },
   "nav": {
     "label": "Navigation principale",
+    "counter": "Comptoir",
     "assessment": "Nouvelle évaluation",
     "sources": "Sources de référence",
     "about": "À propos"

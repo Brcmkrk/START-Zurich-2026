@@ -12,7 +12,7 @@ export function MainNav({ view, onNavigate }: MainNavProps) {
   const { t } = useTranslation();
   return (
     <nav aria-label={t('nav.label')}>
-      <ul className="grid grid-cols-3 gap-1 lg:flex lg:justify-end">
+      <ul className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:flex lg:justify-end">
         {VIEWS.map((v) => {
           const current = v === view;
           return (

@@ -7,6 +7,7 @@
   },
   "nav": {
     "label": "Main navigation",
+    "counter": "Counter",
     "assessment": "New assessment",
     "sources": "Reference sources",
     "about": "About"

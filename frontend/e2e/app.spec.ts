@@ -97,7 +97,7 @@ const labelRe = (locale: Locale, key: string, vars?: Record<string, string | num
   new RegExp(`^${escapeRe(tr(locale, key, vars))}`);
 const exactRe = (text: string) => new RegExp(`^${escapeRe(text)}$`);
 
-const LANGUAGE_BUTTON: Record<Locale, string> = { 'de-CH': 'Deutsch (DE)', 'fr-CH': 'Français (FR)', 'en-CH': 'English (EN)' };
+const LANGUAGE_BUTTON: Record<Locale, string> = { 'de-CH': 'DE, Deutsch', 'fr-CH': 'FR, Français', 'en-CH': 'EN, English' };
 
 // ---------------------------------------------------------------------------------------------------------------
 // Page helpers
@@ -136,6 +136,12 @@ const h1 = (page: Page, locale: Locale, key: string) => page.getByRole('heading'
 
 function nav(page: Page, locale: Locale): Locator {
   return page.getByRole('navigation', { name: tr(locale, 'nav.label') });
+}
+
+/** The app lands on the counter screen; its header links to the form ("Formular"). */
+async function openForm(page: Page) {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('button', { name: 'Formular', exact: true }).click();
 }
 
 async function goTo(page: Page, locale: Locale, view: 'assessment' | 'sources' | 'about') {
@@ -192,8 +198,8 @@ async function browserState(page: Page) {
 // ---------------------------------------------------------------------------------------------------------------
 
 test.describe('VaxGuide CH', () => {
-  test('opens directly on the assessment, in German', async ({ page }) => {
-    await page.goto('/');
+  test('the form opens from the counter screen, in German', async ({ page }) => {
+    await openForm(page);
     await expect(h1(page, 'de-CH', 'assessment.title')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de-CH');
     await expect(page.getByRole('button', { name: LANGUAGE_BUTTON['de-CH'] })).toHaveAttribute('aria-pressed', 'true');
@@ -202,7 +208,7 @@ test.describe('VaxGuide CH', () => {
   });
 
   test('switching DE → FR → EN keeps canton, age and history rows', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await canton(page, 'de-CH').selectOption('ZH');
     await age(page, 'de-CH').fill('55');
     await addDose(page, 'de-CH', 'influenza', '2025-10-15');
@@ -222,7 +228,7 @@ test.describe('VaxGuide CH', () => {
 
   test('Sources → About → back keeps the entered values', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/');
+    await openForm(page);
     await canton(page, 'de-CH').selectOption('BE');
     await birthDate(page, 'de-CH').fill('1971-03-14');
     await addDose(page, 'de-CH', 'influenza', '2025-10-15');
@@ -243,7 +249,7 @@ test.describe('VaxGuide CH', () => {
 
   test('validation errors appear on submit and follow the language', async ({ page }) => {
     const api = await mockApi(page);
-    await page.goto('/');
+    await openForm(page);
     await submit(page, 'de-CH');
 
     await expect(page.getByText(tr('de-CH', 'validation.cantonRequired'))).toBeVisible();
@@ -270,7 +276,7 @@ test.describe('VaxGuide CH', () => {
     page,
   }) => {
     const api = await mockApi(page);
-    await page.goto('/');
+    await openForm(page);
     await canton(page, 'de-CH').selectOption('ZH');
     await birthDate(page, 'de-CH').fill('1971-03-14');
 
@@ -355,7 +361,7 @@ test.describe('VaxGuide CH', () => {
 
   test('without a backend: says it is not reachable and offers the recorded demo, clearly labelled', async ({ page }) => {
     await noBackend(page);
-    await page.goto('/');
+    await openForm(page);
     await canton(page, 'de-CH').selectOption('ZH');
     await age(page, 'de-CH').fill('55');
     await submit(page, 'de-CH');
@@ -371,7 +377,7 @@ test.describe('VaxGuide CH', () => {
   });
 
   test('Clear assessment asks first: Cancel keeps everything, Delete empties the form', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await canton(page, 'de-CH').selectOption('ZH');
     await age(page, 'de-CH').fill('55');
     await addDose(page, 'de-CH', 'influenza', '2025-10-15');
@@ -412,7 +418,7 @@ test.describe('VaxGuide CH', () => {
     await page.context().clearCookies();
     await mockApi(page);
 
-    await page.goto('/');
+    await openForm(page);
     // A new tab already holds about:blank + this page; the app itself must not add history entries.
     const historyAtStart = await page.evaluate(() => window.history.length);
     await canton(page, 'de-CH').selectOption('ZH');
@@ -451,7 +457,7 @@ test.describe('VaxGuide CH', () => {
 
   test('no horizontal scrolling on any view', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/');
+    await openForm(page);
     await noHorizontalScroll(page, 'assessment (empty)');
 
     await canton(page, 'de-CH').selectOption('ZH');
