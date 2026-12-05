@@ -19,8 +19,9 @@ pack, real patient information, vaccine brand names, company branding or a Swiss
 ## Phone scene (20 seconds, insert after the French scene)
 
 Show the local phone loop. The fictional caller asks about shingles at age 55, then says they take methotrexate.
-Show the engine's question and the answer changing to **doctor needed**. Voiceover: "The agent says the call is
-automatic, asks only for the vaccine, age and the engine's question, and lets the decision engine decide."
+Show the engine's question and the app summary changing to **doctor needed**. The caller hears no verdict; the agent
+ends with "the pharmacist will call you back." Voiceover: "The agent says the call is automatic, asks only for the
+vaccine, age and the engine's question, and lets the pharmacist review the evidence and call back."
 
 Run the exact phone command from `voice/README.md` with the engine already running:
 
@@ -36,7 +37,8 @@ and engine result:
 & $py -m voice.phone_loop --lang de --canton ZH --text
 ```
 
-Label the fallback as text mode in the edit; do not claim that a phone call was recorded.
+Label the fallback as text mode in the edit; do not claim that a phone call was recorded. Show the callback number as
+local-only and delete it after the fictional callback.
 Shift the booklet, patient-explainer and close shots 20 seconds later in the final timeline; the full cut is 2:20.
 
 ## Capture notes
