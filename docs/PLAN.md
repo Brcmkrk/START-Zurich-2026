@@ -17,13 +17,17 @@ tell it was done correctly?" Score each case 0 to 2 on: real input supplied; one
 flip moment; our team's edge; few other teams will want it. Rank by total.
 
 ## Stack
-| Part | Choice |
+What we built (engine on branch `task/2-engine`):
+
+| Part | Built |
 |---|---|
-| Decision engine | Python, FastAPI, Pydantic, SQLite; every decision logged with input, rule and result |
-| Model | Nebius Token Factory (OpenAI-compatible, open models), key in `.env` |
-| Frontend | React, one screen: input, decision, evidence, the control that changes a fact |
-| Voice | ElevenLabs agent calling the same backend, only if speech completes the task |
-| GPU | Available for fine-tuning a small open model or self-hosting one, if the case needs it |
+| Decision engine | Python, standard library HTTP server (no install needed): `GET /api/meta`, `POST /api/decide`, `POST /api/ask`, `POST /api/booklet/read`. Coded rules with citations; `/api/ask` reads counter questions with rules, no model call. Optional decision log: one JSON line per decision when `DECISION_LOG` is set |
+| Model | Only the booklet reader uses one: a local vision model through Ollama on `127.0.0.1` (default `qwen3-vl:4b-instruct`). A cloud provider is refused unless `BOOKLET_ALLOW_CLOUD=1` |
+| Frontend | React, TypeScript, Vite; counter screen as the landing view |
+| Voice | Local phone loop in `voice/`: faster-whisper, Piper voices, de/fr/en with a fixed language per call; calls the same engine |
+
+Pre-case plan (Friday, kept for history; not what we built): FastAPI + SQLite with every decision logged, a cloud
+model API, an ElevenLabs voice agent, a GPU for fine-tuning if needed.
 
 ## Timeline
 | When | Must be true |

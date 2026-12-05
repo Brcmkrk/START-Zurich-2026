@@ -32,9 +32,13 @@ no company branding, no vaccine brand names, on slides or in speech. Every numbe
 - Notes: "Normal case, tricky case, and a case where the right answer is: a doctor is needed."
 
 **Slide 4, accuracy (3:30-4:00).**
-- Agreement with hand-checked answers on the eval set: [TBD: measured by eval/score.py].
-- DE and FR give identical verdicts and citations: [TBD: measured by eval/score.py].
-- Median and slowest time to answer: [TBD: measured by eval/score.py].
+- Regression agreement with our own reading of the sources: 333/337 verdict fields per language on 97 ready
+  cases (98.8%); most of these cases came from the engine's own tests, so this is a regression check, not
+  clinical correctness (`eval/results/2026-12-05-baseline.md`).
+- Independent persona cases: 12/12 checked fields in DE and 12/12 in FR, on 6 cases (same file). Small set.
+- DE and FR give identical verdicts and citations: 103/103 comparisons (same file; the texts may differ).
+- Engine response time over HTTP, p50 / max: 0.014 / 0.048 s DE, 0.014 / 0.053 s FR (n=97 each, one laptop).
+  Not the time at the counter: no UI, voice or booklet step.
 - Notes: "Every number here comes from a script in our repo; you can rerun it."
 
 **Slide 5, at the pharmacy from January 2027, and a pilot (4:00-4:40).**
@@ -46,8 +50,9 @@ no company branding, no vaccine brand names, on slides or in speech. Every numbe
 - Notes: "We propose to measure the pilot, not to promise its result."
 
 **Slide 6, team (4:40-5:00).**
-- Efe Sentürk: product and pitch. Bora Cem Kürkçü: data and evaluation. Jaafer Rahmani: rules engine.
-  Merouane Kanoune: counter screen and integration.
+- Efe Sentürk: product and pitch. Bora Cem Kürkçü: data, evaluation, and the assessment, booklet review and
+  results screens. Jaafer Rahmani: rules engine and the counter screen. Merouane Kanoune: frontend foundation,
+  integration and the demo machine.
 - Notes: one line each, then "Questions?"
 
 ## 2. Demo script
@@ -107,8 +112,9 @@ These are rule outcomes from the demo inputs, not measured accuracy or timing nu
   dT booster selected. No question. Status is `doctor_needed` with
   `recommended / doctor_needed / covered_with_medical_order / covered_with_medical_order`.
 - DE and FR returned the same statuses, verdict values and rule IDs for these requests; only explanatory text and
-  labels changed. The live booklet route still returns `501 not_implemented` on the rehearsed engine, so the booklet
-  scene must use the fixed synthetic replay until the reader is wired into the backend. No source conflict was returned
+  labels changed. The booklet route `POST /api/booklet/read` is implemented on the engine branch and reads the photo
+  with a local vision model on the demo laptop. Reads take minutes on the demo laptop (one observed run), so the
+  photo is read before the demo; the fixed synthetic replay stays as the fallback. No source conflict was returned
   by the French tricky input; do not narrate a conflict unless that exact scenario is rehearsed.
 
 **Part B, booklet reader.**
@@ -126,21 +132,31 @@ These are rule outcomes from the demo inputs, not measured accuracy or timing nu
 
 | Criterion | Weight | What we show |
 |---|---|---|
-| Accuracy and sourcing | 40% | Every verdict with passage, document, version, page; "Show calculation"; DE = FR; booklet statuses; eval result [TBD: measured by eval/score.py] |
+| Accuracy and sourcing | 40% | Every verdict with passage, document, version, page; "Show calculation"; DE = FR; booklet statuses; regression 333/337 fields per language, persona 12/12 DE and FR on 6 cases (`eval/results/2026-12-05-baseline.md`) |
 | Safety and feasibility | 30% | Coded rules with `rule_id`; one targeted question instead of a guess; doctor-needed cases; nothing stored; how rules are updated |
-| Pharmacist usability | 20% | One screen, status line read first, one question at a time; time to answer [TBD: measured by eval/score.py] |
-| Creativity | 10% | Today vs 1 Jan 2027 coverage side by side; judge flip; unclear booklet entries with crops; optional phone pre-check (`docs/VOICE.md`) |
+| Pharmacist usability | 20% | One screen, status line read first, one question at a time; engine response time over HTTP p50 0.014 s (n=97); counter time [TBD] |
+| Creativity | 10% | Today vs 1 Jan 2027 coverage side by side; judge flip; unclear booklet entries with crops; optional phone pre-check, local loop (`voice/README.md`) |
 
-## 4. Numbers not measured yet (do not say them until filled)
+## 4. Measured numbers, and what is not measured yet
 
-- Accuracy of verdicts on the eval set: [TBD: measured by eval/score.py]
-- Size of the eval set (number of cases, how they were checked): [TBD: measured by eval/score.py]
-- Share of DE/FR pairs with identical verdicts and citations: [TBD: measured by eval/score.py]
-- Median and maximum seconds to answer, counter case: [TBD: measured by eval/score.py]
-- Seconds from booklet photo to status list: [TBD: measured by eval/score.py]
-- Booklet entries read correctly / flagged unclear / misread: [TBD: measured by eval/score.py]
-- Citation quotes found verbatim in their source: [TBD: measured by eval/score.py]
-- Baseline (same questions answered by hand from the documents), if measured: [TBD: measured by eval/score.py]
+Measured in `eval/results/2026-12-05-baseline.md` (one run per language, engine commit named there):
+- Eval set: 101 cases, 97 scored (`ready`) and 4 skipped (`needs_source`); 337 verdict fields per language.
+- Regression agreement: 333/337 fields per language (98.8%), 95/97 runs fully correct. Expected values come from
+  the same reading of the sources as the engine; the 2 failing cases are likely stale cases (see the file).
+- Independent persona cases: 12/12 fields in DE and 12/12 in FR, on 6 cases.
+- Asks instead of guessing: 27/27 `must_ask` cases per language; decisive question right in 64/65.
+- DE/FR identical verdicts, rule IDs and citation locations: 103/103 comparisons.
+- Verdicts with at least one citation: 528/528 per language (present, not checked verbatim).
+- Engine response time over HTTP, p50 / p95 / max: 0.014 / 0.033 / 0.048 s DE, 0.014 / 0.030 / 0.053 s FR
+  (n=97 each, one laptop). Engine only, not counter time.
+
+Still not measured (do not say them until filled):
+- Seconds at the counter, with the UI: [TBD]
+- Seconds from booklet photo to status list: [TBD] (one observed run took minutes on the demo laptop; not an eval
+  result)
+- Booklet entries read correctly / flagged unclear / misread: [TBD]
+- Citation quotes found verbatim in their source: [TBD: score.py does not check this]
+- Baseline (same questions answered by hand from the documents): [TBD]
 
 Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ and 1 Jan 2027, 26 cantons,
 30 s target and 1 min maximum (brief); judging weights 40/30/20/10 and the 8 vaccines in the data pack (CASE.md).
@@ -152,9 +168,13 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
   Only when no rule settles it do we say: I don't know, check X." (CASE.md)
 - **Missing information.** "The engine asks only for unknowns that change a verdict. If the sources do not answer,
   it says so and names where to check. A wrong answer is worse than no answer." (brief)
-- **Privacy.** "Fictional data only, nothing stored. The rules run locally; the patient's name is never asked."
-  Open point: whether a cloud model call on fictional data is acceptable (CASE.md, open question 2); have the
-  answer ready once GSK replies.
+- **Privacy.** "Fictional data only, nothing stored. The rules run locally; the patient's name is never asked.
+  On the phone path only the call audio crosses the phone network; transcription and the decision run on the
+  laptop (`voice/README.md`)."
+- **Cloud model.** The booklet reader runs a local model by default and refuses a provider or base URL that leaves
+  the machine unless `BOOKLET_ALLOW_CLOUD=1` is set. That the case partner allows no cloud model is our team's
+  reading, recorded in the engine docstring (CASE.md, open question 2); do not present it as a quote from the
+  partner.
 - **Neutrality.** "No brand names on screen or in the explainer; the pharmacist chooses the product." Booklets
   contain brand names; the reader maps them to the vaccine, not the other way round.
 - **Keeping rules up to date.** "Each rule is tagged with its document and edition, and the cantonal table with its
