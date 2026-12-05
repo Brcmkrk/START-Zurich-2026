@@ -68,3 +68,156 @@ def test_a_stamped_dose_counts_and_moves_the_booster():
     """The newest dT dose on a stamped line ('12. MRZ. 2024', Boostrix) is a dose, not an unreadable row."""
     (e,) = entries_from([{"rows": [row(section_heading="Tetanus", date_raw="12. MRZ. 2024")]}])["entries"]
     assert (e["counts_for"], e["date"], e["unclear"]) == ("dtp_booster", "2024-03-12", False)
+
+
+# --- rank 15: near spellings of a product, the second read aligned by date and product -----------------------------
+
+@pytest.mark.parametrize("product,family", [
+    ("Shingix*", "herpes_zoster"),
+    ("Comimaty", "covid19"),        # 'rn' read as 'm'
+    ("RSME-Immun", "tbe"),
+    ("Boostix", "dtp_booster"),
+    ("Pevrenar 20", "pneumococcal"),
+])
+def test_a_near_spelling_in_a_general_table_is_offered_but_never_sure(product, family):
+    """A clean date, a clear hand and a second read that agrees in every character still leave a near spelling
+    unclear: it is a guess at the product, which the pharmacist confirms."""
+    r = row(product_raw=product)
+    (e,) = entries_from([{"rows": [r]}, {"rows": [dict(r)]}])["entries"]
+    assert e["counts_for"] == family and e["date"] == "2024-03-12"
+    assert e["unclear"] and "product" in e["unclear_reason"] and "reads like" in e["unclear_reason"]
+    assert "only the table" not in e["unclear_reason"]  # no table decided it
+
+
+def test_a_near_spelling_in_the_second_read_is_no_agreement():
+    """The first read writes a known product, the second a near spelling of it: that is a disagreement, so the entry
+    stays unclear (the second read's spelling does not count as confirming Shingrix)."""
+    (e,) = entries_from([{"rows": [row(product_raw="Shingrix")]}, {"rows": [row(product_raw="Shingix*")]}])["entries"]
+    assert e["counts_for"] == "herpes_zoster" and e["unclear"] and "second read" in e["unclear_reason"]
+
+
+@pytest.mark.parametrize("product", [
+    "Haemophilus influenzae type b",  # a Hib dose: 'influenzae' is near the generic word, not a brand
+    "Booster",                        # a generic word, below the measured similarity
+    "Typhoid Tetra",                  # 'Tetra' is too short and too generic to be Tetravac
+    "Xyzvac",
+])
+def test_words_that_are_no_near_spelling_stay_unrecognised(product):
+    (e,) = entries_from([{"rows": [row(product_raw=product)]}])["entries"]
+    assert e["counts_for"] is None and e["unclear"] and "not recognised" in e["unclear_reason"]
+
+
+def test_close_names_of_two_vaccines_give_no_guess():
+    assert booklet.near_product("Prevnar Bostrix") is None  # pneumococcal and dT: two vaccines, no guess
+    assert booklet.near_product("Shingix") == ("shingrix", "herpes_zoster")
+
+
+def test_in_a_named_table_the_table_still_decides():
+    """The near spelling only fills in a general table: in the TBE table 'Ercepur N' stays the table's TBE with the
+    existing one-letter rule, unchanged."""
+    (e,) = entries_from([{"rows": [row(section_heading="FSME", product_raw="Ercepur N")]}])["entries"]
+    assert (e["counts_for"], e["unclear"]) == ("tbe", False)
+    (e,) = entries_from([{"rows": [row(section_heading="FSME", product_raw="Shingix")]}])["entries"]
+    assert e["counts_for"] == "tbe" and "only the table says" in e["unclear_reason"]
+
+
+def test_a_second_read_that_names_the_product_fills_in_an_unknown_one():
+    """'Pevamar 20' is too far from any product to be a near spelling; the second read of the same line on the same
+    day writes 'Prevenar 20'. The vaccine is offered from that read, and the entry stays unclear."""
+    a = row(product_raw="Pevamar 20", date_raw="21.10.2024")
+    b = row(product_raw="Prevenar 20", date_raw="21.10.2024")
+    (e,) = entries_from([{"rows": [a]}, {"rows": [b]}])["entries"]
+    assert e["counts_for"] == "pneumococcal" and e["unclear"] and "second read gives the vaccine" in e["unclear_reason"]
+    assert "not one the reader knows; only the table" not in e["unclear_reason"]
+
+
+def dt(d, product="Boostrix"):
+    return row(section_heading="Diphtherie Tetanus", date_raw=d, product_raw=product)
+
+
+def test_a_line_skipped_by_one_read_does_not_shift_the_other_dates():
+    """Read B skipped the first line of the table. Matched by position, every row of A got the date of the row
+    above as 'another reading' (3.5.95 for 14.04.2014). Aligned by date and product, each row keeps its own date and no
+    alternative from another line."""
+    a = [dt("3.5.95"), dt("14.04.2014"), dt("14.05.2021")]
+    b = [dt("14.04.2014"), dt("14.05.2021")]
+    e1, e2, e3 = entries_from([{"rows": a}, {"rows": b}])["entries"]
+    assert e1["unclear"] and "did not find" in e1["unclear_reason"]
+    for e, want in ((e2, "2014-04-14"), (e3, "2021-05-14")):
+        assert e["date"] == want and e["alternatives"] == []
+        assert "another reading" not in (e["unclear_reason"] or "")
+
+
+def test_lines_below_a_lost_line_stay_unclear_even_when_both_reads_agree():
+    """A read that lost a line can give the lines below it a neighbour's date, and the other read can make the same
+    mistake: a row below a line only one read has is never sure (measured: cached reads where both reads agreed on a
+    wrong date there)."""
+    a = [dt("4.2.2002", "Td-pur"), dt("8.03.2019", "Revaxis")]
+    b = [dt("1975", "Tetanus"), dt("4.2.2002", "Td-pur"), dt("8.03.2019", "Revaxis")]
+    e1, e2 = entries_from([{"rows": a}, {"rows": b}])["entries"]
+    assert e1["unclear"] and e2["unclear"] and "shifted" in e1["unclear_reason"]
+    assert e1["alternatives"] == [] and e2["alternatives"] == []
+
+
+def test_lines_above_a_lost_line_can_be_sure():
+    a = [dt("14.04.2014"), dt("14.05.2021")]
+    b = [dt("14.04.2014"), dt("14.05.2021"), dt("2.2.2024")]
+    e1, e2 = entries_from([{"rows": a}, {"rows": b}])["entries"]
+    assert (e1["unclear"], e2["unclear"]) == (False, False)
+
+
+def test_a_misread_digit_on_the_same_line_is_still_offered():
+    """The same line read twice with one digit different stays paired, and the other reading is offered."""
+    a, b = [dt("21.10.24"), dt("3.4.15")], [dt("21.10.21"), dt("3.4.15")]
+    e1, e2 = entries_from([{"rows": a}, {"rows": b}])["entries"]
+    assert e1["unclear"] and e1["alternatives"] == ["2021-10-21"]
+    assert not e2["unclear"]
+
+
+def test_a_second_read_with_an_unreadable_date_on_the_same_line_is_a_doubt():
+    a, b = [dt("8.03.2019", "Revaxis")], [dt("103.2019", "Revaxis")]
+    (e,) = entries_from([{"rows": a}, {"rows": b}])["entries"]
+    assert e["unclear"] and "second read gives the date as 103.2019" in e["unclear_reason"]
+
+
+def test_a_date_from_a_line_with_another_product_is_no_alternative():
+    """The partner names another vaccine: that is reported, but its date is not offered as a reading of this one."""
+    a = [row(date_raw="12.10.2023", product_raw="Comirnaty")]
+    b = [row(date_raw="12.10.2022", product_raw="Boostrix")]
+    (e,) = entries_from([{"rows": a}, {"rows": b}])["entries"]
+    assert e["unclear"] and "2022-10-12" not in e["alternatives"]
+
+
+# --- rank 20: the reader's note in the request language -------------------------------------------------------------
+
+@pytest.mark.parametrize("lang,want", [
+    ("de", "Im Impfausweis in der Tabelle «Grippe (saisonal)» eingetragen"),
+    ("fr", "Inscrit dans le carnet dans le tableau « Grippe (saisonnière) »"),
+    ("en", "Written in the booklet's Influenza table"),
+])
+def test_note_on_a_dose_in_another_table_is_in_the_request_language(monkeypatch, lang, want):
+    from navigator import server
+    covid = row(section_heading="Grippe", product_raw="Spikevax", date_raw="03.11.25")
+    monkeypatch.setattr(booklet, "transcribe", lambda image, mt: [{"rows": [covid]}])
+    bnd = b"XBOUNDARY"
+    body = (b"--" + bnd + b"\r\nContent-Disposition: form-data; name=\"image\"; filename=\"p.jpg\"\r\n"
+            b"Content-Type: image/jpeg\r\n\r\n\xff\xd8\xff\xe0fake\r\n--" + bnd + b"\r\n"
+            b"Content-Disposition: form-data; name=\"language\"\r\n\r\n" + lang.encode() + b"\r\n--" + bnd + b"--\r\n")
+    code, out = server.handle("POST", "/api/booklet/read", body, "multipart/form-data; boundary=XBOUNDARY")
+    assert code == 200
+    (e,) = out["entries"]
+    assert e["counts_for"] == "covid19" and e["note"].startswith(want)
+    assert "—" not in e["note"]
+
+
+def test_note_without_a_language_is_german_as_in_decide(monkeypatch):
+    covid = row(section_heading="Grippe", product_raw="Spikevax", date_raw="03.11.25")
+    monkeypatch.setattr(booklet, "transcribe", lambda image, mt: [{"rows": [covid]}])
+    (e,) = booklet.read(b"\xff\xd8x")["entries"]
+    assert e["note"].startswith("Im Impfausweis")
+
+
+def test_the_reader_written_note_is_kept_as_written():
+    (e,) = entries_from([{"rows": [row(section_heading="Grippe", product_raw="Spikevax", note="recopié")]}],
+                        language="de")["entries"]
+    assert e["note"] == "recopié"

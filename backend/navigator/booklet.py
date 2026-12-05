@@ -29,6 +29,7 @@ Requests ignore HTTP(S)_PROXY and never follow a redirect.
 from __future__ import annotations
 
 import base64
+import difflib
 import io
 import json
 import os
@@ -43,7 +44,15 @@ from datetime import date
 
 from urllib.parse import urlparse
 
+from . import i18n
 from .facts import DOSE_ALIASES, PRODUCTS, TODAY, resolve_dose_name
+
+# The reader's own note on an entry, in the request language (DE, FR, EN; i18n.text falls back to German). The
+# unclear_reason stays English: the counter reads its clauses to pick the translated doubt it shows.
+i18n.T.setdefault("booklet_note_other_table", (
+    "Im Impfausweis in der Tabelle «{table}» eingetragen, nicht in der Tabelle dieses Impfstoffs.",
+    "Inscrit dans le carnet dans le tableau « {table} », pas dans celui de ce vaccin.",
+    "Written in the booklet's {table} table, not in the table for this vaccine."))
 
 LOCAL_MODELS = "gemma4:e4b"
 
@@ -524,9 +533,58 @@ def transcribe(image: bytes, media_type: str = "image/jpeg") -> list[dict]:
 
 # --- from transcription to entries ------------------------------------------------------------------------------
 
-def _vaccine(row: dict) -> tuple[str | None, str | None]:
-    """(name for /api/decide, the vaccine it counts for): the product decides when the engine knows it, else the
-    table it is written in."""
+def _fold(word: str) -> str:
+    """A product word with the handwriting confusion 'rn' read as 'm' undone ('Comimaty' is Comirnaty)."""
+    return word.replace("rn", "m")
+
+
+# The names a near spelling may stand for: the brand names of the product list (and the two brands the alias table
+# holds itself), never a generic word, so 'Haemophilus influenzae', a Hib dose, does not become influenza.
+_BRANDS = {_fold(k): k for k in PRODUCTS if len(k) >= 5 and (k not in DOSE_ALIASES or k in ("shingrix", "zostavax"))}
+# How close a written word must be to a brand name (difflib ratio after _fold). Measured on the 814 cached local reads
+# of the organisers' new booklets (B7 to B11, R1, R2; 24 read settings): at 0.82 and above, 126 of the 128 distinct
+# unknown spellings in a general table name a vaccine the two gold transcriptions list in that booklet ('Shingix*'
+# 0.93, 'Comimaty' 1.0, 'RSME-Immun' 0.90, 'Boostix' 0.93); the other two are 'Menvax', read as Mencevax where the
+# booklet has Menveo. At 0.80 'Booster', 'Pneumo' and 'Menvaxo' come in, and below 0.78 the 'Tetra' of 'Typhoid
+# Tetra' reads as Tetravac.
+NEAR = 0.82
+
+
+def near_product(product: str | None) -> tuple[str, str] | None:
+    """(the known product, the vaccine it counts for) that a product the list does not know is a near spelling of
+    ('Shingix*' -> shingrix, herpes_zoster); None when no word of five letters or more is that close, or the close
+    names count for different vaccines. A near spelling is a guess: the entry that uses it is always unclear."""
+    text = re.sub(r"[®™*()\[\]]", " ", (product or "").lower())
+    words = re.findall(r"[a-zà-ÿ0-9]+(?:-[a-zà-ÿ0-9]+)*", text)
+    words += [a + "-" + b for a, b in zip(words, words[1:])]  # 'Pevrenar 20' as 'pevrenar-20'
+    hits: dict[str, float] = {}
+    for w in words:
+        if len(re.sub(r"[^a-zà-ÿ]", "", w)) < 5:
+            continue
+        for k in difflib.get_close_matches(_fold(w), _BRANDS, n=5, cutoff=NEAR):
+            r = difflib.SequenceMatcher(None, _fold(w), k).ratio()
+            hits[_BRANDS[k]] = max(r, hits.get(_BRANDS[k], 0.0))
+    families = {DOSE_ALIASES.get(PRODUCTS[k], PRODUCTS[k]) for k in hits}
+    if len(families) != 1:
+        return None
+    best = max(hits, key=lambda k: (hits[k], k))
+    return best, families.pop()
+
+
+def _near(row: dict) -> tuple[str, str] | None:
+    """The near product a row's vaccine rests on: only when its product is unknown and its table names no assessed
+    vaccine (a general table such as 'Andere Impfungen'); in a named table the table decides, as before."""
+    product = (row.get("product_raw") or "").strip()
+    if not product or resolve_dose_name(re.sub(r"[()\[\]]", " ", product)):
+        return None
+    if heading_vaccine(row.get("section_heading")) not in (None, "other"):
+        return None
+    return near_product(product)
+
+
+def _vaccine(row: dict, near: bool = True) -> tuple[str | None, str | None]:
+    """(name for /api/decide, the vaccine it counts for): the product decides when the engine knows it, then a near
+    spelling of a known product in a general table (near=False leaves that out), else the table it is written in."""
     product = (row.get("product_raw") or "").strip()
     # the brand in brackets is part of the name: 'Pneumokokken (Pneumovax 23)' is PPV23, 'Zoster-Lebendimpfstoff
     # (Zostavax)' the live zoster vaccine (the product list drops bracketed text, so the brand would be lost)
@@ -541,6 +599,9 @@ def _vaccine(row: dict) -> tuple[str | None, str | None]:
         return hv, hv
     if comp:
         return product, DOSE_ALIASES.get(comp, comp)
+    guess = _near(row) if near else None
+    if guess:
+        return product, guess[1]
     return (hv, hv) if hv else (None, None)
 
 
@@ -625,21 +686,99 @@ def _key(row: dict) -> tuple:
     return (row.get("side"), heading_vaccine(row.get("section_heading")))
 
 
-def _match(rows_a: list[dict], rows_b: list[dict]) -> list[dict | None]:
-    """For each row of read A, the row of read B in the same table at the same position (None when B has no row
-    there)."""
-    groups: dict[tuple, list[dict]] = {}
+def _ratio_apart(x: str, y: str) -> float:
+    return _edits(x, y) / max(len(x), len(y), 1)
+
+
+def _date_apart(a: dict, b: dict, birth: date | None) -> float:
+    """0 when two rows' dates can be the same day, else the share of characters that differ (0 to 1)."""
+    ra, rb = ((r.get("date_raw") or "").strip() for r in (a, b))
+    if set(parse_date(ra, birth)[0]) & set(parse_date(rb, birth)[0]):
+        return 0.0
+    return _ratio_apart(re.sub(r"\s+", "", ra.lower()), re.sub(r"\s+", "", rb.lower()))
+
+
+def _product_apart(a: dict, b: dict) -> float:
+    """0 when two rows name the same known product, else the share of characters that differ (0 to 1)."""
+    ca, cb = (resolve_dose_name(re.sub(r"[()\[\]]", " ", r.get("product_raw") or "")) for r in (a, b))
+    if ca is not None and ca == cb:
+        return 0.0
+    return _ratio_apart(*(re.sub(r"[^a-z0-9]", "", (r.get("product_raw") or "").lower()) for r in (a, b)))
+
+
+# What leaving a row of one read without a partner costs in the alignment below: a pair is kept only when its date
+# and product distance together stay under twice this. Swept from 0.1 to 2.0 on the same 814 cached reads: a larger
+# gap pairs more rows, finds more gold doses and makes more of them sure, and from 0.40 on it also makes more entries
+# sure but wrong. 0.35 is the largest gap that stays below position matching on that count: 80 sure-but-wrong
+# entries against 82, 1884 gold doses found against 1548, and 5 entries offering another line's gold date as a
+# reading against 96.
+GAP = 0.35
+
+
+def _same_product(a: dict, b: dict) -> bool:
+    """Two rows name the same product: the same known product, or spellings as close as a near spelling (NEAR)."""
+    if _product_apart(a, b) == 0.0:
+        return True
+    x, y = (_fold(re.sub(r"[^a-z0-9]", "", (r.get("product_raw") or "").lower())) for r in (a, b))
+    return bool(x and y) and difflib.SequenceMatcher(None, x, y).ratio() >= NEAR
+
+
+def _align(rows_a: list[dict], rows_b: list[dict], birth: date | None) -> tuple[list[dict | None], list[bool]]:
+    """Each row of A paired with at most one row of B, in page order, so that the summed date and product distance
+    plus GAP for every row left alone is least (edit-distance alignment): the partner of each row of A (None for no
+    partner), and whether a row of either read was left alone above it."""
+    n, m = len(rows_a), len(rows_b)
+    cost = [[_date_apart(a, b, birth) + _product_apart(a, b) for b in rows_b] for a in rows_a]
+    best = [[0.0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        for j in range(m + 1):
+            if i or j:
+                best[i][j] = min(([best[i - 1][j - 1] + cost[i - 1][j - 1]] if i and j else [])
+                                 + ([best[i - 1][j] + GAP] if i else []) + ([best[i][j - 1] + GAP] if j else []))
+    out: list[dict | None] = [None] * n
+    path: list[int | None] = []  # in reverse page order: the row of A, or None for a row of B left alone
+    i, j = n, m
+    while i or j:
+        if i and j and best[i][j] == best[i - 1][j - 1] + cost[i - 1][j - 1]:
+            out[i - 1] = rows_b[j - 1]
+            path.append(i - 1)
+            i, j = i - 1, j - 1
+        elif i and best[i][j] == best[i - 1][j] + GAP:
+            path.append(i - 1)
+            i -= 1
+        else:
+            path.append(None)
+            j -= 1
+    below = [False] * n
+    gap = False
+    for a in reversed(path):
+        if a is None or out[a] is None:
+            if a is not None:
+                below[a] = gap
+            gap = True
+        else:
+            below[a] = gap
+    return out, below
+
+
+def _match(rows_a: list[dict], rows_b: list[dict], birth: date | None = None) -> tuple[list[dict | None], list[bool]]:
+    """For each row of read A, the row of read B that is the same line of the same table, aligned by date and product
+    within the table (None when B has no such row), and whether one of the two reads has a line the other lacks
+    above it in that table. Aligning by position paired a row with its neighbour as soon as one read skipped a line,
+    and offered the neighbour's date as another reading."""
+    groups_a: dict[tuple, list[int]] = {}
+    groups_b: dict[tuple, list[dict]] = {}
+    for i, r in enumerate(rows_a):
+        groups_a.setdefault(_key(r), []).append(i)
     for r in rows_b:
-        groups.setdefault(_key(r), []).append(r)
-    seen: dict[tuple, int] = {}
-    out = []
-    for r in rows_a:
-        k = _key(r)
-        i = seen.get(k, 0)
-        seen[k] = i + 1
-        g = groups.get(k, [])
-        out.append(g[i] if i < len(g) else None)
-    return out
+        groups_b.setdefault(_key(r), []).append(r)
+    out: list[dict | None] = [None] * len(rows_a)
+    shifted = [False] * len(rows_a)
+    for k, idx in groups_a.items():
+        partners, below = _align([rows_a[i] for i in idx], groups_b.get(k, []), birth)
+        for i, partner, b in zip(idx, partners, below):
+            out[i], shifted[i] = partner, b
+    return out, shifted
 
 
 def _birth(reads: list[dict]) -> date | None:
@@ -705,13 +844,14 @@ def _month_first(raw: str, birth: date | None, us: bool) -> tuple[list[str], str
     return [], None, False
 
 
-def entries_from(reads: list[dict], birth: date | None = None) -> dict:
-    """The BookletRead answer from one or more reads of the same photo. The first read is the base; every other read
-    can only add doubt, never remove it."""
+def entries_from(reads: list[dict], birth: date | None = None, language: str = "en") -> dict:
+    """The BookletRead answer from one or more reads of the same photo, notes in `language` (de, fr, en). The first
+    read is the base; every other read can only add doubt, never remove it."""
     base = reads[0]
     rows = _ditto([_sticker(r) for r in base.get("rows") or [] if (r.get("date_raw") or r.get("product_raw"))])
     birth = birth or _birth(reads)
-    others = [_match(rows, _ditto([_sticker(r) for r in rd.get("rows") or []])) for rd in reads[1:]]
+    aligned = [_match(rows, _ditto([_sticker(r) for r in rd.get("rows") or []]), birth) for rd in reads[1:]]
+    others = [partners for partners, _ in aligned]
     # one date on the photo that only reads month first (03/14/2018) means whoever wrote there writes month first
     photo_month_first = any(_month_first(r.get("date_raw") or "", birth, False)[2] for r in rows)
     # a slash date among dotted dates was written by someone else, maybe abroad, where the month may come first
@@ -739,22 +879,49 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
         hit = _CANCELLED.search(" ".join(str(r.get(k) or "") for r in [row] + matched for k in ("note", "product_raw", "date_raw")))
         if hit:
             why.append(f"the row may be crossed out or entered by mistake ('{hit.group(0)}' is written next to it)")
-        for alt in [row.get("date_alt")] + [o[i].get("date_raw") for o in others if o[i]]:
+        name, vacc = _vaccine(row)
+        # a second read's date is another reading of this row only when it names the same product or vaccine
+        same = [o[i] for o in others if o[i] and (_same_product(row, o[i])
+                                                  or (vacc is not None and _vaccine(o[i], near=False)[1] == vacc))]
+        for alt, second in [(row.get("date_alt"), False)] + [(o.get("date_raw"), True) for o in same]:
             if alt and alt.strip() != raw:
                 more, _ = parse_date(alt, birth)
                 new = [d for d in more if d not in dates]
                 if new:
                     dates += new
                     why.append(f"another reading of the date is {alt.strip()}")
-        name, vacc = _vaccine(row)
+                elif not more and second:
+                    # the same line read again with a date that reads as no date ('103.2019' for '8.03.2019')
+                    why.append(f"a second read gives the date as {alt.strip()}")
+        if any(shifted[i] for _, shifted in aligned):
+            # one read has a line the other lacks above this row: a read that lost a line can give a row the date or
+            # product of its neighbour, and both reads can then agree on it
+            why.append("a second read lists a different number of lines above this entry in the table, so the lines "
+                       "may be shifted")
+        guess = _near(row)  # not None exactly when _vaccine took the vaccine from a near spelling
+        if guess:
+            why.append(f"the product '{name}' is not one the reader knows; it reads like {guess[0]}, so the vaccine "
+                       f"{vacc} is a guess")
+        seconds = []
         for o in others:
             if o[i] is None:
                 why.append("a second read did not find this entry")
-            elif _vaccine(o[i])[1] != vacc:
+                continue
+            # a near spelling in the second read is no agreement: only a product the list knows counts
+            v2 = _vaccine(o[i], near=False)[1]
+            if v2 != vacc:
                 why.append(f"a second read gives the vaccine as {(o[i].get('product_raw') or '?').strip()}")
+            if v2 and resolve_dose_name(re.sub(r"[()\[\]]", " ", o[i].get("product_raw") or "")) \
+                    and set(parse_date(raw, birth)[0]) & set(parse_date(o[i].get("date_raw") or "", birth)[0]):
+                seconds.append((o[i], v2))
+        adopted = vacc is None and len({v for _, v in seconds}) == 1
+        if adopted:
+            # the first read wrote an unknown product, a second read of the same line on the same day a known one:
+            # that vaccine is offered, and the entry stays unclear (the 'second read gives' reason above)
+            name, vacc = (seconds[0][0].get("product_raw") or "").strip(), seconds[0][1]
         if vacc is None:
             why.append("the vaccine is not recognised")
-        pd = _product_doubt(row, vacc)
+        pd = None if guess or adopted else _product_doubt(row, vacc)
         if pd:
             why.append(pd)
         if row.get("legible") in ("uncertain", "illegible"):
@@ -787,7 +954,7 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
             "unclear": bool(why),
             "unclear_reason": "; ".join(why) if why else None,
             "alternatives": dates[1:],
-            "note": row.get("note") or (f"written in the {hv} table" if hv and vacc and hv not in (vacc, "other")
+            "note": row.get("note") or (_other_table_note(hv, language) if hv and vacc and hv not in (vacc, "other")
                                          and vacc != "other" else None),
             "crop": _crop(box),
         })
@@ -799,9 +966,18 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
             "reads": len(reads)}
 
 
-def read(image: bytes, media_type: str = "image/jpeg", birth: date | None = None) -> dict:
+def _other_table_note(hv: str, language: str) -> str:
+    """The note on a dose written in another vaccine's table, naming that table in the request language."""
+    labels = i18n.LABELS.get(hv)
+    table = labels[i18n.LANG_IX.get(language, 0)] if labels else hv
+    return i18n.text("booklet_note_other_table", language, {"table": table})
+
+
+def read(image: bytes, media_type: str = "image/jpeg", birth: date | None = None, language: str | None = None) -> dict:
+    """POST /api/booklet/read: the photo's entries, notes in the request language (German when none is sent, as in
+    /api/decide)."""
     reads = transcribe(image, media_type)
-    out = entries_from(reads, birth)
+    out = entries_from(reads, birth, language or "de")
     doubts = ([UNSPLIT] if any(rd.get("unsplit") for rd in reads) else []) + \
         (["a second read of the photo failed"] if reads[0].get("failed_reads") else [])
     for e in out["entries"] if doubts else []:
