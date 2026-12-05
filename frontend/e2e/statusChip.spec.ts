@@ -72,7 +72,8 @@ test('the vaccine navigation takes the chip tone: the doctor-order case is amber
   test.skip(test.info().project.name === 'phone', 'the phone stacks one block per vaccine and has no navigation');
   // the three recorded engine answers side by side, filled to eight columns so the navigation shows at 1440 px
   const response = structuredClone(FIX.pregnant_ge.response);
-  for (const k of ['fever_zh', 'zoster_catch_up']) response.decision.vaccines.push(...FIX[k].response.decision.vaccines);
+  for (const k of ['fever_zh', 'zoster_catch_up'])
+    response.decision.vaccines.push(...FIX[k].response.decision.vaccines);
   const filler = FIX.zoster_catch_up.response.decision.vaccines[0];
   for (const id of ['covid19', 'dtp_booster', 'rsv', 'pneumococcal', 'meningococcal_acwy'])
     response.decision.vaccines.push({ ...structuredClone(filler), vaccine: id, label: id });
