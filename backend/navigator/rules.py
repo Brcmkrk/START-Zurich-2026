@@ -203,6 +203,9 @@ def _not_due(today: V, new: V, due: str | None, nd: date | None, cites: list, ke
 
 
 def _status(rec: V, pharm: V, due: str | None) -> str:
+    """The one line the pharmacist reads first: is a dose due, and does the doctor give it. A dose the canton leaves
+    to the doctor is a doctor case even while the dose itself still waits for a fact; a dose the history already
+    shows as due is shown as due while the pharmacy cell waits for its fact ('Hier in der Apotheke: offen')."""
     if rec.value == "not_recommended":
         return "not_recommended"
     if rec.value == "due_later":
@@ -211,11 +214,12 @@ def _status(rec: V, pharm: V, due: str | None) -> str:
         return "up_to_date"
     if due == "due_later":
         return "due_later"
-    if rec.value == "needs_info" or due == "needs_info":
+    doctor = pharm.value in ("doctor_needed", "followup_doses_only")
+    if rec.value == "needs_info":
         return "info_missing"
-    if pharm.value in ("doctor_needed", "followup_doses_only"):
+    if doctor:
         return "doctor_needed"
-    if pharm.value == "needs_info":
+    if due == "needs_info":
         return "info_missing"
     if rec.value == "optional_on_request":
         return "on_request"
@@ -520,6 +524,17 @@ def _dt_series(p: Patient) -> tuple[bool | None, int, int | None]:
     return p.dt_basic_complete, n, None
 
 
+DUE_NOW = ("due_now", "booster_due", "catch_up")
+
+
+def _merge_status(a: str, b: str) -> str:
+    """Two readings that both give a dose today (a booster in one, a catch-up dose in the other) agree that a dose is
+    due now; which kind waits for the open fact. Any other difference stays open."""
+    if a == b:
+        return a
+    return "due_now" if a in DUE_NOW and b in DUE_NOW else "info_missing"
+
+
 def _merge(a: Result, b: Result, key: str, cites: list, field: str) -> Result:
     """Keep what two readings of an unknown fact agree on; the rest becomes needs_info naming that fact."""
     def m(x: V, y: V) -> V:
@@ -531,7 +546,7 @@ def _merge(a: Result, b: Result, key: str, cites: list, field: str) -> Result:
         if c not in calc:  # only steps both readings share (a step from one reading would read as a fact), each once
             calc.append(c)
     return Result(a.vaccine, m(a.recommended, b.recommended), m(a.pharmacy, b.pharmacy), m(a.today, b.today),
-                  m(a.from_2027, b.from_2027), a.status if a.status == b.status else "info_missing",
+                  m(a.from_2027, b.from_2027), _merge_status(a.status, b.status),
                   a.next_due if a.next_due == b.next_due else None,
                   calc,
                   a.conflicts, a.indication if same else None)
