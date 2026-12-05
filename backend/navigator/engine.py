@@ -194,6 +194,14 @@ def parse_patient(d: dict) -> Patient:
                 first = date(hi.year - (month > TODAY.month), month, 1)
                 lo, hi = first, add_months(first, 1) - timedelta(days=1)
         p = p.with_(birth_range=(lo, hi))
+    earliest = p.birth_date or (p.birth_range[0] if p.birth_range else None)
+    for i, dose in enumerate(p.history):
+        # a confirmed dose cannot predate birth (with only an age: the earliest birth date that age allows); an
+        # unconfirmed booklet reading goes through its confirm question, where "no" removes it
+        if earliest and dose.confirmed and dose.date < earliest:
+            raise InputError(f"The dose on {dose.date.isoformat()} is dated before birth "
+                             f"({'birth_date' if p.birth_date else 'the earliest birth date age_years allows'}: "
+                             f"{earliest.isoformat()}). Check the date.", f"patient.history[{i}].date")
     return p
 
 
