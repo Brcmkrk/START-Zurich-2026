@@ -211,6 +211,59 @@ test.describe('counter screen', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Return sends the question, Shift+Return adds a line, an empty box sends nothing', async ({ page }) => {
+    await mockApi(page);
+    let asks = 0;
+    page.on('request', (r) => {
+      if (r.url().includes('/api/ask')) asks += 1;
+    });
+    await openCounter(page);
+    const box = page.getByRole('textbox', { name: 'Was fragt die Person?' });
+    await box.focus();
+    await page.keyboard.press('Enter');
+    expect(asks).toBe(0);
+    await box.fill('Guten Tag, ich bin 55 und wohne in Zürich.');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('Kann ich heute die Grippe- und die Gürtelrose-Impfung haben?');
+    await expect(box).toHaveValue(/Zürich\.\nKann ich/);
+    expect(asks).toBe(0);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+    expect(asks).toBe(1);
+  });
+
+  test('the source sheet never covers the answer it explains, from tablet to projector', async ({ page }) => {
+    test.skip(test.info().project.name === 'phone', 'tablet and desktop widths; the phone keeps the full-screen sheet');
+    test.setTimeout(90_000);
+    await mockApi(page);
+    await askExample(page);
+    for (const width of [800, 1024, 1100, 1280, 1440, 1700]) {
+      await page.setViewportSize({ width, height: 1000 });
+      for (const key of ['influenza.pharmacy', 'herpes_zoster.pharmacy', 'herpes_zoster.coverage.from_2027_01_01']) {
+        const answer = page.locator(`[data-key="${key}"] .cx-answer`);
+        await answer.click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+        const overlap = await page.evaluate((k) => {
+          const c = document.querySelector(`[data-key="${k}"]`)!.getBoundingClientRect();
+          const d = document.querySelector('dialog[open]')!.getBoundingClientRect();
+          const x = Math.max(0, Math.min(c.right, d.right) - Math.max(c.left, d.left));
+          const y = Math.max(0, Math.min(c.bottom, d.bottom) - Math.max(c.top, d.top));
+          const inView = c.top >= 0 && c.bottom <= window.innerHeight;
+          return { covered: x * y, inView, width: d.width };
+        }, key);
+        expect(overlap.covered, `${width} px, ${key}`).toBe(0);
+        expect(overlap.inView, `${width} px, ${key} in view`).toBe(true);
+        expect(overlap.width, `${width} px, ${key} sheet width`).toBeGreaterThanOrEqual(360);
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(answer).toBeFocused();
+        expect(await page.evaluate(() => document.documentElement.classList.contains('cx-sheet-low'))).toBe(false);
+      }
+    }
+  });
+
   test('engine unreachable: says so and offers a retry', async ({ page }) => {
     await page.route('**/api/**', (r) => r.abort());
     await openCounter(page);

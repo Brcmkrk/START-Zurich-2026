@@ -164,10 +164,10 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                 placeholder={t('askPlaceholder')}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    void submit(draft);
-                  }
+                  // Return sends, Shift+Return adds a line; never while an IME is composing.
+                  if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  if (draft.trim() && !s.busy) void submit(draft);
                 }}
                 aria-describedby={`${askId}-hint`}
               />

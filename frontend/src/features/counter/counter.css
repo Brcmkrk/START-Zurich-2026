@@ -1240,7 +1240,7 @@ main:has(> div:not([hidden]) > .cx) {
   margin: 0 0 0 auto;
   height: 100dvh;
   max-height: 100dvh;
-  width: min(580px, 100vw);
+  width: var(--sheet-w, min(580px, 100vw));
   border: 0;
   border-left: 2px solid var(--ink);
   padding: 0;
@@ -1259,6 +1259,44 @@ main:has(> div:not([hidden]) > .cx) {
     transform: translateX(24px);
     opacity: 0;
   }
+}
+/* Docked away from the answer it explains (EvidenceSheet place()). */
+.cx-sheet-dialog[data-dock='left'] {
+  margin: 0 auto 0 0;
+  border-left: 0;
+  border-right: 2px solid var(--ink);
+}
+.cx-sheet-dialog[data-dock='bottom'] {
+  margin: auto 0 0;
+  width: 100vw;
+  max-width: 100vw;
+  height: auto;
+  max-height: 60dvh;
+  border-left: 0;
+  border-top: 2px solid var(--ink);
+}
+@keyframes cx-slide-left {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+@keyframes cx-slide-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cx-sheet-dialog[data-dock='left'][open] {
+    animation-name: cx-slide-left;
+  }
+  .cx-sheet-dialog[data-dock='bottom'][open] {
+    animation-name: cx-slide-up;
+  }
+}
+html.cx-sheet-low body {
+  padding-bottom: 60dvh;
 }
 @media (prefers-reduced-motion: reduce) {
   .cx-sheet-dialog[open] {
