@@ -8,9 +8,11 @@ fictional examples only; the private case data pack is never committed.
 
 ### Counter assistant
 
-The pharmacist enters the facts that affect a patient's question: age or birth date, canton, conditions, pregnancy
-information when relevant, vaccination history and the vaccines to consider. The assistant returns a clear status,
-the next decisive question when a fact is missing, and the evidence behind each result.
+The counter view is the landing view and starts with the booklet when one is available. The pharmacist uploads the
+booklet photos first. The reader proposes entries; only entries it marks as unsure are shown to the pharmacist for
+Keep, Correct or Remove. Nothing still unsure is sent to the decision engine. After that review, the normal engine
+questions collect the remaining facts and the assistant returns a cited verdict. With no booklet, the pharmacist goes
+straight to those questions.
 
 ### Patient explainer (Part A)
 
@@ -19,9 +21,17 @@ underlying values, rule IDs or citations.
 
 ### Booklet reader (Part B)
 
-The booklet workflow turns a photo into candidate vaccination entries, highlights uncertain readings and requires the
-pharmacist to confirm them before they affect a decision. A confirmed history can then be evaluated with the same
-explicit rules as a counter question.
+The booklet workflow turns photos into candidate vaccination entries, highlights uncertain readings and requires the
+pharmacist to Keep, Correct or Remove each unsure entry before it can affect a decision. Clear entries and confirmed
+corrections continue into the same explicit rules as a counter question; removed or unresolved entries do not.
+
+### Incoming phone calls
+
+The pharmacist's screen includes an incoming-call panel for a local voice-desk queue. An available entry shows the call
+time, selected vaccines, collected answers and any open question. Opening a call puts those facts into the normal
+assessment, where the pharmacist sees the engine verdict and evidence, then marks the call as called back. The queue
+is local and in-memory: no name, phone number or transcript is stored. Live population from the phone loop and the
+callback rehearsal are in progress (#55).
 
 ## How a decision is made
 

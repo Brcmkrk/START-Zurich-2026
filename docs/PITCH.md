@@ -8,10 +8,12 @@ no company branding, no vaccine brand names, on slides or in speech. Every numbe
 ## 1. Outline (~5 minutes)
 
 **Slide 0, live hook (0:00-0:40). No slide yet, the tool is on screen.**
-- Type the reference case: 55 years, Zurich, flu and shingles. The tool does not answer yet; it asks one question:
-  "immunodeficiency?". Answer it and the verdicts change on screen.
-- Notes: "This is the question a pharmacist gets in January 2027. Watch the tool ask the one fact it needs instead
-  of guessing."
+- Open the counter landing view. If a booklet is available, upload its photos first. The reader proposes entries; only
+  entries it marks as unsure go to the pharmacist for Keep, Correct or Remove. Nothing still unsure reaches the engine.
+  Then the normal engine questions collect the remaining facts and the verdict with evidence appears. With no booklet,
+  go straight to the questions.
+- Notes: "The pharmacist reviews the uncertain entries before the engine sees them, then the tool asks only the facts
+  that change the answer instead of guessing."
 
 **Slide 1, the problem in the case's own numbers (0:40-1:20).**
 - From 1 Jan 2027 pharmacists can give recommended vaccinations to people aged 16+ and bill basic insurance (brief).
@@ -21,6 +23,8 @@ no company branding, no vaccine brand names, on slides or in speech. Every numbe
 - Notes: "More questions at the counter, four sources to check, and a patient waiting."
 
 **Slide 2, how it works (1:20-1:50).**
+- The counter starts with booklet photos when they exist: clear entries continue, unsure entries stop for pharmacist
+  review, and only kept or corrected entries reach the engine. Without a booklet, the flow starts with the questions.
 - Three separate verdicts per vaccine, because they come from three legal sources: recommended (vaccination plan
   2026), allowed in this pharmacy in this canton (cantonal table), covered by basic insurance today and from
   1 Jan 2027 (KLV Art. 12a reference document). Each shows the exact passage, document, version and page.
@@ -28,7 +32,7 @@ no company branding, no vaccine brand names, on slides or in speech. Every numbe
   language. If a fact is missing the engine asks only the one question that changes a verdict.
 - Notes: "Plain search over PDFs is not enough, so the rules are code, and every line on screen points to its source."
 
-**Slide 3, demo (1:50-3:30).** Three counter cases, then the booklet and the patient sheet (script in section 2).
+**Slide 3, demo (1:50-3:30).** Booklet-first counter flow, three cases, then the patient sheet (script in section 2).
 - Notes: "Normal case, tricky case, and a case where the right answer is: a doctor is needed."
 
 **Slide 4, accuracy (3:30-4:00).**
@@ -44,13 +48,13 @@ no company branding, no vaccine brand names, on slides or in speech. Every numbe
 **Slide 5, at the pharmacy from January 2027, and a pilot (4:00-4:40).**
 - Runs in the browser at the counter; nothing about the patient is stored.
 - The rules carry the date of their sources; when a source changes, one rule file changes and the tests rerun.
-- The built phone channel answers the call and says that it is automatic. It collects only which vaccine the caller
-  wants, the caller's age, and the one question the engine needs; it never tells the caller a verdict and ends with
-  "the pharmacist will call you back". The app shows the facts, the engine verdict with evidence, and the call
-  time; the pharmacist finds the number in the pharmacy phone's call list, calls back, and gives the answer. No name,
-  number or transcript is stored, and the call inbox lives in memory on the laptop. Only call audio crosses the phone network. Transcription uses faster-whisper and voice uses
-  Piper on the laptop. The production path is the pharmacy PBX forwarding unanswered calls to a SIP extension on a
-  local box (`docs/PHONE.md`).
+- The built phone portion is the pharmacist's incoming-call panel. When a local voice-desk entry is available, it shows
+  the call time, selected vaccines, collected answers and any open question; opening it puts the facts into the normal
+  assessment so the pharmacist sees the engine verdict and evidence, then marks it called back. No name, phone number
+  or transcript is stored. Live population of that panel from the phone loop and the callback rehearsal are in progress
+  (#55). Only call audio crosses the phone network; transcription uses faster-whisper and voice uses Piper on the
+  laptop. The pharmacy PBX forwarding unanswered calls to a SIP extension on a local box is the planned production
+  path, in progress (#55; `docs/PHONE.md`).
 - In the telephone eval, synthetic voices with simulated 8 kHz telephone audio produced 37.2% German WER and 4.9%
   French WER; the eval covers eight clips per language, has no noise, echo, packet loss or Bluetooth codec, and does
   not cover Swiss German. These are a cautious lab result, not a real-call guarantee (`eval/results/2026-12-05-voice-telephone.md`).
@@ -124,17 +128,17 @@ These are rule outcomes from the demo inputs, not measured accuracy or timing nu
   dT booster selected. No question. Status is `doctor_needed` with
   `recommended / doctor_needed / covered_with_medical_order / covered_with_medical_order`.
 - DE and FR returned the same statuses, verdict values and rule IDs for these requests; only explanatory text and
-  labels changed. The booklet route `POST /api/booklet/read` is implemented on the engine branch and reads the photo
+  labels changed. The booklet route `POST /api/booklet/read` is implemented on main and reads the photo
   with a local vision model on the demo laptop. Reads take minutes on the demo laptop (one observed run), so the
   photo is read before the demo; the fixed synthetic replay stays as the fallback. No source conflict was returned
   by the French tricky input; do not narrate a conflict unless that exact scenario is rehearsed.
 
-**Part B, booklet reader.**
-- Upload one fictional booklet photo. The reader lists entries; an unclear handwritten date is flagged with its
-  possible readings and a crop of the image (contract `booklet.success.json` shows this shape). The pharmacist picks
-  the right reading; only confirmed entries go into the decision. The status per vaccine follows: up to date, booster
-  due, catch-up needed or information missing.
-- Notes: "If the tool cannot read an entry with certainty, it says so and asks."
+**Part B, booklet reader (first in the counter flow).**
+- Upload fictional booklet photos from the counter landing view. The reader lists entries; only an unclear handwritten
+  date or other unsure entry is sent to the pharmacist for Keep, Correct or Remove. Nothing still unsure reaches the
+  engine. Clear entries and kept or corrected entries continue into the decision; removed entries do not.
+- The status per vaccine follows: up to date, booster due, catch-up needed or information missing. Notes: "If the
+  tool cannot read an entry with certainty, it says so and asks."
 
 **Part A, patient explainer.**
 - One click from the result: the same answer in plain language in the patient's language, no brand, ending with
