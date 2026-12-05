@@ -6,3 +6,9 @@ node_modules/
 dist/
 .DS_Store
 *.log
+*.jsonl
+.claude/
+local_reads/
+*.wav
+*.mp3
+*.webm
