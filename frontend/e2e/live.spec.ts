@@ -2,10 +2,10 @@
 /**
  * Live round trips against a real decision engine. Skipped unless LIVE_API=1, so CI and the normal e2e run never
  * need a backend. The production build is served by `vite preview`, whose /api proxy forwards to
- * VITE_API_PROXY_TARGET (default http://localhost:8000). The engine listens on IPv4 only, so name it explicitly:
+ * VITE_API_PROXY_TARGET (default http://127.0.0.1:8000, the engine's IPv4 address):
  *
  *   npm run build
- *   LIVE_API=1 VITE_API_PROXY_TARGET=http://127.0.0.1:8000 npx playwright test e2e/live.spec.ts --project=desktop
+ *   LIVE_API=1 npx playwright test e2e/live.spec.ts --project=desktop
  *
  * Nothing here is mocked: every assertion compares what the page shows with the engine's own response body.
  * The patient is fictional.
