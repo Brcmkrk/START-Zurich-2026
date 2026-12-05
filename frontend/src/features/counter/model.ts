@@ -303,6 +303,53 @@ export interface CheckEntry {
   note: string | null;
   /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
   crop?: BookletCrop | null;
+  /** Only this year is written: no day is offered as a reading, the pharmacist types the date or strikes the entry. */
+  year?: number;
+  /** For a year-only entry: the answers (cell keys) that differ between the first and the last possible day. */
+  depends?: string[];
+}
+
+/**
+ * A row the reader found struck out or entered by mistake ("falscher Patient"): never asked, never sent. The panel lists
+ * it apart, and the pharmacist can still count it.
+ */
+export interface CrossedEntry {
+  id: string;
+  page: number;
+  /** The vaccine it would count for, or null when the reader did not recognise one. */
+  vaccine: string | null;
+  product: string | null;
+  /** The readings of its date (ISO); empty when the date could not be read. */
+  dates: string[];
+  dateRaw: string;
+  /** The remark next to the row ("falscher Patient"), or the word the reader saw. */
+  remark: string | null;
+  note: string | null;
+  /** The reader's reason without the crossed-out clause: what is still unsure once the pharmacist counts it. */
+  rest: string | null;
+  crop?: BookletCrop | null;
+}
+
+/**
+ * An entry with only a year written and no other doubt. It waits until the case can be assessed; then the engine is
+ * asked with the dose on the first and on the last possible day of that year. Where no answer differs it counts (sent
+ * with the first day, shown as the year); where one does, the pharmacist is asked for the date.
+ */
+export interface YearEntry {
+  id: string;
+  page: number;
+  vaccine: string;
+  product: string | null;
+  year: number;
+  dateRaw: string;
+  note: string | null;
+  crop?: BookletCrop | null;
+  /** wait: not checked yet; counted: in the history at `date`; asked: on the check list. */
+  state: 'wait' | 'counted' | 'asked';
+  /** The date sent while it counts (the first possible day of the year). */
+  date: string | null;
+  /** While asked: the answers that differ between the first and the last possible day. */
+  depends: string[];
 }
 
 export interface BookletState {
@@ -313,6 +360,12 @@ export interface BookletState {
   other: OtherEntry[];
   /** Entries the reader is not sure of, in reading order: the pharmacist answers these before they count. */
   toCheck: CheckEntry[];
+  /** Rows struck out in the booklet: listed apart, never asked and never sent unless the pharmacist counts one. */
+  crossed: CrossedEntry[];
+  /** Entries with only a year written, checked against the engine once the case can be assessed. */
+  years: YearEntry[];
+  /** The facts (without the year-only doses) the year-only entries were last checked with. */
+  yearsFor: string | null;
   /** The reader's note per dose (`doseKey`), shown under the dose: crossed out, copied entry, a remark. */
   notes: Record<string, string>;
   /** Doses the pharmacist kept from the check list (`doseKey`). */
@@ -337,6 +390,9 @@ export const noBooklet = (): BookletState => ({
   unread: [],
   other: [],
   toCheck: [],
+  crossed: [],
+  years: [],
+  yearsFor: null,
   notes: {},
   checked: [],
   reading: false,
@@ -390,20 +446,58 @@ export function doubtsOf(reason: string | null | undefined): DoubtKind[] {
   return out;
 }
 
+/** The reader's reasons the counter routes on, word for word (backend/navigator/booklet.py, YEAR_ONLY and CROSSED). */
+export const YEAR_ONLY = 'only the year is written';
+export const CROSSED = 'the row may be crossed out or entered by mistake';
+
+/** The reader's reason, one clause per doubt. */
+const clauses = (reason: string | null | undefined): string[] =>
+  (reason ?? '')
+    .split(';')
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+/** The year of an entry whose only doubt is that only the year is written, or null. */
+export function onlyYear(e: Pick<BookletEntry, 'unclear_reason' | 'date' | 'alternatives'>): number | null {
+  const c = clauses(e.unclear_reason);
+  if (c.length !== 1 || c[0] !== YEAR_ONLY || (e.alternatives ?? []).length) return null;
+  const m = /^(\d{4})-01-01$/.exec(e.date ?? '');
+  return m ? Number(m[1]) : null;
+}
+
+/** The remark that makes a row crossed out: the reader's note, else the word it quoted ("'falsch' is written"). */
+function remarkOf(reason: string | null, note: string | null): string | null {
+  if (note) return note;
+  const c = clauses(reason).find((x) => x.startsWith(CROSSED));
+  return c ? (/'([^']+)'/.exec(c)?.[1] ?? null) : null;
+}
+
 /**
  * Booklet entries for the case. An entry the reader is sure of (not unclear, a vaccine, an exact day) counts at once
- * as a documented dose. An unclear one with a vaccine and at least one exact reading of its date waits on the check
- * list and is not sent. Anything else is listed for a look at the booklet, never guessed. The reader's counts_for
- * decides the vaccine over the table heading; a vaccine the engine does not assess ("other") is not sent.
+ * as a documented dose. A row struck out in the booklet is listed apart and never sent. An entry with only a year
+ * written (and no other doubt) waits to be checked against the engine. Another unclear one with a vaccine and at least
+ * one exact reading of its date waits on the check list and is not sent. Anything else is listed for a look at the
+ * booklet, never guessed. The reader's counts_for decides the vaccine over the table heading; a vaccine the engine
+ * does not assess ("other") is not sent.
  */
 export function bookletDoses(
   entries: BookletEntry[],
   page: number,
-): { doses: Dose[]; toCheck: CheckEntry[]; unread: UnreadEntry[]; other: OtherEntry[]; notes: Record<string, string> } {
+): {
+  doses: Dose[];
+  toCheck: CheckEntry[];
+  unread: UnreadEntry[];
+  other: OtherEntry[];
+  crossed: CrossedEntry[];
+  years: YearEntry[];
+  notes: Record<string, string>;
+} {
   const doses: Dose[] = [];
   const toCheck: CheckEntry[] = [];
   const unread: UnreadEntry[] = [];
   const other: OtherEntry[] = [];
+  const crossed: CrossedEntry[] = [];
+  const years: YearEntry[] = [];
   const notes: Record<string, string> = {};
   for (const e of entries) {
     // v0.5 readers say what the entry counts for (null: nothing the engine assesses); older ones give the heading only
@@ -422,13 +516,49 @@ export function bookletDoses(
     }
     const note = e.note?.trim() || null;
     const dates = [...new Set([e.date, ...(e.alternatives ?? [])].filter((d): d is string => !!d && isIsoDate(d)))];
+    const id = `p${page}-${e.id}`;
+    const crop = e.crop ? { crop: e.crop } : {};
+    if (e.unclear && doubtsOf(e.unclear_reason).includes('crossed')) {
+      // struck out in the booklet: listed apart, never a dose and never a question
+      const rest = clauses(e.unclear_reason).filter((c) => !c.startsWith(CROSSED));
+      crossed.push({
+        id,
+        page,
+        vaccine: vaccine ?? null,
+        product: e.product ?? null,
+        dates,
+        dateRaw: e.date_raw,
+        remark: remarkOf(e.unclear_reason, note),
+        note,
+        rest: rest.length ? rest.join('; ') : null,
+        ...crop,
+      });
+      continue;
+    }
+    const year = vaccine && e.unclear ? onlyYear(e) : null;
+    if (vaccine && year != null) {
+      years.push({
+        id,
+        page,
+        vaccine,
+        product: e.product ?? null,
+        year,
+        dateRaw: e.date_raw,
+        note,
+        ...crop,
+        state: 'wait',
+        date: null,
+        depends: [],
+      });
+      continue;
+    }
     if (vaccine && !e.unclear && e.date && isIsoDate(e.date)) {
       const dose: Dose = { vaccine, date: e.date, product: e.product ?? null, source: 'booklet', confirmed: true };
       doses.push(dose);
       if (note) notes[doseKey(dose)] = note;
     } else if (vaccine && dates.length) {
       toCheck.push({
-        id: `p${page}-${e.id}`,
+        id,
         page,
         vaccine,
         product: e.product ?? null,
@@ -437,14 +567,14 @@ export function bookletDoses(
         doubts: doubtsOf(e.unclear_reason),
         reason: e.unclear_reason,
         note,
-        ...(e.crop ? { crop: e.crop } : {}),
+        ...crop,
       });
     } else {
       const text = [e.product, e.date_raw, note].filter((x) => x && x.trim()).join(' · ');
-      if (text) unread.push({ page, text, ...(e.crop ? { crop: e.crop } : {}) });
+      if (text) unread.push({ page, text, ...crop });
     }
   }
-  return { doses, toCheck, unread, other, notes };
+  return { doses, toCheck, unread, other, crossed, years, notes };
 }
 
 /**
@@ -471,4 +601,204 @@ export function mergeDoses(have: Dose[], add: Dose[]): Dose[] {
     out.push(d);
   }
   return out;
+}
+
+/* ---------- entries with only a year written ---------- */
+
+/** The earliest birth date an age in whole years allows on the reference date (born the day after, A + 1 years ago). */
+function earliestBirth(age: number, refDate: string): string {
+  const [y, m, d] = refDate.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y - age - 1, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
+/**
+ * The first and the last day a dose written with only its year can have been given: inside that year, not before the
+ * birth date (with only an age, the earliest birth date that age allows) and not after the reference date. Null when
+ * no day is left.
+ */
+export function yearSpan(
+  year: number,
+  facts: Pick<Facts, 'birth_date' | 'age_years'>,
+  refDate: string,
+): { early: string; late: string } | null {
+  const born =
+    facts.birth_date && isIsoDate(facts.birth_date)
+      ? facts.birth_date
+      : facts.age_years != null
+        ? earliestBirth(facts.age_years, refDate)
+        : null;
+  const y = String(year).padStart(4, '0');
+  const early = born && born > `${y}-01-01` ? born : `${y}-01-01`;
+  const late = `${y}-12-31` < refDate ? `${y}-12-31` : refDate;
+  return early <= late ? { early, late } : null;
+}
+
+/** What the pharmacist reads per vaccine: the verdict cells, and the status and due date beside them. */
+function answersOf(d: Decision): Map<string, string> {
+  const m = signature(d);
+  for (const v of d.vaccines) {
+    m.set(`${v.vaccine}.status`, v.status);
+    m.set(`${v.vaccine}.next_due`, v.next_due ?? '');
+  }
+  return m;
+}
+
+/**
+ * The answers (verdict cell keys, as the option previews count them) that differ between two decisions. A cell in only
+ * one of them differs too, and a status or due date that differs counts as the vaccine's "recommended" answer.
+ */
+export function dayDepends(a: Decision, b: Decision): string[] {
+  const sa = answersOf(a);
+  const sb = answersOf(b);
+  const out = new Set<string>();
+  for (const k of new Set([...sa.keys(), ...sb.keys()])) {
+    if (sa.get(k) === sb.get(k)) continue;
+    const m = /^(.*)\.(status|next_due)$/.exec(k);
+    out.add(m ? cellKey(m[1]!, 'recommended') : k);
+  }
+  const order = [...signature(a).keys(), ...signature(b).keys()];
+  return [...out].sort((x, y) => order.indexOf(x) - order.indexOf(y));
+}
+
+/** The keys (`doseKey`) of the year-only doses the case counts now. */
+export function yearDoseKeys(years: YearEntry[]): Set<string> {
+  return new Set(
+    years.filter((y) => y.state === 'counted' && y.date).map((y) => doseKey({ vaccine: y.vaccine, date: y.date! })),
+  );
+}
+
+/** The facts the year-only entries are checked against: everything but the year-only doses themselves. */
+export function yearsFingerprint(facts: Facts, vaccines: readonly string[], years: YearEntry[]): string {
+  const held = yearDoseKeys(years);
+  const body = patientBody({ ...facts, history: facts.history.filter((h) => !held.has(doseKey(h))) });
+  return JSON.stringify([Object.entries(body).sort(([a], [b]) => (a < b ? -1 : 1)), [...vaccines]]);
+}
+
+/** True when a decision should check the year-only entries: one was never checked, or the other facts changed. */
+export const yearsDue = (b: Pick<BookletState, 'years' | 'yearsFor'>, fingerprint: string): boolean =>
+  b.years.length > 0 && (b.years.some((y) => y.state === 'wait') || b.yearsFor !== fingerprint);
+
+/**
+ * Checks the year-only entries one by one: the engine decides with the dose on the first and on the last possible day
+ * of its year, with the entries checked before it that count (at their first day) and without the ones still to check.
+ * No answer differs: the entry counts, sent with the first day. One differs: it is asked, naming those answers. Returns
+ * the history (a counted dose keeps its place; new ones go last) and the entries. A failed call rejects: nothing counts
+ * on an error.
+ */
+export async function checkYears(
+  facts: Facts,
+  years: YearEntry[],
+  refDate: string,
+  decide: (f: Facts) => Promise<Decision>,
+): Promise<{ history: Dose[]; years: YearEntry[] }> {
+  const before = new Map(
+    years
+      .filter((y) => y.state === 'counted' && y.date)
+      .map((y) => [doseKey({ vaccine: y.vaccine, date: y.date! }), y.id]),
+  );
+  const base = facts.history.filter((h) => !before.has(doseKey(h)));
+  const dose = (y: YearEntry, date: string): Dose => ({
+    vaccine: y.vaccine,
+    date,
+    product: y.product,
+    source: 'booklet',
+    confirmed: true,
+  });
+  const counted = new Map<string, Dose>();
+  const out: YearEntry[] = [];
+  for (const y of years) {
+    const span = yearSpan(y.year, facts, refDate);
+    if (!span) {
+      out.push({ ...y, state: 'asked', date: null, depends: [] });
+      continue;
+    }
+    const at = (date: string) => decide({ ...facts, history: [...base, ...counted.values(), dose(y, date)] });
+    const [a, b] = await Promise.all([at(span.early), at(span.late)]);
+    const depends = dayDepends(a, b);
+    if (depends.length) {
+      out.push({ ...y, state: 'asked', date: null, depends });
+    } else {
+      counted.set(y.id, dose(y, span.early));
+      out.push({ ...y, state: 'counted', date: span.early, depends: [] });
+    }
+  }
+  const history: Dose[] = [];
+  for (const h of facts.history) {
+    const id = before.get(doseKey(h));
+    if (id === undefined) history.push(h);
+    else if (counted.has(id) && !history.includes(counted.get(id)!)) history.push(counted.get(id)!);
+  }
+  for (const d of counted.values()) if (!history.includes(d)) history.push(d);
+  return { history, years: out };
+}
+
+/** A year-only entry as a question on the check list. */
+export const yearCheck = (y: YearEntry): CheckEntry => ({
+  id: y.id,
+  page: y.page,
+  vaccine: y.vaccine,
+  product: y.product,
+  dates: [`${String(y.year).padStart(4, '0')}-01-01`],
+  dateRaw: y.dateRaw,
+  doubts: [],
+  reason: YEAR_ONLY,
+  note: y.note,
+  ...(y.crop ? { crop: y.crop } : {}),
+  year: y.year,
+  depends: y.depends,
+});
+
+/**
+ * The check list after a year-only check: an asked entry is added (last) or keeps its place with its new answers, one
+ * that now counts leaves. Every other entry stays as it was.
+ */
+export function withYearChecks(toCheck: CheckEntry[], years: YearEntry[]): CheckEntry[] {
+  const byId = new Map(years.map((y) => [y.id, y]));
+  const out = toCheck.flatMap((c) => {
+    const y = byId.get(c.id);
+    if (!y || c.year == null) return [c];
+    return y.state === 'asked' ? [{ ...c, depends: y.depends }] : [];
+  });
+  for (const y of years) if (y.state === 'asked' && !out.some((c) => c.id === y.id)) out.push(yearCheck(y));
+  return out;
+}
+
+/** Fields of a decision that are codes or machine dates, never text for a person: left exactly as sent. */
+const CODE_FIELDS = new Set([
+  'value',
+  'rule_id',
+  'next_due',
+  'today',
+  'decision_id',
+  'field',
+  'vaccine',
+  'doc_id',
+  'url',
+]);
+
+/**
+ * The decision as shown: where the engine's texts quote the day a year-only dose is sent with ("Letzte Dosis
+ * 01.01.1981", "Last dose 1981-01-01"), they name the year instead ("1981 (nur Jahr)"), so no screen and no patient
+ * sheet states a day the booklet does not show. Values, codes and due dates are left as they are.
+ */
+export function showYearOnly(d: Decision, years: YearEntry[], label: (year: number) => string): Decision {
+  const swap = new Map<string, string>();
+  for (const y of years) {
+    if (y.state !== 'counted' || !y.date) continue;
+    const [yy, mm, dd] = y.date.split('-');
+    swap.set(y.date, label(y.year));
+    swap.set(`${dd}.${mm}.${yy}`, label(y.year));
+  }
+  if (!swap.size) return d;
+  const rx = new RegExp(
+    `(?<![\\d.-])(?:${[...swap.keys()].map((k) => k.replace(/[.-]/g, '\\$&')).join('|')})(?![\\d-])`,
+    'g',
+  );
+  const walk = (x: unknown, key?: string): unknown => {
+    if (typeof x === 'string') return key && CODE_FIELDS.has(key) ? x : x.replace(rx, (m) => swap.get(m) ?? m);
+    if (Array.isArray(x)) return x.map((v) => walk(v));
+    if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v, k)]));
+    return x;
+  };
+  return walk(d) as Decision;
 }

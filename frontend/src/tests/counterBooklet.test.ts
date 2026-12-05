@@ -39,8 +39,8 @@ describe('bookletDoses', () => {
         entry({
           id: 'e7',
           unclear: true,
-          unclear_reason: "the row may be crossed out or entered by mistake ('falsch' is written next to it)",
-          note: 'falscher Patient',
+          unclear_reason: 'the handwriting is not certain',
+          note: 'Stempel unleserlich',
         }),
       ],
       3,
@@ -54,9 +54,9 @@ describe('bookletDoses', () => {
         product: 'Encepur',
         dates: ['2016-05-02'],
         dateRaw: '2.5.16',
-        doubts: ['crossed'],
-        reason: "the row may be crossed out or entered by mistake ('falsch' is written next to it)",
-        note: 'falscher Patient',
+        doubts: ['handwriting'],
+        reason: 'the handwriting is not certain',
+        note: 'Stempel unleserlich',
       },
     ]);
   });
@@ -105,6 +105,8 @@ describe('bookletDoses', () => {
       toCheck: [],
       unread: [],
       other: [{ page: 1, product: 'Encepur', heading: 'FSME', date: '2016-05-02', dateRaw: '2.5.16' }],
+      crossed: [],
+      years: [],
       notes: {},
     });
     // an unsure date is shown as written, never as a calendar date

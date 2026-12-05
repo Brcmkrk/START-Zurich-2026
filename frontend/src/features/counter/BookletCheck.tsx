@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { REFERENCE_DATE } from '../../lib/config';
 import { fmtDate, type Lang } from './format';
-import type { CheckEntry } from './model';
+import type { CheckEntry, RowKey } from './model';
 import type { MetaLists } from './useMeta';
 import { COUNTER_NS } from './strings';
 import { CounterLensViewer } from '../evidence-lens/counter/CounterLens';
@@ -54,6 +54,13 @@ function CheckCard({
   const [other, setOther] = useState('');
   const [typing, setTyping] = useState(false);
   const vaccine = meta?.vaccineLabel(e.vaccine, lang) ?? e.vaccine;
+  const year = e.year ?? null;
+  // only a year is written: no day is offered as a reading, the date is typed (inside that year) or the entry struck
+  const span =
+    year == null
+      ? null
+      : { min: `${String(year).padStart(4, '0')}-01-01`, max: `${String(year).padStart(4, '0')}-12-31` };
+  const max = span && span.max < REFERENCE_DATE ? span.max : REFERENCE_DATE;
   return (
     <section className="cx-q cx-check" data-tone="open" aria-labelledby={headId} aria-busy={busy || undefined}>
       <p className="cx-q-kicker">
@@ -67,7 +74,26 @@ function CheckCard({
       <p className="cx-q-sub">
         {t('bookletPage', { page: e.page })} · {t('checkWritten', { raw: e.dateRaw || '?' })}
       </p>
-      {e.doubts.length || e.note ? (
+      {year != null ? (
+        <div className="cx-check-why cx-check-year">
+          <p>{t('checkYear', { year })}</p>
+          {e.depends?.length ? (
+            <>
+              <p>{t('checkYearDepends')}</p>
+              <ul className="cx-check-depends">
+                {dependsByVaccine(e.depends).map(([v, rows]) => (
+                  <li key={v}>
+                    {meta?.vaccineLabel(v, lang) ?? v}: {rows.map((r) => t(ROW_KEY[r])).join(', ')}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p>{t('checkYearNoDay')}</p>
+          )}
+          {e.note ? <p>{t('bookletNote', { note: e.note })}</p> : null}
+        </div>
+      ) : e.doubts.length || e.note ? (
         <div className="cx-check-why">
           {e.doubts.length ? (
             <p>
@@ -82,9 +108,11 @@ function CheckCard({
         target={{ key: `check:${e.id}`, page: e.page, crop: e.crop, label: `${vaccine} · ${e.dateRaw || '?'}` }}
         compact
       />
-      <p className="cx-check-ask">{e.dates.length > 1 ? t('checkWhich') : t('checkOne')}</p>
+      <p className="cx-check-ask">
+        {year != null ? t('checkYearAsk') : e.dates.length > 1 ? t('checkWhich') : t('checkOne')}
+      </p>
       <ul className="cx-opts">
-        {e.dates.map((d) => (
+        {(year != null ? [] : e.dates).map((d) => (
           <li key={d}>
             <button type="button" className="cx-opt" disabled={busy} onClick={() => onResolve(e.id, d)}>
               <span className="cx-opt-label">
@@ -109,7 +137,8 @@ function CheckCard({
                 id={otherId}
                 className="cx-input"
                 type="date"
-                max={REFERENCE_DATE}
+                min={span?.min}
+                max={max}
                 value={other}
                 onChange={(ev) => setOther(ev.target.value)}
                 autoFocus
@@ -120,7 +149,7 @@ function CheckCard({
             </form>
           ) : (
             <button type="button" className="cx-link" onClick={() => setTyping(true)}>
-              {t('checkOther')}
+              {year != null ? t('checkType') : t('checkOther')}
             </button>
           )}
         </li>
@@ -132,4 +161,24 @@ function CheckCard({
       </ul>
     </section>
   );
+}
+
+const ROW_KEY: Record<RowKey, string> = {
+  recommended: 'rowRec',
+  pharmacy: 'rowPh',
+  'coverage.today': 'rowToday',
+  'coverage.from_2027_01_01': 'row27',
+};
+
+/** Cell keys ("dtp_booster.coverage.today") grouped by vaccine, in order. */
+function dependsByVaccine(keys: string[]): [string, RowKey[]][] {
+  const out = new Map<string, RowKey[]>();
+  for (const k of keys) {
+    const at = k.indexOf('.');
+    const row = k.slice(at + 1) as RowKey;
+    if (at < 0 || !(row in ROW_KEY)) continue;
+    const v = k.slice(0, at);
+    out.set(v, [...(out.get(v) ?? []), row]);
+  }
+  return [...out];
 }

@@ -44,7 +44,8 @@ export function CounterPage() {
   const { t: tApp } = useTranslation();
   const lang = LOCALE_TO_API[currentLocale()] as Lang;
   const meta = useMeta();
-  const { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose, openCall } = useCounter(lang);
+  const { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose, countCrossed, openCall } =
+    useCounter(lang);
   const [composing, setComposing] = useState(true);
   const [draft, setDraft] = useState('');
   /** The pharmacist said there is no booklet: the booklet step folds to one line and the question takes focus. */
@@ -421,6 +422,7 @@ export function CounterPage() {
                 onFiles={(files) => void addBooklet(files)}
                 onDose={(i, keep) => answer(`history[${i}].confirmed`, keep)}
                 onDrop={dropDose}
+                onCount={countCrossed}
               />
             </div>
             <aside className="cx-rail" aria-label={t('oneQuestion')}>
@@ -486,7 +488,11 @@ function ReceiptLine({
               : r.field === '_check' || r.field === '_drop'
                 ? t(r.field === '_drop' ? 'doseDropped' : r.to ? 'checkKept' : 'checkStruck', {
                     vaccine: meta?.vaccineLabel(String(r.from), lang) ?? String(r.from),
-                    date: r.to ? fmtDate(String(r.to), lang) : '',
+                    date: /^\d{4}$/.test(String(r.to ?? ''))
+                      ? t('yearOnlyDate', { year: String(r.to) })
+                      : r.to
+                        ? fmtDate(String(r.to), lang)
+                        : '',
                   })
                 : t('receipt', {
                   fact: factName(r.field, t),

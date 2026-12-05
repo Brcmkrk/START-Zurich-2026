@@ -122,6 +122,12 @@ def _readings(raw: str) -> list[str]:
     return [s.replace("/", ".")]
 
 
+# The reasons the counter routes on by their exact words (frontend/src/features/counter/model.ts): a year-only entry
+# with no other doubt is checked against the engine, a crossed-out one is listed apart and never sent.
+YEAR_ONLY = "only the year is written"
+CROSSED = "the row may be crossed out or entered by mistake"
+
+
 def parse_date(raw: str, birth: date | None = None) -> tuple[list[str], str | None]:
     """Every calendar date a written date can be, as ISO strings, and why it is unclear (None when it is one exact
     day). A year alone gives 1 January of that year with the reason 'year only'."""
@@ -145,7 +151,7 @@ def parse_date(raw: str, birth: date | None = None) -> tuple[list[str], str | No
         m = re.fullmatch(r"(19|20)\d{2}", s)
         if m:
             found.append(f"{s}-01-01")
-            why = "only the year is written"
+            why = YEAR_ONLY
     found = list(dict.fromkeys(found))
     if not found:
         return [], "the date cannot be read as a date"
@@ -683,7 +689,7 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
             why.append(mwhy)
         hit = _CANCELLED.search(" ".join(str(r.get(k) or "") for r in [row] + matched for k in ("note", "product_raw", "date_raw")))
         if hit:
-            why.append(f"the row may be crossed out or entered by mistake ('{hit.group(0)}' is written next to it)")
+            why.append(f"{CROSSED} ('{hit.group(0)}' is written next to it)")
         for alt in [row.get("date_alt")] + [o[i].get("date_raw") for o in others if o[i]]:
             if alt and alt.strip() != raw:
                 more, _ = parse_date(alt, birth)
@@ -706,11 +712,14 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
             why.append("the handwriting is not certain")
         exp = _expiry(row.get("expiry_raw"))
         first = dates[0] if dates else None
+        # a year alone stands for every day of that year: it lies before the birth date only when its last day does,
+        # and it is never the birth date itself (the counter checks the days from the birth date on)
+        year_only = dwhy == YEAR_ONLY and len(dates) == 1
         if first and date.fromisoformat(first) > TODAY:
             why.append("the date lies after today")
-        if first and birth and date.fromisoformat(first) < birth:
+        if first and birth and (date(int(first[:4]), 12, 31) if year_only else date.fromisoformat(first)) < birth:
             why.append("the date lies before the birth date")
-        if first and birth and date.fromisoformat(first) == birth:
+        if first and birth and not year_only and date.fromisoformat(first) == birth:
             why.append(("the date is the birth date: it may be the birth date copied into the table rather than a dose given "
                        "that day"))
         if first and exp and date.fromisoformat(first) >= exp:

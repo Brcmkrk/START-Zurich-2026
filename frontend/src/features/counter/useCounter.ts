@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, ApiError, ServiceUnavailableError } from '../../lib/api/client';
 import { readBooklet } from '../../lib/api/booklet';
 import { uprightScan } from './scan';
+import { REFERENCE_DATE } from '../../lib/config';
 import type { Decision, VaccineId } from '../../types/api';
 import {
   applyAnswer,
@@ -25,6 +26,13 @@ import {
   noBooklet,
   stillMissing,
   withBooklet,
+  checkYears,
+  withYearChecks,
+  yearsDue,
+  yearsFingerprint,
+  doubtsOf,
+  onlyYear,
+  showYearOnly,
 } from './model';
 import { COUNTER_NS } from './strings';
 
@@ -188,10 +196,32 @@ export function useCounter(lang: Lang) {
       setS((x) => ({ ...x, facts, vaccines, busy: true, error: null }));
       try {
         const prev = ref.current.decision;
-        const d = await decide(facts, vaccines, langRef.current);
+        // entries with only a year written: checked now that the case can be assessed, and again whenever the other
+        // facts change (never on a language switch). The decision shown is the one with the doses that count.
+        const years = ref.current.booklet.years;
+        const fingerprint = yearsFingerprint(facts, vaccines, years);
+        let checked: Awaited<ReturnType<typeof checkYears>> | null = null;
+        if (yearsDue(ref.current.booklet, fingerprint)) {
+          checked = await checkYears(facts, years, REFERENCE_DATE, (f) => decide(f, vaccines, langRef.current));
+          if (my !== seq.current) return;
+          facts = { ...facts, history: checked.history };
+        }
+        // a year-only dose is named by its year in the engine's texts, never by the day it is sent with
+        const d = showYearOnly(await decide(facts, vaccines, langRef.current), checked?.years ?? years, (year) =>
+          i18n.t('yearOnlyDate', { ns: COUNTER_NS, year }),
+        );
         if (my !== seq.current) return;
         pending.current = null;
         setS((x) => {
+          const booklet =
+            checked && x.booklet.years === years
+              ? {
+                  ...x.booklet,
+                  years: checked.years,
+                  yearsFor: fingerprint,
+                  toCheck: withYearChecks(x.booklet.toCheck, checked.years),
+                }
+              : x.booklet;
           let changed = x.changed;
           let receipt = x.receipt;
           if (change && !langOnly) {
@@ -204,6 +234,8 @@ export function useCounter(lang: Lang) {
           }
           return {
             ...x,
+            facts,
+            booklet,
             decision: d,
             changed,
             receipt,
@@ -249,7 +281,7 @@ export function useCounter(lang: Lang) {
         const vaccines = o.read.vaccines?.length ? [...o.read.vaccines] : [];
         const missing = stillMissing(o.missing ?? [], facts);
         // the engine read the question without the scans: its decision is replaced by one with them
-        const fromScans = filled !== typed || facts.history.length > typed.history.length;
+        const fromScans = filled !== typed || facts.history.length > typed.history.length || booklet.years.length > 0;
         const d = fromScans
           ? null
           : o.decision && normalizeQuestion(o.decision, i18n.t('noneOfThese', { ns: COUNTER_NS }));
@@ -359,6 +391,8 @@ export function useCounter(lang: Lang) {
       const toCheck = [] as BookletState['toCheck'];
       const unread = [] as BookletState['unread'];
       const other = [] as BookletState['other'];
+      const crossed = [] as BookletState['crossed'];
+      const years = [] as BookletState['years'];
       const persons = [] as BookletState['persons'];
       const notes: BookletState['notes'] = {};
       const sources: BookletState['sources'] = {};
@@ -378,6 +412,8 @@ export function useCounter(lang: Lang) {
           toCheck.push(...got.toCheck);
           unread.push(...got.unread);
           other.push(...got.other);
+          crossed.push(...got.crossed);
+          years.push(...got.years);
           Object.assign(notes, got.notes);
           Object.assign(sources, bookletSources(r.entries, page));
           if (r.person) persons.push(r.person);
@@ -408,6 +444,19 @@ export function useCounter(lang: Lang) {
           (o, i, all) => all.findIndex((y) => y.product === o.product && y.dateRaw === o.dateRaw) === i,
         ),
         toCheck: [...x.booklet.toCheck, ...fresh],
+        // a page read twice lists a crossed-out row once and checks a year-only entry once
+        crossed: [...x.booklet.crossed, ...crossed].filter(
+          (c, i, all) =>
+            all.findIndex((y) => y.vaccine === c.vaccine && y.dateRaw === c.dateRaw && y.product === c.product) === i,
+        ),
+        years: [
+          ...x.booklet.years,
+          ...years.filter(
+            (y, i, all) =>
+              !x.booklet.years.some((o) => o.vaccine === y.vaccine && o.year === y.year && o.product === y.product) &&
+              all.findIndex((o) => o.vaccine === y.vaccine && o.year === y.year && o.product === y.product) === i,
+          ),
+        ],
         notes: { ...x.booklet.notes, ...notes },
         reading: false,
         progress: null,
@@ -426,6 +475,7 @@ export function useCounter(lang: Lang) {
       // a case started from scans alone asks for what the booklet did not show
       const missing = stillMissing(x.askText ? x.missing : ['canton', 'age'], facts);
       // a page the reader could not read is counted in the panel; the case goes on with what was read
+      ref.current = { ...ref.current, booklet };
       setS((y) => ({ ...y, booklet, missing }));
       await refresh(facts, x.vaccines, { field: '_booklet', from: null, to: facts.history.length - x.facts.history.length });
     },
@@ -442,10 +492,12 @@ export function useCounter(lang: Lang) {
       const entry = x.booklet.toCheck.find((c) => c.id === id);
       if (!entry) return;
       const toCheck = x.booklet.toCheck.filter((c) => c.id !== id);
+      // a year-only entry the pharmacist dated or struck is never checked again
+      const years = x.booklet.years.filter((y) => y.id !== id);
       if (date == null) {
         setS((y) => ({
           ...y,
-          booklet: { ...y.booklet, toCheck },
+          booklet: { ...y.booklet, toCheck, years },
           receipt: { field: '_check', from: entry.vaccine, to: null, changed: 0, added: 0 },
           changed: new Set(),
         }));
@@ -455,16 +507,16 @@ export function useCounter(lang: Lang) {
       const notes = entry.note ? { ...x.booklet.notes, [doseKey(dose)]: entry.note } : x.booklet.notes;
       // the kept dose still opens the page it was read from in the evidence lens
       const source = { page: entry.page, crop: entry.crop ?? null, dateRaw: entry.dateRaw, product: entry.product };
-      setS((y) => ({
-        ...y,
-        booklet: {
-          ...y.booklet,
-          toCheck,
-          notes,
-          checked: [...y.booklet.checked, doseKey(dose)],
-          sources: { ...y.booklet.sources, [doseKey(dose)]: source },
-        },
-      }));
+      const booklet: BookletState = {
+        ...x.booklet,
+        toCheck,
+        years,
+        notes,
+        checked: [...x.booklet.checked, doseKey(dose)],
+        sources: { ...x.booklet.sources, [doseKey(dose)]: source },
+      };
+      ref.current = { ...ref.current, booklet };
+      setS((y) => ({ ...y, booklet }));
       void refresh({ ...x.facts, history: mergeDoses(x.facts.history, [dose]) }, x.vaccines, {
         field: '_check',
         from: entry.vaccine,
@@ -480,11 +532,104 @@ export function useCounter(lang: Lang) {
       const x = ref.current;
       const dose = x.facts.history.find((h) => doseKey(h) === key);
       if (!dose) return;
+      const year = x.booklet.years.find(
+        (y) => y.state === 'counted' && y.date && doseKey({ vaccine: y.vaccine, date: y.date }) === key,
+      );
+      if (year) {
+        const booklet = { ...x.booklet, years: x.booklet.years.filter((y) => y !== year) };
+        ref.current = { ...ref.current, booklet };
+        setS((y) => ({ ...y, booklet }));
+      }
       void refresh({ ...x.facts, history: x.facts.history.filter((h) => h !== dose) }, x.vaccines, {
         field: '_drop',
         from: dose.vaccine,
-        to: dose.date,
+        to: year ? String(year.year) : dose.date,
       });
+    },
+    [refresh],
+  );
+
+  /**
+   * The pharmacist counts a row the booklet shows struck out. With a vaccine and one exact date it becomes a documented
+   * dose; with only a year written it is checked like any year-only entry; with a date still unsure it goes to the
+   * check list, asked like any unsure entry.
+   */
+  const countCrossed = useCallback(
+    (id: string) => {
+      const x = ref.current;
+      const c = x.booklet.crossed.find((e) => e.id === id);
+      if (!c || !c.vaccine || !c.dates.length) return;
+      const crossed = x.booklet.crossed.filter((e) => e !== c);
+      const vaccine = c.vaccine;
+      const year = onlyYear({ unclear_reason: c.rest, date: c.dates[0]!, alternatives: c.dates.slice(1) });
+      if (!c.rest && c.dates.length === 1) {
+        const dose = { vaccine, date: c.dates[0]!, product: c.product, source: 'booklet' as const, confirmed: true };
+        const key = doseKey(dose);
+        const booklet: BookletState = {
+          ...x.booklet,
+          crossed,
+          notes: c.note ? { ...x.booklet.notes, [key]: c.note } : x.booklet.notes,
+          checked: [...x.booklet.checked, key],
+          sources: {
+            ...x.booklet.sources,
+            [key]: { page: c.page, crop: c.crop ?? null, dateRaw: c.dateRaw, product: c.product },
+          },
+        };
+        ref.current = { ...ref.current, booklet };
+        setS((y) => ({ ...y, booklet }));
+        void refresh({ ...x.facts, history: mergeDoses(x.facts.history, [dose]) }, x.vaccines, {
+          field: '_check',
+          from: vaccine,
+          to: dose.date,
+        });
+        return;
+      }
+      const crop = c.crop ? { crop: c.crop } : {};
+      const booklet: BookletState =
+        year != null
+          ? {
+              ...x.booklet,
+              crossed,
+              years: [
+                ...x.booklet.years,
+                {
+                  id: c.id,
+                  page: c.page,
+                  vaccine,
+                  product: c.product,
+                  year,
+                  dateRaw: c.dateRaw,
+                  note: c.note,
+                  ...crop,
+                  state: 'wait',
+                  date: null,
+                  depends: [],
+                },
+              ],
+            }
+          : {
+              ...x.booklet,
+              crossed,
+              toCheck: [
+                ...x.booklet.toCheck,
+                {
+                  id: c.id,
+                  page: c.page,
+                  vaccine,
+                  product: c.product,
+                  dates: c.dates,
+                  dateRaw: c.dateRaw,
+                  doubts: doubtsOf(c.rest),
+                  reason: c.rest,
+                  note: c.note,
+                  ...crop,
+                },
+              ],
+            };
+      ref.current = { ...ref.current, booklet };
+      setS((y) => ({ ...y, booklet }));
+      // a year-only entry is checked with the next decision; an entry on the check list waits for the pharmacist
+      if (year != null && (x.decision || ready(x.facts))) void refresh(x.facts, x.vaccines, null);
     },
     [refresh],
   );
@@ -540,5 +685,5 @@ export function useCounter(lang: Lang) {
     if (x.decision) void refresh(x.facts, x.vaccines, null, true);
   }, [lang, refresh]);
 
-  return { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose, openCall };
+  return { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose, countCrossed, openCall };
 }
