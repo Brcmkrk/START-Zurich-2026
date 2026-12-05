@@ -99,10 +99,20 @@ class CollectCall(LLMCall):
             self.history.clear()
 
 
+def no_answer_entry(lang: str) -> dict:
+    """The inbox entry for a call that was closed because nobody answered, before anything was collected. The closing
+    sentence promised a callback, so the pharmacist must see the call: its time (received_at) is how the number is
+    found in the pharmacy phone's call list. Nothing else is known."""
+    return {"language": lang, "vaccines": [], "patient": {k: None for k in PATIENT_KEYS}, "complete": False,
+            "open_question": None, "headline": None, "engine": [], "no_answer": True}
+
+
 def summary(call, lang: str) -> dict | None:
-    """What the pharmacist's screen gets for one call, or None if the caller said nothing we can use."""
+    """What the pharmacist's screen gets for one call, or None if the caller said nothing we can use. A call closed
+    for no answer (the closing promised a callback) always gets an entry, if need be an empty one."""
+    no_answer = bool(getattr(call, "no_answer", False))
     if not call.vaccines and call.patient.get("age_years") is None:
-        return None
+        return no_answer_entry(lang) if no_answer else None
     res = call.results[-1] if call.results else {}
     q = res.get("question")
     engine = []
@@ -125,4 +135,5 @@ def summary(call, lang: str) -> dict | None:
                            "options": [o.get("label") for o in q.get("options") or []]} if q else None),
         "headline": res.get("headline"),
         "engine": engine,
+        "no_answer": no_answer,
     }

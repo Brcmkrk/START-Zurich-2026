@@ -3,7 +3,7 @@
 A caller on a phone call, the pharmacy laptop answering. Each turn:
 
 ```
-caller speaks -> WASAPI loopback (or mic) -> energy VAD (0.7 s of quiet ends the turn, see "Turn-taking")
+caller speaks -> WASAPI loopback (or mic) -> energy VAD (0.8 s of quiet ends the turn, see "Turn-taking")
   -> faster-whisper small, int8, CPU, language fixed by --lang
   -> numbers ("5 und 50" -> 55) and redaction (names, ID numbers) in this process
   -> the engine's own reader, POST 127.0.0.1:8000/api/ask (via eval/voice_score.py VoiceAdapter)
@@ -176,8 +176,12 @@ HTML, CSS and JS with no build step, so the view can move into the main frontend
 
 **Language question (`--ask-language`):** the agent first asks "Which language would you like: English, German or
 French?" in English, then in German, then in French, each in its own voice, `--language-gap` seconds apart (default
-1.0), and goes on in the language the caller names (asked up to twice, then `--lang`). Nobody speaks for
-`--no-answer` seconds: the closing sentence in the three languages, and the call ends. All three voices load at
+1.0), and goes on in the language the caller names (asked up to twice, then `--lang`). The gaps between the
+sentences are recorded: a caller who answers right after the English (or German) sentence is heard, and the next
+sentence is not said. Nothing is recorded while a sentence plays (the loopback input would hear the agent itself), so
+an answer spoken over the German or French sentence is lost; the caller is then heard on the next try. Nobody speaks
+for `--no-answer` seconds after the French sentence: the closing sentence in the three languages, and the call ends;
+in callback mode the inbox gets an entry with nothing but the time and `"no_answer": true`. All three voices load at
 start, about a minute. The language Whisper thinks it heard is not used: on a noisy clip it writes sentences nobody
 said.
 
@@ -196,7 +200,9 @@ presses the button.
   phone can ask, the caller hears "I have noted your answers and passed them to the pharmacy. Your pharmacist will
   call you back." (`collect.py`).
 - Every call with at least a vaccine or an age becomes an entry in the **call inbox** of the monitor server, also a
-  call that broke off. `GET http://127.0.0.1:8765/calls`:
+  call that broke off. So does every call closed because nobody answered (the closing sentence promises a callback):
+  then with `"no_answer": true` and nothing else but the time and `language` (the `--lang` default if the language
+  question got no answer). `GET http://127.0.0.1:8765/calls`:
 
 ```json
 {"calls": [{"id": "9f2c41aa", "received_at": "2026-12-05T15:40:12", "language": "en",
@@ -246,37 +252,40 @@ and 0.6-0.9 s for an 8 s sentence, against 4.3-4.4 s on the CPU.
 |---|---|---|
 | `--greet-delay` | 1.0 | seconds from the answer (button or auto-answer) to the first sentence |
 | `--language-gap` | 1.0 | seconds between the English, German and French language question |
-| `--silence-end` | 0.7 | seconds of quiet that end the caller's turn |
+| `--silence-end` | 0.8 | seconds of quiet that end the caller's turn |
 | `--max-turn` | 12 | longest caller turn in seconds |
 | `--no-answer` | 10 with audio, off with `--text` | seconds without an answer: one closing sentence ("I am ending the call now. Your pharmacist will call you back.", in the call language) and the call ends; the inbox entry is still written. `0` = off ("repeat" after 20 s, as before) |
 
 - **End of a turn** (`audio.record_turn`): the noise floor is the 20th percentile of the last 3 s of blocks heard while
-  nobody spoke, kept from turn to turn, so there is no quiet calibration at the start of a turn and a caller who
-  talks at once is heard. Speech starts above max(0.006, 3 x floor). The turn ends after `--silence-end` s in which
-  every block is below max(that, 0.3 x the caller's speech level in this turn), or the blocks are steady (line
-  noise) and below 0.6 x the speech level. Sound that stays steady for 1.5 s from its start is line noise: the floor
-  moves up to it and the agent keeps waiting.
-- The console prints `[t=...] call answered`, `[t=...] first sound, N s after the answer` (monotonic seconds), and as
-  before the Whisper time per turn and `[latency] end of speech -> first sound`.
+  nobody spoke, kept from turn to turn within a call (a new call starts with a new floor), so there is no quiet
+  calibration at the start of a turn and a caller who talks at once is heard. Speech starts above max(0.006, 3 x
+  floor). The turn ends after `--silence-end` s in which every block is below max(that, 0.15 x the caller's speech
+  level in this turn); the fading end of a word is louder than that, so a 0.5-0.6 s breath pause does not end the
+  turn. It also ends after 1.5 s of steady sound below 0.6 x the speech level (line noise that rose during the turn);
+  1.5 s, so that a held "aehm" does not end it. Sound that stays steady in level and in spectrum for 1.5 s from its
+  start is line noise or hum: the floor moves up to it (the console says so) and the agent keeps waiting. A voice held
+  at one level by the line's AGC is steady in level but not in spectrum, so it is still heard.
+- The console prints `[t=... HH:MM:SS.mmm] call answered`, `[t=... HH:MM:SS.mmm] first sound, N s after the answer`
+  (monotonic seconds and wall-clock time), and as before the Whisper time per turn and `[latency] end of speech ->
+  first sound`.
+- **Where the time before the greeting goes:** `--greet-delay` counts from the moment the loop learns about the answer:
+  the page button, or the next 0.2 s poll after Windows lists the call app as using the microphone. Neither is the
+  moment the call was accepted. To find out, record the phone's screen during a call and compare the moment of
+  acceptance with the wall-clock times of the `microphone in use by`, `call answered` and `first sound` lines. Not
+  measured yet.
+- **Reply time (request 3 of issue #95):** only the end-of-turn part was changed (`--silence-end`). The rest of the
+  wait after the caller stops is Whisper (GPU), the engine's reader, the local LLM (about 2 s a turn in text-mode
+  runs: `[latency: reader ... | llm ...]` on the console), the engine and Piper for an engine question that was not
+  synthesized before, plus the Operator's confirm in callback mode. End of speech to first sound on a real call is not
+  measured; the console's `[latency] end of speech -> first sound` line gives it per turn. The 2-3 s target is not
+  shown to be met.
 - On the CPU, Whisper is the largest part of the wait after each answer; the loop prints a WARNING when it falls back
   to the CPU.
 - With `--text`, `--no-answer N` applies to typed lines (off by default so piped scripts are not cut off).
 
-Measured on this laptop (RTX 2050), 5 Dec 2026, without a phone call or an audio device: the speaker was a fake that
-records when `play()` is called, the line a fake recorder that plays a synthesized sentence with Gaussian line noise
-(scripts outside the repo, numbers not from `eval/`):
-
-| What | Before (7bccb33) | After |
-|---|---|---|
-| answer -> first `play()` of the prepared greeting | as soon as the loop runs (no fixed delay) | 1.00 s (3 of 3 runs) |
-| language question | English only | EN 4.14 s, DE 4.28 s, FR 4.25 s of sound, gaps 1.00-1.01 s, 14.7 s for the round |
-| end of turn after a 4.1 s sentence, quiet line | +0.81 s | +0.46 s |
-| same, line noise 0.007 rising after a 0.001 start | +19.9 s (25 s cap) | +0.46 s |
-| caller talks from the first sample | not heard (None after 20 s) | heard, turn ends +0.51 s |
-| line noise rises to 0.008, nobody speaks, 10 s wait | a 25 s "turn" of noise | None after 10.1 s |
-| Whisper small on the GPU on that clip (3 runs) | - | 816 / 864 / 879 ms |
-Not measured: the time between WhatsApp accepting a call and Windows listing it as using the microphone, the time
-WhatsApp needs to connect the audio, and a real caller on a real line.
+The behaviour above is checked with fakes (no device, a fake clock) in `tests/test_turns.py`. No timing measured on a
+real call is quoted here: the numbers from the synthetic runs of 5 Dec 2026 are on issue #95, not from a script in
+`eval/`.
 
 Privacy of the monitor:
 - The server binds to `127.0.0.1` only and refuses any other address or `Host` name. The page loads nothing from the
