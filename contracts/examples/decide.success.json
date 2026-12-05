@@ -1,61 +1,201 @@
 {
-  "decision_id": "d_2026-12-05_0001",
+  "decision_id": "d_103a29607192",
   "today": "2026-12-05",
   "language": "de",
   "rules_version": "datapack-2026-12-02 / engine 0.1.0",
-  "headline": "Grippe: kann auf Wunsch heute geimpft werden (Selbstzahler). Gürtelrose: eine Frage entscheidet.",
+  "headline": "Grippe (saisonal): Angabe fehlt · Gürtelrose (Herpes Zoster): Angabe fehlt",
   "question": {
     "field": "immunodeficiency",
-    "text": "Hat die Person eine Immunschwäche oder nimmt sie Medikamente, die das Immunsystem schwächen (z. B. Methotrexat, Biologika, Kortison)?",
+    "text": "Hat die Person eine Immunschwäche oder nimmt sie Medikamente, die das Immunsystem schwächen?",
     "options": [
-      {"value": "none", "label": "Nein"},
-      {"value": "moderate", "label": "Ja, z. B. Methotrexat niedrig dosiert, Biologika, rheumatoide Arthritis"},
-      {"value": "severe", "label": "Ja, schwer (Chemotherapie, Transplantation, JAK-Hemmer)"}
+      {
+        "value": "none",
+        "label": "Nein"
+      },
+      {
+        "value": "moderate",
+        "label": "Ja (z. B. Methotrexat niedrig dosiert, Biologika, HIV, Dialyse)"
+      },
+      {
+        "value": "severe",
+        "label": "Ja, schwer (Chemotherapie, Transplantation, JAK-Hemmer)"
+      }
     ],
-    "changes": ["herpes_zoster.recommended", "herpes_zoster.pharmacy", "herpes_zoster.coverage.from_2027_01_01"]
+    "changes": [
+      "herpes_zoster.coverage.from_2027_01_01",
+      "herpes_zoster.coverage.today",
+      "herpes_zoster.pharmacy",
+      "herpes_zoster.recommended",
+      "influenza.coverage.from_2027_01_01",
+      "influenza.coverage.today",
+      "influenza.pharmacy",
+      "influenza.recommended"
+    ]
   },
   "vaccines": [
     {
       "vaccine": "influenza",
       "label": "Grippe (saisonal)",
-      "status": "due_now",
+      "status": "info_missing",
       "recommended": {
         "value": "optional_on_request",
         "rule_id": "flu.rec.on_request",
-        "reason": "55 Jahre ohne Risikofaktor: nicht ergänzend empfohlen (ab 65), aber auf Wunsch möglich.",
+        "reason": "Ohne Risikofaktor nicht speziell empfohlen, aber auf Wunsch möglich.",
         "citations": [
-          {"doc_id": "D01", "title": "Schweizerischer Impfplan 2026", "version": "Februar 2026", "page": 25, "section": "3.1 e",
-           "quote": "Die Grippeimpfung kann auch für alle Personen in Betracht gezogen werden, die ihr Risiko für eine Grippe aus privaten und / oder beruflichen Gründen vermindern möchten.",
-           "url": "https://www.bag.admin.ch/de/schweizerischer-impfplan"}
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 25,
+            "section": "3.1 e",
+            "quote": "Die Grippeimpfung kann auch für alle Personen in Betracht gezogen werden, die ihr Risiko für eine Grippe aus privaten und / oder beruflichen Gründen vermindern möchten.",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=25"
+          }
         ]
       },
       "pharmacy": {
-        "value": "allowed",
-        "rule_id": "canton.ZH.influenza",
-        "reason": "ZH erlaubt die Grippeimpfung in der Apotheke ab 16 Jahren.",
+        "value": "needs_info",
+        "rule_id": "canton.ZH.immunodeficiency",
+        "reason": "ZH schliesst Immunschwäche aus: Immunstatus klären.",
         "citations": [
-          {"doc_id": "T01", "title": "Cantonal table (Rules ZH|Influenza)", "version": "frozen 02.12.2026", "page": null, "section": "Rules",
-           "quote": "Allowed", "url": "https://www.zh.ch/de/gesundheit/heilmittel-betriebe/arznei-betaeubungsmittel.html"}
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "<runtime: sheet, source and date>",
+            "quote": "<filled at runtime from the cantonal table row; the pack is not committed>",
+            "url": "<runtime>"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "<runtime: sheet, source and date>",
+            "quote": "<filled at runtime from the cantonal table row; the pack is not committed>",
+            "url": "<runtime>"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
         ]
       },
       "coverage": {
         "today": {
-          "value": "not_covered", "rule_id": "okp.flu.indication",
-          "reason": "Ohne Alter ab 65 oder Risikoindikation zahlt die OKP nicht.",
-          "citations": [{"doc_id": "D02", "title": "Referenzdokument Prophylaktische Impfungen", "version": "1. Januar 2027", "page": 6, "section": "4.6", "quote": "Personen ab 65 Jahren", "url": "https://www.bag.admin.ch/de/prophylaktische-impfungen"}]
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 6,
+              "section": "4.6",
+              "quote": "1 Dosis jährlich zur Abdeckung der Grippesaison",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=6"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Personen ab 6 Monaten aufgrund einer der folgenden",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Schwangere Personen und Personen, die in den letzten 4 Wochen entbunden haben",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Bewohnende und Patientinnen und Patienten in Pflegeheimen",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
         },
         "from_2027_01_01": {
-          "value": "not_covered", "rule_id": "okp.flu.indication",
-          "reason": "Gleiche Indikationen ab 1.1.2027: keine Kostenübernahme ohne Risikoindikation.",
-          "citations": [{"doc_id": "D02", "title": "Referenzdokument Prophylaktische Impfungen", "version": "1. Januar 2027", "page": 6, "section": "4.6", "quote": "Personen ab 65 Jahren", "url": "https://www.bag.admin.ch/de/prophylaktische-impfungen"}]
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 6,
+              "section": "4.6",
+              "quote": "1 Dosis jährlich zur Abdeckung der Grippesaison",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=6"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Personen ab 6 Monaten aufgrund einer der folgenden",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Schwangere Personen und Personen, die in den letzten 4 Wochen entbunden haben",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Bewohnende und Patientinnen und Patienten in Pflegeheimen",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            }
+          ]
         }
       },
       "next_due": null,
       "calculation": [
-        {"step": "Alter am 05.12.2026", "value": "55 Jahre (geboren 14.03.1971)", "rule_id": null},
-        {"step": "Ergänzende Empfehlung ab", "value": "65 Jahre: nicht erfüllt", "rule_id": "flu.rec.age65"},
-        {"step": "Risikofaktor", "value": "keiner angegeben", "rule_id": "flu.rec.risk"},
-        {"step": "Ergebnis", "value": "auf Wunsch, Selbstzahler", "rule_id": "flu.rec.on_request"}
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 55; geboren: 14.03.1971",
+          "rule_id": null
+        },
+        {
+          "step": "Saison 2026/27 schon geimpft?",
+          "value": "Saisonbeginn: 01.09.2026; erledigt: nein",
+          "rule_id": "flu.season"
+        }
       ],
       "conflicts": []
     },
@@ -66,47 +206,205 @@
       "recommended": {
         "value": "needs_info",
         "rule_id": "hz.rec.age50_immunodeficiency",
-        "reason": "Mit 55 nur bei Immunschwäche empfohlen; ohne Immunschwäche ab 65 (14.03.2036).",
+        "reason": "Vor 65 nur bei Immunschwäche empfohlen: klären.",
         "citations": [
-          {"doc_id": "D01", "title": "Schweizerischer Impfplan 2026", "version": "Februar 2026", "page": 24, "section": "3.1 d",
-           "quote": "Personen im Alter von ≥ 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche",
-           "url": "https://www.bag.admin.ch/de/schweizerischer-impfplan"},
-          {"doc_id": "D01", "title": "Schweizerischer Impfplan 2026", "version": "Februar 2026", "page": 15, "section": "1.5 b",
-           "quote": "Immunkompetente Personen ab dem Alter von 65 Jahren profitieren von der Impfung gegen Herpes Zoster",
-           "url": "https://www.bag.admin.ch/de/schweizerischer-impfplan"}
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 24,
+            "section": "3.1 d",
+            "quote": "Personen im Alter von ≥ 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=24"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 24,
+            "section": "3.1 d",
+            "quote": "Personen im Alter von ≥ 18 Jahren, die derzeit an einer schweren Immunschwäche leiden",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=24"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 15,
+            "section": "1.5 b",
+            "quote": "Immunkompetente Personen ab dem Alter von 65 Jahren profitieren von der Impfung gegen Herpes Zoster",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+          }
         ]
       },
       "pharmacy": {
         "value": "needs_info",
-        "rule_id": "canton.ZH.general_conditions",
-        "reason": "ZH erlaubt die Impfung, schliesst aber Personen mit Immunschwäche aus: dann Arzt.",
+        "rule_id": "canton.ZH.immunodeficiency",
+        "reason": "ZH schliesst Immunschwäche aus: Immunstatus klären.",
         "citations": [
-          {"doc_id": "T01", "title": "Cantonal table (Cantons ZH)", "version": "frozen 02.12.2026", "page": null, "section": "Cantons",
-           "quote": "(verbatim general conditions of the canton, loaded at runtime from the cantonal table)",
-           "url": "https://www.zh.ch/de/gesundheit/heilmittel-betriebe/arznei-betaeubungsmittel.html"}
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "<runtime: sheet, source and date>",
+            "quote": "<filled at runtime from the cantonal table row; the pack is not committed>",
+            "url": "<runtime>"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "<runtime: sheet, source and date>",
+            "quote": "<filled at runtime from the cantonal table row; the pack is not committed>",
+            "url": "<runtime>"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
         ]
       },
       "coverage": {
         "today": {
-          "value": "needs_info", "rule_id": "okp.hz.indication",
-          "reason": "Bezahlt nur bei Immunschwäche (ab 50), und vor 2027 nur bei ärztlicher Durchführung oder Anordnung.",
-          "citations": [{"doc_id": "D02", "title": "Referenzdokument Prophylaktische Impfungen", "version": "1. Januar 2027", "page": 19, "section": "4.17", "quote": "Personen ab 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche.", "url": "https://www.bag.admin.ch/de/prophylaktische-impfungen"}]
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 65 Jahren 2 Dosen im Abstand von 2 Monaten",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 18 Jahren, die derzeit an einer schweren Immunschwäche leiden",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Kostenübernahme nur bei Verwendung des adjuvantierten Subunit-Impfstoffs",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
         },
         "from_2027_01_01": {
-          "value": "needs_info", "rule_id": "okp.pharmacy.medical_order_list",
-          "reason": "Mit Immunschwäche bezahlt, aber nur auf ärztliche Anordnung; ohne Immunschwäche nicht bezahlt.",
-          "citations": [{"doc_id": "D03", "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026", "version": "AS 2026 336", "page": 3, "section": "2.1", "quote": "Versicherte mit Immunschwäche", "url": "https://www.bag.admin.ch/de/prophylaktische-impfungen"}]
+          "value": "needs_info",
+          "rule_id": "okp.indication",
+          "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 65 Jahren 2 Dosen im Abstand von 2 Monaten",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Personen ab 18 Jahren, die derzeit an einer schweren Immunschwäche leiden",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 19,
+              "section": "4.17",
+              "quote": "Kostenübernahme nur bei Verwendung des adjuvantierten Subunit-Impfstoffs",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+            }
+          ]
         }
       },
       "next_due": null,
       "calculation": [
-        {"step": "Alter am 05.12.2026", "value": "55 Jahre", "rule_id": null},
-        {"step": "Ab 65 (immunkompetent)", "value": "nicht erfüllt, erreicht am 14.03.2036", "rule_id": "hz.rec.age65"},
-        {"step": "Ab 50 mit Immunschwäche", "value": "Alter erfüllt, Immunschwäche unbekannt", "rule_id": "hz.rec.age50_immunodeficiency"}
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 55; geboren: 14.03.1971",
+          "rule_id": null
+        },
+        {
+          "step": "65. Geburtstag, Immunstatus",
+          "value": "65. Geburtstag: 14.03.2036",
+          "rule_id": "hz.rec.age50_immunodeficiency"
+        },
+        {
+          "step": "Shingrix-Dosen, nächste",
+          "value": "Dosen: nein",
+          "rule_id": "hz.schedule"
+        }
       ],
       "conflicts": []
     }
   ],
-  "coadministration": null,
-  "disclaimer": "Allgemeine Information aus offiziellen Quellen. Die Apothekerin oder der Apotheker entscheidet."
+  "coadministration": {
+    "value": "same_visit_ok",
+    "rule_id": "coadmin.inactivated",
+    "reason": "Gleichzeitig möglich: zwischen inaktivierten Impfstoffen ist kein Abstand nötig (verschiedene Injektionsstellen).",
+    "citations": [
+      {
+        "doc_id": "D01",
+        "title": "Schweizerischer Impfplan 2026",
+        "version": "Stand Februar 2026",
+        "page": 43,
+        "section": "Abstände",
+        "quote": "Bei inaktivierten Impfstoffen oder sequentieller Gabe von inaktivierten und Lebendimpfstoffen ist ein solcher Abstand nicht nötig",
+        "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=43"
+      }
+    ]
+  },
+  "disclaimer": "Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet.",
+  "_note": "Generated by the engine (task/2-engine 6b15588) for decide.request.json; cantonal (T01) quotes are replaced because the data pack stays out of the repo."
 }
