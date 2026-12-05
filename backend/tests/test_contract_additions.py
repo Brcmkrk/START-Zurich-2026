@@ -9,7 +9,7 @@ OPENAPI = (pathlib.Path(__file__).resolve().parents[2] / "contracts" / "openapi.
 
 
 @pytest.mark.parametrize("name", ["severe_vaccine_reaction", "acute_illness", "egg_allergy", "next_if_given_today",
-                                  "status_text", "input", "on_request"])
+                                  "status_text", "status_note", "input", "on_request"])
 def test_contract_names_the_field(name):
     assert f"{name}:" in OPENAPI or f", {name}]" in OPENAPI
 
@@ -24,3 +24,7 @@ def test_every_vaccine_key_is_in_the_contract():
     for v in d["vaccines"]:
         for key in v:
             assert f"        {key}:" in OPENAPI, key
+
+
+def test_contract_names_the_last_dose_patient_fact():
+    assert "^last_dose" in OPENAPI and "patternProperties" in OPENAPI

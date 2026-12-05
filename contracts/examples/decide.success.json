@@ -20,6 +20,7 @@
       "label": "Grippe (saisonal)",
       "status": "due_now",
       "status_text": "Jetzt fällig",
+      "status_note": null,
       "recommended": {
         "value": "optional_on_request",
         "rule_id": "flu.rec.on_request",
@@ -66,6 +67,7 @@
       "label": "Gürtelrose (Herpes Zoster)",
       "status": "info_missing",
       "status_text": "Angabe fehlt",
+      "status_note": null,
       "recommended": {
         "value": "needs_info",
         "rule_id": "hz.rec.age50_immunodeficiency",

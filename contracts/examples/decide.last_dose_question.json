@@ -47,6 +47,7 @@
         "label": "Diphtherie-Tetanus(-Pertussis) Auffrischung",
         "status": "info_missing",
         "status_text": "Angabe fehlt",
+        "status_note": null,
         "recommended": {
           "value": "needs_info",
           "rule_id": "dtp.rec.last_dose",
@@ -147,6 +148,7 @@
         "label": "Gürtelrose (Herpes Zoster)",
         "status": "due_now",
         "status_text": "Jetzt fällig",
+        "status_note": null,
         "recommended": {
           "value": "recommended",
           "rule_id": "hz.rec.age65",

@@ -30,5 +30,11 @@ the examples and both sides together.
   option `unknown` sets `vaccination_record_available` to false (`examples/decide.last_dose_question.json`).
 - `VaccineDecision.next_if_given_today`: the next dose date if the due dose is given today, with its own calculation
   step and citation. Calculation steps may carry `citations`.
-- `VaccineDecision.status_text`: the status line with the clause a doctor case adds (OKP order, contraindication).
+- `VaccineDecision.status_text`: the status line with the clause a doctor case adds (OKP order, contraindication)
+  and, for a catch-up or a booster whose date has passed, since when it is due.
+- `VaccineDecision.status_note`: the code of that clause (`order_pregnancy`, `order_unknown_status`, `order_catchup`,
+  `order_post_exposure`, `contra_anaphylaxis`, `contra_acute`, or null), so the counter can colour the status chip.
+- Pharmacy value `due_later` (rule `contra.acute_illness`): the canton allows the vaccination, but not today.
+- `Patient["last_dose.<vaccine>"]`: the date question may also be answered as a patient fact (a date, or `unknown`);
+  the engine reads it as the history entry or the unknown status described above.
 - The status enum lists `on_request`, which the engine already returned.

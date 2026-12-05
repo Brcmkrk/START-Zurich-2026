@@ -97,6 +97,10 @@ components:
         history:
           type: array
           items: {$ref: "#/components/schemas/Dose"}
+      patternProperties:
+        "^last_dose\\.[a-z0-9_]+$":
+          type: [string, "null"]
+          description: "Optional. The answer to the question last_dose.<VaccineId> sent back as a patient fact, the way every other question is answered: a date (YYYY-MM-DD) is read as {vaccine, date, source: patient, confirmed: true} in history, 'unknown' as vaccination_record_available false. A counter that maps the answer into history itself does not send it."
     Dose:
       type: object
       required: [vaccine, date]
@@ -137,13 +141,17 @@ components:
           description: The one line the pharmacist reads first
         status_text:
           type: string
-          description: "The status line in the requested language, with the clause a doctor case adds, e.g. 'Jetzt fällig, ärztliche Anordnung nötig für die OKP (Schwangerschaft)' or 'Über den Arzt, Kontraindikation (Anaphylaxie)'. The headline uses the same clause."
+          description: "The status line in the requested language, with the date a catch-up or a booster fell due ('Nachholen, fällig seit 15.11.2026') and the clause a doctor case adds, e.g. 'Jetzt fällig, ärztliche Anordnung nötig für die OKP (Schwangerschaft)' or 'Über den Arzt, Kontraindikation (Anaphylaxie)'. The headline uses the same clause."
+        status_note:
+          type: [string, "null"]
+          enum: [order_pregnancy, order_unknown_status, order_catchup, order_post_exposure, contra_anaphylaxis, contra_acute, null]
+          description: "Which clause status_text adds, for the tone of the status chip: order_* = due, the canton allows the pharmacy, but OKP pays from 2027 only on a doctor's order (KLV Art. 4a para 1bis); contra_anaphylaxis = contraindication (D01 p43); contra_acute = severe acute illness, not today (D01 p43). null = no clause."
         recommended:
           allOf: [{$ref: "#/components/schemas/Verdict"}]
           description: "value: recommended | optional_on_request | not_recommended | due_later | needs_info"
         pharmacy:
           allOf: [{$ref: "#/components/schemas/Verdict"}]
-          description: "value: allowed | doctor_needed | followup_doses_only | needs_info"
+          description: "value: allowed | doctor_needed | followup_doses_only | needs_info | due_later (rule contra.acute_illness: the canton allows it, but not today because of a severe acute illness; the reason keeps the canton's rule)"
         coverage:
           type: object
           properties:
