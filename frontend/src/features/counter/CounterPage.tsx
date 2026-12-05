@@ -17,6 +17,7 @@ import { BookletCheck } from './BookletCheck';
 import { factName, factText, fmtDate, type Lang, keepPunct } from './format';
 import {
   earliestDose,
+  earliestStatedDose,
   groupCitations,
   lastDoseVaccine,
   ROWS,
@@ -116,7 +117,10 @@ export function CounterPage() {
   const booklet = s.facts.history.filter((h) => h.source === 'booklet').length;
   const reading = s.booklet.reading;
   const unreadN = s.booklet.unread.length;
-  /** The earliest day a dose can have: the engine refuses a dose dated before birth, so no date field offers one. */
+  /**
+   * The earliest day a booklet dose can have: the engine refuses one dated before birth, so no date field offers one.
+   * The last-dose question takes a stated date from 1 January of that year (earliestStatedDose), as the engine does.
+   */
   const minDose = earliestDose(s.facts, REFERENCE_DATE);
   /** A dose the engine refused (its date), named in the pharmacist's language above the engine's own message. */
   const refusedDose = (() => {
@@ -431,7 +435,7 @@ export function CounterPage() {
                 previews={s.previews}
                 meta={meta}
                 busy={s.busy}
-                minDate={minDose}
+                minDate={earliestStatedDose(s.facts, REFERENCE_DATE)}
                 lang={lang}
                 onAnswer={answer}
                 onSetFact={setFact}

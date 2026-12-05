@@ -205,6 +205,8 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
     pharmacy: v.pharmacy.value,
     coverage: v.coverage.today?.value ?? 'needs_info',
     ...sheetNext(v, d?.today),
+    // the first dose is the doctor's (here only follow-up doses): the patient's next step is a doctor's appointment
+    ...(v.status === 'doctor_needed' && v.pharmacy.value !== 'doctor_needed' ? { doctor: true as const } : {}),
   }));
   const byVaccine = new Map(items.map((x) => [x.vaccine, x]));
   const page = publicPageUrl();

@@ -2079,3 +2079,17 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
 .cx-error-lead {
   font-weight: 600;
 }
+/* on the blue question card the hint and the date message stay white (red or grey on blue cannot be read) */
+.cx-q[data-tone=open] .cx-doseform-hint,
+.cx-q[data-tone=open] .cx-q-date-err {
+  color: inherit;
+}
+.cx-check-vaccine .cx-input {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+/* a grid item sizes to its widest content by default: the longest vaccine name in a select pushed the rail, and the
+   page, 55 px past a 375 px screen */
+.cx-rail {
+  min-width: 0;
+}

@@ -11,6 +11,7 @@ import {
   cropOf,
   doubtsOf,
   earliestDose,
+  earliestStatedDose,
   factOfField,
   lastDoseVaccine,
   mergeDoses,
@@ -322,6 +323,13 @@ describe('repair round: the earliest date a dose can have', () => {
     // the engine's refusal for the same case names 1985-12-06 as the earliest birth date age_years allows
     expect(earliestDose({ age_years: 40, birth_date: null }, '2026-12-05')).toBe('1985-12-06');
     expect(earliestDose({ age_years: 0, birth_date: null }, '2026-12-05')).toBe('2025-12-06');
+  });
+
+  it('a stated dose may name only the year: from 1 January of the earliest birth year, as the engine refuses', () => {
+    // engine-rules 14176f0 accepts a stated dose on 1985-12-05 for age 40 and refuses 1975-01-01 (probe on DACHS)
+    expect(earliestStatedDose({ age_years: 40, birth_date: null }, '2026-12-05')).toBe('1985-01-01');
+    expect(earliestStatedDose({ age_years: null, birth_date: '1986-03-01' }, '2026-12-05')).toBe('1986-01-01');
+    expect(earliestStatedDose({ age_years: null, birth_date: null }, '2026-12-05')).toBeNull();
   });
 
   it('a birth date wins over the age; nothing known gives no limit', () => {

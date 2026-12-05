@@ -6,6 +6,8 @@ export interface LinkItem {
   next: string | null;
   /** The next date holds only if the vaccine is given today (I2 next_if_given_today). */
   ifToday?: boolean;
+  /** The first dose is the doctor's (status doctor_needed) while the pharmacy gives follow-up doses. */
+  doctor?: boolean;
 }
 type Lang3 = 'de' | 'fr' | 'en';
 interface Labels {

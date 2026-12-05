@@ -1253,6 +1253,13 @@ test.describe('the product as the booklet gives it (pneumococcal type)', () => {
     await expect(product).toHaveValue('');
     await expect(card.getByText(/Bei Pneumokokken entscheidet der Impfstofftyp/)).toBeVisible();
     await product.fill('PCV20');
+    // the card with its product field and hint stays inside the screen, phone included
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    // the card itself (the answers behind it are dimmed while an entry waits, which is checked elsewhere), once the
+    // rail has faded in: mid-fade its white text is measured against a lighter blue
+    await page.locator('.cx-rail').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    const axe = await new AxeBuilder({ page }).include('.cx-check').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
     await card.getByRole('button', { name: '14.06.2019' }).click();
     await expect
       .poll(() => bodies.at(-1)?.patient.history?.find((h: any) => h.date === '2019-06-14'))
@@ -1304,18 +1311,21 @@ test.describe('a last-dose date the engine refuses (I1)', () => {
     return bodies;
   }
 
-  test('a date before the earliest birth the age allows is named and not sent', async ({ page }) => {
+  test('a date before the earliest birth year the age allows is named and not sent', async ({ page }) => {
+    // age 40 on 5 Dec 2026: born 6 Dec 1985 at the earliest; a stated dose is refused only from an earlier year
     const bodies = await setup(page, () => false);
     const rail = page.getByRole('complementary');
     const date = rail.locator('input[type="date"]');
-    await expect(date).toHaveAttribute('min', '1985-12-06');
+    await expect(date).toHaveAttribute('min', '1985-01-01');
     // the preview of the option "unknown" is the one request the question sends by itself; counted once it is in
     await expect.poll(() => bodies.some((b) => b.patient?.vaccination_record_available === false)).toBe(true);
     const sent = bodies.length;
     await date.fill('1975-01-01');
-    await expect(rail.getByText('Das Datum liegt vor der Geburt; frühestens 06.12.1985.')).toBeVisible();
+    await expect(rail.getByText('Das Datum liegt vor der Geburt; frühestens 01.01.1985.')).toBeVisible();
     await expect(rail.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
-    await date.fill('1985-12-06');
+    await date.fill('1984-12-31');
+    await expect(rail.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+    await date.fill('1985-01-01');
     await expect(rail.getByRole('button', { name: 'Übernehmen' })).toBeEnabled();
     expect(bodies.length).toBe(sent);
   });

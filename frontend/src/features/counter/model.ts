@@ -284,6 +284,16 @@ export function earliestDose(facts: Pick<Facts, 'birth_date' | 'age_years'>, tod
   return next.toISOString().slice(0, 10);
 }
 
+/**
+ * The earliest date the person can state for a dose: 1 January of the earliest birth year. The engine stores a dose
+ * the person remembers only by year as its first day, and refuses a stated dose only when its year is earlier
+ * (engine.py, the dose-before-birth check), so the question's date field allows the same.
+ */
+export function earliestStatedDose(facts: Pick<Facts, 'birth_date' | 'age_years'>, today: string): string | null {
+  const first = earliestDose(facts, today);
+  return first ? `${first.slice(0, 4)}-01-01` : null;
+}
+
 /* ---------- citations ---------- */
 
 export interface CiteGroup {

@@ -200,3 +200,29 @@ describe('the source line in the patient language', () => {
     expect(sourceLine(null, 'fr')).toBe(LABELS.fr.source);
   });
 });
+
+describe('a first dose that is the doctor\'s (pa-preg-fr: pertussis in pregnancy, Vaud, follow-up doses only here)', () => {
+  const preg = {
+    vaccine: 'dtp_booster',
+    recommended: 'recommended',
+    pharmacy: 'followup_doses_only',
+    coverage: 'covered_with_medical_order',
+    next: null,
+    doctor: true,
+  };
+
+  it('the next step is a doctor\'s appointment, never "no further date", on the sheet and the phone page', () => {
+    expect(nextLine(preg, 'fr').date).toBe('Prendre rendez-vous chez le médecin');
+    expect(nextLine(preg, 'de').date).toBe('Termin in der Arztpraxis vereinbaren');
+    const [back] = decode(`#${encode([preg])}`);
+    expect(back).toEqual(preg);
+    expect(nextLine(back!, 'fr').date).toBe('Prendre rendez-vous chez le médecin');
+  });
+
+  it('older fragments without the flag read as before', () => {
+    const { doctor, ...plain } = preg;
+    expect(doctor).toBe(true);
+    expect(decode('#dtp.RFM')).toEqual([plain]);
+    expect(encode([plain])).toBe('dtp.RFM');
+  });
+});

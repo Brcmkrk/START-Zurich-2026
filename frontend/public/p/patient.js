@@ -1,6 +1,7 @@
 // The public patient page and the counter share this file: the QR code's # fragment holds only vaccines, verdicts and
 // the next date (no name, age, canton or condition), and this code reads it back and builds the calendar reminder.
-// A next date that holds only if the vaccine is given today carries a trailing 't' (hz.RAP.20270205t).
+// A next date that holds only if the vaccine is given today carries a trailing 't' (hz.RAP.20270205t); a vaccine whose
+// first dose is the doctor's while the pharmacy gives follow-up doses carries '.d' (dtp.RFM.d).
 // Plain ES module, no dependencies, so the page works as a static file anywhere.
 
 const VAC = { influenza: 'flu', herpes_zoster: 'hz', covid19: 'cov', dtp_booster: 'dtp', rsv: 'rsv',
@@ -20,7 +21,8 @@ export function encode(items) {
     .map((x) => {
       const code =
         own(VAC, x.vaccine) + '.' + (own(REC, x.recommended) ?? 'Q') + (own(PHA, x.pharmacy) ?? 'Q') + (own(PAY, x.coverage) ?? 'Q');
-      return /^\d{4}-\d{2}-\d{2}$/.test(x.next ?? '') ? code + '.' + x.next.replaceAll('-', '') + (x.ifToday ? 't' : '') : code;
+      const dated = /^\d{4}-\d{2}-\d{2}$/.test(x.next ?? '') ? code + '.' + x.next.replaceAll('-', '') + (x.ifToday ? 't' : '') : code;
+      return x.doctor ? dated + '.d' : dated;
     })
     .join('~');
 }
@@ -29,11 +31,13 @@ export function encode(items) {
 export function decode(fragment) {
   const out = [];
   for (const part of String(fragment || '').replace(/^#/, '').split('~')) {
-    const m = /^([a-z]+)\.([A-Z])([A-Z])([A-Z])(?:\.(\d{8})(t?))?$/.exec(part);
+    const m = /^([a-z]+)\.([A-Z])([A-Z])([A-Z])(?:\.(\d{8})(t?))?(\.d)?$/.exec(part);
     if (!m || !own(VAC_I, m[1]) || !own(REC_I, m[2]) || !own(PHA_I, m[3]) || !own(PAY_I, m[4])) continue;
     const next = m[5] ? `${m[5].slice(0, 4)}-${m[5].slice(4, 6)}-${m[5].slice(6)}` : null;
-    const item = { vaccine: VAC_I[m[1]], recommended: REC_I[m[2]], pharmacy: PHA_I[m[3]], coverage: PAY_I[m[4]], next };
-    out.push(m[6] && next ? { ...item, ifToday: true } : item);
+    let item = { vaccine: VAC_I[m[1]], recommended: REC_I[m[2]], pharmacy: PHA_I[m[3]], coverage: PAY_I[m[4]], next };
+    if (m[6] && next) item = { ...item, ifToday: true };
+    if (m[7]) item = { ...item, doctor: true };
+    out.push(item);
   }
   return out;
 }
@@ -149,7 +153,7 @@ export function ics(item, lang) {
 export function nextLine(item, lang) {
   const L = LABELS[lang];
   if (/^\d{4}-\d{2}-\d{2}$/.test(item.next ?? '')) return { date: longDate(item.next, lang), note: item.ifToday ? L.ifToday : null };
-  if (item.pharmacy === 'doctor_needed') return { date: L.doctor, note: null };
+  if (item.pharmacy === 'doctor_needed' || item.doctor) return { date: L.doctor, note: null };
   if (item.recommended === 'needs_info') return { date: L.open, note: null };
   return { date: L.none, note: null };
 }
