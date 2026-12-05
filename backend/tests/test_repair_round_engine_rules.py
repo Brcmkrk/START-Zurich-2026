@@ -198,3 +198,24 @@ def test_an_exact_dose_date_before_an_exact_birth_date_is_never_counted_in_ask(p
     ask({"question": "Frau geboren am 15.06.1990, Zürich, Tetanus am 15.06.1990 laut Impfausweis, Auffrischung?"},
         pack_table)
     ask({"question": "Frau geboren am 15.06.1990, Zürich, Tetanus 1990, Auffrischung?"}, pack_table)
+
+
+# ---------------------------------------------------------------- a past word or the next sentence does not cancel a fact
+@pytest.mark.parametrize("question", [
+    "Woman 70 in Basel, was fine yesterday and has a fever of 39, flu shot?",
+    "Frau 70, Basel, war gestern noch gesund und hat 39 Grad Fieber, Grippeimpfung?",
+    "Femme 70 ans, Genève, était en forme hier et a 39 de fièvre, vaccin grippe ?",
+    "Frau 70, Basel, Fieber? Nie gemessen. Grippeimpfung?",
+])
+def test_a_fever_now_stays_read_next_to_a_past_word(question, pack_table):
+    assert _read(question, pack_table)["read"]["patient"].get("acute_illness") is True
+
+
+@pytest.mark.parametrize("question", [
+    "Mann 70, Basel, Anaphylaxie nach der letzten Impfung? Kein Impfausweis. Grippe?",
+    "Mann 70, Basel, Anaphylaxie nach der letzten Impfung? Keine Immunschwäche. Grippe?",
+    "Man 70 in Basel, anaphylaxis after a vaccine? No record. Flu shot?",
+    "Homme 70 ans, Genève, anaphylaxie après un vaccin ? Non vacciné cette année. Vaccin grippe ?",
+])
+def test_the_next_sentence_is_no_answer_to_the_question(question, pack_table):
+    assert _read(question, pack_table)["read"]["patient"].get("severe_vaccine_reaction") is True

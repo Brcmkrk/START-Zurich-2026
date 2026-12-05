@@ -1126,8 +1126,8 @@ _FEVER_DISEASE_AFTER = re.compile(
     r"\s*(?:jaune|typho\w*|paratypho\w*|aphteuse|hémorragique|q\b|de\s+lassa|du\s+nil|récurrente|boutonneuse|"
     r"de\s+la\s+vallée|de\s+dengue)")
 _NO_FEVER = re.compile(r"fieberfrei|afebril\w*|apyrétique|fever-free|without\s+(?:a\s+)?fever|sans\s+fièvre")
-_PAST = re.compile(r"\b(?:hatte\w*|gehabt|war|waren|letzte\w*|vorige\w*|früher\w*|vor\s+(?:\d+|einer|einem|zwei|drei|wenigen)\b|"
-                   r"had|was|were|last|ago|previous\w*|earlier|avait|était|eu|dernière?s?|passée?s?|précédente?s?|"
+_PAST = re.compile(r"\b(?:hatte\w*|gehabt|letzte\w*|vorige\w*|früher\w*|vor\s+(?:\d+|einer|einem|zwei|drei|wenigen)\b|"
+                   r"had|last|ago|previous\w*|earlier|avait|eu|derniers?|dernière?s?|passée?s?|précédente?s?|"
                    r"il\s+y\s+a|nach\s+der|after|après)\b")
 _NOW = re.compile(r"\b(?:heute|aktuell|derzeit|jetzt|momentan|seit|anhaltend\w*|today|currently|now|right now|since|"
                   r"ongoing|aujourd'hui|actuellement|en\s+ce\s+moment|depuis)\b")  # 'seit', 'since': still ill
@@ -1144,7 +1144,9 @@ _FILLER = (r"(?:eu|fait|présenté|de|d'|du|des|la|le|l'|un|une|gehabt|hatte|hat
            r"reactions?|reaktion|schock|shock|allergische\w*|allergic|schwere\w*|severe|sévère|grave|hohes|high|"
            r"forte|starkes|longer)")
 _LOCAL_NEG = re.compile(r"\b" + NEG + r"(?:\s+|(?<='))(?:" + _FILLER + r"(?:\s+|(?<=')))*$")
-_ANSWER_NO = re.compile(r"\s*(?:nein|non|no|nope|never|nie|jamais|aucune?|keine?)\b")
+# a no that answers the question: the word alone, before punctuation or the end ('? Nein.'), never the first word of
+# the next statement ('? Kein Impfausweis.', '? No record.')
+_ANSWER_NO = re.compile(r"\s*(?:nein|non|no|nope|never|nie|jamais|aucune?|keine?)\s*(?:[.,;!]|$)")
 
 
 def _clause_bounds(t: str, m: re.Match) -> tuple[int, int]:
@@ -1157,6 +1159,15 @@ def _clause_bounds(t: str, m: re.Match) -> tuple[int, int]:
 def _clause_at(t: str, m: re.Match) -> str:
     a, b = _clause_bounds(t, m)
     return t[a:b]
+
+
+def _part_at(t: str, m: re.Match) -> str:
+    """The part of the statement that holds the match, between joining words: 'war gestern noch gesund und hat 39
+    Grad Fieber' -> 'hat 39 Grad Fieber', so a time word of the other part does not date this one."""
+    a, b = _clause_bounds(t, m)
+    before = [j.end() for j in _JOIN.finditer(t, a, m.start())]
+    after = _JOIN.search(t, m.end(), b)
+    return t[before[-1] if before else a:after.start() if after else b]
 
 
 def _denied(t: str, m: re.Match) -> bool:
@@ -1203,7 +1214,8 @@ def _contraindication_facts(t: str, patient: dict, ev: dict, span) -> None:
             patient["acute_illness"] = False
             ev["acute_illness"] = span(m)
             continue
-        if _PAST.search(clause) and not _NOW.search(clause):
+        part = _part_at(t, m)
+        if _PAST.search(part) and not _NOW.search(part):
             continue
         patient["acute_illness"] = True
         ev["acute_illness"] = span(m)
