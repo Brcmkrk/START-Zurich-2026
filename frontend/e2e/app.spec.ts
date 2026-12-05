@@ -7,320 +7,52 @@
  * answered with an error, per test. Every visible text is looked up in src/i18n/locales/*.json. Booklet images are
  * tiny PNGs generated here; the demonstration booklets come from the app's own synthetic fixtures.
  */
-import { readFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page, type Request, type Route } from '@playwright/test';
-
-// ---------------------------------------------------------------------------------------------------------------
-// Fixtures from the repo
-// ---------------------------------------------------------------------------------------------------------------
-
-const readJson = <T = any>(relative: string): T => JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8')) as T;
-
-interface ExampleCitation {
-  doc_id: string;
-  title: string;
-  version: string;
-  page: number | null;
-  section?: string | null;
-  quote: string;
-  url?: string;
-}
-interface ExampleVerdict {
-  value: string;
-  citations: ExampleCitation[];
-}
-interface ExampleVaccine {
-  vaccine: string;
-  label?: string;
-  recommended: ExampleVerdict;
-  pharmacy: ExampleVerdict;
-  coverage: { today: ExampleVerdict; from_2027_01_01: ExampleVerdict };
-  calculation: { step: string; value: string }[];
-}
-interface ExampleDecision {
-  question: { field: string; text: string; options: { value: string; label: string }[] } | null;
-  vaccines: ExampleVaccine[];
-}
-
-const DECIDE = readJson<ExampleDecision>('../../contracts/examples/decide.success.json');
-const ERROR = readJson('../../contracts/examples/error.json');
-const RECORDING = readJson<ExampleDecision>('../src/features/replay/recordings/zh-1971-flu-zoster.de.decision.json');
-
-/** /api/meta has no example file in contracts/; this is the smallest body the contract allows. */
-const META = {
-  today: '2026-12-05',
-  languages: ['de', 'fr', 'en'],
-  sources: [
-    ...new Map(
-      DECIDE.vaccines
-        .flatMap((v) => [v.recommended, v.pharmacy, v.coverage.today, v.coverage.from_2027_01_01])
-        .flatMap((verdict) => verdict.citations)
-        .map((c) => [c.doc_id, c] as const),
-    ).values(),
-  ],
-};
-
-// ---------------------------------------------------------------------------------------------------------------
-// i18n lookups (same JSON the app ships)
-// ---------------------------------------------------------------------------------------------------------------
-
-type Locale = 'de-CH' | 'fr-CH' | 'en-CH';
-type Messages = { [key: string]: string | Messages };
-const LOCALES: Locale[] = ['de-CH', 'fr-CH', 'en-CH'];
-const MESSAGES: Record<Locale, Messages> = {
-  'de-CH': readJson('../src/i18n/locales/de-CH.json'),
-  'fr-CH': readJson('../src/i18n/locales/fr-CH.json'),
-  'en-CH': readJson('../src/i18n/locales/en-CH.json'),
-};
-
-function lookup(locale: Locale, key: string): string | undefined {
-  let node: string | Messages | undefined = MESSAGES[locale];
-  for (const part of key.split('.')) {
-    if (node === undefined || typeof node === 'string') return undefined;
-    node = node[part];
-  }
-  return typeof node === 'string' ? node : undefined;
-}
-
-/** Translate like i18next: nested keys, `{{var}}` interpolation, `_one/_other` plurals. */
-function tr(locale: Locale, key: string, vars: Record<string, string | number> = {}): string {
-  let text = lookup(locale, key);
-  if (text === undefined && typeof vars.count === 'number') {
-    text = lookup(locale, `${key}_${new Intl.PluralRules(locale).select(vars.count)}`) ?? lookup(locale, `${key}_other`);
-  }
-  if (text === undefined) throw new Error(`Missing i18n key ${locale}:${key} (the e2e test expects the UI to show it)`);
-  return text.replace(/{{\s*(\w+)\s*}}/g, (_, name: string) => String(vars[name] ?? ''));
-}
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** A label or group name that starts with the translated text (required markers and tags may follow). */
-const startsRe = (text: string) => new RegExp(`^${escapeRe(text)}`);
-const labelRe = (locale: Locale, key: string, vars?: Record<string, string | number>) => startsRe(tr(locale, key, vars));
-
-const LANGUAGE_BUTTON: Record<Locale, string> = { 'de-CH': 'DE – Deutsch', 'fr-CH': 'FR – Français', 'en-CH': 'EN – English' };
-const ESSENTIAL = ['pregnancy', 'immunodeficiency', 'immunosuppressive_treatment', 'severe_vaccine_reaction', 'allergies'];
-
-// ---------------------------------------------------------------------------------------------------------------
-// Test images: 1x1 PNGs built here (no files in the repo)
-// ---------------------------------------------------------------------------------------------------------------
-
-const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-function crc32(buf: Buffer): number {
-  let c = 0xffffffff;
-  for (const byte of buf) c = CRC_TABLE[(c ^ byte) & 0xff]! ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-function chunk(type: string, data: Buffer): Buffer {
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(body));
-  return Buffer.concat([length, body, crc]);
-}
-function png(r: number, g: number, b: number): Buffer {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(1, 0); // width
-  header.writeUInt32BE(1, 4); // height
-  header[8] = 8; // bit depth
-  header[9] = 2; // RGB
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(Buffer.from([0, r, g, b]))),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
-const RED = png(200, 30, 30);
-const BLUE = png(30, 30, 200);
-const image = (name: string, buffer: Buffer) => ({ name, mimeType: 'image/png', buffer });
-
-// ---------------------------------------------------------------------------------------------------------------
-// Page helpers
-// ---------------------------------------------------------------------------------------------------------------
-
-interface ApiLog {
-  decide: Record<string, any>[];
-}
-
-const apiPath = (route: Route) => new URL(route.request().url()).pathname;
-
-/** Answer /api/** with the contract examples and record every /api/decide body. */
-async function mockApi(page: Page, opts: { decideDelayMs?: number } = {}): Promise<ApiLog> {
-  const log: ApiLog = { decide: [] };
-  await page.route('**/api/**', async (route) => {
-    switch (apiPath(route)) {
-      case '/api/meta':
-        return route.fulfill({ json: META });
-      case '/api/decide':
-        log.decide.push(route.request().postDataJSON() as Record<string, any>);
-        if (opts.decideDelayMs) await new Promise((r) => setTimeout(r, opts.decideDelayMs));
-        return route.fulfill({ json: DECIDE }).catch(() => undefined); // the page may be gone by then
-      case '/api/booklet/read':
-        return route.fulfill({ status: 503, json: ERROR });
-      default:
-        return route.fulfill({ status: 404, json: ERROR });
-    }
-  });
-  return log;
-}
-
-/** The backend is down: every /api/** request is refused at the network level. */
-async function noBackend(page: Page) {
-  await page.route('**/api/**', (route) => route.abort('connectionrefused'));
-}
-
-const h1 = (page: Page, locale: Locale, key: string) => page.getByRole('heading', { level: 1, name: tr(locale, key) });
-const step = (page: Page, n: number) => page.locator(`#assessment-step-${n}`);
-
-function nav(page: Page, locale: Locale): Locator {
-  return page.getByRole('navigation', { name: tr(locale, 'nav.label') });
-}
-
-async function goTo(page: Page, locale: Locale, view: 'assessment' | 'sources' | 'about') {
-  await nav(page, locale).getByRole('button', { name: tr(locale, `nav.${view}`), exact: true }).click();
-}
-
-async function switchLanguage(page: Page, locale: Locale) {
-  await page.getByRole('button', { name: LANGUAGE_BUTTON[locale] }).click();
-  await expect(page.locator('html')).toHaveAttribute('lang', locale);
-}
-
-/** A fieldset (choice group or yes/no/unknown question) by its legend. */
-const group = (scope: Page | Locator, legend: string) => scope.getByRole('group', { name: startsRe(legend) });
-
-/** Picks an option of a choice group by clicking its visible label (the native radio is visually hidden). */
-async function choose(scope: Page | Locator, legend: string, option: string) {
-  const fieldset = group(scope, legend);
-  await fieldset.getByText(option, { exact: true }).click();
-  await expect(fieldset.getByRole('radio', { name: option, exact: true })).toBeChecked();
-}
-
-const cantonInput = (page: Page, locale: Locale) => page.getByRole('combobox', { name: labelRe(locale, 'patient.canton.label') });
-const birthDate = (page: Page, locale: Locale) => page.getByLabel(labelRe(locale, 'patient.birthDate.label'));
-const age = (page: Page, locale: Locale) => page.getByLabel(labelRe(locale, 'patient.ageYears.label'));
-
-/** The canton field shows the localized name followed by the code, e.g. "Zürich (ZH)". */
-const cantonValue = (locale: Locale, code: string) => `${tr(locale, `cantons.${code}`)} (${code})`;
-
-async function pickCanton(page: Page, locale: Locale, code: string) {
-  const input = cantonInput(page, locale);
-  await input.fill(code);
-  await page.getByRole('option', { name: new RegExp(`${code}$`) }).first().click();
-  await expect(input).toHaveValue(cantonValue(locale, code));
-}
-
-async function historyMode(page: Page, locale: Locale, mode: 'upload' | 'manual' | 'unavailable') {
-  await choose(step(page, 1), tr(locale, 'history.modeLegend'), tr(locale, `history.modes.${mode}`));
-}
-
-async function completeness(page: Page, locale: Locale, status: 'complete' | 'partial' | 'none_documented' | 'unknown') {
-  await choose(step(page, 1), tr(locale, 'history.completenessLegend'), tr(locale, `history.completeness.${status}`));
-}
-
-async function answer(page: Page, locale: Locale, id: string, value: 'yes' | 'no' | 'unknown') {
-  await choose(step(page, 4), tr(locale, `safety.q.${id}`), tr(locale, `safety.answer.${value}`));
-}
-
-async function answerEssential(page: Page, locale: Locale, value: 'no' | 'unknown') {
-  for (const id of ESSENTIAL) await answer(page, locale, id, value);
-}
-
-/** Everything the review section requires, with honest "unknown" answers. */
-async function fillMinimal(page: Page, locale: Locale, opts: { canton?: string; birth?: string; ageYears?: string } = {}) {
-  await historyMode(page, locale, 'unavailable');
-  await completeness(page, locale, 'unknown');
-  await pickCanton(page, locale, opts.canton ?? 'ZH');
-  if (opts.ageYears) await age(page, locale).fill(opts.ageYears);
-  else await birthDate(page, locale).fill(opts.birth ?? '1971-03-14');
-  await answerEssential(page, locale, 'unknown');
-}
-
-const submitButton = (page: Page, locale: Locale) =>
-  page.getByRole('button', { name: tr(locale, 'review.submit'), exact: true });
-
-async function submit(page: Page, locale: Locale) {
-  await submitButton(page, locale).click();
-}
-
-/** Loads a synthetic demonstration booklet (explicit action, as the pharmacist would). */
-async function loadDemo(page: Page, locale: Locale, scenario: string) {
-  const s1 = step(page, 1);
-  await historyMode(page, locale, 'upload');
-  const toggle = s1.getByRole('button', { name: tr(locale, 'extraction.demoShow') });
-  if (await toggle.isVisible()) await toggle.click();
-  await s1.getByLabel(labelRe(locale, 'extraction.scenarioLabel')).selectOption(scenario);
-  await s1.getByRole('button', { name: tr(locale, 'extraction.useDemo') }).click();
-  await expect(s1.getByText(tr(locale, 'extraction.demoDoneTitle'))).toBeVisible();
-}
-
-/** Adds a manual record through the inline editor in section 1. */
-async function addManualRecord(
-  page: Page,
-  locale: Locale,
-  rec: { category: string; precision: 'exact' | 'month' | 'year' | 'unknown'; date?: string; name?: string; dose?: string },
-) {
-  const s1 = step(page, 1);
-  await s1.getByRole('button', { name: tr(locale, 'records.add'), exact: true }).click();
-  const editor = s1.getByRole('group', { name: tr(locale, 'records.editor.addTitle') });
-  await editor.getByLabel(labelRe(locale, 'records.editor.category')).selectOption(rec.category);
-  if (rec.name) await editor.getByLabel(labelRe(locale, 'records.editor.originalName')).fill(rec.name);
-  if (rec.dose) await editor.getByLabel(labelRe(locale, 'records.editor.dose')).fill(rec.dose);
-  await choose(editor, tr(locale, 'records.editor.precisionLegend'), tr(locale, `datePrecision.${rec.precision}`));
-  if (rec.date !== undefined) await editor.getByLabel(labelRe(locale, 'records.editor.date')).fill(rec.date);
-  await editor.getByRole('button', { name: tr(locale, 'records.editor.add'), exact: true }).click();
-  await expect(editor).toHaveCount(0);
-}
-
-/** Uploads booklet pages through the "Choose images" button (file chooser, as a pharmacist would). */
-async function uploadImages(page: Page, locale: Locale, files: ReturnType<typeof image>[]) {
-  const chooser = page.waitForEvent('filechooser');
-  await step(page, 1).getByRole('button', { name: tr(locale, 'upload.choose') }).click();
-  await (await chooser).setFiles(files);
-}
-
-/** The list of uploaded pages is named "Booklet pages (n)". */
-const pagesList = (page: Page, locale: Locale, count: number) =>
-  step(page, 1).getByRole('list', { name: tr(locale, 'upload.pagesList', { count }) });
-
-/** A row of a records table (section 1 manual or section 2 review) that contains the given text. */
-const recordRow = (page: Page, n: number, text: string) => step(page, n).getByRole('row').filter({ hasText: text });
-
-/** Visible vaccine result cards (each is an <article> labelled by the vaccine name). */
-const resultCard = (page: Page, name: string) => page.getByRole('article', { name, exact: true });
-
-async function noHorizontalScroll(page: Page, where: string) {
-  const { scrollWidth, innerWidth } = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  expect(scrollWidth, `horizontal scroll on ${where}`).toBeLessThanOrEqual(innerWidth);
-}
-
-async function browserState(page: Page) {
-  return page.evaluate(() => ({
-    localKeys: Object.keys(window.localStorage),
-    sessionLength: window.sessionStorage.length,
-    search: window.location.search,
-    hash: window.location.hash,
-    cookie: document.cookie,
-  }));
-}
-
-async function clearAssessment(page: Page, locale: Locale) {
-  await page.getByRole('button', { name: tr(locale, 'assessment.clear'), exact: true }).click();
-  await page
-    .getByRole('dialog', { name: tr(locale, 'assessment.clearDialog.title') })
-    .getByRole('button', { name: tr(locale, 'assessment.clearDialog.confirm'), exact: true })
-    .click();
-  await expect(page.getByText(tr(locale, 'assessment.cleared'))).toBeVisible();
-}
+import { expect, test, type Request } from '@playwright/test';
+import {
+  age,
+  addManualRecord,
+  answer,
+  answerEssential,
+  birthDate,
+  BLUE,
+  browserState,
+  cantonInput,
+  cantonValue,
+  clearAssessment,
+  completeness,
+  DECIDE,
+  escapeRe,
+  ESSENTIAL,
+  expandRow,
+  fillMinimal,
+  goTo,
+  group,
+  h1,
+  historyMode,
+  image,
+  labelRe,
+  LANGUAGE_BUTTON,
+  loadDemo,
+  LOCALES,
+  longDate,
+  mockApi,
+  noBackend,
+  noHorizontalScroll,
+  pagesList,
+  pickCanton,
+  png,
+  recordRow,
+  RECORDING,
+  RED,
+  resultCard,
+  step,
+  submit,
+  submitButton,
+  switchLanguage,
+  tr,
+  uploadImages,
+} from './support';
 
 // ---------------------------------------------------------------------------------------------------------------
 // STEP 1 flows, on the STEP 2 form
@@ -424,39 +156,53 @@ test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
     expect(first.patient.pregnant ?? null).toBeNull();
     expect(first.patient.vaccination_record_available ?? null).toBeNull();
 
+    // One collapsed row per vaccine with the engine's status; opening it shows every dimension on its own.
     for (const vaccine of DECIDE.vaccines) {
       const card = resultCard(page, vaccine.label ?? vaccine.vaccine);
       await expect(card).toBeVisible();
-      const verdicts: [string, ExampleVerdict][] = [
-        ['results.recommended', vaccine.recommended],
-        ['results.pharmacy', vaccine.pharmacy],
-        ['results.coverageToday', vaccine.coverage.today],
-        ['results.coverage2027', vaccine.coverage.from_2027_01_01],
+      await expect(card.getByRole('heading', { level: 3 }).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+      if (vaccine.status) await expect(card.getByText(tr('de-CH', `presentation.status.${vaccine.status}`), { exact: true }).first()).toBeVisible();
+      await expandRow(card);
+      const cells: [label: string, valueKey: string][] = [
+        [tr('de-CH', 'results.dimension.recommendation'), `presentation.recommendation.${vaccine.recommended.value}`],
+        [tr('de-CH', 'results.dimension.pharmacy'), `presentation.pharmacy.${vaccine.pharmacy.value}`],
+        [tr('de-CH', 'results.coverage.todayLabel', { date: longDate('de-CH', '2026-12-05') }), `presentation.coverage.${vaccine.coverage.today.value}`],
+        [tr('de-CH', 'results.coverage.from2027Label'), `presentation.coverage.${vaccine.coverage.from_2027_01_01.value}`],
       ];
-      for (const [labelKey, verdict] of verdicts) {
-        await expect(card.getByText(tr('de-CH', labelKey), { exact: true })).toBeVisible();
-        await expect(card.getByText(tr('de-CH', `verdictValue.${verdict.value}`), { exact: true }).first()).toBeVisible();
+      for (const [label, valueKey] of cells) {
+        // The label may carry the dimension letter (A-D) in front of it.
+        await expect(card.getByText(new RegExp(`^[A-D]?${escapeRe(label)}$`)).first()).toBeVisible();
+        await expect(card.getByText(tr('de-CH', valueKey), { exact: true }).first()).toBeVisible();
       }
     }
 
+    // "Show sources" opens the drawer with the verbatim passage; Esc closes it and focus returns.
     const flu = DECIDE.vaccines.find((v) => v.recommended.citations.length > 0)!;
-    const fluCard = resultCard(page, flu.label ?? flu.vaccine);
+    const fluName = flu.label ?? flu.vaccine;
+    const fluCard = resultCard(page, fluName);
     const citation = flu.recommended.citations[0]!;
-    const showSources = fluCard
-      .getByRole('button', { name: tr('de-CH', 'results.showSources', { count: flu.recommended.citations.length }) })
-      .first();
+    const showSources = fluCard.getByRole('button', {
+      name: new RegExp(`${escapeRe(`: ${tr('de-CH', 'results.dimension.recommendation')}`)}$`),
+    });
     await showSources.click();
-    await expect(fluCard.getByText(citation.quote, { exact: false }).first()).toBeVisible();
+    const drawer = page.getByRole('dialog', { name: tr('de-CH', 'results.drawerTitle', { vaccine: fluName }) });
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator('blockquote').filter({ hasText: citation.quote.slice(0, 40) }).first()).toBeVisible();
     if (citation.url) {
-      const link = fluCard.getByRole('link', { name: labelRe('de-CH', 'citation.open') }).first();
+      const link = drawer.getByRole('link', { name: labelRe('de-CH', 'evidence.openSource') }).first();
       await expect(link).toHaveAttribute('href', citation.url);
       await expect(link).toHaveAttribute('rel', /noopener/);
+      await expect(link).toHaveAttribute('target', '_blank');
     }
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(showSources).toBeFocused();
+
     await fluCard.getByRole('button', { name: tr('de-CH', 'results.showCalculation') }).click();
     await expect(fluCard.getByText(flu.calculation[0]!.step, { exact: false })).toBeVisible();
 
     const question = DECIDE.question!;
-    const prompt = page.getByRole('region', { name: tr('de-CH', 'question.title') });
+    const prompt = page.getByRole('region', { name: tr('de-CH', 'followUp.title') });
     await expect(prompt.getByText(question.text)).toBeVisible();
     const choice = question.options.find((o) => o.value === 'moderate') ?? question.options[0]!;
     const secondDecide = page.waitForRequest((r) => r.url().endsWith('/api/decide') && r.method() === 'POST');

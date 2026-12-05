@@ -3,9 +3,12 @@ import recorded from '../features/booklet/recordings/booklet.success.json';
 import {
   DEMO_SCENARIOS,
   backendBookletReader,
+  bookletBirthDate,
   createDemoBookletReader,
   entryToRecord,
+  isSingleRead,
   markPossibleDuplicates,
+  SINGLE_READ_REASON,
   type BookletPage,
   type DemoScenarioId,
 } from '../lib/api/bookletReader';
@@ -61,6 +64,96 @@ describe('entryToRecord (contract BookletEntry -> record draft)', () => {
     };
     expect(entryToRecord(blank, { image_id: 'i', page: 2 }).verification_status).toBe('unreadable');
     expect(entryToRecord({ ...blank, vaccine: 'tbe' }, { image_id: 'i', page: 2 }).verification_status).toBe('information_missing');
+  });
+
+  it('v0.5: counts_for (the reader decided from the product) wins over the table, and the note is kept verbatim', () => {
+    const [entry] = recorded.entries as BookletEntry[];
+    const moved = entryToRecord(
+      { ...entry!, vaccine: 'influenza', counts_for: 'covid19', note: 'In der Grippe-Tabelle eingetragen' },
+      { image_id: 'i', page: 1 },
+    );
+    expect(moved.vaccine_id).toBe('covid19');
+    expect(moved.meta.note).toBe('In der Grippe-Tabelle eingetragen');
+    expect(moved.meta.section_heading).toBe(entry!.section_heading); // shown, never used to classify
+    expect(moved.verification_status).toBe('needs_review');
+    expect(entryToRecord({ ...entry!, counts_for: 'other' }, { image_id: 'i', page: 1 }).vaccine_id).toBe('other');
+    expect(entryToRecord({ ...entry!, counts_for: null, note: null }, { image_id: 'i', page: 1 }).meta.note).toBeNull();
+  });
+});
+
+describe('single read (v0.5 reads below 2): display rule only, conservative', () => {
+  it('isSingleRead: true only for a number below 2; missing reads behave as before', () => {
+    expect(isSingleRead({ reads: 1 })).toBe(true);
+    expect(isSingleRead({ reads: 0 })).toBe(true);
+    expect(isSingleRead({ reads: 2 })).toBe(false);
+    expect(isSingleRead({})).toBe(false);
+    expect(isSingleRead({ reads: null })).toBe(false);
+  });
+
+  it('every record from a once-read page is unclear, never verified, with the reason key (reader reasons kept)', async () => {
+    const entries = recorded.entries as BookletEntry[];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const name = ((init?.body as FormData).get('image') as File).name;
+        return json({ ...recorded, reads: name === 'p1.png' ? 1 : 2 });
+      }),
+    );
+    const result = await backendBookletReader.read([page(1), page(2)], 'de', new AbortController().signal);
+    expect(result.single_read_pages).toEqual([1]);
+    const first = result.records.filter((r) => r.source_page === 1);
+    const second = result.records.filter((r) => r.source_page === 2);
+    expect(first).toHaveLength(entries.length);
+    for (const [i, r] of first.entries()) {
+      expect(r.meta.unclear).toBe(true);
+      expect(r.verification_status).not.toBe('verified');
+      expect(r.meta.unclear_reason).toBe(entries[i]!.unclear_reason ?? SINGLE_READ_REASON);
+    }
+    // A page read twice is mapped exactly as before.
+    expect(second.map((r) => r.meta.unclear)).toEqual(entries.map((e) => e.unclear));
+  });
+
+  it('without reads in the answer nothing changes', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(recorded)));
+    const result = await backendBookletReader.read([page(1)], 'de', new AbortController().signal);
+    expect(result.single_read_pages).toEqual([]);
+    expect(result.records.map((r) => r.meta.unclear)).toEqual((recorded.entries as BookletEntry[]).map((e) => e.unclear));
+    expect(result.records.some((r) => r.meta.unclear_reason === SINGLE_READ_REASON)).toBe(false);
+  });
+});
+
+describe('bookletBirthDate (v0.5 person)', () => {
+  it('prefills an exact date, keeps a partial one at its precision, and gives nothing when pages disagree', () => {
+    expect(bookletBirthDate([{ birth_date: '1971-03-14', birth_date_raw: '14.3.71', canton: null }])).toEqual({
+      value: '1971-03-14',
+      precision: 'exact',
+      original_text: '14.3.71',
+    });
+    expect(bookletBirthDate([{ birth_date: null, birth_date_raw: '1971', canton: null }])).toEqual({
+      value: '1971',
+      precision: 'year',
+      original_text: '1971',
+    });
+    expect(
+      bookletBirthDate([
+        { birth_date: '1971-03-14', birth_date_raw: null, canton: null },
+        { birth_date: '1971-03-14', birth_date_raw: null, canton: 'ZH' },
+      ])?.value,
+    ).toBe('1971-03-14');
+    expect(
+      bookletBirthDate([
+        { birth_date: '1971-03-14', birth_date_raw: null, canton: null },
+        { birth_date: '1917-03-14', birth_date_raw: null, canton: null },
+      ]),
+    ).toBeNull();
+    expect(bookletBirthDate([])).toBeNull();
+    expect(bookletBirthDate([{ birth_date: null, birth_date_raw: 'unleserlich', canton: null }])).toBeNull();
+  });
+
+  it('the backend reader returns the person birth date for the unconfirmed prefill', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ ...recorded, person: { birth_date: '1971-03-14', birth_date_raw: '14.03.1971', canton: null } })));
+    const result = await backendBookletReader.read([page(1)], 'de', new AbortController().signal);
+    expect(result.birth_date).toEqual({ value: '1971-03-14', precision: 'exact', original_text: '14.03.1971' });
   });
 });
 

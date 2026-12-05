@@ -161,7 +161,7 @@ function QuestionBlock({ result, question, replay, onAnswer }: QuestionBlockProp
           ) : options.length > COMPACT_LIMIT ? (
             <FilteredChoice options={options} textId={textId} disabled={replay} onAnswer={onAnswer} />
           ) : options.length > 0 ? (
-            <div role="group" aria-labelledby={textId} className="flex flex-wrap gap-2">
+            <div role="group" aria-labelledby={textId} lang={result.language} className="flex flex-wrap gap-2">
               {options.map((o, i) => (
                 <Button key={i} variant="secondary" disabled={replay} onClick={() => onAnswer(o.value, o.label)}>
                   {o.label}

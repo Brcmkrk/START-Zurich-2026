@@ -98,7 +98,8 @@
       "demoBadge": "Demonstrationsdatum",
       "caseDate": "Stichtag der Fallstudie ({{date}})",
       "demoDate": "Demonstration: {{date}}",
-      "note": "Datenstand {{dataset}}. Die neue Vergütungsregelung gilt ab {{framework}}. Welche Regeln für dieses Datum gelten, entscheidet der Beurteilungsdienst."
+      "note": "Datenstand {{dataset}}. Die neue Vergütungsregelung gilt ab {{framework}}. Welche Regeln für dieses Datum gelten, entscheidet der Beurteilungsdienst.",
+      "demoDateLimit": "Hinweis: Der derzeitige Beurteilungsdienst beurteilt nur den Stichtag {{date}}. Mit diesem Datum liefert er kein Ergebnis. Die Kostenübernahme ab 1. Januar 2027 zeigt jedes Ergebnis separat an."
     },
     "voice": {
       "show": "Spracheingabe (lokal) öffnen",
@@ -486,7 +487,8 @@
     "pending_one": "{{count}} Eintrag braucht noch Ihre Bestätigung.",
     "pending_other": "{{count}} Einträge brauchen noch Ihre Bestätigung.",
     "nothingToAdd": "Noch kein bestätigter Eintrag zum Übernehmen.",
-    "remove": "Impfausweis entfernen"
+    "remove": "Impfausweis entfernen",
+    "singleRead": "Nur einmal gelesen, nicht gegengeprüft"
   },
   "patientInfo": {
     "title": "Information für Patientinnen und Patienten",
@@ -825,7 +827,7 @@
     "failedTitle": "Auslesen fehlgeschlagen",
     "unavailable": "Der Ausweisleser dieser Anwendung ist nicht erreichbar, daher wurde nichts ausgelesen. Es wurden keine synthetischen Daten eingesetzt.",
     "rejected": "Der Ausweisleser konnte die Bilder nicht auslesen.",
-    "serviceMessage": "Meldung des Dienstes: {{message}}",
+    "rejectedInput": "Der Ausweisleser hat das Bild nicht angenommen. Bitte prüfen Sie Format und Grösse des Bildes.",
     "failedNext": "Erfassen Sie die Impfungen manuell («Impfungen zusätzlich manuell erfassen»), versuchen Sie es später erneut oder verwenden Sie ausdrücklich die synthetischen Demonstrationsdaten unten.",
     "doneTitle": "Auslesen abgeschlossen: Überprüfung erforderlich",
     "demoDoneTitle": "Demonstrations-Impfausweis geladen: Überprüfung erforderlich",
@@ -835,6 +837,8 @@
     "demoRecords_other": "{{count}} synthetische Einträge geladen. Sie bleiben unbestätigt, bis Sie sie bestätigen.",
     "pagesFailed_one": "Seite {{pages}} konnte nicht ausgelesen werden.",
     "pagesFailed_other": "Seiten {{pages}} konnten nicht ausgelesen werden.",
+    "singleReadPages_one": "Seite {{pages}}: Nur einmal gelesen, nicht gegengeprüft: bitte jeden Eintrag prüfen.",
+    "singleReadPages_other": "Seiten {{pages}}: Nur einmal gelesen, nicht gegengeprüft: bitte jeden Eintrag prüfen.",
     "notes_one": "{{count}} Notiz aus dem Impfausweis wird in Abschnitt 4 zur Bestätigung oder Klärung angezeigt.",
     "notes_other": "{{count}} Notizen aus dem Impfausweis werden in Abschnitt 4 zur Bestätigung oder Klärung angezeigt.",
     "reviewNext": "Prüfen Sie die Einträge in Abschnitt 2.",
@@ -1228,7 +1232,8 @@
     "notApplied": "Nicht angewendet",
     "precedence": "Begründung des Beurteilungsdienstes",
     "rule": {
-      "lex_superior": "Die höherrangige Quelle geht vor."
+      "lex_superior": "Die höherrangige Quelle geht vor.",
+      "lex_specialis": "Die speziellere Quelle geht vor."
     },
     "ruleId": "Kennung: {{id}}",
     "noPrecedence": "Der Beurteilungsdienst hat keine Begründung geliefert.",

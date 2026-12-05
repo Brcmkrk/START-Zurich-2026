@@ -9,7 +9,10 @@ import { EvidenceItem } from './EvidenceItem';
  * Display labels for the precedence identifiers the engine sends (`precedence_rule`). A label only explains the
  * identifier; which passage applies is the engine's `winner`. Unknown identifiers are shown exactly as given.
  */
-const PRECEDENCE_LABEL_KEYS = new Map<string, string>([['lex_superior', 'conflict.rule.lex_superior']]);
+const PRECEDENCE_LABEL_KEYS = new Map<string, string>([
+  ['lex_superior', 'conflict.rule.lex_superior'],
+  ['lex_specialis', 'conflict.rule.lex_specialis'],
+]);
 
 export interface ConflictPanelProps {
   conflicts: ConflictView[];
@@ -30,7 +33,7 @@ export function ConflictPanel({ conflicts, headingLevel = 3 }: ConflictPanelProp
   const itemLevel = headingLevel === 3 ? 4 : 5;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+    <section aria-labelledby={headingId} className="@container flex flex-col gap-3">
       <Alert tone="warning" live="off">
         <Heading id={headingId} className="font-semibold leading-snug">
           {t('conflict.title')}
@@ -41,7 +44,8 @@ export function ConflictPanel({ conflicts, headingLevel = 3 }: ConflictPanelProp
       <ol className="flex flex-col gap-4">
         {conflicts.map((c, i) => (
           <li key={`${c.winner.key}-${c.loser.key}-${i}`} className="flex flex-col gap-3">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {/* Side by side only when the panel itself is wide (the results column is narrow on desktop). */}
+            <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
               <div className="flex flex-col gap-2" data-testid="conflict-winner">
                 <div>
                   <StatusBadge tone="info" icon={<CircleCheck aria-hidden="true" className="size-4 shrink-0" />}>

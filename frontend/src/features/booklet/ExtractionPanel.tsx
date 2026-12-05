@@ -19,7 +19,8 @@ import { useBookletImages, type BookletImage } from './imageStore';
 type Phase =
   | { kind: 'idle' }
   | { kind: 'processing'; reader: 'backend' | 'demo' }
-  | { kind: 'failed'; reason: 'unavailable' | 'error'; message: string | null }
+  /** The reason only: the reader's own message is never shown (it is technical and not translated). */
+  | { kind: 'failed'; reason: 'unavailable' | 'rejected_input' | 'error' }
   | {
       kind: 'done';
       source: 'backend' | 'demo';
@@ -27,6 +28,8 @@ type Phase =
       pages: number;
       notes: number;
       failedPages: number[];
+      /** Pages the reader transcribed only once (no agreement check): every entry needs a one-by-one review. */
+      singleReadPages: number[];
       scenario: DemoScenarioId | null;
     };
 
@@ -113,6 +116,7 @@ export function ExtractionPanel({ onExtracted }: { onExtracted: (result: Booklet
         pages: raw.source === 'backend' ? pages.length - raw.failed_pages.length : 0,
         notes: raw.notes.length,
         failedPages: raw.failed_pages.map((f) => f.page).sort((a, b) => a - b),
+        singleReadPages: [...(raw.single_read_pages ?? [])].sort((a, b) => a - b),
         scenario: raw.source === 'demo' ? (raw.scenario ?? scenario) : null,
       });
       onExtracted(result);
@@ -122,8 +126,12 @@ export function ExtractionPanel({ onExtracted }: { onExtracted: (result: Booklet
       if (reader.kind === 'backend') store.setStatus('all', 'failed');
       setPhase({
         kind: 'failed',
-        reason: err instanceof ServiceUnavailableError ? 'unavailable' : 'error',
-        message: err instanceof ApiError ? err.message : null,
+        reason:
+          err instanceof ServiceUnavailableError
+            ? 'unavailable'
+            : err instanceof ApiError && err.messageKey === 'apiError.invalidInput'
+              ? 'rejected_input'
+              : 'error',
       });
     }
   }
@@ -188,8 +196,13 @@ export function ExtractionPanel({ onExtracted }: { onExtracted: (result: Booklet
       {phase.kind === 'failed' && (
         <>
           <Alert tone="error" title={t('extraction.failedTitle')}>
-            <p>{phase.reason === 'unavailable' ? t('extraction.unavailable') : t('extraction.rejected')}</p>
-            {phase.message && <p className="mt-1 break-words">{t('extraction.serviceMessage', { message: phase.message })}</p>}
+            <p>
+              {phase.reason === 'unavailable'
+                ? t('extraction.unavailable')
+                : phase.reason === 'rejected_input'
+                  ? t('extraction.rejectedInput')
+                  : t('extraction.rejected')}
+            </p>
             <p className="mt-1">{t('extraction.failedNext')}</p>
           </Alert>
           {demoPicker}
@@ -198,7 +211,7 @@ export function ExtractionPanel({ onExtracted }: { onExtracted: (result: Booklet
 
       {phase.kind === 'done' && (
         <Alert
-          tone={phase.records > 0 ? 'success' : 'warning'}
+          tone={phase.records > 0 && phase.singleReadPages.length === 0 ? 'success' : 'warning'}
           title={phase.source === 'demo' ? t('extraction.demoDoneTitle') : t('extraction.doneTitle')}
         >
           {phase.source === 'demo' && (
@@ -220,6 +233,14 @@ export function ExtractionPanel({ onExtracted }: { onExtracted: (result: Booklet
           {phase.failedPages.length > 0 && (
             <p className="mt-1 font-semibold">
               {t('extraction.pagesFailed', { pages: phase.failedPages.join(', '), count: phase.failedPages.length })}
+            </p>
+          )}
+          {phase.singleReadPages.length > 0 && (
+            <p className="mt-1 font-semibold">
+              {t('extraction.singleReadPages', {
+                pages: phase.singleReadPages.join(', '),
+                count: phase.singleReadPages.length,
+              })}
             </p>
           )}
           {phase.notes > 0 && <p className="mt-1">{t('extraction.notes', { count: phase.notes })}</p>}

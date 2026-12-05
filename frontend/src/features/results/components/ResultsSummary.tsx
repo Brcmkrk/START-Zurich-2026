@@ -10,12 +10,14 @@ export interface ResultsSummaryProps {
 
 function Tile({ icon, label, value, className }: { icon: ReactNode; label: string; value: number; className: string }) {
   return (
-    <div className={cx('flex items-center gap-3 rounded-md border bg-surface px-3 py-2', className)}>
-      {icon}
-      <div className="min-w-0">
-        <dt className="text-[15px] leading-snug text-ink">{label}</dt>
-        <dd className="text-2xl font-bold leading-tight text-ink">{value}</dd>
-      </div>
+    // dt and dd sit directly in the wrapper div (valid description list); the icon is part of the term.
+    // Narrow results column: one row per tile (label left, count right); wide: three tiles side by side.
+    <div className={cx('flex items-center justify-between gap-3 rounded-md border bg-surface px-3 py-2 @md:block', className)}>
+      <dt className="flex min-w-0 items-center gap-2 text-[15px] leading-snug text-ink">
+        {icon}
+        <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+      </dt>
+      <dd className="text-2xl font-bold leading-tight text-ink">{value}</dd>
     </div>
   );
 }
@@ -31,26 +33,26 @@ export function ResultsSummary({ counts }: ResultsSummaryProps): JSX.Element {
   const n = (key: string) => c[key] ?? 0;
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="space-y-2">
+    <section aria-labelledby={headingId} className="@container space-y-2">
       <h3 id={headingId} className="text-lg font-semibold text-ink">
         {t('results.summary.title')}
       </h3>
-      <dl className="grid gap-2 sm:grid-cols-3">
+      <dl className="grid gap-2 @md:grid-cols-3">
         <Tile
           className="border-warning/60"
-          icon={<TriangleExclamationPoint aria-hidden="true" className="size-6 shrink-0 text-warning" />}
+          icon={<TriangleExclamationPoint aria-hidden="true" className="size-5 shrink-0 text-warning" />}
           label={t('results.summary.action_needed')}
           value={n('action_needed')}
         />
         <Tile
           className="border-success/60"
-          icon={<CircleCheck aria-hidden="true" className="size-6 shrink-0 text-success" />}
+          icon={<CircleCheck aria-hidden="true" className="size-5 shrink-0 text-success" />}
           label={t('results.summary.up_to_date')}
           value={n('up_to_date')}
         />
         <Tile
           className="border-warning/60"
-          icon={<CircleQuestionMark aria-hidden="true" className="size-6 shrink-0 text-warning" />}
+          icon={<CircleQuestionMark aria-hidden="true" className="size-5 shrink-0 text-warning" />}
           label={t('results.summary.needs_review')}
           value={n('needs_review')}
         />

@@ -221,8 +221,10 @@ describe('summary and not evaluated vaccines', () => {
   it('shows the counts per bucket, including others and not evaluated', () => {
     renderPanel();
     const summary = screen.getByRole('region', { name: t('results.summary.title') });
-    expect(within(summary).getByText(t('results.summary.action_needed')).nextSibling).toHaveTextContent('1');
-    expect(within(summary).getByText(t('results.summary.up_to_date')).nextSibling).toHaveTextContent('0');
+    // Each count is the <dd> right after the term (<dt>) that holds the label.
+    const count = (label: string) => within(summary).getByText(label).closest('dt')!.nextElementSibling;
+    expect(count(t('results.summary.action_needed'))).toHaveTextContent('1');
+    expect(count(t('results.summary.up_to_date'))).toHaveTextContent('0');
     expect(within(summary).getByText(t('results.summary.other', { n: 2 }))).toBeInTheDocument();
     expect(within(summary).getByText(t('results.summary.not_evaluated', { n: 1 }))).toBeInTheDocument();
   });

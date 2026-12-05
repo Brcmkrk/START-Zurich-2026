@@ -98,7 +98,8 @@
       "demoBadge": "Demonstration date",
       "caseDate": "Case date ({{date}})",
       "demoDate": "Demonstration: {{date}}",
-      "note": "Source data as of {{dataset}}. The new reimbursement framework applies from {{framework}}. The assessment service decides which rules apply to this date."
+      "note": "Source data as of {{dataset}}. The new reimbursement framework applies from {{framework}}. The assessment service decides which rules apply to this date.",
+      "demoDateLimit": "Note: the current assessment service evaluates only the reference date {{date}}. With this date it returns no result. Every result shows reimbursement from 1 January 2027 separately."
     },
     "voice": {
       "show": "Open voice input (local)",
@@ -486,7 +487,8 @@
     "pending_one": "{{count}} entry still needs your confirmation.",
     "pending_other": "{{count}} entries still need your confirmation.",
     "nothingToAdd": "No confirmed entry to add yet.",
-    "remove": "Remove booklet"
+    "remove": "Remove booklet",
+    "singleRead": "Read only once, not cross-checked"
   },
   "patientInfo": {
     "title": "Patient explanation",
@@ -825,7 +827,7 @@
     "failedTitle": "Extraction failed",
     "unavailable": "The booklet reader of this application is not reachable, so nothing was read. No synthetic data was used instead.",
     "rejected": "The booklet reader could not read the images.",
-    "serviceMessage": "Message from the service: {{message}}",
+    "rejectedInput": "The booklet reader did not accept the image. Please check the image format and size.",
     "failedNext": "Enter the records manually (“Enter records manually as well”), try again later, or explicitly use the synthetic demonstration data below.",
     "doneTitle": "Extraction complete: review required",
     "demoDoneTitle": "Demonstration booklet loaded: review required",
@@ -835,6 +837,8 @@
     "demoRecords_other": "{{count}} synthetic entries loaded. They stay unverified until you confirm them.",
     "pagesFailed_one": "Page {{pages}} could not be read.",
     "pagesFailed_other": "Pages {{pages}} could not be read.",
+    "singleReadPages_one": "Page {{pages}}: read only once, not cross-checked: please check every entry.",
+    "singleReadPages_other": "Pages {{pages}}: read only once, not cross-checked: please check every entry.",
     "notes_one": "{{count}} note from the booklet is shown in section 4 for you to confirm or clarify.",
     "notes_other": "{{count}} notes from the booklet are shown in section 4 for you to confirm or clarify.",
     "reviewNext": "Check the entries in section 2.",
@@ -1228,7 +1232,8 @@
     "notApplied": "Not applied",
     "precedence": "Reason given by the assessment service",
     "rule": {
-      "lex_superior": "The higher-ranking source prevails."
+      "lex_superior": "The higher-ranking source prevails.",
+      "lex_specialis": "The more specific source takes precedence."
     },
     "ruleId": "Identifier: {{id}}",
     "noPrecedence": "The assessment service supplied no reason.",
@@ -1304,7 +1309,7 @@
       "not_evaluated": "Not evaluated"
     },
     "open": "Cannot determine with the available information.",
-    "okp": "Mandatory health insurance (OKP)",
+    "okp": "Compulsory health insurance (OKP)",
     "originalSourceText": "Original source text"
   },
   "sourceCatalogue": {

@@ -98,7 +98,8 @@
       "demoBadge": "Date de démonstration",
       "caseDate": "Date du cas ({{date}})",
       "demoDate": "Démonstration : {{date}}",
-      "note": "Données à jour au {{dataset}}. Le nouveau cadre de remboursement s’applique dès le {{framework}}. Le service d’évaluation détermine les règles applicables à cette date."
+      "note": "Données à jour au {{dataset}}. Le nouveau cadre de remboursement s’applique dès le {{framework}}. Le service d’évaluation détermine les règles applicables à cette date.",
+      "demoDateLimit": "Remarque : le service d’évaluation actuel n’évalue que la date de référence du {{date}}. Avec cette date, il ne fournit aucun résultat. Chaque résultat indique séparément la prise en charge dès le 1er janvier 2027."
     },
     "voice": {
       "show": "Ouvrir la saisie vocale (locale)",
@@ -486,7 +487,8 @@
     "pending_one": "{{count}} entrée attend encore votre confirmation.",
     "pending_other": "{{count}} entrées attendent encore votre confirmation.",
     "nothingToAdd": "Aucune entrée confirmée à reprendre pour le moment.",
-    "remove": "Retirer le carnet"
+    "remove": "Retirer le carnet",
+    "singleRead": "Lu une seule fois, sans contre-vérification"
   },
   "patientInfo": {
     "title": "Informations destinées aux patients",
@@ -825,7 +827,7 @@
     "failedTitle": "Échec de l'extraction",
     "unavailable": "Le lecteur de carnets de cette application n'est pas joignable : rien n'a été lu. Aucune donnée synthétique n'a été utilisée à la place.",
     "rejected": "Le lecteur de carnets n'a pas pu lire les images.",
-    "serviceMessage": "Message du service : {{message}}",
+    "rejectedInput": "Le lecteur de carnets n’a pas accepté l’image. Veuillez vérifier le format et la taille de l’image.",
     "failedNext": "Saisissez les vaccinations manuellement (« Saisir aussi des vaccinations manuellement »), réessayez plus tard ou utilisez explicitement les données de démonstration synthétiques ci-dessous.",
     "doneTitle": "Extraction terminée : vérification nécessaire",
     "demoDoneTitle": "Carnet de démonstration chargé : vérification nécessaire",
@@ -835,6 +837,8 @@
     "demoRecords_other": "{{count}} entrées synthétiques chargées. Elles restent non vérifiées tant que vous ne les avez pas confirmées.",
     "pagesFailed_one": "La page {{pages}} n'a pas pu être lue.",
     "pagesFailed_other": "Les pages {{pages}} n'ont pas pu être lues.",
+    "singleReadPages_one": "Page {{pages}} : lue une seule fois, sans contre-vérification : veuillez vérifier chaque entrée.",
+    "singleReadPages_other": "Pages {{pages}} : lues une seule fois, sans contre-vérification : veuillez vérifier chaque entrée.",
     "notes_one": "{{count}} note du carnet est affichée à la section 4 pour confirmation ou clarification.",
     "notes_other": "{{count}} notes du carnet sont affichées à la section 4 pour confirmation ou clarification.",
     "reviewNext": "Vérifiez les entrées à la section 2.",
@@ -1228,7 +1232,8 @@
     "notApplied": "Non appliquée",
     "precedence": "Justification du service d’évaluation",
     "rule": {
-      "lex_superior": "La source de rang supérieur prévaut."
+      "lex_superior": "La source de rang supérieur prévaut.",
+      "lex_specialis": "La source plus spécifique prévaut."
     },
     "ruleId": "Identifiant : {{id}}",
     "noPrecedence": "Le service d’évaluation n’a fourni aucune justification.",

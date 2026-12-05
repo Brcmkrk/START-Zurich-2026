@@ -2,7 +2,9 @@ import { useId, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Disclosure } from '../../../components/ui';
 import { formatIsoDate } from '../../../lib/date';
+import type { ApiLang } from '../../../types/api';
 import type { CalcStep, NextDue } from '../types';
+import { uiApiLang } from './DimensionList';
 import { EvidenceList } from './EvidenceList';
 
 export interface CalculationPanelProps {
@@ -14,6 +16,8 @@ export interface CalculationPanelProps {
   missing: boolean;
   /** Heading level of the panel title. */
   headingLevel?: 3 | 4;
+  /** Language of the service's step texts; labelled when it differs from the interface (never presented as translated). */
+  language?: ApiLang;
 }
 
 /**
@@ -21,7 +25,7 @@ export interface CalculationPanelProps {
  * sources), then the service's result. The app computes nothing here: no date arithmetic, no interval, no
  * reordering. Dates are only formatted for reading; a partial date ("2019", "03.2021") is shown as given.
  */
-export function CalculationPanel({ steps, nextDue, missing, headingLevel = 4 }: CalculationPanelProps): JSX.Element {
+export function CalculationPanel({ steps, nextDue, missing, headingLevel = 4, language }: CalculationPanelProps): JSX.Element {
   const { t, i18n } = useTranslation();
   const headingId = useId();
   const Heading = headingLevel === 3 ? 'h3' : 'h4';
@@ -35,6 +39,9 @@ export function CalculationPanel({ steps, nextDue, missing, headingLevel = 4 }: 
           {t('calculation.heading')}
         </Heading>
         <p className="mt-0.5 text-[15px] leading-snug text-ink-muted">{t('calculation.intro')}</p>
+        {language && language !== uiApiLang() && (
+          <p className="mt-0.5 text-[15px] italic leading-snug text-ink-muted">{t(`results.engineLanguage.${language}`)}</p>
+        )}
       </div>
 
       {steps.length === 0 ? (
@@ -42,7 +49,12 @@ export function CalculationPanel({ steps, nextDue, missing, headingLevel = 4 }: 
       ) : (
         <ol className="flex flex-col gap-2" aria-label={t('calculation.stepsLabel')}>
           {steps.map((step, i) => (
-            <CalculationStep key={`${step.index}-${i}`} step={step} sourceHeadingLevel={headingLevel === 3 ? 4 : 5} />
+            <CalculationStep
+              key={`${step.index}-${i}`}
+              step={step}
+              language={language}
+              sourceHeadingLevel={headingLevel === 3 ? 4 : 5}
+            />
           ))}
         </ol>
       )}
@@ -80,15 +92,27 @@ export function CalculationPanel({ steps, nextDue, missing, headingLevel = 4 }: 
   );
 }
 
-function CalculationStep({ step, sourceHeadingLevel }: { step: CalcStep; sourceHeadingLevel: 4 | 5 }): JSX.Element {
+function CalculationStep({
+  step,
+  language,
+  sourceHeadingLevel,
+}: {
+  step: CalcStep;
+  language: ApiLang | undefined;
+  sourceHeadingLevel: 4 | 5;
+}): JSX.Element {
   const { t } = useTranslation();
   const disclosureId = useId();
   return (
     <li className="rounded-sm border border-line bg-surface p-3">
       <p className="text-[15px] font-semibold leading-snug text-ink-muted">{t('calculation.step', { index: step.index })}</p>
-      <p className="mt-0.5 whitespace-pre-line leading-snug text-ink">{step.label}</p>
+      <p lang={language} className="mt-0.5 whitespace-pre-line leading-snug text-ink">
+        {step.label}
+      </p>
       {step.value.trim() !== '' && (
-        <p className="mt-1 whitespace-pre-line font-semibold leading-snug text-ink">{step.value}</p>
+        <p lang={language} className="mt-1 whitespace-pre-line font-semibold leading-snug text-ink">
+          {step.value}
+        </p>
       )}
       {step.rule_id && (
         <p className="mt-1 font-mono text-[14px] leading-snug text-ink-muted">{t('calculation.ruleId', { id: step.rule_id })}</p>

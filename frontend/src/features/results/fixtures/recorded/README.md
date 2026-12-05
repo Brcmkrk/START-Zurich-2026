@@ -8,24 +8,16 @@ The citations hold the engine's verbatim source quotes, the same practice as `co
 
 | | |
 |---|---|
-| Engine | `origin/task/2-engine` at `7e51c7ca95caca6b1af0950f9c8a5d0e96430173` (2026-12-05 09:37 +0100, "backend: reader round twelve (relative sentences, home town, relative-day doses, record wording)"), detached worktree `START-Zurich-2026-engine` |
+| Engine | `origin/task/2-engine` at `7e51c7ca95caca6b1af0950f9c8a5d0e96430173` (2026-12-05 09:37 +0100, "backend: reader round twelve (relative sentences, home town, relative-day doses, record wording)") |
 | rules_version | `datapack-2026-12-02 / engine 0.1.0` (identical in every decision) |
 | Contract | `origin/task/contract-main` at `63d847b` (PR #56 "the engine's contract on main (v0.5)"). The file's `info.version` still reads `0.4.0` |
 | Recorded | 2026-12-05 11:51 machine time (+03:00), which is 09:51 CET |
-| Data pack | `DATAPACK_DIR=C:\Users\kurkc\GSK_Data_pack` (02_Cantonal_table.xlsx loaded; /api/decide did not answer 503) |
+| Data pack | `DATAPACK_DIR` pointed to a local copy outside the repo (the cantonal table loaded; /api/decide did not answer 503) |
 | Decision log | `DECISION_LOG` not set, so the server logged no patient facts |
 
-The server was started detached from PowerShell, with the standard-library server and no extra packages:
-
-```powershell
-$env:DATAPACK_DIR = 'C:\Users\kurkc\GSK_Data_pack'; $env:PYTHONIOENCODING = 'utf-8'
-$env:PATH = 'C:\Program Files\Git\mingw64\bin;' + $env:PATH      # pdftotext; the server itself does not need it
-Start-Process python.exe -ArgumentList '-m','navigator.server','--port','8000' `
-  -WorkingDirectory C:\Users\kurkc\Documents\GitHub\START-Zurich-2026-engine\backend -WindowStyle Hidden
-```
-
-It listens on `http://127.0.0.1:8000` (GET /api/meta, POST /api/decide). The requests were sent by
-`scratchpad/tools/record.py` and checked by `scratchpad/tools/validate.py` (both sit next to this folder).
+The engine ran locally with the standard-library server and no extra packages (`python -m navigator.server --port 8000`
+in `backend/`, with `DATAPACK_DIR` set). It listened on `http://127.0.0.1:8000` (GET /api/meta, POST /api/decide).
+A small script kept outside the repo sent the requests and checked every answer against the contract schemas.
 
 ## Files
 

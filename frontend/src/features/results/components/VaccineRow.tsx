@@ -119,6 +119,7 @@ export function VaccineRow({ vaccine, assessmentDate, expanded, onToggle }: Vacc
                       steps={vaccine.calculation}
                       nextDue={vaccine.next_due}
                       missing={vaccine.hasOpenInformation}
+                      language={(vaccine.status ?? vaccine.recommendation)?.reasonLanguage}
                     />
                   </div>
                 )}

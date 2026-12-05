@@ -5,7 +5,7 @@ import type { ApiLang } from '../../types/api';
 import { isIsoDate } from '../date';
 import { parsePartialDate, type ParsedPartialDate } from '../datePrecision';
 import { newId } from '../ids';
-import { readBooklet, type BookletEntry } from './booklet';
+import { readBooklet, type BookletEntry, type BookletPerson } from './booklet';
 import { ServiceUnavailableError } from './client';
 
 /**
@@ -30,6 +30,11 @@ export interface BookletPage {
 export interface BookletExtraction {
   source: 'backend' | 'demo';
   records: RecordDraft[];
+  /**
+   * Pages (1-based) the reader transcribed only once (v0.5 `reads` below 2), so its agreement check between two
+   * independent reads did not run. Every record from them is unclear. Absent or empty: nothing to flag.
+   */
+  single_read_pages?: number[];
   notes: BookletNote[];
   birth_date: { value: string; precision: DatePrecision; original_text: string } | null;
   failed_pages: { image_id: string; page: number; reason: 'unavailable' | 'rejected' }[];
@@ -57,6 +62,20 @@ function nonEmpty(s: string | null | undefined): string | null {
   return s && s.trim() ? s : null;
 }
 
+/** i18n key of the unclear reason for records from a page that was read only once (see isSingleRead). */
+export const SINGLE_READ_REASON = 'booklet.singleRead';
+
+/** Unclear reasons that are i18n keys of this app (translated when shown), not reader text. */
+export const UNCLEAR_REASON_KEYS: ReadonlySet<string> = new Set([SINGLE_READ_REASON]);
+
+/**
+ * v0.5 `reads`: how many independent transcriptions of the photo the reader compared. Below 2 the agreement check
+ * did not run, so "clear" entries are not cross-checked. Missing = older reader: no change (display rule only).
+ */
+export function isSingleRead(read: { reads?: number | null | undefined }): boolean {
+  return typeof read.reads === 'number' && read.reads < 2;
+}
+
 /**
  * Status of a freshly extracted record. needs_review when there is something to review for both the vaccine and
  * the date (a value, a raw text or alternatives); unreadable when there is nothing for either;
@@ -68,9 +87,25 @@ function extractedStatus(hasVaccine: boolean, hasDate: boolean): VerificationSta
   return 'information_missing';
 }
 
-/** Maps one contract BookletEntry to a record draft. Exported for tests. */
-export function entryToRecord(entry: BookletEntry, page: Pick<BookletPage, 'image_id' | 'page'>): RecordDraft {
-  const { vaccine_id, antigen_components } = contractToCatalogue(entry.vaccine);
+/**
+ * Maps one contract BookletEntry to a record draft. Exported for tests.
+ *
+ * v0.5: `counts_for` is the reader's own classification of the entry (the product decides over the table heading it
+ * was written under) and takes precedence over `vaccine` when present; `other` becomes the catalogue's "other
+ * vaccine", which is recorded but never assessed. `note` (e.g. "written in another vaccine's table") is kept
+ * verbatim in meta.note.
+ */
+export function entryToRecord(
+  entry: BookletEntry,
+  page: Pick<BookletPage, 'image_id' | 'page'>,
+  opts: { singleRead?: boolean } = {},
+): RecordDraft {
+  const singleRead = opts.singleRead === true;
+  const countsFor = nonEmpty(entry.counts_for);
+  const { vaccine_id, antigen_components } =
+    countsFor === 'other'
+      ? { vaccine_id: 'other' as const, antigen_components: [] }
+      : contractToCatalogue(countsFor ?? entry.vaccine);
   const rawDate = nonEmpty(entry.date_raw);
   let date: ParsedPartialDate;
   if (entry.date && isIsoDate(entry.date)) {
@@ -84,6 +119,8 @@ export function entryToRecord(entry: BookletEntry, page: Pick<BookletPage, 'imag
   const hasDate = date.value !== null || rawDate !== null || entry.alternatives.length > 0;
   const extractedText = [product, rawDate].filter(Boolean).join(' · ');
   const confidence = typeof entry.confidence === 'number' && Number.isFinite(entry.confidence) ? entry.confidence : null;
+  const status = extractedStatus(hasVaccine, hasDate);
+  const readerReason = nonEmpty(entry.unclear_reason);
 
   return {
     temporary_record_id: newId('rec'),
@@ -95,25 +132,46 @@ export function entryToRecord(entry: BookletEntry, page: Pick<BookletPage, 'imag
     original_date_text: rawDate,
     dose_annotation: null,
     source_page: page.page,
-    verification_status: extractedStatus(hasVaccine, hasDate),
+    // A single read is never verified (extracted records start unverified anyway; kept explicit for the rule).
+    verification_status: singleRead && status === 'verified' ? 'needs_review' : status,
     meta: {
       origin: 'extracted',
       extraction_source: 'backend',
       human_confirmed: false,
       image_id: page.image_id,
       expiry_date_text: nonEmpty(entry.expiry_raw),
-      note: null,
+      note: nonEmpty(entry.note),
       lot: nonEmpty(entry.lot),
       confidence,
       extracted_text: extractedText || null,
       region: entry.crop ? { ...entry.crop } : null,
       section_heading: nonEmpty(entry.section_heading),
-      unclear: entry.unclear,
-      unclear_reason: nonEmpty(entry.unclear_reason),
+      unclear: entry.unclear || singleRead,
+      // The reader's own reason is more specific; otherwise the single-read key (the page notice says the rest).
+      unclear_reason: readerReason ?? (singleRead ? SINGLE_READ_REASON : null),
       alternatives: [...entry.alternatives],
       possible_duplicate_of: null,
     },
   };
+}
+
+/**
+ * The owner's birth date as printed in the booklet (v0.5 `person`), for an unconfirmed prefill. An exact ISO date is
+ * used as such; otherwise the printed text is kept with its own precision (never padded). When pages disagree, or
+ * nothing was read, there is no prefill. Exported for tests.
+ */
+export function bookletBirthDate(persons: readonly BookletPerson[]): BookletExtraction['birth_date'] {
+  const found = new Map<string, NonNullable<BookletExtraction['birth_date']>>();
+  for (const person of persons) {
+    const raw = nonEmpty(person.birth_date_raw);
+    if (person.birth_date && isIsoDate(person.birth_date)) {
+      found.set(person.birth_date, { value: person.birth_date, precision: 'exact', original_text: raw ?? person.birth_date });
+    } else if (raw) {
+      const parsed = parsePartialDate(raw);
+      if (parsed.valid && parsed.value !== null) found.set(parsed.value, { value: parsed.value, precision: parsed.precision, original_text: raw });
+    }
+  }
+  return found.size === 1 ? [...found.values()][0]! : null;
 }
 
 function asFile(page: BookletPage): File {
@@ -127,13 +185,18 @@ export const backendBookletReader: BookletReaderAdapter = {
   async read(pages, language, signal) {
     const records: RecordDraft[] = [];
     const failed: BookletExtraction['failed_pages'] = [];
+    const births: BookletPerson[] = [];
+    const singleReadPages: number[] = [];
     let anyRead = false;
     for (const page of pages) {
       if (signal.aborted) throw abortError();
       try {
         const result = await readBooklet(asFile(page), language, signal);
         anyRead = true;
-        records.push(...result.entries.map((e) => entryToRecord(e, page)));
+        const singleRead = isSingleRead(result);
+        if (singleRead) singleReadPages.push(page.page);
+        records.push(...result.entries.map((e) => entryToRecord(e, page, { singleRead })));
+        if (result.person) births.push(result.person);
       } catch (err) {
         if (isAbort(err) || signal.aborted) throw isAbort(err) ? err : abortError();
         failed.push({
@@ -147,7 +210,14 @@ export const backendBookletReader: BookletReaderAdapter = {
     if (!anyRead && pages.length > 0 && failed.every((f) => f.reason === 'unavailable')) {
       throw new ServiceUnavailableError();
     }
-    return { source: 'backend', records, notes: [], birth_date: null, failed_pages: failed };
+    return {
+      source: 'backend',
+      records,
+      single_read_pages: singleReadPages,
+      notes: [],
+      birth_date: bookletBirthDate(births),
+      failed_pages: failed,
+    };
   },
 };
 
