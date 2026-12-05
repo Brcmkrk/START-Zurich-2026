@@ -21,6 +21,8 @@ export default defineConfig({
     command: `npm run preview -- --strictPort --port ${PORT}`,
     url: URL,
     reuseExistingServer: true,
+    // the loopback QR path is what the tests check; patient-lan.spec.ts tests the network page server itself
+    env: { VAXGUIDE_PATIENT_LAN: 'off' },
     timeout: 60_000,
   },
   projects: [

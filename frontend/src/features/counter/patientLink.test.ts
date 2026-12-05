@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { aboutKey, decode, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone } from './patientLink.js';
-import { pointsToLoopback, unbrand } from './PatientSheet';
+import { aboutKey, decode, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone, veventQr } from './patientLink.js';
+import { pointsToLan, pointsToLoopback, publicPageUrl, unbrand } from './PatientSheet';
 
 const items = [
   { vaccine: 'influenza', recommended: 'recommended', pharmacy: 'allowed', coverage: 'covered_pharmacy', next: null },
@@ -127,6 +127,32 @@ describe('patient link', () => {
     expect(pointsToLoopback('http://127.0.0.1:5173/p/index.html')).toBe(true);
     expect(pointsToLoopback('http://192.168.1.20:4173/p/index.html')).toBe(false);
     expect(pointsToLoopback('not a url')).toBe(false);
+  });
+
+  it('points the QR code at the local-network copy only when the app runs on loopback', () => {
+    const lan = 'http://192.168.1.20:5180/p/index.html';
+    expect(publicPageUrl('http://localhost:5173', { VITE_PATIENT_LAN_URL: lan })).toBe(lan);
+    expect(publicPageUrl('http://127.0.0.1:4173', { VITE_PATIENT_LAN_URL: lan })).toBe(lan);
+    // opened through a real host, that host serves the page itself
+    expect(publicPageUrl('https://vax.example.ch', { VITE_PATIENT_LAN_URL: lan })).toBe('https://vax.example.ch/p/index.html');
+    // a host named for the page wins over both
+    expect(publicPageUrl('http://localhost:5173', { VITE_PATIENT_PAGE_URL: 'https://p.example.ch/p/index.html', VITE_PATIENT_LAN_URL: lan })).toBe(
+      'https://p.example.ch/p/index.html',
+    );
+    expect(publicPageUrl('http://localhost:5173', {})).toBe('http://localhost:5173/p/index.html');
+    expect(pointsToLan(lan)).toBe(true);
+    expect(pointsToLan('http://10.0.0.7:5180/p/index.html')).toBe(true);
+    expect(pointsToLan('http://172.20.1.2:5180/p/index.html')).toBe(true);
+    expect(pointsToLan('http://172.32.1.2:5180/p/index.html')).toBe(false);
+    expect(pointsToLan('http://localhost:5173/p/index.html')).toBe(false);
+    expect(pointsToLan('https://vax.example.ch/p/index.html')).toBe(false);
+  });
+
+  it('puts one calendar event with the next date, and nothing personal, into the calendar QR code', () => {
+    const item = { vaccine: 'herpes_zoster', recommended: 'recommended', pharmacy: 'allowed', coverage: 'covered_pharmacy', next: '2027-02-05' };
+    expect(veventQr(item, 'de')).toBe('BEGIN:VEVENT\r\nSUMMARY:Impfung: Gürtelrose\r\nDTSTART:20270205T090000\r\nDTEND:20270205T091500\r\nEND:VEVENT');
+    expect(veventQr(item, 'en')).toContain('SUMMARY:Vaccination: Shingles');
+    for (const lang of ['de', 'fr', 'en'] as const) expect(LABELS[lang].calQr).toBeTruthy();
   });
 
   it('ships the same code to the public page as the counter uses', () => {
