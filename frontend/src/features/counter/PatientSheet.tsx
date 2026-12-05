@@ -106,15 +106,15 @@ const SHEET: Record<Lang, Record<string, string>> = {
   de: { print: 'Drucken oder als PDF', close: 'Schliessen',
     loading: 'Wird in der Sprache der Person geladen', failed: 'Konnte nicht in dieser Sprache geladen werden.',
     reminders: 'Kalendererinnerung für die nächste Dosis',
-    local: 'Der QR-Code zeigt auf diesen Rechner (localhost) und öffnet sich auf keinem Handy. Für die Vorführung VITE_PATIENT_PAGE_URL auf die Adresse dieses Rechners im WLAN setzen (docs/OPERATIONS.md).' },
+    local: 'Der QR-Code zeigt auf diesen Rechner (localhost) und öffnet sich auf keinem Handy. Für die Vorführung VITE_PATIENT_PAGE_URL auf die Adresse dieses Rechners im WLAN setzen.' },
   fr: { print: 'Imprimer ou PDF', close: 'Fermer',
     loading: 'Chargement dans la langue de la personne', failed: 'Impossible de charger dans cette langue.',
     reminders: 'Rappel de calendrier pour la prochaine dose',
-    local: 'Le code QR pointe vers cet ordinateur (localhost) et ne s’ouvre sur aucun téléphone. Pour la démonstration, régler VITE_PATIENT_PAGE_URL sur l’adresse de cet ordinateur dans le Wi-Fi (docs/OPERATIONS.md).' },
+    local: 'Le code QR pointe vers cet ordinateur (localhost) et ne s’ouvre sur aucun téléphone. Pour la démonstration, régler VITE_PATIENT_PAGE_URL sur l’adresse de cet ordinateur dans le Wi-Fi.' },
   en: { print: 'Print or PDF', close: 'Close',
     loading: 'Loading in the patient’s language', failed: 'Could not load in this language.',
     reminders: 'Calendar reminder for the next dose',
-    local: 'The QR code points to this computer (localhost) and opens on no phone. For the demo, set VITE_PATIENT_PAGE_URL to this computer’s address on the Wi-Fi (docs/OPERATIONS.md).' },
+    local: 'The QR code points to this computer (localhost) and opens on no phone. For the demo, set VITE_PATIENT_PAGE_URL to this computer’s address on the Wi-Fi.' },
 };
 
 /**

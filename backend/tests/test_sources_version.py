@@ -407,18 +407,3 @@ def test_a_dropped_plan_page_names_each_page_once(tmp_path, monkeypatch, pack_ta
     for reason in reasons:
         locs = re.findall(r"Schweizerischer Impfplan 2026, (?:S\.|p\.) \d+", reason)
         assert locs and len(locs) == len(set(locs)), reason
-
-
-def test_operations_runbook_states_the_computed_version():
-    """docs/OPERATIONS.md has no open TODO or stale branch name, and every rules_version it shows has the form the
-    engine computes (no instruction to bump the pack version by hand)."""
-    from pathlib import Path
-    doc = Path(__file__).resolve().parents[2] / "docs" / "OPERATIONS.md"
-    if not doc.exists():
-        pytest.skip("no docs/OPERATIONS.md on this branch")
-    text = doc.read_text(encoding="utf-8")
-    assert not re.search(r"TODO|task/2-engine", text)
-    assert not re.search(r"[Bb]ump the engine/data-pack version", text)
-    examples = re.findall(r"`(datapack-\d[^`]*)`", text)
-    assert examples and all(VERSION.match(e) for e in examples if " / engine " in e), examples
-    assert "—" not in text
