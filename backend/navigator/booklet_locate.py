@@ -233,9 +233,10 @@ def locate(image: bytes, entries: list[dict], open_fn, base: str) -> int:
                 continue
             pts = [(left, r.top(left)), (right, r.top(right)), (right, r.bot(right)), (left, r.bot(left))]
             pts = [[hx + min(max(x / page.w, 0.0), 1.0) * hw, min(max(y / page.h, 0.0), 1.0)] for x, y in pts]
-            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-            e["row_outline"] = [[round(x, 5), round(y, 5)] for x, y in pts]
-            e["crop"] = {"x": round(min(xs), 5), "y": round(min(ys), 5), "w": round(max(xs) - min(xs), 5),
-                         "h": round(max(ys) - min(ys), 5)}
+            outline = [[round(x, 5), round(y, 5)] for x, y in pts]
+            # crop is the bounds of the outline as sent, so the two never disagree by a rounding step
+            xs, ys = [p[0] for p in outline], [p[1] for p in outline]
+            e["row_outline"] = outline
+            e["crop"] = {"x": min(xs), "y": min(ys), "w": round(max(xs) - min(xs), 5), "h": round(max(ys) - min(ys), 5)}
             found += 1
     return found

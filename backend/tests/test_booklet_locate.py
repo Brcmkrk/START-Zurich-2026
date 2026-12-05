@@ -66,6 +66,10 @@ def test_a_page_shot_at_an_angle_gets_a_slanted_outline():
     assert tl[1] * H == pytest.approx(260 + slope * tl[0] * W, abs=4)
     assert tr[1] * H == pytest.approx(260 + slope * tr[0] * W, abs=4)
     assert br[1] * H == pytest.approx(320 + slope * br[0] * W, abs=4)
+    xs, ys = [p[0] for p in e["row_outline"]], [p[1] for p in e["row_outline"]]
+    c = e["crop"]  # the bounds of the outline as sent, to the last digit
+    assert (c["x"], c["y"]) == (min(xs), min(ys))
+    assert c["x"] + c["w"] == pytest.approx(max(xs), abs=1e-9) and c["y"] + c["h"] == pytest.approx(max(ys), abs=1e-9)
 
 
 def test_each_entry_gets_its_own_row():
