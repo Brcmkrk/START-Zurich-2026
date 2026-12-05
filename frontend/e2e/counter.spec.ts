@@ -105,6 +105,35 @@ async function noHorizontalScroll(page: Page, where: string) {
 }
 
 test.describe('counter screen', () => {
+  test('a covered vaccine plus one outside the eight, age missing: the age input stays and the word is named', async ({ page }) => {
+    await page.route('**/api/meta', (r) => r.fulfill({ json: META }));
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de',
+          recognised: true,
+          missing: ['age'],
+          read: {
+            language: 'de',
+            vaccines: ['influenza'],
+            out_of_scope: [{ vaccine: 'mmr', words: 'Masern' }],
+            patient: { canton: 'ZH' },
+            evidence: { canton: 'ZH' },
+            open: [],
+            recognised: ['canton'],
+          },
+          decision: null,
+          answer: 'Bitte noch angeben: Alter oder Geburtsdatum.',
+        },
+      }),
+    );
+    await openCounter(page);
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('Grippe und Masern, ZH');
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByText('Nicht im Umfang: Masern')).toBeVisible();
+    await expect(page.locator('.cx-q input').first()).toBeVisible();
+  });
+
   test('a vaccine outside the eight shows the engine answer, no object text and no all-known line', async ({ page }) => {
     const answer = 'Masern/Mumps/Röteln: gehört nicht zu den acht Impfungen dieses Werkzeugs, dazu gibt es hier keine Antwort.';
     await page.route('**/api/meta', (r) => r.fulfill({ json: META }));

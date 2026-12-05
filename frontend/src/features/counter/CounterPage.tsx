@@ -350,7 +350,7 @@ export function CounterPage() {
                   busy={s.busy}
                   onResolve={resolveCheck}
                 />
-              ) : s.scopeAnswer && !s.decision ? null : (
+              ) : s.scopeAnswer && !s.decision && !s.missing.length ? null : (
               <OpenQuestion
                 question={q}
                 openCount={openCount}
