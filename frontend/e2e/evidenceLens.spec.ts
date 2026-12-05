@@ -86,6 +86,7 @@ async function expectAligned(page: Page, overlay: Locator) {
 test.beforeEach(async ({ page }) => {
   await mockApi(page);
   await page.goto('/');
+  await switchLanguage(page, L); // the app opens in German; these checks read the English strings
 });
 
 test('an entry with exact field evidence: the row, then the date, highlighted and aligned at every size', async ({ page }, info) => {
