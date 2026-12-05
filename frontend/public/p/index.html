@@ -60,7 +60,7 @@
   <footer id="source"></footer>
 </main>
 <script type="module">
-  import { appointmentIcs, appointmentLine, decode, decodeAppointment, ics, LABELS, nextLine, tone } from './patient.js';
+  import { appointmentIcs, appointmentLine, appointmentSummary, decode, decodeAppointment, ics, LABELS, nextLine, tone } from './patient.js';
   const items = decode(location.hash);
   const appt = decodeAppointment(location.hash);
   function save(text, name) {
@@ -87,7 +87,7 @@
       // the vaccination itself, first: the day and time the pharmacy gave, and a calendar reminder for it
       const s = el('section', 'appt');
       s.append(el('h2', null, L.appt), el('p', 'when', appointmentLine(appt, lang)),
-        el('p', 'what', `${L.apptSummary}: ${appt.vaccines.map((v) => L.vaccine[v] ?? v).join(', ')}`));
+        el('p', 'what', appointmentSummary(appt, lang)));
       const b = el('button', 'ics', L.apptIcs); b.type = 'button';
       b.addEventListener('click', () => save(appointmentIcs(appt, lang), `appointment-${appt.date}.ics`));
       s.append(b); box.append(s);

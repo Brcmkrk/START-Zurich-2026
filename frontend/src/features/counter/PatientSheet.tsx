@@ -5,7 +5,7 @@ import type { Decision, VaccineId } from '../../types/api';
 import type { Lang } from './format';
 import { patientBody, type Facts } from './model';
 import {
-  aboutKey, appointmentIcs, appointmentLine, appointmentQr, encode, encodeAppointment, ics, LABELS, longDate, nextLine, sheetNext,
+  aboutKey, appointmentIcs, appointmentLine, appointmentQr, appointmentSummary, encode, encodeAppointment, ics, LABELS, longDate, nextLine, sheetNext,
   sourceLine, tone, veventQr, type Appointment, type LinkItem,
 } from './patientLink.js';
 import { Mark } from './Mark';
@@ -170,21 +170,16 @@ export function pointsToLoopback(url: string): boolean {
   }
 }
 
-/** The calendar QR code of one vaccine's next date as SVG (a camera adds the event; see veventQr). */
-export function calendarQr(item: LinkItem & { next: string }, lang: Lang): string {
+/** A QR code as SVG; every code on the sheet uses the same error correction and cell size. */
+function qrSvg(text: string): string {
   const qr = qrcode(0, 'M');
-  qr.addData(veventQr(item, lang));
+  qr.addData(text);
   qr.make();
   return qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
 }
 
-/** The calendar QR code of the vaccination appointment as SVG. */
-export function appointmentQrSvg(a: Appointment, lang: Lang): string {
-  const qr = qrcode(0, 'M');
-  qr.addData(appointmentQr(a, lang));
-  qr.make();
-  return qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
-}
+/** The calendar QR code of one vaccine's next date as SVG (a camera adds the event; see veventQr). */
+export const calendarQr = (item: LinkItem & { next: string }, lang: Lang): string => qrSvg(veventQr(item, lang));
 
 /** Saves a calendar file on this device. */
 function saveFile(text: string, name: string) {
@@ -284,20 +279,14 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
   const [when, setWhen] = useState<{ date: string; time: string } | null>(null);
   useEffect(() => setWhen(null), [open]); // a new sheet starts from the proposal; a refreshed decision keeps it
   const giveNow = d ? appointmentVaccines(d) : [];
-  const slot = when ?? (d ? proposedAppointment(d.today) : null);
-  // a day typed before the decision's date is no appointment (the date field's min only limits its picker)
-  const appt: Appointment | null =
-    d && slot && slot.date >= d.today && giveNow.length && encodeAppointment({ ...slot, vaccines: giveNow })
-      ? { ...slot, vaccines: giveNow }
-      : null;
+  const slot = d ? (when ?? proposedAppointment(d.today)) : null;
+  // a day typed before the decision's date is no appointment (the date field's min only limits its picker);
+  // encodeAppointment refuses an impossible day or time and an empty list of vaccines
+  const apptPart = d && slot && slot.date >= d.today ? encodeAppointment({ ...slot, vaccines: giveNow }) : '';
+  const appt: Appointment | null = apptPart && slot ? { ...slot, vaccines: giveNow } : null;
   const page = publicPageUrl();
-  const link = `${page}?l=${lang}#${[encode(items), encodeAppointment(appt)].filter(Boolean).join('~')}`;
-  const qrSvg = useMemo(() => {
-    const qr = qrcode(0, 'M');
-    qr.addData(link);
-    qr.make();
-    return qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
-  }, [link]);
+  const link = `${page}?l=${lang}#${[encode(items), apptPart].filter(Boolean).join('~')}`;
+  const linkQr = useMemo(() => qrSvg(link), [link]);
 
   return (
     <dialog
@@ -353,12 +342,10 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
                   <div>
                     <h3 id="ps-appt-h">{L.appt}</h3>
                     <p className="ps-appt-when">{appointmentLine(appt, lang)}</p>
-                    <p className="ps-why">
-                      {L.apptSummary}: {appt.vaccines.map((v) => L.vaccine[v] ?? v).join(', ')}
-                    </p>
+                    <p className="ps-why">{appointmentSummary(appt, lang)}</p>
                   </div>
                   <span className="ps-cal">
-                    <span className="ps-cal-qr" dangerouslySetInnerHTML={{ __html: appointmentQrSvg(appt, lang) }} />
+                    <span className="ps-cal-qr" dangerouslySetInnerHTML={{ __html: qrSvg(appointmentQr(appt, lang)) }} />
                     <small>{L.calQr}</small>
                   </span>
                 </section>
@@ -419,7 +406,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
                 );
               })}
               <div className="ps-stub">
-                <span className="ps-qr" data-link={link} dangerouslySetInnerHTML={{ __html: qrSvg }} />
+                <span className="ps-qr" data-link={link} dangerouslySetInnerHTML={{ __html: linkQr }} />
                 <div>
                   <strong>{L.stub}</strong>
                   <p className="ps-why">{L.scan}</p>
@@ -431,16 +418,16 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
               </p>
             </div>
           ) : null}
-          {d && giveNow.length ? (
+          {d && slot && giveNow.length ? (
             <div className="cx-ps-ics cx-ps-appt" role="group" aria-label={S.appt}>
               <p className="cx-ps-ics-h">{S.appt}</p>
               <label>
                 {S.apptDate}
                 <input
                   type="date"
-                  value={slot?.date ?? ''}
+                  value={slot.date}
                   min={d.today}
-                  onChange={(e) => setWhen({ date: e.target.value, time: slot?.time ?? '09:00' })}
+                  onChange={(e) => setWhen({ date: e.target.value, time: slot.time })}
                 />
               </label>
               <label>
@@ -448,8 +435,8 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
                 <input
                   type="time"
                   step={300}
-                  value={slot?.time ?? ''}
-                  onChange={(e) => setWhen({ date: slot?.date ?? '', time: e.target.value })}
+                  value={slot.time}
+                  onChange={(e) => setWhen({ date: slot.date, time: e.target.value })}
                 />
               </label>
               {appt ? (

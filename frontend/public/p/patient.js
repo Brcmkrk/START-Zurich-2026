@@ -140,16 +140,21 @@ export function sourceLine(cite, lang) {
   return `${L.sourceWord}${L.sep}${doc}${page ? `, ${L.pageWord} ${page}` : ""}`;
 }
 
+// RFC 5545 pieces shared by the next-dose reminder and the appointment
+const vevent = (summary, start, end) => ['BEGIN:VEVENT', `SUMMARY:${summary}`, start, end, 'END:VEVENT'].join('\r\n');
+const valarm = (summary, trigger) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${summary}`, `TRIGGER:${trigger}`, 'END:VALARM'];
+/** A calendar file with one event: uid, stamp day (YYYYMMDD), its start and end lines, and one reminder per trigger. */
+const calendar = (uid, day, start, end, summary, triggers) =>
+  ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//VaxGuide CH//patient page//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    `UID:${uid}@vaxguide.ch`, `DTSTAMP:${day}T080000Z`, start, end, `SUMMARY:${summary}`,
+    ...triggers.flatMap((t) => valarm(summary, t)), 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+
 /** An all-day calendar event on the next date, with a reminder the day before (RFC 5545). */
 export function ics(item, lang) {
   const L = LABELS[lang];
   const d = item.next.replaceAll('-', '');
   const end = new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6) + 1)).toISOString().slice(0, 10).replaceAll('-', '');
-  const summary = `${L.reminder}: ${L.vaccine[item.vaccine]}`;
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//VaxGuide CH//patient page//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
-    `UID:${item.vaccine}-${d}@vaxguide.ch`, `DTSTAMP:${d}T080000Z`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`,
-    `SUMMARY:${summary}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${summary}`, 'TRIGGER:-P1D', 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  return calendar(`${item.vaccine}-${d}`, d, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`, `${L.reminder}: ${L.vaccine[item.vaccine]}`, ['-P1D']);
 }
 
 /**
@@ -160,8 +165,7 @@ export function ics(item, lang) {
 export function veventQr(item, lang) {
   const L = LABELS[lang];
   const d = item.next.replaceAll('-', '');
-  return ['BEGIN:VEVENT', `SUMMARY:${L.reminder}: ${L.vaccine[item.vaccine]}`, `DTSTART:${d}T090000`, `DTEND:${d}T091500`,
-    'END:VEVENT'].join('\r\n');
+  return vevent(`${L.reminder}: ${L.vaccine[item.vaccine]}`, `DTSTART:${d}T090000`, `DTEND:${d}T091500`);
 }
 
 // ---- the vaccination appointment ------------------------------------------------------------------------------
@@ -199,8 +203,8 @@ export function decodeAppointment(fragment) {
   return null;
 }
 
-/** The event's title in the patient's language: where, and which vaccines. */
-function apptSummary(a, lang) {
+/** The appointment's title in the patient's language: where, and which vaccines (sheet, phone page and calendar). */
+export function appointmentSummary(a, lang) {
   const L = LABELS[lang];
   return `${L.apptSummary}: ${a.vaccines.map((v) => L.vaccine[v] ?? v).join(', ')}`;
 }
@@ -216,17 +220,14 @@ function apptTimes(a) {
 /** The appointment as a calendar file (RFC 5545): local time, reminders the day before and two hours before. */
 export function appointmentIcs(a, lang) {
   const [start, end] = apptTimes(a);
-  const summary = apptSummary(a, lang);
-  const alarm = (trigger) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${summary}`, `TRIGGER:${trigger}`, 'END:VALARM'];
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//VaxGuide CH//patient page//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
-    `UID:appointment-${start}-${a.vaccines.join('-')}@vaxguide.ch`, `DTSTAMP:${start.slice(0, 8)}T080000Z`, `DTSTART:${start}`,
-    `DTEND:${end}`, `SUMMARY:${summary}`, ...alarm('-P1D'), ...alarm('-PT2H'), 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  return calendar(`appointment-${start}-${a.vaccines.join('-')}`, start.slice(0, 8), `DTSTART:${start}`, `DTEND:${end}`,
+    appointmentSummary(a, lang), ['-P1D', '-PT2H']);
 }
 
 /** The text of the appointment's calendar QR code: one event a phone's camera adds without a page or a network. */
 export function appointmentQr(a, lang) {
   const [start, end] = apptTimes(a);
-  return ['BEGIN:VEVENT', `SUMMARY:${apptSummary(a, lang)}`, `DTSTART:${start}`, `DTEND:${end}`, 'END:VEVENT'].join('\r\n');
+  return vevent(appointmentSummary(a, lang), `DTSTART:${start}`, `DTEND:${end}`);
 }
 
 /** 'Monday, 7 December 2026 at 09:00' in the patient's language. */

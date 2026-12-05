@@ -82,3 +82,4 @@ export function decodeAppointment(fragment: string): Appointment | null;
 export function appointmentIcs(a: Appointment, lang: Lang3): string;
 export function appointmentQr(a: Appointment, lang: Lang3): string;
 export function appointmentLine(a: Appointment, lang: Lang3): string;
+export function appointmentSummary(a: Appointment, lang: Lang3): string;
