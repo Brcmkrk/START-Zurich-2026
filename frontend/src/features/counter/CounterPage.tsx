@@ -439,9 +439,11 @@ export function CounterPage() {
                 onPreview={setPreviewIdx}
               />
               )}
-              {preview ? (
+              {/* The hint keeps its room while the options are on screen: if it took room only on hover, it would push
+                  the page under a resting pointer, which then leaves the option and the hint goes away again */}
+              {(s.previews?.length ?? 0) > 0 && s.booklet.toCheck.length === 0 ? (
                 <p className="cx-preview-note" aria-live="polite">
-                  {t('previewing')}
+                  {preview ? t('previewing') : null}
                 </p>
               ) : null}
             </aside>

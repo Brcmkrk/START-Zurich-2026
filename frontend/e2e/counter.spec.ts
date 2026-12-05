@@ -743,10 +743,15 @@ test.describe('booklet scans on the Impfberatung', () => {
     await expect(panel.getByText('2 Seite(n) gelesen: 3 Einträge, davon 1 beurteilt. 1 Eintrag ist zu bestätigen.')).toBeVisible();
     await expect(panel.locator('[data-other="true"]')).toHaveCount(1);
 
+    // previews of the second read may still load in the background, so the check is what the engine sees, not how
+    // many requests it gets: no request after the strike carries a different dose history
     const before = bodies.length;
+    const history = JSON.stringify(bodies.at(-1)?.patient.history ?? []);
     await page.getByRole('button', { name: 'Streichen, keine gültige Impfung' }).click();
     await expect(page.getByText('Im Impfausweis nachsehen')).toHaveCount(0);
-    expect(bodies.length).toBe(before);
+    expect(bodies.slice(before).map((b) => JSON.stringify(b.patient.history ?? []))).toEqual(
+      bodies.slice(before).map(() => history),
+    );
 
     await panel.getByRole('button', { name: 'Streichen' }).click();
     await expect.poll(() => bodies.at(-1)?.patient.history ?? []).toEqual([]);

@@ -2,7 +2,8 @@
 no model is loaded. A fake clock stands in for time, so the tests take no real seconds.
 
 1. the first sentence plays greet_delay s after the answer;
-2. the language question is said in English, German and French, in that order, language_gap s apart;
+2. the language question is one sentence: its English, German and French part, language_gap s apart, nothing
+   recorded while it plays;
 3. record_turn ends a turn soon after speech, also on a line whose noise rises, and hears a caller who talks at once;
 4. a question without an answer for no_answer s gets one closing sentence in the call language, and the call ends.
 """
@@ -170,55 +171,47 @@ class Greeting(unittest.TestCase):
 
 
 class LanguageQuestion(unittest.TestCase):
-    def test_asked_in_english_german_french_one_second_apart(self):
-        # the caller answers after the French sentence (EN 100-102 s, DE 103-105 s, FR 106-108 s)
-        io, clock, say = audio_io(clips=[(110.0, np.zeros(RATE, dtype=np.float32))], heard="Deutsch, bitte.")
+    """One sentence in three parts (Efe, 5 Dec evening): "Hello. For English, say English." in English, the German
+    part in German, the French part in French, played straight after each other; nothing is recorded while it plays,
+    the caller is heard after the French part."""
+
+    def test_one_sentence_english_german_french_then_the_answer(self):
+        # EN 100-102 s, DE 103-105 s, FR 106-108 s; the caller answers at 109 s
+        io, clock, say = audio_io(clips=[(109.0, np.zeros(RATE, dtype=np.float32))], heard="Deutsch, bitte.")
         io.prepare({lang: [ASK_LANGUAGE[lang]] for lang in ("en", "de", "fr")})
-        lang, heard = io.ask_language(say, "de")
+        lang, heard = io.ask_language(say, "en")
         self.assertEqual((lang, heard), ("de", "Deutsch, bitte."))
         self.assertEqual([(lg, t) for _, lg, t in io.said],
                          [("en", ASK_LANGUAGE["en"]), ("de", ASK_LANGUAGE["de"]), ("fr", ASK_LANGUAGE["fr"])])
         starts = [t for t, _ in io.audio.played]
         for (t0, d0), t1 in zip(io.audio.played, starts[1:]):
-            self.assertAlmostEqual(t1 - (t0 + d0), 1.0)  # 1 s from the end of one sentence to the next
+            self.assertAlmostEqual(t1 - (t0 + d0), 1.0)  # language_gap from the end of one part to the next
         self.assertEqual(io.lang, "de")
 
-    def test_the_gaps_are_listened_to(self):
-        """Every second between the sentences is recorded, from DRAIN after one sentence to the next one."""
-        io, clock, say = audio_io(clips=[(110.0, np.zeros(RATE, dtype=np.float32))], heard="Deutsch, bitte.")
-        io.ask_language(say, "de")
-        played = io.audio.played
-        gaps = io.audio.recordings[:2]
-        for (t0, d0), (start, wait) in zip(played, gaps):
-            self.assertAlmostEqual(start, t0 + d0 + audio.DRAIN)  # recording starts once our sentence has drained
-            self.assertAlmostEqual(start + wait + 0.1, t0 + d0 + 1.0)  # and lasts until the next sentence
+    def test_the_parts_say_how_to_choose(self):
+        self.assertIn("For English, say English", ASK_LANGUAGE["en"])
+        self.assertIn("Deutsch, sagen Sie Deutsch", ASK_LANGUAGE["de"])
+        self.assertIn("français, dites français", ASK_LANGUAGE["fr"])
 
-    def test_an_answer_in_the_gap_after_english_is_heard(self):
-        # EN plays 100-102 s; the caller says "English" at 102.6 s, in the gap
+    def test_nothing_is_recorded_while_the_question_plays(self):
         io, clock, say = audio_io(clips=[(102.6, np.zeros(RATE, dtype=np.float32))], heard="English.")
-        lang, heard = io.ask_language(say, "de")
-        self.assertEqual((lang, heard), ("en", "English."))
-        self.assertEqual([t for _, _, t in io.said], [ASK_LANGUAGE["en"]])  # German and French are not said
-        self.assertNotIn(TEXT["en"]["no_answer"], [t for _, _, t in io.said])
+        self.assertEqual(io.ask_language(say, "de"), ("en", "English."))
+        self.assertEqual([t for _, _, t in io.said], [ASK_LANGUAGE[lg] for lg in ("en", "de", "fr")])  # all said
+        t_end, d_end = io.audio.played[-1]
+        self.assertEqual(len(io.audio.recordings), 1)  # one recording, after the French part has drained
+        self.assertAlmostEqual(io.audio.recordings[0][0], t_end + d_end + audio.DRAIN)
 
-    def test_an_answer_in_the_gap_after_german_is_heard(self):
-        io, clock, say = audio_io(clips=[(105.5, np.zeros(RATE, dtype=np.float32))], heard="Deutsch.")
-        self.assertEqual(io.ask_language(say, "en"), ("de", "Deutsch."))
-        self.assertEqual([lg for _, lg, _ in io.said], ["en", "de"])
-
-    def test_each_sentence_in_its_own_voice(self):
+    def test_each_part_in_its_own_voice(self):
         io, clock, say = audio_io(clips=[(110.0, np.zeros(RATE, dtype=np.float32))])
         io.ask_language(say, "de")
         self.assertEqual(io.synthesized, [("en", ASK_LANGUAGE["en"]), ("de", ASK_LANGUAGE["de"]),
                                           ("fr", ASK_LANGUAGE["fr"])])
 
-    def test_no_answer_closes_in_the_three_languages(self):
+    def test_no_answer_asks_once_more_then_closes_in_the_three_languages(self):
         io, clock, say = audio_io(clips=[None, None])
         lang, heard = io.ask_language(say, "de")
         self.assertEqual((lang, heard), (None, ""))
-        # asked twice (silence once asks again): each time the two gaps, then 10 s after the French sentence
-        self.assertEqual(len(io.audio.waits), 6)
-        self.assertEqual((io.audio.waits[2], io.audio.waits[5]), (10.0, 10.0))
+        self.assertEqual(io.audio.waits, [10.0, 10.0])  # only after the whole sentence, never between its parts
         self.assertEqual([t for _, _, t in io.said[:6]], [ASK_LANGUAGE[lg] for lg in ("en", "de", "fr")] * 2)
         self.assertEqual([(lg, t) for _, lg, t in io.said[6:]],
                          [(lg, TEXT[lg]["no_answer"]) for lg in ("en", "de", "fr")])

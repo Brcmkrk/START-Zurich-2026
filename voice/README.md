@@ -179,12 +179,11 @@ same stream inside the main frontend; both read the state from this server, so a
   `--app-port N`, repeatable, to change them), and the body must be sent as `application/json`, so a browser asks
   first (CORS preflight). No `Origin`, `null`, another site or another page on localhost (another port) is refused.
 
-**Language question (`--ask-language`):** the agent first asks "Which language would you like: English, German or
-French?" in English, then in German, then in French, each in its own voice, `--language-gap` seconds apart (default
-1.0), and goes on in the language the caller names (asked up to twice, then `--lang`). The gaps between the
-sentences are recorded: a caller who answers right after the English (or German) sentence is heard, and the next
-sentence is not said. Nothing is recorded while a sentence plays (the loopback input would hear the agent itself), so
-an answer spoken over the German or French sentence is lost; the caller is then heard on the next try. Nobody speaks
+**Language question (`--ask-language`):** one sentence in three parts, each in its own voice: "Hello. For English,
+say English." in English, "Für Deutsch, sagen Sie Deutsch." in German, "Pour le français, dites français." in French,
+`--language-gap` seconds apart (default 0.4). The agent goes on in the language the caller names (asked up to twice,
+then `--lang`). Nothing is recorded while the agent speaks, neither during this sentence nor during the question that
+follows: the caller is heard only after the agent has finished. Nobody speaks
 for `--no-answer` seconds after the French sentence: the closing sentence in the three languages, and the call ends;
 in callback mode the inbox gets an entry with nothing but the time and `"no_answer": true`. All three voices load at
 start, about a minute. The language Whisper thinks it heard is not used: on a noisy clip it writes sentences nobody
