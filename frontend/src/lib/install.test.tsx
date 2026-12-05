@@ -101,7 +101,8 @@ describe('app installation', () => {
     await user.click(screen.getByRole('button', installButtonName));
 
     expect(nativeInstall).toHaveBeenCalledExactlyOnceWith();
-    expect(screen.getByRole('button', installButtonName)).toBeVisible();
+    // accepted: the button goes even if the browser fires no appinstalled event
+    expect(screen.queryByRole('button', installButtonName)).not.toBeInTheDocument();
   });
 
   it('uses navigator.install in preference to a captured event', async () => {
@@ -115,7 +116,8 @@ describe('app installation', () => {
 
     expect(nativeInstall).toHaveBeenCalledExactlyOnceWith();
     expect(prompt).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', installButtonName)).toBeVisible();
+    // accepted: the button goes even if the browser fires no appinstalled event
+    expect(screen.queryByRole('button', installButtonName)).not.toBeInTheDocument();
   });
 
   it('resolves to dismissed when navigator.install rejects with AbortError', async () => {
@@ -169,5 +171,35 @@ describe('app installation', () => {
     await renderInstallButton();
 
     expect(screen.queryByRole('button', { hidden: true })).not.toBeInTheDocument();
+  });
+
+  it('ignores a second click while navigator.install is still running', async () => {
+    let finish = () => {};
+    const install = vi.fn(() => new Promise<void>((r) => (finish = r)));
+    setNavigatorInstall(install);
+    await renderInstallButton();
+    const button = screen.getByRole('button', installButtonName);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(install).toHaveBeenCalledTimes(1);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await act(async () => finish());
+  });
+
+  it('hides the button once navigator.install resolves, without waiting for appinstalled', async () => {
+    setNavigatorInstall(vi.fn(async () => {}));
+    await renderInstallButton();
+    fireEvent.click(screen.getByRole('button', installButtonName));
+    await act(async () => {});
+    expect(screen.queryByRole('button', installButtonName)).not.toBeInTheDocument();
+  });
+
+  it('keeps the button after navigator.install is dismissed', async () => {
+    setNavigatorInstall(vi.fn(async () => Promise.reject(Object.assign(new Error('no'), { name: 'AbortError' }))));
+    await renderInstallButton();
+    fireEvent.click(screen.getByRole('button', installButtonName));
+    await act(async () => {});
+    const button = screen.getByRole('button', installButtonName);
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
   });
 });

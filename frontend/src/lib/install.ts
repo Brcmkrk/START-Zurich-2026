@@ -38,8 +38,32 @@ export function onInstallChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Call straight from the click handler, so the browser still sees the user's gesture. */
+let pending = false;
+
+/** True while the browser's install dialog is open; the button is aria-disabled then. */
+export function installPending(): boolean {
+  return pending;
+}
+
+/** Call straight from the click handler, so the browser still sees the user's gesture. A click while the dialog is open is ignored. */
 export async function install(): Promise<'accepted' | 'dismissed'> {
+  if (pending) return 'dismissed';
+  pending = true;
+  notify();
+  try {
+    const outcome = await ask();
+    if (outcome === 'accepted') {
+      deferred = null;
+      installed = true; // some browsers resolve without an appinstalled event
+    }
+    return outcome;
+  } finally {
+    pending = false;
+    notify();
+  }
+}
+
+async function ask(): Promise<'accepted' | 'dismissed'> {
   const nav = navigator as Navigator & { install?: () => Promise<void> };
   if (typeof nav.install === 'function') {
     try {
@@ -52,7 +76,6 @@ export async function install(): Promise<'accepted' | 'dismissed'> {
   }
   const e = deferred;
   deferred = null; // single use: discard before awaiting the choice
-  notify();
   if (!e) return 'dismissed';
   await e.prompt();
   return (await e.userChoice).outcome;
