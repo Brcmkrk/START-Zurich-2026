@@ -115,14 +115,20 @@ describe('withBooklet and stillMissing', () => {
 
   it('fills only what the question left open', () => {
     const booklet = { ...noBooklet(), persons: [person('1958-03-02', 'ZH')] };
-    expect(withBooklet(blankFacts(), booklet)).toMatchObject({ birth_date: '1958-03-02', canton: 'ZH' });
+    expect(withBooklet(blankFacts(), booklet)).toMatchObject({ birth_date: '1958-03-02', canton: null });
     const typed = { ...blankFacts(), age_years: 55, canton: 'BE' };
     expect(withBooklet(typed, booklet)).toBe(typed);
   });
 
+  it('never fills the canton: the booklet holds the home address, the rules are those where the vaccination is given', () => {
+    const booklet = { ...noBooklet(), persons: [person(null, 'AG')] };
+    expect(withBooklet(blankFacts(), booklet).canton).toBeNull();
+    expect(stillMissing(['canton', 'age'], withBooklet({ ...blankFacts(), age_years: 70 }, booklet))).toEqual(['canton']);
+  });
+
   it('pages that disagree, or a date that does not exist, fill nothing', () => {
     const two = { ...noBooklet(), persons: [person('1958-03-02', 'ZH'), person('1958-03-08', 'ZH')] };
-    expect(withBooklet(blankFacts(), two)).toMatchObject({ birth_date: null, canton: 'ZH' });
+    expect(withBooklet(blankFacts(), two)).toMatchObject({ birth_date: null, canton: null });
     const bad = { ...noBooklet(), persons: [person('1958-02-30', null)] };
     expect(withBooklet(blankFacts(), bad).birth_date).toBeNull();
   });
