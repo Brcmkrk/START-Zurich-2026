@@ -208,7 +208,7 @@
       "pharmacy": "Pharmacy vaccination authorisation",
       "coverage_today": "Reimbursement on the assessment date",
       "coverage_2027": "Reimbursement from 1 January 2027",
-      "medical_order": "Medical assessment or prescription",
+      "medical_order": "Medical assessment or medical order",
       "next_due": "Next vaccination",
       "coadministration": "Given at the same visit"
     },
@@ -255,6 +255,24 @@
       "reassess": "Assess again",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all"
+    },
+    "flip": {
+      "title": "Live demo: change one fact",
+      "hint": "Change one fictional fact and reassess. The engine's changed verdicts are highlighted below.",
+      "age": "Age preset",
+      "canton": "Pharmacy canton",
+      "pregnancy": "Pregnancy",
+      "immunodeficiency": "Immunodeficiency",
+      "language": "Assessment language",
+      "changed": "Changed after flip",
+      "values": {
+        "pregnant": "Pregnant",
+        "notPregnant": "Not pregnant",
+        "unknown": "Unknown",
+        "none": "No immunodeficiency",
+        "moderate": "Moderate",
+        "severe": "Severe"
+      }
     },
     "summary": {
       "title": "Overview",
@@ -373,7 +391,7 @@
     "doctor_needed": "Medical assessment needed",
     "followup_doses_only": "Follow-up doses only",
     "covered_pharmacy": "Covered (pharmacy)",
-    "covered_with_medical_order": "Covered with a medical prescription",
+    "covered_with_medical_order": "Covered with a medical order",
     "not_covered": "Not covered",
     "same_visit_ok": "Possible at the same visit"
   },
@@ -670,7 +688,7 @@
       "vaccine": "Vaccine",
       "pharmacist": "Whether pharmacists may give this vaccine",
       "minAge": "Minimum age",
-      "prescription": "Whether a medical prescription is needed",
+      "prescription": "Whether a medical order is needed",
       "note": "Note on this vaccine in the canton",
       "pharmaSuisse": "What the pharmaSuisse overview of 11 November 2026 says, for comparison",
       "status": "Status of the row according to the dataset",
@@ -1316,7 +1334,7 @@
       "booster_due": "Booster due",
       "catch_up": "Catch-up vaccination required",
       "info_missing": "Information missing",
-      "doctor_needed": "Medical assessment required",
+      "doctor_needed": "Doctor required",
       "due_later": "Not yet due",
       "not_recommended": "Not indicated",
       "on_request": "On request"
@@ -1331,18 +1349,18 @@
     "pharmacy": {
       "allowed": "Permitted in the pharmacy",
       "followup_doses_only": "Only follow-up doses permitted",
-      "doctor_needed": "Medical assessment required",
+      "doctor_needed": "Doctor required",
       "needs_info": "Information missing"
     },
     "coverage": {
       "covered_pharmacy": "Covered by OKP (also in the pharmacy)",
-      "covered_with_medical_order": "Covered by OKP only with a medical prescription",
+      "covered_with_medical_order": "Covered by OKP only with a medical order",
       "not_covered": "Not covered by OKP",
       "needs_info": "Information missing"
     },
     "medicalOrder": {
-      "medical_order_required": "Medical prescription required",
-      "doctor_assessment_required": "Medical assessment required"
+      "medical_order_required": "Medical order required",
+      "doctor_assessment_required": "Doctor required"
     },
     "coadministration": {
       "same_visit_ok": "Possible at the same visit",

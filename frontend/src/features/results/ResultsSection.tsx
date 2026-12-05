@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useAssessmentSession } from '../../app/session';
+import { useAssessmentControls } from '../assessment/controls';
 import { Alert, Button, DemoBadge, FormSection } from '../../components/ui';
 import { formatIsoDate } from '../../lib/date';
 import type { Question } from '../../types/api';
@@ -44,6 +45,7 @@ export function ResultsSection(props: ResultsSectionProps) {
   const { assessment, stale, onExitReplay, ...handlers } = props;
   const { t, i18n } = useTranslation();
   const { replayMode: replay, submitted, extraAnswers } = useAssessmentSession();
+  const controls = useAssessmentControls();
 
   return (
     <FormSection id={RESULTS_SECTION_ID} title={t('results.title')}>
@@ -58,6 +60,7 @@ export function ResultsSection(props: ResultsSectionProps) {
         submitted={replay ? null : submitted}
         extraAnswers={replay ? {} : extraAnswers}
         canRetry={submitted !== null}
+        controls={controls}
       />
     </FormSection>
   );

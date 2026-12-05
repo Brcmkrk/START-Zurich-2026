@@ -256,6 +256,24 @@
       "expandAll": "Tout déplier",
       "collapseAll": "Tout replier"
     },
+    "flip": {
+      "title": "Démo en direct : modifier un fait",
+      "hint": "Modifiez un fait fictif et réévaluez. Les résultats modifiés par le service sont signalés ci-dessous.",
+      "age": "Âge prédéfini",
+      "canton": "Canton de la pharmacie",
+      "pregnancy": "Grossesse",
+      "immunodeficiency": "Immunodéficience",
+      "language": "Langue de l’évaluation",
+      "changed": "Modifié après le changement",
+      "values": {
+        "pregnant": "Enceinte",
+        "notPregnant": "Pas enceinte",
+        "unknown": "Inconnu",
+        "none": "Pas d’immunodéficience",
+        "moderate": "Modérée",
+        "severe": "Sévère"
+      }
+    },
     "summary": {
       "title": "Vue d’ensemble",
       "action_needed": "Action nécessaire",

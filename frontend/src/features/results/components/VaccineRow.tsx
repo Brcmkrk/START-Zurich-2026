@@ -18,6 +18,7 @@ export interface VaccineRowProps {
   vaccine: VaccineResult;
   assessmentDate: string;
   expanded: boolean;
+  changed?: boolean;
   onToggle: () => void;
 }
 
@@ -31,7 +32,7 @@ interface DrawerState {
  * vaccination as supplied, and the expand button. Expanded: every dimension with its reason and sources, the
  * calculation and any conflicting sources. A vaccine the engine did not answer for says "not evaluated".
  */
-export function VaccineRow({ vaccine, assessmentDate, expanded, onToggle }: VaccineRowProps): JSX.Element {
+export function VaccineRow({ vaccine, assessmentDate, expanded, changed = false, onToggle }: VaccineRowProps): JSX.Element {
   const { t } = useTranslation();
   const baseId = useId();
   const nameId = `${baseId}-name`;
@@ -45,8 +46,10 @@ export function VaccineRow({ vaccine, assessmentDate, expanded, onToggle }: Vacc
   return (
     <article
       aria-labelledby={nameId}
+      data-flip-changed={changed || undefined}
       className={cx(
         'rounded-md border bg-surface',
+        changed && 'ring-2 ring-info ring-offset-2',
         vaccine.hasRestriction ? 'border-error/60' : vaccine.hasOpenInformation ? 'border-warning/60' : 'border-line',
       )}
     >
@@ -81,6 +84,7 @@ export function VaccineRow({ vaccine, assessmentDate, expanded, onToggle }: Vacc
                 {t('results.indicator.open')}
               </span>
             )}
+            {changed && <StatusBadge tone="info">{t('results.flip.changed')}</StatusBadge>}
           </span>
           <ChevronDown
             aria-hidden="true"

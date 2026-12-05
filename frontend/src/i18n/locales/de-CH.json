@@ -256,6 +256,24 @@
       "expandAll": "Alle aufklappen",
       "collapseAll": "Alle zuklappen"
     },
+    "flip": {
+      "title": "Live-Demo: eine Angabe ändern",
+      "hint": "Eine fiktive Angabe ändern und neu beurteilen. Geänderte Ergebnisse des Dienstes werden unten markiert.",
+      "age": "Altersvorgabe",
+      "canton": "Apothekenkanton",
+      "pregnancy": "Schwangerschaft",
+      "immunodeficiency": "Immunschwäche",
+      "language": "Sprache der Beurteilung",
+      "changed": "Nach der Änderung geändert",
+      "values": {
+        "pregnant": "Schwanger",
+        "notPregnant": "Nicht schwanger",
+        "unknown": "Unbekannt",
+        "none": "Keine Immunschwäche",
+        "moderate": "Mittelgradig",
+        "severe": "Schwer"
+      }
+    },
     "summary": {
       "title": "Übersicht",
       "action_needed": "Handlungsbedarf",
