@@ -662,7 +662,7 @@ export function EvidenceImageViewer({
         onPointerCancel={onPointerEnd}
         onLostPointerCapture={onPointerEnd}
         className={cx(
-          'relative w-full touch-none select-none overflow-hidden rounded-sm border border-line bg-[var(--later-wash)]',
+          'relative w-full touch-none select-none overflow-hidden rounded-sm border border-line bg-[#f5f6f7]',
           isExpanded ? 'min-h-0 flex-1' : 'min-h-80 md:min-h-[480px]',
           canDraw ? 'cursor-crosshair' : viewLayout ? (gesture ? 'cursor-grabbing' : 'cursor-grab') : undefined,
         )}
