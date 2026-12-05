@@ -152,9 +152,20 @@ describe('answers that become doses (I1 last_dose)', () => {
 
 describe('out-of-scope items (I3)', () => {
   it('reads objects with or without a pointer, and the older plain strings', () => {
-    expect(outOfScopeItems([{ vaccine: 'hpv', words: 'HPV' }, { vaccine: 'yellow_fever', words: 'Gelbfieber', pointer: 'Reisemedizin' }, 'MMR', 7, null])).toEqual([
-      { vaccine: 'hpv', words: 'HPV', pointer: null },
-      { vaccine: 'yellow_fever', words: 'Gelbfieber', pointer: 'Reisemedizin' },
+    const cite = { doc_id: 'D01', title: 'Schweizerischer Impfplan 2026', version: 'Stand Februar 2026', page: 14, section: '1.4 b', quote: 'q' };
+    expect(
+      outOfScopeItems([
+        { vaccine: 'hpv', words: 'HPV' },
+        { vaccine: 'yellow_fever', words: 'Gelbfieber', pointer: 'Reisemedizin' },
+        { vaccine: 'mmr', words: 'Masern', pointer: { kind: 'plan', citations: [cite, 'x', null] } },
+        'MMR',
+        7,
+        null,
+      ]),
+    ).toEqual([
+      { vaccine: 'hpv', words: 'HPV', pointer: null, citations: [] },
+      { vaccine: 'yellow_fever', words: 'Gelbfieber', pointer: 'Reisemedizin', citations: [] },
+      { vaccine: 'mmr', words: 'Masern', pointer: null, citations: [cite] },
       { vaccine: 'MMR', words: 'MMR' },
     ]);
     expect(outOfScopeItems(undefined)).toEqual([]);

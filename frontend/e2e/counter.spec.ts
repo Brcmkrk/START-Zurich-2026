@@ -817,6 +817,26 @@ test.describe('a question outside the eight vaccines (I3)', () => {
     await expect(page.locator('.cx-engine-answer-where')).toHaveCount(0);
   });
 
+  test('the engine\'s pointer as source passages: its answer says where, the passage opens, no second instruction', async ({
+    page,
+  }) => {
+    await mockApi(page);
+    // the shape the ask reader sends (task/ask-reading 4e869bf): pointer {kind, citations}, where to check in the answer
+    const cite = {
+      doc_id: 'D01', title: 'Schweizerischer Impfplan 2026', version: 'Stand Februar 2026', page: 14, section: '1.4 b',
+      quote: 'Impfung gegen humane Papillomviren (HPV) bei 20- bis 26-jährigen jungen Erwachsenen',
+      url: 'https://www.bag.admin.ch/impfplan.pdf#page=14',
+    };
+    const answer = `${HPV_ANSWER}\nHPV: im Schweizerischen Impfplan 2026 nachschlagen (Kapitel 1.4 b, Seite 14).`;
+    await askOutOfScope(page, { out_of_scope: [{ vaccine: 'hpv', words: 'HPV', pointer: { kind: 'plan', citations: [cite] } }] }, answer);
+    await askExample(page, '25-jährige Frau, wohne in Zürich, möchte HPV-Impfung.');
+    await expect(page.getByText('HPV: im Schweizerischen Impfplan 2026 nachschlagen (Kapitel 1.4 b, Seite 14).')).toBeVisible();
+    const link = page.getByRole('link', { name: 'Impfplan, Kapitel 1.4 b, S. 14' });
+    await expect(link).toHaveAttribute('href', cite.url);
+    await expect(page.locator('.cx-engine-answer-where')).toHaveCount(0);
+    expect(await page.locator('body').innerText()).not.toContain('[object Object]');
+  });
+
   test('beside vaccines it assesses: the decision stands, the other vaccine is named with its pointer', async ({ page }) => {
     await mockApi(page);
     await askOutOfScope(
@@ -987,6 +1007,10 @@ test.describe('the last dose date (I1)', () => {
     await date.fill('2012-05-01');
     await rail.getByRole('button', { name: 'Übernehmen' }).click();
     await expect(page.getByText(/Letzte Dosis .*: 01\.05\.2012/)).toBeVisible();
+    // the stated dose is listed with the others and can be corrected or struck
+    const stated = page.getByRole('region', { name: 'Impfausweis' }).locator('.cx-dose').filter({ hasText: '01.05.2012' });
+    await expect(stated.getByText('von der Person angegeben')).toBeVisible();
+    await expect(stated.getByRole('button', { name: 'Streichen' })).toBeVisible();
     await expect(rail.getByRole('heading', { name: /letzte Tetanusimpfung/ })).toHaveCount(0);
     expect(bodies.at(-1).patient.history).toEqual([
       { vaccine: 'dtp_booster', date: '2012-05-01', source: 'patient', confirmed: true },
@@ -1032,6 +1056,12 @@ test.describe('correcting a booklet read on the counter', () => {
     const crop = check.getByRole('img', { name: 'Ausschnitt aus Seite 1: FSME' });
     await expect(crop).toBeVisible();
     await expect.poll(() => crop.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(1);
+    // the photo opens full size, to read the handwriting
+    await check.getByRole('button', { name: 'Foto vergrössern' }).click();
+    const full = page.getByRole('dialog', { name: 'Ausschnitt aus Seite 1: FSME' });
+    await expect(full.getByRole('img', { name: 'Ausschnitt aus Seite 1: FSME' })).toBeVisible();
+    await full.getByRole('button', { name: 'Schliessen' }).click();
+    await expect(full).toBeHidden();
     // the reader's own English note, in the pharmacist's language
     await expect(check.getByText('Vermerk: steht in der Tabelle Gürtelrose')).toBeVisible();
     await expect(page.locator('body')).not.toContainText('written in the');

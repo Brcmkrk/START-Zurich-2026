@@ -233,7 +233,9 @@ export function BookletPanel({
   onEdit?: (key: string, vaccine: string, date: string) => void;
 }) {
   const { t } = useTranslation(COUNTER_NS);
-  const doses = history.map((d, i) => ({ d, i })).filter(({ d }) => d.source === 'booklet');
+  // doses from the booklet, and doses the person stated (the last-dose question): each can be changed or struck
+  const doses = history.map((d, i) => ({ d, i })).filter(({ d }) => d.source === 'booklet' || d.source === 'patient');
+  const fromBooklet = doses.filter(({ d }) => d.source === 'booklet').length;
   const checked = new Set(booklet.checked);
   const headingId = useId();
   /** The dose being corrected (its key), or "add" for a dose the reader missed. */
@@ -251,7 +253,7 @@ export function BookletPanel({
           onFiles={onFiles}
         />
       </div>
-      <BookletStatus booklet={booklet} counted={doses.length} quiet />
+      <BookletStatus booklet={booklet} counted={fromBooklet} quiet />
       {doses.length ? (
         <ul className="cx-doses">
           {doses.map(({ d, i }) => {
@@ -295,7 +297,11 @@ export function BookletPanel({
                 ) : (
                   <span className="cx-dose-act">
                     <span className="cx-dose-flag cx-dose-flag--ok">
-                      {checked.has(key) ? t('bookletChecked') : t('bookletCounted')}
+                      {d.source === 'patient'
+                        ? t('bookletStated')
+                        : checked.has(key)
+                          ? t('bookletChecked')
+                          : t('bookletCounted')}
                     </span>
                     <button
                       type="button"

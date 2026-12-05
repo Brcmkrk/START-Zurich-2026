@@ -48,7 +48,7 @@ export const LABELS = {
     rec: { recommended: "Empfohlen", optional_on_request: "Möglich auf Wunsch", not_recommended: "Nicht empfohlen", due_later: "Später fällig", needs_info: "Noch offen" },
     where: "Wo", pays: "Wer bezahlt", next: "Nächster Termin", none: "Kein weiterer Termin", from2027: "Ab 1. Januar 2027",
     ifToday: "falls heute geimpft", doctor: "Termin in der Arztpraxis vereinbaren", open: "Noch offen, die Apotheke klärt das mit Ihnen",
-    about: { due_now: "Diese Impfung wird Ihnen jetzt empfohlen.", booster_due: "Eine Auffrischimpfung ist jetzt fällig.",
+    about: { recommended: "Diese Impfung wird Ihnen empfohlen.", due_now: "Diese Impfung wird Ihnen jetzt empfohlen.", booster_due: "Eine Auffrischimpfung ist jetzt fällig.",
       catch_up: "Eine fehlende Impfung kann jetzt nachgeholt werden.", up_to_date: "Nach Ihren Angaben ist jetzt keine Impfung fällig.",
       due_later: "Diese Impfung ist erst später fällig.", not_recommended: "Diese Impfung wird Ihnen derzeit nicht empfohlen.",
       info_missing: "Dafür fehlt noch eine Angabe. Die Apotheke klärt das mit Ihnen.", doctor_needed: "Bitte besprechen Sie diese Impfung in einer Arztpraxis.",
@@ -66,7 +66,7 @@ export const LABELS = {
     rec: { recommended: "Recommandé", optional_on_request: "Possible sur demande", not_recommended: "Non recommandé", due_later: "À faire plus tard", needs_info: "Encore ouvert" },
     where: "Où", pays: "Qui paie", next: "Prochaine date", none: "Pas d’autre date", from2027: "Dès le 1er janvier 2027",
     ifToday: "si la vaccination est faite aujourd’hui", doctor: "Prendre rendez-vous chez le médecin", open: "Encore ouvert, la pharmacie le clarifie avec vous",
-    about: { due_now: "Ce vaccin vous est recommandé maintenant.", booster_due: "Un rappel est à faire maintenant.",
+    about: { recommended: "Ce vaccin vous est recommandé.", due_now: "Ce vaccin vous est recommandé maintenant.", booster_due: "Un rappel est à faire maintenant.",
       catch_up: "Une vaccination manquante peut être rattrapée maintenant.", up_to_date: "D’après vos indications, aucune vaccination n’est à faire maintenant.",
       due_later: "Ce vaccin n’est à faire que plus tard.", not_recommended: "Ce vaccin ne vous est pas recommandé actuellement.",
       info_missing: "Il manque encore une information. La pharmacie la clarifie avec vous.", doctor_needed: "Veuillez discuter de ce vaccin chez un médecin.",
@@ -84,7 +84,7 @@ export const LABELS = {
     rec: { recommended: "Recommended", optional_on_request: "Optional, on request", not_recommended: "Not recommended", due_later: "Due later", needs_info: "Still open" },
     where: "Where", pays: "Who pays", next: "Next date", none: "No further date", from2027: "From 1 January 2027",
     ifToday: "if vaccinated today", doctor: "Make an appointment with a doctor", open: "Still open, the pharmacy will clarify it with you",
-    about: { due_now: "This vaccination is recommended for you now.", booster_due: "A booster is due now.",
+    about: { recommended: "This vaccination is recommended for you.", due_now: "This vaccination is recommended for you now.", booster_due: "A booster is due now.",
       catch_up: "A missing vaccination can be caught up now.", up_to_date: "From what you told us, no vaccination is due now.",
       due_later: "This vaccination is due only later.", not_recommended: "This vaccination is not recommended for you at the moment.",
       info_missing: "One piece of information is still missing. The pharmacy will clarify it with you.", doctor_needed: "Please discuss this vaccination with a doctor.",
@@ -117,6 +117,21 @@ export function nextLine(item, lang) {
   if (item.pharmacy === 'doctor_needed') return { date: L.doctor, note: null };
   if (item.recommended === 'needs_info') return { date: L.open, note: null };
   return { date: L.none, note: null };
+}
+
+/**
+ * Which plain sentence the patient reads for a vaccine. The verdict decides (on request, not recommended, later,
+ * open); the status only says more about a recommended one (a booster, a catch-up, already up to date, now), so the
+ * sentence never says "recommended" under a verdict that is not.
+ */
+export function aboutKey(recommended, status) {
+  if (recommended === 'optional_on_request') return 'on_request';
+  if (recommended === 'not_recommended') return 'not_recommended';
+  if (recommended === 'due_later') return 'due_later';
+  if (recommended === 'needs_info') return 'info_missing';
+  if (recommended !== 'recommended') return null;
+  if (['due_now', 'booster_due', 'catch_up', 'up_to_date', 'due_later', 'doctor_needed'].includes(status)) return status;
+  return 'recommended';
 }
 
 /** Colour family of a verdict value, shared by the sheet and the public page. */

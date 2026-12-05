@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { decode, encode, ics, LABELS, longDate, nextLine, tone } from './patientLink.js';
+import { aboutKey, decode, encode, ics, LABELS, longDate, nextLine, tone } from './patientLink.js';
 import { pointsToLoopback, unbrand } from './PatientSheet';
 
 const items = [
@@ -89,7 +89,7 @@ describe('patient link', () => {
   });
 
   it('has a plain sentence for every status in every language, with no abbreviation or German in French', () => {
-    const statuses = ['due_now', 'booster_due', 'catch_up', 'up_to_date', 'due_later', 'not_recommended', 'info_missing', 'doctor_needed', 'on_request'];
+    const statuses = ['recommended', 'due_now', 'booster_due', 'catch_up', 'up_to_date', 'due_later', 'not_recommended', 'info_missing', 'doctor_needed', 'on_request'];
     for (const [lang, L] of Object.entries(LABELS)) {
       for (const k of statuses) {
         expect(L.about[k], `${lang} ${k}`).toBeTruthy();
@@ -98,6 +98,17 @@ describe('patient link', () => {
       for (const k of ['ifToday', 'doctor', 'open', 'calendar'] as const) expect(L[k]).toBeTruthy();
     }
     expect(Object.values(LABELS.fr.about).join(' ')).not.toMatch(/Impf|Arzt|fällig/);
+  });
+
+  it('never calls a vaccine recommended under a verdict that is not', () => {
+    // the contract example: influenza due now, but recommended only on request
+    expect(aboutKey('optional_on_request', 'due_now')).toBe('on_request');
+    expect(aboutKey('not_recommended', 'due_now')).toBe('not_recommended');
+    expect(aboutKey('needs_info', 'info_missing')).toBe('info_missing');
+    expect(aboutKey('recommended', 'booster_due')).toBe('booster_due');
+    expect(aboutKey('recommended', 'info_missing')).toBe('recommended');
+    for (const [rec, status] of [['optional_on_request', 'due_now'], ['not_recommended', 'catch_up'], ['due_later', 'due_now']])
+      for (const L of Object.values(LABELS)) expect(L.about[aboutKey(rec!, status!)!]).not.toMatch(/(?<!nicht )empfohlen\.|(?<!pas )recommandé\.|(?<!not )recommended for you/);
   });
 
   it('flags a QR code that points to this machine only', () => {

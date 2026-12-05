@@ -2,7 +2,7 @@ import { viewHeadingId } from '../../app/views';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import type { Verdict } from '../../types/api';
+import type { Citation, Verdict } from '../../types/api';
 import { currentLocale, LOCALE_TO_API, setLocale, type Locale } from '../../i18n';
 import { REFERENCE_DATE } from '../../lib/config';
 import { AnswerSheet, type Selection } from './AnswerSheet';
@@ -303,7 +303,12 @@ export function CounterPage() {
           {s.outOfScope.length && !engineAnswer ? (
             <p className="cx-note">
               {t('outOfScope', {
-                list: s.outOfScope.map((o) => (o.pointer ? `${o.words} (${o.pointer})` : o.words)).join('; '),
+                list: s.outOfScope
+                  .map((o) => {
+                    const where = o.pointer ?? (o.citations?.length ? o.citations.map((c) => citeText(c, t)).join('; ') : '');
+                    return where ? `${o.words} (${where})` : o.words;
+                  })
+                  .join('; '),
               })}
             </p>
           ) : null}
@@ -485,6 +490,14 @@ function ReceiptLine({
   );
 }
 
+/** A source passage as the pharmacist looks it up: "Impfplan, Kapitel 1.4 b, S. 14". */
+function citeText(c: Citation, t: (k: string, o?: Record<string, unknown>) => string): string {
+  const doc = t(`doc.${c.doc_id}`, { defaultValue: c.title });
+  return [doc, c.section ? t('chapter', { section: c.section }) : '', c.page != null ? `${t('page')} ${c.page}` : '']
+    .filter(Boolean)
+    .join(', ');
+}
+
 const wordsOf = (items: OutOfScope[]) => [...new Set(items.map((o) => o.words))].join(', ');
 
 /**
@@ -496,7 +509,8 @@ function EngineAnswer({ text, outOfScope }: { text: string; outOfScope: OutOfSco
   const id = useId();
   // a pointer the answer does not already carry is added under it; with none at all, the general places to check
   const extra = outOfScope.filter((o) => o.pointer && !text.includes(o.pointer)).map((o) => `${o.words}: ${o.pointer}`);
-  const pointed = outOfScope.some((o) => o.pointer);
+  const pointed = outOfScope.some((o) => o.pointer || o.citations?.length);
+  const cites = outOfScope.flatMap((o) => o.citations ?? []);
   return (
     <section className="cx-engine-answer" aria-labelledby={id} role="status">
       <h2 id={id} className="cx-engine-answer-h">
@@ -512,6 +526,21 @@ function EngineAnswer({ text, outOfScope }: { text: string; outOfScope: OutOfSco
           {keepPunct(l)}
         </p>
       ))}
+      {cites.length ? (
+        <p className="cx-cites">
+          {cites.map((c, i) =>
+            c.url ? (
+              <a key={i} className="cx-cite" href={c.url} target="_blank" rel="noopener noreferrer">
+                {citeText(c, t)}
+              </a>
+            ) : (
+              <span key={i} className="cx-cite">
+                {citeText(c, t)}
+              </span>
+            ),
+          )}
+        </p>
+      ) : null}
       {outOfScope.length && !pointed ? <p className="cx-engine-answer-where">{t('oosWhere')}</p> : null}
     </section>
   );

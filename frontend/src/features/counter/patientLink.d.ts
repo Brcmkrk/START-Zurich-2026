@@ -40,4 +40,5 @@ export function encode(items: LinkItem[]): string;
 export function decode(fragment: string): LinkItem[];
 export function ics(item: LinkItem & { next: string }, lang: Lang3): string;
 export function longDate(iso: string, lang: Lang3): string;
+export function aboutKey(recommended: string, status: string): string | null;
 export function nextLine(item: LinkItem, lang: Lang3): { date: string; note: string | null };

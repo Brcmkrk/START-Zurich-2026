@@ -13,11 +13,15 @@ export function evidenceParts(ev: Evidence[string]): string[] {
 }
 
 /** What the engine read from a typed counter question (POST /api/ask, contract on task/contract). */
-/** A vaccine the question names that this tool does not assess (I3): the words read, and where to check, if known. */
+/**
+ * A vaccine the question names that this tool does not assess (I3): the words read, and where to check when the engine
+ * knows: a sentence, or the source passages it points to (pointer {kind, citations}).
+ */
 export interface OutOfScope {
   vaccine: string;
   words: string;
   pointer?: string | null;
+  citations?: Citation[];
 }
 
 /** Out-of-scope items as the engine sends them; an older engine sent plain strings. */
@@ -30,10 +34,18 @@ export function outOfScopeItems(raw: unknown): OutOfScope[] {
       const o = x as Record<string, unknown>;
       const words = typeof o.words === 'string' && o.words.trim() ? o.words : typeof o.vaccine === 'string' ? o.vaccine : '';
       if (!words) continue;
+      const p = o.pointer as unknown;
+      const cites =
+        p && typeof p === 'object' && Array.isArray((p as { citations?: unknown }).citations)
+          ? ((p as { citations: unknown[] }).citations.filter(
+              (c) => !!c && typeof c === 'object' && typeof (c as Citation).doc_id === 'string',
+            ) as Citation[])
+          : [];
       out.push({
         vaccine: typeof o.vaccine === 'string' ? o.vaccine : words,
         words,
-        pointer: typeof o.pointer === 'string' && o.pointer.trim() ? o.pointer : null,
+        pointer: typeof p === 'string' && p.trim() ? p : null,
+        citations: cites,
       });
     }
   }

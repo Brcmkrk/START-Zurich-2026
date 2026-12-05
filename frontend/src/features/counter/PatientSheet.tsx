@@ -4,7 +4,7 @@ import { apiClient } from '../../lib/api/client';
 import type { Decision, VaccineId } from '../../types/api';
 import type { Lang } from './format';
 import { patientBody, type Facts } from './model';
-import { encode, ics, LABELS, longDate, nextLine, tone, type LinkItem } from './patientLink.js';
+import { aboutKey, encode, ics, LABELS, longDate, nextLine, tone, type LinkItem } from './patientLink.js';
 import { Mark } from './Mark';
 
 /** Product names never reach the patient's sheet: the engine's reasons may name one ('Shingrix'); the sheet says the vaccine. */
@@ -277,7 +277,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
                       <p className={`ps-verdict ${tone(v.recommended.value)}`}>
                         {L.rec[v.recommended.value] ?? v.recommended.value}
                       </p>
-                      <p className="ps-why">{L.about[v.status] ?? unbrand(v.recommended.reason)}</p>
+                      <p className="ps-why">{L.about[aboutKey(v.recommended.value, v.status) ?? ''] ?? unbrand(v.recommended.reason)}</p>
                     </div>
                     <dl className="ps-facts">
                       <div>

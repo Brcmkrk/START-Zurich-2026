@@ -215,8 +215,12 @@ export interface AskOpenItem {
 export interface AskRead {
   language: ApiLang;
   vaccines: VaccineId[];
-  /** I3: pointer says where to check (plan chapter, travel medicine, doctor), when the engine has one. */
-  out_of_scope: { vaccine: string; words: string; pointer?: string | null }[];
+  /** I3: pointer says where to check (plan chapter, travel medicine), when the engine has one. */
+  out_of_scope: {
+    vaccine: string;
+    words: string;
+    pointer?: string | { kind?: string; citations?: Citation[] } | null;
+  }[];
   patient: Partial<Patient>;
   evidence: Record<string, unknown>;
   open: AskOpenItem[];
