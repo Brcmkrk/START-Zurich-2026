@@ -16,7 +16,7 @@ export function evidenceParts(ev: Evidence[string]): string[] {
 export interface AskRead {
   language: 'de' | 'fr' | 'en';
   vaccines: VaccineId[];
-  out_of_scope: string[];
+  out_of_scope: { vaccine: string; words: string }[];
   patient: Partial<Facts>;
   evidence: Evidence;
   open: string[];
