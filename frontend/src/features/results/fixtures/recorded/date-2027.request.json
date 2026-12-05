@@ -1,0 +1,20 @@
+{
+  "today": "2027-01-01",
+  "language": "de",
+  "vaccines": [
+    "herpes_zoster"
+  ],
+  "patient": {
+    "canton": "ZH",
+    "age_years": 66,
+    "history": [
+      {
+        "vaccine": "herpes_zoster",
+        "date": "2026-10-15",
+        "product": "Shingrix",
+        "source": "booklet",
+        "confirmed": true
+      }
+    ]
+  }
+}

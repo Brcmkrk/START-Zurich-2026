@@ -1,0 +1,16 @@
+{
+  "today": "2026-12-05",
+  "language": "de",
+  "vaccines": [
+    "influenza",
+    "tbe"
+  ],
+  "patient": {
+    "canton": "AG",
+    "age_years": 58,
+    "immunodeficiency": "none",
+    "conditions": [],
+    "vaccination_record_available": true,
+    "history": []
+  }
+}

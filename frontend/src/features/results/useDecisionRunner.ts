@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { useAssessmentSession } from '../../app/session';
-import { currentLocale, LOCALE_TO_API, type Locale } from '../../i18n';
-import { postDecide, toDecideRequest, type ExtraFacts } from '../../lib/api/decide';
-import type { DecideRequest, Decision } from '../../types/api';
+import type { Locale } from '../../i18n';
+import type { ExtraFacts } from '../../lib/api/decide';
 import type { AssessmentFormValues } from '../assessment/schema';
 import { RECORDING } from '../replay/replay';
+import { useAssessment } from './hooks/useAssessment';
 
 export interface DecisionRunner {
   /** Sends the facts to /api/decide (or, in offline replay, shows the recording). */
@@ -21,81 +20,46 @@ export interface DecisionRunner {
 }
 
 /**
- * Runs an assessment. Only the latest request may set the result: a slower, older answer (for example after a
- * language switch or a quick second click) is dropped. Nothing is cached: the mutation is gone once it settles.
+ * STEP 2 interface, kept for existing callers. STEP 3 code uses useAssessment (hooks/useAssessment.ts), which this
+ * wraps: same guards (latest request of the current session only, abort on clear), plus the timeout lifecycle.
+ * One difference: a run while a request is on its way is ignored instead of replacing it (no duplicate submissions).
  */
 export function useDecisionRunner(): DecisionRunner {
-  const { submit, setDecision, clearDecision, setReplayMode, replayMode, submitted, extraFacts, sessionId, isCurrentSession } =
+  const assessment = useAssessment();
+  const { submit: sessionSubmit, setDecision, clearDecision, setReplayMode, replayMode, submitted, extraFacts } =
     useAssessmentSession();
-  const latest = useRef(0);
-  const controller = useRef<AbortController | null>(null);
-  const mutation = useMutation<Decision, Error, { request: DecideRequest; signal: AbortSignal }>({
-    mutationKey: ['assessment', 'decide'],
-    mutationFn: ({ request, signal }) => postDecide(request, signal),
-    gcTime: 0,
-  });
-  const { mutate, reset } = mutation;
-
-  // Clear remounts the assessment page: the request still on its way is cancelled.
-  useEffect(() => () => controller.current?.abort(), []);
-
-  const runLive = useCallback(
-    (values: AssessmentFormValues, facts: ExtraFacts, locale: Locale = currentLocale()) => {
-      const id = ++latest.current;
-      controller.current?.abort();
-      const ac = new AbortController();
-      controller.current = ac;
-      const session = sessionId;
-      // Only the latest request of a session that still exists may set the result.
-      const current = () => id === latest.current && isCurrentSession(session) && !ac.signal.aborted;
-      submit(values);
-      mutate(
-        { request: toDecideRequest(values, facts, LOCALE_TO_API[locale]).request, signal: ac.signal },
-        {
-          onSuccess: (decision) => {
-            if (current()) setDecision(decision, 'live');
-          },
-          onError: () => {
-            // Never leave a result for other facts on screen next to an error.
-            if (current()) clearDecision();
-          },
-        },
-      );
-    },
-    [submit, mutate, setDecision, clearDecision, sessionId, isCurrentSession],
-  );
+  const { submit, cancel, retry, state, rawError } = assessment;
 
   const showReplay = useCallback(() => {
-    latest.current += 1; // drops any answer still on its way
-    controller.current?.abort();
-    reset();
+    cancel(); // drops any answer still on its way
     setReplayMode(true);
     setDecision(RECORDING.decision, 'replay');
-  }, [reset, setReplayMode, setDecision]);
+  }, [cancel, setReplayMode, setDecision]);
 
   const run = useCallback(
     (values: AssessmentFormValues, facts: ExtraFacts, locale?: Locale) => {
       if (replayMode) {
-        submit(values);
+        sessionSubmit(values);
         showReplay();
         return;
       }
-      runLive(values, facts, locale);
+      submit(values, facts, locale);
     },
-    [replayMode, submit, showReplay, runLive],
+    [replayMode, sessionSubmit, showReplay, submit],
   );
 
-  const retry = useCallback(() => {
-    if (submitted) runLive(submitted, extraFacts);
-  }, [submitted, extraFacts, runLive]);
-
   const exitReplay = useCallback(() => {
-    latest.current += 1;
-    controller.current?.abort();
     setReplayMode(false);
     clearDecision();
-    if (submitted) runLive(submitted, extraFacts);
-  }, [setReplayMode, clearDecision, submitted, extraFacts, runLive]);
+    if (submitted) submit(submitted, extraFacts);
+  }, [setReplayMode, clearDecision, submitted, extraFacts, submit]);
 
-  return { run, retry, showReplay, exitReplay, isPending: mutation.isPending, error: mutation.error };
+  return {
+    run,
+    retry,
+    showReplay,
+    exitReplay,
+    isPending: state === 'submitting' || state === 'validating',
+    error: rawError,
+  };
 }

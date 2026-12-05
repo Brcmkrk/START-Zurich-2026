@@ -1,0 +1,226 @@
+{
+  "decision_id": "d_67b1b304c957",
+  "today": "2026-12-05",
+  "language": "de",
+  "rules_version": "datapack-2026-12-02 / engine 0.1.0",
+  "headline": "Diphtherie-Tetanus(-Pertussis) Auffrischung: Angabe fehlt",
+  "question": {
+    "field": "immunodeficiency",
+    "text": "Hat die Person eine Immunschwäche oder nimmt sie Medikamente, die das Immunsystem schwächen?",
+    "options": [
+      {
+        "value": "none",
+        "label": "Nein"
+      },
+      {
+        "value": "moderate",
+        "label": "Ja (z. B. Methotrexat niedrig dosiert, Biologika, HIV, Dialyse)"
+      },
+      {
+        "value": "severe",
+        "label": "Ja, schwer (Chemotherapie, Transplantation, JAK-Hemmer)"
+      }
+    ],
+    "changes": [
+      "dtp_booster.coverage.from_2027_01_01",
+      "dtp_booster.pharmacy"
+    ]
+  },
+  "vaccines": [
+    {
+      "vaccine": "dtp_booster",
+      "label": "Diphtherie-Tetanus(-Pertussis) Auffrischung",
+      "status": "info_missing",
+      "recommended": {
+        "value": "recommended",
+        "rule_id": "dtp.rec.25_64",
+        "reason": "Letzte Dosis 07.09.2004, Intervall 20 Jahre: fällig seit 07.09.2024.",
+        "citations": [
+          {
+            "doc_id": "D02",
+            "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+            "version": "vom 1. Januar 2027",
+            "page": 4,
+            "section": "4.1",
+            "quote": "Alter 25–64 Jahre: Auffrischimpfung 1 Dosis alle 20 Jahre (nach letzter Dosis)",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=4"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 19,
+            "section": "Tabelle 2",
+            "quote": "Mit 25 Jahren eine einmalige Impfdosis dTpa. Weitere dT-Auffrischimpfungen alle 20 Jahre bis zum Alter von 65 Jahren und danach alle 10 Jahre.",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=19"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 14,
+            "section": "1.4 a",
+            "quote": "Dabei bestimmt das Alter bei Verabreichung einer Auffrischimpfung das Intervall zur nächsten Impfung: wurde eine dT-Impfdosis im Alter von 16– 24 Jahren verabreicht, so wird die nächste Auffrischimpfung 10 Jahre später empfohlen",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=14"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 19,
+            "section": "Tabelle 2",
+            "quote": "Das Nachholen von in der Vergangenheit nicht erfolgten Auffrischimpfungen ist nicht erforderlich.",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=19"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "needs_info",
+        "rule_id": "canton.SG.immunodeficiency",
+        "reason": "Immunschwäche oder Immunsuppression klären. Davon hängt die Apothekenimpfung ab.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules SG · Heilmittelverordnung (sGS 314.3) Art. 18b (version 01.02.2021) (01.02.2021)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons); Vaccine-specific note: dTpa-IPV listed",
+            "url": "https://lexaris.de/book/version/documentflat/head/256645"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons SG · Heilmittelverordnung (sGS 314.3) Art. 18b (version 01.02.2021) (01.02.2021)",
+            "quote": "Persons who have completed their 16th year. Excluded: contraindication, pregnancy, immunodeficiency, autoimmune disease.",
+            "url": "https://lexaris.de/book/version/documentflat/head/256645"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "National_2027!B5",
+            "quote": "",
+            "url": ""
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "Versicherte mit Immunschwäche",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "covered_with_medical_order",
+          "rule_id": "okp.before_reform",
+          "reason": "Vor dem 1.1.2027 zahlt die OKP nur bei ärztlicher Durchführung oder Verordnung.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 4,
+              "section": "4.1",
+              "quote": "Alter 25–64 Jahre: Auffrischimpfung 1 Dosis alle 20 Jahre (nach letzter Dosis)",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=4"
+            },
+            {
+              "doc_id": "D01",
+              "title": "Schweizerischer Impfplan 2026",
+              "version": "Stand Februar 2026",
+              "page": 14,
+              "section": "1.4 a",
+              "quote": "Dabei bestimmt das Alter bei Verabreichung einer Auffrischimpfung das Intervall zur nächsten Impfung: wurde eine dT-Impfdosis im Alter von 16– 24 Jahren verabreicht, so wird die nächste Auffrischimpfung 10 Jahre später empfohlen",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=14"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 4,
+              "section": "2.1",
+              "quote": "Diese Änderung tritt per 1. Januar 2027 in Kraft.",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=4"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "needs_info",
+          "rule_id": "unknown.dt_basic_complete",
+          "reason": "Grundimmunisierung (mind. 3 Tetanus-Dosen) vollständig? Davon hängt Auffrischung oder Nachholimpfung ab.",
+          "citations": [
+            {
+              "doc_id": "D01",
+              "title": "Schweizerischer Impfplan 2026",
+              "version": "Stand Februar 2026",
+              "page": 21,
+              "section": "Tabelle 4",
+              "quote": "dT(pa)-IPV-Nachholimpfschemata für unvollständig geimpfte Erwachsenen oder bei unbekanntem Impfstatus",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=21"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 4,
+              "section": "2.1",
+              "quote": "Nachholimpfungen der Grundimmunisierung gegen Diphtherie, Tetanus und/oder Poliomyelitis",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=4"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 4,
+              "section": "4.1",
+              "quote": "Alter 25–64 Jahre: Auffrischimpfung 1 Dosis alle 20 Jahre (nach letzter Dosis)",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=4"
+            }
+          ]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 52; geboren: 02.11.1974",
+          "rule_id": null
+        },
+        {
+          "step": "Grundimmunisierung offen: Auffrischung und Nachholimpfung beide geprüft",
+          "value": "",
+          "rule_id": "unknown.dt_basic_complete"
+        }
+      ],
+      "conflicts": []
+    }
+  ],
+  "coadministration": null,
+  "disclaimer": "Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet."
+}

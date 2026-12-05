@@ -152,7 +152,7 @@
     "birthDateInexact": "Le carnet n'indique la date de naissance que sous la forme « {{text}} ». Elle n'a pas été préremplie : saisissez la date de naissance ou l'âge à la section 3."
   },
   "results": {
-    "title": "Résultat",
+    "title": "Résultats de l’évaluation",
     "empty": "Le résultat s’affiche ici dès que vous lancez l’évaluation.",
     "notConnectedTitle": "Service d’évaluation injoignable",
     "notConnectedBody": "Le service d’évaluation ne répond pas. Vos données sont conservées. Réessayez ou affichez la démo hors ligne enregistrée.",
@@ -186,7 +186,149 @@
     "answeredFacts": "Réponses aux questions",
     "engineTexts": "Les justifications et les sources proviennent telles quelles du service d’évaluation.",
     "calculationRule": "Règle {{rule}}",
-    "statusLabel": "Statut"
+    "statusLabel": "Statut",
+    "notSupplied": "Non fourni par le service d’évaluation",
+    "open": "Impossible de se prononcer sur la base des informations disponibles.",
+    "notEvaluated": "Non évalué",
+    "notEvaluatedBody": "Le service d’évaluation n’a fourni aucune réponse pour cette vaccination. Cela ne signifie pas que le statut vaccinal est à jour.",
+    "notAuthoritative": "Non déterminant : aucun passage de source n’a été fourni pour cette conclusion.",
+    "reasonLabel": "Justification du service d’évaluation",
+    "rule": "Règle {{rule}}",
+    "sourcesButton": "Afficher les sources ({{n}})",
+    "sourcesButtonFor": "Afficher les sources ({{n}}) : {{conclusion}}",
+    "drawerTitle": "Sources : {{vaccine}}",
+    "vaccinesTitle": "Vaccinations",
+    "dimension": {
+      "status": "Statut vaccinal",
+      "recommendation": "Recommandation vaccinale",
+      "pharmacy": "Compétence de vaccination en pharmacie",
+      "coverage_today": "Prise en charge des coûts à la date de l’évaluation",
+      "coverage_2027": "Prise en charge des coûts dès le 1er janvier 2027",
+      "medical_order": "Évaluation ou prescription médicale",
+      "next_due": "Prochaine vaccination",
+      "coadministration": "Administration simultanée"
+    },
+    "coverage": {
+      "insurer": "Assurance obligatoire des soins (AOS)",
+      "todayLabel": "Prise en charge des coûts au {{date}}",
+      "from2027Label": "Prise en charge des coûts dès le 1er janvier 2027",
+      "from2027Note": "S’applique seulement dès le 1er janvier 2027, pas à la date de l’évaluation ({{date}})."
+    },
+    "medicalOrder": {
+      "notSupplied": "Non indiqué séparément par le service d’évaluation"
+    },
+    "indicator": {
+      "restriction": "Restriction",
+      "open": "Informations manquantes"
+    },
+    "engineLanguage": {
+      "de": "texte du service d’évaluation en allemand",
+      "fr": "texte du service d’évaluation en français",
+      "en": "texte du service d’évaluation en anglais",
+      "it": "texte du service d’évaluation en italien"
+    },
+    "header": {
+      "birthDate": "Date de naissance (confirmée)",
+      "age": "Âge en années révolues",
+      "canton": "Canton de la pharmacie",
+      "assessmentDate": "Date de l’évaluation",
+      "rulesetVersion": "Version des règles",
+      "datasetDate": "État des données des sources",
+      "datasetNotSupplied": "Non indiqué",
+      "datasetNote": "L’état des données est la date de la collecte des données, pas la date de l’évaluation.",
+      "decisionId": "N° d’évaluation",
+      "validity": "Validité du résultat :"
+    },
+    "validity": {
+      "current": "Actuel pour les informations évaluées",
+      "stale": "Périmé : informations modifiées",
+      "incomplete": "Incomplet : informations manquantes",
+      "demo": "Données de démonstration"
+    },
+    "actions": {
+      "edit": "Modifier l’évaluation",
+      "new": "Nouvelle évaluation",
+      "reassess": "Évaluer à nouveau",
+      "expandAll": "Tout déplier",
+      "collapseAll": "Tout replier"
+    },
+    "summary": {
+      "title": "Vue d’ensemble",
+      "action_needed": "Action nécessaire",
+      "up_to_date": "Statut vaccinal à jour",
+      "needs_review": "Vérification nécessaire",
+      "other": "Avec leur propre classement (p. ex. pas encore dû) : {{n}}",
+      "not_evaluated": "Non évalués : {{n}}",
+      "note": "Chaque vaccination est comptée une seule fois, selon le statut vaccinal du service d’évaluation. La vue d’ensemble n’est pas un classement clinique."
+    },
+    "safety": {
+      "restrictionsTitle": "Restrictions",
+      "restrictionsIntro": "Pour ces vaccinations, le service d’évaluation signale une restriction :",
+      "openTitle": "Informations en suspens",
+      "openIntro": "Des informations manquent pour ces vaccinations. Il est impossible de se prononcer sur ces points avec les informations disponibles :"
+    },
+    "lifecycle": {
+      "validating": "Vérification des informations …",
+      "submitting": "Évaluation en cours",
+      "elapsed": "{{seconds}} s écoulées",
+      "cancel": "Annuler",
+      "ready": "Résultat de l’évaluation affiché.",
+      "slowTitle": "L’évaluation prend plus de temps que d’habitude",
+      "slowBody": "Pas de réponse depuis {{seconds}} secondes. Vous pouvez attendre ou annuler. Sans réponse après {{limit}} secondes, la demande est annulée.",
+      "timeoutTitle": "Pas de réponse du service d’évaluation",
+      "timeoutBody": "Sans réponse après {{limit}} secondes, la demande a été annulée. Aucun résultat n’est affiché. Vos informations sont conservées.",
+      "cancelledTitle": "Évaluation annulée",
+      "cancelledBody": "Aucun résultat n’est affiché. Vos informations sont conservées.",
+      "staleTitle": "Informations modifiées : résultat périmé",
+      "staleBody": "Le résultat vaut pour les informations évaluées précédemment, pas pour les informations actuelles. Évaluez à nouveau. D’ici là, la question complémentaire et l’information pour les patients sont bloquées.",
+      "malformedTitle": "Réponse du service d’évaluation illisible",
+      "malformedBody": "La réponse ne correspondait pas au format convenu et n’est donc pas affichée. Vos informations sont conservées.",
+      "serverTitle": "Erreur du service d’évaluation",
+      "serverBody": "Le service d’évaluation n’a pas pu produire d’évaluation. Vos informations sont conservées.",
+      "invalidInputTitle": "Une information n’a pas été acceptée",
+      "invalidInputBody": "Le service d’évaluation a refusé une information. Le champ concerné est signalé dans le formulaire. Aucun résultat n’est affiché.",
+      "invalidField": "Refusé par le service d’évaluation. Veuillez vérifier.",
+      "unsupportedDateTitle": "Date d’évaluation non prise en charge",
+      "unsupportedDateBody": "Le service d’évaluation n’évalue pas cette date. Aucun résultat n’est affiché. Choisissez une autre date d’évaluation dans la section 3.",
+      "unsupportedDateField": "Cette date d’évaluation n’est pas prise en charge par le service d’évaluation.",
+      "changeDate": "Modifier la date d’évaluation"
+    },
+    "nextDueView": {
+      "inRow": "Prochaine vaccination :",
+      "window": "Entre le {{earliest}} et le {{latest}}",
+      "earliest": "Au plus tôt le {{date}}",
+      "latest": "Au plus tard le {{date}}",
+      "notDeterminable": "Impossible à déterminer",
+      "overdue": "En retard (selon le service d’évaluation)"
+    }
+  },
+  "followUp": {
+    "title": "Question du service d’évaluation",
+    "incompleteTitle": "Évaluation incomplète",
+    "intro": "Cette information manque et peut modifier le résultat.",
+    "field": "Information demandée (champ) : {{field}}",
+    "answerStatus": "Réponse :",
+    "unanswered": "Pas encore répondu",
+    "unknown": "Inconnu",
+    "unknownRecorded": "Noté comme « inconnu ». Les points concernés restent ouverts.",
+    "unknownHint": "« Inconnu » est seulement noté ici et n’est pas envoyé : le service d’évaluation traite déjà une information manquante comme inconnue.",
+    "changeAnswer": "Modifier la réponse",
+    "changes": "Cette réponse peut modifier :",
+    "answerLabel": "Réponse",
+    "apply": "Appliquer",
+    "invalidNumber": "Veuillez saisir un nombre entier.",
+    "noneOfThese": "Aucune de ces options",
+    "search": "Filtrer les options",
+    "searchCount": "{{shown}} options sur {{total}}",
+    "noMatch": "Aucune option ne correspond au filtre.",
+    "applySelection": "Appliquer la sélection ({{n}})",
+    "replayDisabled": "La question ne peut pas recevoir de réponse dans la démo hors ligne ou avec un résultat périmé.",
+    "openTitle": "Points en suspens",
+    "why": "Justification :",
+    "verify": "À vérifier :",
+    "verifyQuestion": "Répondre à la question ci-dessus ou clarifier l’information auprès de la personne ou dans le carnet de vaccination.",
+    "verifyGeneric": "Clarifier les informations manquantes auprès de la personne ou dans le carnet de vaccination, puis évaluer à nouveau.",
+    "partialNote": "Les résultats qui ne dépendent pas des informations manquantes restent visibles ci-dessous."
   },
   "question": {
     "title": "Question déterminante",
@@ -346,19 +488,96 @@
     "nothingToAdd": "Aucune entrée confirmée à reprendre pour le moment.",
     "remove": "Retirer le carnet"
   },
-  "explainer": {
-    "title": "Explication pour la personne",
-    "note": "Information neutre en langage simple, à remettre à la personne. Les textes proviennent de l’évaluation. La décision revient au professionnel de la pharmacie.",
-    "demoNotice": "Basé sur des données de démonstration. Ne pas utiliser pour une personne réelle.",
-    "asOf": "État : {{date}}",
-    "recommendation": "Recommandation",
-    "pharmacy": "Vaccination en pharmacie",
-    "costsToday": "Prise en charge par l’assurance obligatoire des soins (AOS) aujourd’hui",
-    "costs2027": "Prise en charge par l’assurance obligatoire des soins (AOS) dès le 1er janvier 2027",
-    "nextDose": "Prochaine dose : {{date}}",
-    "openQuestion": "Encore à clarifier",
-    "print": "Imprimer ou enregistrer en PDF",
-    "printTitle": "VaxGuide CH – Explication pour la personne"
+  "patientInfo": {
+    "title": "Informations destinées aux patients",
+    "intro": "Un résumé simple du résultat pour la patiente ou le patient, en plus grands caractères et dans la langue souhaitée.",
+    "show": "Afficher les informations destinées aux patients",
+    "back": "Retour à la vue professionnelle",
+    "languageLabel": "Langue des informations destinées aux patients",
+    "languageHint": "Modifie uniquement le texte des informations destinées aux patients, pas la langue de l’interface. Les valeurs et les dates restent les mêmes.",
+    "templateNote": "Les informations destinées aux patients sont composées de textes fixes, un par résultat de l’évaluation. Elles ne contiennent aucune phrase rédigée librement ni aucun nom de produit. Veuillez les relire avant de les remettre.",
+    "staleNote": "Les données ont été modifiées depuis la dernière évaluation. Les informations destinées aux patients seront de nouveau disponibles après une nouvelle évaluation.",
+    "noResult": "Les informations destinées aux patients seront disponibles dès qu’une évaluation aura été effectuée.",
+    "partialNote": "Toutes les questions ne sont pas encore clarifiées. Ces informations sont donc incomplètes.",
+    "demoNotice": "Démonstration avec des données synthétiques. Non destinée aux patients.",
+    "asOf": "État de l’évaluation : {{date}}",
+    "notEvaluated": "Non évalué",
+    "print": "Imprimer",
+    "printTitle": "Informations destinées aux patients",
+    "label": {
+      "status": "Résultat",
+      "recommendation": "Recommandation",
+      "pharmacy": "Vaccination en pharmacie",
+      "important": "Important",
+      "costsToday": "Coûts (état au {{date}})",
+      "costsTodayNoDate": "Coûts aujourd’hui",
+      "costs2027": "Coûts à partir du {{date}}",
+      "nextSteps": "Prochaines étapes"
+    },
+    "status": {
+      "due_now": "Vaccination à faire maintenant.",
+      "booster_due": "Rappel nécessaire.",
+      "catch_up": "Vaccination de rattrapage nécessaire.",
+      "up_to_date": "Vaccination à jour, selon les documents vérifiés.",
+      "due_later": "Pas encore nécessaire.",
+      "not_recommended": "Non indiqué, selon les informations fournies.",
+      "info_missing": "Informations manquantes. Aucune conclusion n’est encore possible.",
+      "doctor_needed": "Évaluation médicale nécessaire.",
+      "on_request": "Possible sur demande.",
+      "unknown": "Aucun résultat transmis."
+    },
+    "recommendation": {
+      "recommended": "Recommandée dans votre situation.",
+      "optional_on_request": "Possible sur demande.",
+      "not_recommended": "Non recommandée dans votre situation.",
+      "due_later": "Recommandée seulement plus tard.",
+      "needs_info": "Des informations manquent encore pour une recommandation.",
+      "unknown": "Aucune indication sur la recommandation transmise."
+    },
+    "pharmacy": {
+      "allowed": "Vaccination possible en pharmacie.",
+      "followup_doses_only": "En pharmacie, seules les doses de suivi sont autorisées.",
+      "doctor_needed": "Sans évaluation médicale, la vaccination en pharmacie n’est pas possible.",
+      "needs_info": "La possibilité de se faire vacciner en pharmacie n’est pas encore claire.",
+      "unknown": "Aucune indication transmise."
+    },
+    "coverage": {
+      "covered_pharmacy": "L’assurance obligatoire des soins (AOS) peut prendre en charge les coûts si les conditions sont remplies.",
+      "covered_with_medical_order": "L’assurance obligatoire des soins (AOS) peut prendre en charge les coûts uniquement sur prescription médicale, si les conditions sont remplies.",
+      "not_covered": "L’assurance obligatoire des soins (AOS) ne prend pas en charge les coûts dans votre situation.",
+      "needs_info": "La prise en charge des coûts par l’assurance obligatoire des soins (AOS) n’est pas encore claire.",
+      "not_supplied": "Aucune indication sur les coûts transmise.",
+      "unknown": "Indication sur les coûts non disponible."
+    },
+    "coverageCondition": "La prise en charge n’est pas garantie ; votre caisse-maladie décide. Une franchise et une quote-part peuvent s’appliquer.",
+    "requirement": {
+      "doctor": "Évaluation médicale nécessaire.",
+      "medicalOrderToday": "Prescription médicale nécessaire pour la prise en charge des coûts.",
+      "medicalOrder2027": "À partir du {{date}} : prescription médicale nécessaire pour la prise en charge des coûts."
+    },
+    "history": {
+      "clarify": "Certaines informations sur l’historique vaccinal sont encore ouvertes et doivent être clarifiées."
+    },
+    "nextDue": {
+      "date": "Prochaine date selon l’évaluation : {{date}}.",
+      "window": "Prochaine date selon l’évaluation : entre le {{from}} et le {{to}}.",
+      "earliest": "Prochaine date selon l’évaluation : au plus tôt le {{date}}."
+    },
+    "next": {
+      "discussVaccination": "Parlez de la vaccination avec votre pharmacienne ou votre pharmacien.",
+      "seeDoctor": "Adressez-vous à votre médecin pour une évaluation.",
+      "askMedicalOrder": "Demandez une prescription médicale à votre médecin si vous souhaitez que la caisse-maladie prenne en charge les coûts.",
+      "bringRecords": "Apportez votre carnet de vaccination ou d’autres documents de vaccination, si vous en avez."
+    },
+    "closing": {
+      "pharmacist": "Pour toute question, votre pharmacienne ou votre pharmacien est à votre disposition.",
+      "notAdvice": "Ces informations ne remplacent pas un entretien de conseil."
+    },
+    "export": {
+      "pdf": "Exporter en PDF",
+      "qr": "Afficher le code QR",
+      "pending": "L’export PDF et le code QR suivront dans une étape ultérieure."
+    }
   },
   "voice": {
     "title": "Saisie vocale (locale)",
@@ -393,7 +612,69 @@
     "unavailableBody": "Le service d’évaluation n’est pas joignable. Les sources s’afficheront dès qu’il sera connecté.",
     "empty": "Le service d’évaluation n’a signalé aucune source.",
     "count_one": "{{count}} source",
-    "count_other": "{{count}} sources"
+    "count_other": "{{count}} sources",
+    "catalogueTitle": "Catalogue des sources",
+    "catalogueIntro": "Les documents sur lesquels s’appuie le service d’évaluation. Ces indications n’étayent encore aucune conclusion particulière ; les passages exacts figurent avec chaque résultat sous « Afficher les sources ».",
+    "catalogueStatic": "Le catalogue fixe des sources est affiché. Les liens et autres indications du service d’évaluation apparaîtront dès qu’il sera connecté.",
+    "noLink": "Aucun lien approuvé",
+    "openLink": "Ouvrir la source ({{host}})",
+    "passagesTitle": "Passages signalés par le service d’évaluation",
+    "field": {
+      "publisher": "Éditeur",
+      "version": "Version de la source",
+      "publicationDate": "Publié le",
+      "effectiveDate": "En vigueur dès le",
+      "type": "Type",
+      "language": "Langue originale",
+      "pages": "Pages",
+      "purpose": "Utilisation"
+    },
+    "type": {
+      "official_recommendation": "Recommandation officielle",
+      "legal_reference": "Document de référence juridique",
+      "commentary": "Commentaire de l’autorité",
+      "industry_overview": "Aperçu de la branche",
+      "bulletin": "Bulletin",
+      "dataset": "Jeu de données",
+      "rule_text": "Texte de règle du service d’évaluation"
+    },
+    "language": {
+      "de": "Allemand",
+      "fr": "Français",
+      "it": "Italien",
+      "en": "Anglais"
+    },
+    "t01Title": "Tableau cantonal (T01)",
+    "t01Intro": "Le tableau du jeu de données du hackathon résume quels vaccins les pharmacies peuvent administrer dans les 26 cantons. Ses citations apparaissent comme extrait de données, pas comme texte original d’un acte.",
+    "t01SheetsTitle": "Feuilles du tableau",
+    "sheet": {
+      "Overview": "Vue d’ensemble par vaccin et par canton : Y (oui), N (non) ou F (doses de suivi uniquement).",
+      "Rules": "Une ligne par canton et par vaccin : autorisation, âge minimal, conditions, source et lien.",
+      "Cantons": "Conditions générales par canton, avec source et date de la source.",
+      "National_2027": "Règles fédérales dès le 1er janvier 2027, notamment quand une prescription médicale est nécessaire pour l’AOS.",
+      "README": "Structure du tableau, traitement des sources divergentes et état des données."
+    },
+    "t01RulesTitle": "Colonnes de la feuille « Rules »",
+    "columnHeader": {
+      "name": "Colonne (comme dans le jeu de données)",
+      "meaning": "Signification"
+    },
+    "col": {
+      "canton": "Canton (abréviation)",
+      "vaccine": "Vaccin",
+      "pharmacist": "Si les pharmaciennes et pharmaciens peuvent administrer ce vaccin",
+      "minAge": "Âge minimal",
+      "prescription": "Si une ordonnance médicale est nécessaire",
+      "note": "Remarque sur ce vaccin dans le canton",
+      "pharmaSuisse": "Indication de l’aperçu pharmaSuisse du 11 novembre 2026, pour comparaison",
+      "status": "Statut de la ligne selon le jeu de données",
+      "source": "Source cantonale",
+      "sourceUrl": "Lien vers la source",
+      "sourceDate": "Date de la source"
+    },
+    "precedenceTitle": "Remarque du jeu de données sur les sources divergentes",
+    "precedenceNote": "Selon le jeu de données, le tableau reprend le texte cantonal lorsque celui-ci et l’aperçu pharmaSuisse divergent.",
+    "precedenceScope": "Il s’agit d’une indication du jeu de données, pas d’une règle de cette application. Le service d’évaluation décide quelle source s’applique dans une évaluation et l’indique sous « Sources contradictoires »."
   },
   "about": {
     "title": "À propos de VaxGuide CH",
@@ -866,5 +1147,175 @@
     },
     "demoLabel": "Données de démonstration synthétiques",
     "notSentYet": "Consigné pour la pharmacie. Le service d’évaluation ne prend pas encore cette réponse en compte."
+  },
+  "evidence": {
+    "view": "Afficher les sources",
+    "supports": "Ces sources étayent : {{conclusion}}",
+    "count_one": "{{count}} référence",
+    "count_other": "{{count}} références",
+    "originalText": "Texte original de la source",
+    "datasetExtract": "Extrait du jeu de données du hackathon (tableau cantonal), pas le texte original d’un acte",
+    "ruleText": "Texte de règle du service d’évaluation, pas une source originale",
+    "noExcerpt": "Aucun passage fourni.",
+    "notSupplied": "non indiqué",
+    "openSource": "Ouvrir la source officielle",
+    "opensNewWindow": "(s’ouvre dans une nouvelle fenêtre)",
+    "kind": {
+      "document": "Document",
+      "dataset_extract": "Extrait de données",
+      "rule_text": "Texte de règle"
+    },
+    "quality": {
+      "cantonal_source": "Étayé par une source cantonale",
+      "secondary_only": "Étayé uniquement par une source secondaire",
+      "resolved_conflict": "Conflit de sources résolu",
+      "unresolved_conflict": "Conflit de sources non résolu",
+      "verification_required": "Vérification nécessaire",
+      "not_supplied": "Qualité de la source non indiquée"
+    },
+    "field": {
+      "publisher": "Éditeur",
+      "version": "Version de la source",
+      "publicationDate": "Publié le",
+      "effectiveDate": "En vigueur dès le",
+      "page": "Page",
+      "section": "Section",
+      "table": "Tableau",
+      "rowKey": "Ligne",
+      "ruleId": "ID de règle",
+      "supports": "Étaye"
+    },
+    "dimension": {
+      "status": "Statut vaccinal",
+      "recommendation": "Recommandation vaccinale",
+      "pharmacy": "Autorisation de vacciner en pharmacie",
+      "coverage_today": "Prise en charge à la date de l’évaluation",
+      "coverage_2027": "Prise en charge dès le 1er janvier 2027",
+      "medical_order": "Prescription médicale"
+    },
+    "missing": {
+      "title": "Aucune source pour cette conclusion",
+      "body": "Le service d’évaluation n’a fourni aucun passage pour cette conclusion. Elle n’est donc pas considérée comme étayée.",
+      "bodyFor": "Le service d’évaluation n’a fourni aucun passage pour « {{conclusion}} ». Cette conclusion n’est donc pas considérée comme étayée.",
+      "verify": "Vérifiez la source officielle sous « Sources de référence » avant de vous y fier."
+    }
+  },
+  "calculation": {
+    "show": "Afficher le calcul",
+    "hide": "Masquer le calcul",
+    "heading": "Calcul du service d’évaluation",
+    "intro": "Les étapes sont reprises telles que le service d’évaluation les a fournies. L’application ne calcule rien elle-même.",
+    "stepsLabel": "Étapes du calcul",
+    "step": "Étape {{index}}",
+    "ruleId": "ID de règle : {{id}}",
+    "showStepSources_one": "Afficher la source de cette étape ({{count}})",
+    "showStepSources_other": "Afficher les sources de cette étape ({{count}})",
+    "hideStepSources": "Masquer les sources de cette étape",
+    "result": "Résultat selon le service d’évaluation",
+    "nextDate": "Prochaine date : {{date}}",
+    "window": "Période : du {{earliest}} au {{latest}}",
+    "earliest": "Au plus tôt : {{date}}",
+    "latest": "Au plus tard : {{date}}",
+    "overdue": "En retard",
+    "noDate": "Le service d’évaluation n’a fourni aucune prochaine date.",
+    "missing": "Informations manquantes : avec les informations disponibles, le calcul est incomplet.",
+    "empty": "Le service d’évaluation n’a fourni aucun calcul pour ce vaccin."
+  },
+  "conflict": {
+    "title": "Sources contradictoires",
+    "intro": "Deux sources disent ici des choses différentes. Les deux sont affichées ; le service d’évaluation a décidé laquelle s’applique.",
+    "applied": "Appliquée par le service d’évaluation",
+    "notApplied": "Non appliquée",
+    "precedence": "Justification du service d’évaluation",
+    "rule": {
+      "lex_superior": "La source de rang supérieur prévaut."
+    },
+    "ruleId": "Identifiant : {{id}}",
+    "noPrecedence": "Le service d’évaluation n’a fourni aucune justification.",
+    "limitation": "L’ordre de priorité est fixé par le service d’évaluation, pas par cette application. En cas de doute, vérifiez les deux textes originaux, surtout si une source est plus ancienne ou seulement secondaire."
+  },
+  "apiError": {
+    "invalidInput": "Le service d’évaluation n’a pas accepté une information. Veuillez vérifier le champ indiqué.",
+    "server": "Le service d’évaluation n’a pas pu traiter la demande. Vos informations sont conservées.",
+    "unavailable": "Le service d’évaluation n’est pas joignable pour le moment. Vos informations sont conservées.",
+    "timeout": "Le service d’évaluation n’a pas répondu à temps. La demande a été annulée.",
+    "malformed": "La réponse du service d’évaluation était incomplète ou erronée. Rien n’en est affiché.",
+    "retryHint": "Vous pouvez relancer l’évaluation."
+  },
+  "lifecycle": {
+    "state": {
+      "idle": "Pas encore d’évaluation",
+      "validating": "Vérification des informations",
+      "submitting": "Évaluation en cours",
+      "follow_up_required": "Question du service d’évaluation",
+      "completed": "Évaluation terminée",
+      "incomplete": "Évaluation incomplète",
+      "failed": "Échec de l’évaluation",
+      "timed_out": "Pas de réponse dans le délai prévu",
+      "cancelled": "Évaluation annulée",
+      "stale": "Informations modifiées : résultat périmé"
+    },
+    "demo": "Données de démonstration : réponse enregistrée du service d’évaluation"
+  },
+  "presentation": {
+    "status": {
+      "up_to_date": "Statut vaccinal à jour",
+      "due_now": "À faire maintenant",
+      "booster_due": "Rappel nécessaire",
+      "catch_up": "Vaccination de rattrapage nécessaire",
+      "info_missing": "Informations manquantes",
+      "doctor_needed": "Évaluation médicale nécessaire",
+      "due_later": "Pas encore dû",
+      "not_recommended": "Non indiqué",
+      "on_request": "Sur demande"
+    },
+    "recommendation": {
+      "recommended": "Recommandé",
+      "optional_on_request": "Possible sur demande",
+      "not_recommended": "Non indiqué",
+      "due_later": "Pas encore dû",
+      "needs_info": "Informations manquantes"
+    },
+    "pharmacy": {
+      "allowed": "Autorisé en pharmacie",
+      "followup_doses_only": "Seules les doses de suivi sont autorisées",
+      "doctor_needed": "Évaluation médicale nécessaire",
+      "needs_info": "Informations manquantes"
+    },
+    "coverage": {
+      "covered_pharmacy": "Prise en charge par l’AOS (aussi en pharmacie)",
+      "covered_with_medical_order": "Prise en charge par l’AOS uniquement sur prescription médicale",
+      "not_covered": "Pas de prise en charge par l’AOS",
+      "needs_info": "Informations manquantes"
+    },
+    "medicalOrder": {
+      "medical_order_required": "Prescription médicale nécessaire",
+      "doctor_assessment_required": "Évaluation médicale nécessaire"
+    },
+    "coadministration": {
+      "same_visit_ok": "Possible lors de la même visite",
+      "needs_info": "Informations manquantes"
+    },
+    "bucket": {
+      "action_needed": "Action nécessaire",
+      "up_to_date": "Statut vaccinal à jour",
+      "needs_review": "Vérification nécessaire",
+      "other": "Autre classement",
+      "not_evaluated": "Non évalué"
+    },
+    "open": "Impossible de se prononcer sur la base des informations disponibles.",
+    "okp": "Assurance obligatoire des soins (AOS)",
+    "originalSourceText": "Texte original de la source"
+  },
+  "sourceCatalogue": {
+    "purpose": {
+      "D01": "Indications, schémas de vaccination, rappels et rattrapages",
+      "D02": "Prise en charge par l’AOS (art. 12a OPAS)",
+      "D03": "Réforme des pharmacies, qualification et exceptions sur prescription médicale",
+      "D04": "Aperçu secondaire des compétences cantonales de vaccination en pharmacie",
+      "D05": "Vaccination et immunisation contre le VRS",
+      "T01": "Compétences cantonales de vaccination en pharmacie (26 cantons × 8 catégories de vaccins)"
+    },
+    "approvedLinksOnly": "Les liens ne sont affichés que vers des pages officielles du catalogue des sources."
   }
 }

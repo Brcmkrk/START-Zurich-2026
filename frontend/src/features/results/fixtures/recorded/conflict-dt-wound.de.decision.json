@@ -1,0 +1,205 @@
+{
+  "decision_id": "d_199f8be86e88",
+  "today": "2026-12-05",
+  "language": "de",
+  "rules_version": "datapack-2026-12-02 / engine 0.1.0",
+  "headline": "Diphtherie-Tetanus(-Pertussis) Auffrischung: Auffrischung fällig",
+  "question": null,
+  "vaccines": [
+    {
+      "vaccine": "dtp_booster",
+      "label": "Diphtherie-Tetanus(-Pertussis) Auffrischung",
+      "status": "booster_due",
+      "recommended": {
+        "value": "recommended",
+        "rule_id": "dtp.wound.high_risk",
+        "reason": "Verletzung: letzte Dosis 07.09.2014, Schwelle 10 Jahre erreicht: Auffrischung jetzt (Tabelle 10).",
+        "citations": [
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 42,
+            "section": "Tabelle 10",
+            "quote": "Tetanus-Prophylaxe bei Verletzungen",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=42"
+          },
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 42,
+            "section": "Tetanus-Prophylaxe",
+            "quote": "Im Alter von 26 – 64 Jahren werden bei Verletzungen die Auffrischintervalle verdoppelt",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=42"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "allowed",
+        "rule_id": "canton.ZH.dtp_booster",
+        "reason": "ZH erlaubt diese Impfung in der Apotheke ab 16 Jahren.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules ZH · zh.ch – Arzneimittel (MedBV § 24 Abs. 3) (22.09.2026)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons)",
+            "url": "https://www.zh.ch/de/gesundheit/heilmittel-betriebe/arznei-betaeubungsmittel.html"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons ZH · zh.ch – Arzneimittel (MedBV § 24 Abs. 3) (22.09.2026)",
+            "quote": "Persons from 16, vaccinations per national plan. Not allowed: live vaccines, off-label use, contraindications, pregnancy (unless prescribed), immunodeficiency, autoimmune disease.",
+            "url": "https://www.zh.ch/de/gesundheit/heilmittel-betriebe/arznei-betaeubungsmittel.html"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "covered_with_medical_order",
+          "rule_id": "okp.before_reform",
+          "reason": "Vor dem 1.1.2027 zahlt die OKP nur bei ärztlicher Durchführung oder Verordnung.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 4,
+              "section": "4.1",
+              "quote": "Tetanus-Prophylaxe bei Verletzungen:",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=4"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 4,
+              "section": "2.1",
+              "quote": "Diese Änderung tritt per 1. Januar 2027 in Kraft.",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=4"
+            },
+            {
+              "doc_id": "D01",
+              "title": "Schweizerischer Impfplan 2026",
+              "version": "Stand Februar 2026",
+              "page": 42,
+              "section": "Tetanus-Prophylaxe",
+              "quote": "Die SUVA übernimmt die Kosten für eine dTpa -Impfung bei Erwachsenen, wenn eine post-expositionelle Tetanusimpfung nach einem Unfall indiziert ist",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=42"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "covered_pharmacy",
+          "rule_id": "okp.pharmacy_2027",
+          "reason": "Ab 1.1.2027 von der OKP bezahlt, ohne ärztliche Anordnung in der Apotheke (franchisebefreit, Selbstbehalt bleibt).",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 4,
+              "section": "4.1",
+              "quote": "Tetanus-Prophylaxe bei Verletzungen:",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=4"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 3,
+              "section": "2.1",
+              "quote": "von einzelnen Ausnahmen abgesehen bei Versicherten ab 16 Jahren ohne ärztliche Anordnung",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 2,
+              "section": "2",
+              "quote": "Seit dem 1. Januar 2026 sind die Impfungen nach Artikel 12a KLV und die dazugehörige Beratung von der Franchise befreit.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=2"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 2,
+              "section": "2",
+              "quote": "Der Selbstbehalt für die Versicherten bleibt unverändert.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=2"
+            }
+          ]
+        }
+      },
+      "next_due": "2024-09-07",
+      "calculation": [
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 52; geboren: 02.11.1974",
+          "rule_id": null
+        },
+        {
+          "step": "Tetanus-Grundimmunisierung (Tabelle 4)",
+          "value": "Dosen: ja; vollständig: ja",
+          "rule_id": "dtp.table4"
+        },
+        {
+          "step": "Verletzung: Schwelle nach Tabelle 10",
+          "value": "letzte Dosis: 07.09.2014; Schwelle (Jahre): 10; fällig ab: 07.09.2024",
+          "rule_id": "dtp.wound"
+        }
+      ],
+      "conflicts": [
+        {
+          "winner": {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 4,
+            "section": "2.1",
+            "quote": "Die Tetanus-Prophylaxe nach Verletzungen bei Personen mit vollständiger Grundimmunisierung kann ohne ärztliche Anordnung von Apothekerinnen und Apotheker zulasten OKP durchgeführt werden",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=4"
+          },
+          "loser": {
+            "doc_id": "D02",
+            "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+            "version": "vom 1. Januar 2027",
+            "page": 4,
+            "section": "4.1",
+            "quote": "Tetanus-Prophylaxe bei Verletzungen:",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=4"
+          },
+          "precedence_rule": "lex_superior"
+        }
+      ]
+    }
+  ],
+  "coadministration": null,
+  "disclaimer": "Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet."
+}

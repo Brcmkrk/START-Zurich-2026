@@ -6,7 +6,6 @@ import { CirclePlay, Eraser } from 'lucide-react';
 import { useAssessmentSession } from '../../app/session';
 import { viewHeadingId } from '../../app/views';
 import { Alert, Button, DemoBadge, Dialog } from '../../components/ui';
-import { ApiError, ServiceUnavailableError } from '../../lib/api/client';
 import type { ExtraFacts } from '../../lib/api/decide';
 import { DEMO_ASSESSMENT_DATE } from '../../lib/config';
 import { formatIsoDate, isIsoDate } from '../../lib/date';
@@ -14,8 +13,9 @@ import type { Question } from '../../types/api';
 import { BookletImagesProvider } from '../booklet/imageStore';
 import { HistoryEntrySection } from '../history/HistoryEntrySection';
 import { RecordsTable } from '../records/RecordsTable';
+import { useAssessment } from '../results/hooks/useAssessment';
 import { RESULTS_SECTION_ID, ResultsSection } from '../results/ResultsSection';
-import { useDecisionRunner } from '../results/useDecisionRunner';
+import { RECORDING } from '../replay/replay';
 import { SafetySection } from '../safety/SafetySection';
 import { AssessmentStep, type StepStatus } from './AssessmentStep';
 import { AssessmentControlsContext, applyPatch, type AssessmentControls } from './controls';
@@ -79,13 +79,13 @@ function stepStatuses(v: AssessmentFormValues): Record<Step, StepStatus> {
 /**
  * The assessment workflow (STEP 2): one page, five numbered sections that can be collapsed and revisited:
  * 1 vaccination history, 2 review extracted information, 3 patient, 4 health and safety, 5 review and assess.
- * Results (STEP 1) stand next to the form on wide screens and below it on small ones. Everything stays in memory;
- * "Clear assessment" remounts this page empty (images, object URLs and requests are released with it).
+ * Results (STEP 3: useAssessment lifecycle, ResultsSection) stand next to the form on wide screens and below it on
+ * small ones. Everything stays in memory; "Clear assessment" remounts this page empty (images, object URLs and
+ * requests are released with it).
  */
 export function AssessmentPage() {
   const { t, i18n } = useTranslation();
   const session = useAssessmentSession();
-  const runner = useDecisionRunner();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [openSteps, setOpenSteps] = useState<Record<Step, boolean>>({ 1: true, 2: true, 3: true, 4: true, 5: true });
@@ -99,6 +99,11 @@ export function AssessmentPage() {
   });
   const { control, handleSubmit, setError, setValue, formState } = form;
   const watched = useWatch({ control }) as AssessmentFormValues;
+  const stale = useMemo(
+    () => session.submitted !== null && !sameValues(watched, session.submitted),
+    [watched, session.submitted],
+  );
+  const assessment = useAssessment({ stale });
   const recordsLength = watched.records?.length ?? 0;
   const statuses = stepStatuses(watched);
 
@@ -136,34 +141,59 @@ export function AssessmentPage() {
     [t, form],
   );
 
+  /** Offline replay (#23): the recorded engine answer replaces the live one; a request on its way is cancelled. */
+  const showReplay = useCallback(() => {
+    assessment.cancel(); // no-op unless a request is on its way
+    session.setReplayMode(true);
+    session.setDecision(RECORDING.decision, 'replay');
+  }, [assessment, session]);
+
+  /** Leaves the recording; the last submitted facts are assessed live again, if there are any. */
+  const exitReplay = useCallback(() => {
+    session.setReplayMode(false);
+    session.clearDecision();
+    if (session.submitted) assessment.submit(session.submitted, session.extraFacts);
+  }, [assessment, session]);
+
   const submitWith = useCallback(
-    (facts: ExtraFacts) => handleSubmit((values) => runner.run(values, facts), onInvalid)(),
-    [handleSubmit, runner, onInvalid],
+    (facts: ExtraFacts) =>
+      handleSubmit((values) => {
+        if (session.replayMode) {
+          session.submit(values); // live: useAssessment records the facts when the request really goes out
+          showReplay();
+        } else {
+          assessment.submit(values, facts);
+        }
+      }, onInvalid)(),
+    [handleSubmit, session, showReplay, assessment, onInvalid],
   );
 
   // Language switch: the same submitted facts are assessed again in the new language; the form is untouched.
   const lang = i18n.language;
   const lastLang = useRef(lang);
-  const latest = useRef({ session, run: runner.run });
-  latest.current = { session, run: runner.run };
+  const latest = useRef({ session, submit: assessment.submit, cancel: assessment.cancel });
+  latest.current = { session, submit: assessment.submit, cancel: assessment.cancel };
   useEffect(() => {
     if (lastLang.current === lang) return;
     lastLang.current = lang;
-    const { session: s, run } = latest.current;
+    const { session: s, submit, cancel } = latest.current;
     if (s.replayMode || !s.submitted) return;
-    run(s.submitted, s.extraFacts);
+    cancel(); // a request still in the old language is dropped (useAssessment ignores a second submit)
+    submit(s.submitted, s.extraFacts);
   }, [lang]);
 
-  // 422 invalid_input: mark the field the engine named (the message is also shown with the results).
+  // 422 invalid_input: mark the field the engine named. The text is ours (i18n key, translated when shown), never
+  // the server's message. An unsupported assessment date marks section 3's date and shows no result.
+  const { error: assessmentError } = assessment;
   useEffect(() => {
-    const err = runner.error;
-    if (!(err instanceof ApiError) || err.status !== 422) return;
-    const path = errorFieldToFormPath(err.field, form.getValues());
+    if (assessmentError?.kind !== 'invalid_input') return;
+    const path = errorFieldToFormPath(assessmentError.field ?? null, form.getValues());
     if (!path) return;
-    setError(path, { type: 'server', message: err.message });
+    const message = path === 'assessmentDate' ? 'results.lifecycle.unsupportedDateField' : 'results.lifecycle.invalidField';
+    setError(path, { type: 'invalid_input', message });
     const step = path.startsWith('records.') ? 2 : path.startsWith('safety.') ? 4 : path === 'historyStatus' ? 1 : 3;
     goTo(path, step);
-  }, [runner.error, setError, form, goTo]);
+  }, [assessmentError, setError, form, goTo]);
 
   /** An answer to the engine's follow-up question: into the form when it has the field, else an extra fact. */
   const onAnswer = useCallback(
@@ -197,16 +227,23 @@ export function AssessmentPage() {
   );
 
   /** The engine's follow-up question, when it is one of the safety questions, is also asked in section 4. */
+  const liveQuestion = session.replayMode ? null : (assessment.result?.follow_up ?? null);
   const requested = useMemo<DynamicQuestion[]>(() => {
-    if (session.decisionSource !== 'live') return [];
-    const q = engineQuestionToDynamic(session.decision?.question);
+    const q = engineQuestionToDynamic(liveQuestion);
     return q ? [q] : [];
-  }, [session.decision, session.decisionSource]);
+  }, [liveQuestion]);
 
-  const stale = useMemo(
-    () => session.submitted !== null && !sameValues(watched, session.submitted),
-    [watched, session.submitted],
-  );
+  const { state: assessmentState } = assessment;
+
+  /** "Beurteilung bearbeiten": back to the form, at section 1 (history); section 3 (patient) is opened as well. */
+  const editAssessment = useCallback(() => {
+    setOpenSteps((s) => ({ ...s, 1: true, 3: true }));
+    requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLButtonElement>(`#${stepId(1)}-heading button`);
+      target?.scrollIntoView({ block: 'start' });
+      target?.focus();
+    });
+  }, []);
 
   const controls = useMemo<AssessmentControls>(
     () => ({
@@ -272,7 +309,7 @@ export function AssessmentPage() {
                   aria-pressed={session.replayMode}
                   aria-describedby="assessment-replay-hint"
                   icon={<CirclePlay aria-hidden="true" className="size-5" />}
-                  onClick={session.replayMode ? runner.exitReplay : runner.showReplay}
+                  onClick={session.replayMode ? exitReplay : showReplay}
                 >
                   {t('replay.toggle')}
                 </Button>
@@ -336,8 +373,8 @@ export function AssessmentPage() {
                 </AssessmentStep>
                 <AssessmentStep {...stepProps(5)} title={t('steps.final.title')} description={t('steps.final.description')}>
                   <ReviewSection
-                    pending={runner.isPending}
-                    serviceUnavailable={runner.error instanceof ServiceUnavailableError}
+                    pending={assessmentState === 'submitting' || assessmentState === 'validating'}
+                    serviceUnavailable={assessmentState === 'failed' && assessmentError?.kind === 'unavailable'}
                     onGoTo={goTo}
                   />
                 </AssessmentStep>
@@ -351,7 +388,19 @@ export function AssessmentPage() {
               aria-labelledby={`${RESULTS_SECTION_ID}-heading`}
               className="min-w-0 rounded-md xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto"
             >
-              <ResultsSection runner={runner} stale={stale} onAnswer={onAnswer} />
+              <ResultsSection
+                assessment={assessment}
+                stale={stale}
+                onAnswer={onAnswer}
+                onRetry={assessment.retry}
+                onCancel={assessment.cancel}
+                onReassess={() => void submitWith(session.extraFacts)}
+                onEdit={editAssessment}
+                onNew={() => setClearOpen(true)}
+                onShowReplay={showReplay}
+                onExitReplay={exitReplay}
+                onChangeDate={() => goTo('assessmentDate', 3)}
+              />
             </div>
           </div>
 

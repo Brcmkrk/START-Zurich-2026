@@ -30,6 +30,12 @@ export const DEMO_ASSESSMENT_DATE = '2027-01-01';
 /** The data the case is built on is frozen on this date (GSK data pack). */
 export const DATASET_DATE = '2026-12-02';
 
+/**
+ * Request timing for the assessment service. After slowNoticeMs the UI says the answer is taking longer than usual;
+ * after timeoutMs the request is aborted and shown as timed out (no automatic retry). Measured on the client clock.
+ */
+export const API_TIMEOUTS = { slowNoticeMs: 30_000, timeoutMs: 60_000 } as const;
+
 /** Base path for the backend. Vite proxies /api to FastAPI in dev and preview (vite.config.ts). */
 export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 
