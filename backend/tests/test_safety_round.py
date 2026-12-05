@@ -1478,3 +1478,16 @@ def test_r16_open_condition_detail_is_asked_before_other_questions(pack_table):
     assert q["field"] == "conditions"
     assert "diabetes_type1_uncontrolled" in [o["value"] for o in q["options"]] or \
         "diabetes_uncontrolled" in [o["value"] for o in q["options"]]
+
+
+@pytest.mark.parametrize("vaccine,product,kind", [
+    ("pneumococcal", "Prevenar 13", "pcv13"),
+    ("pneumococcal", "Pneumovax 23", "ppv23"),
+    ("dtp_booster", "Boostrix", "dtpa"),
+    ("pneumococcal", None, "pneumococcal"),
+    ("influenza", "Prevenar 13", "influenza"),  # a product of another vaccine never overrides the named one
+])
+def test_r16_booklet_dose_product_decides_its_component(vaccine, product, kind):
+    from datetime import date as _d
+    from navigator.facts import Dose
+    assert Dose(vaccine, _d(2024, 1, 1), product).kind == kind

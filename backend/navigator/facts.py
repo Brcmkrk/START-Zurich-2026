@@ -125,8 +125,14 @@ class Dose:
 
     @property
     def kind(self) -> str:
-        """The component: from the vaccine name, else from the product name."""
-        return resolve_dose_name(self.vaccine) or resolve_dose_name(self.product) or self.vaccine.lower()
+        """The component: from the vaccine name, else from the product name. A product that names a more specific
+        component of the same vaccine decides ('pneumococcal' with product 'Prevenar 13' is PCV13): a booklet scan
+        sends the vaccine it counts for beside the printed product."""
+        named, product = resolve_dose_name(self.vaccine), resolve_dose_name(self.product)
+        same = DOSE_ALIASES.get(product, product) == DOSE_ALIASES.get(named, named) or (named, product) == ("pneumococcal", "ppv23")
+        if named and product and product != named and same:
+            return product
+        return named or product or self.vaccine.lower()
 
     @property
     def counts_for(self) -> str:
