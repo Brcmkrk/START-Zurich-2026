@@ -941,9 +941,9 @@ test.describe('a question outside the eight vaccines (I3)', () => {
     await openCounter(page);
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
     await expect(page.getByText(SUMMARY)).toBeVisible();
-    // the read decides once, then previews every option of the open question; those previews can still be on their
-    // way when the summary shows (CI on DACHS: expected 1, received 4), so all of them are counted before the question
-    await expect.poll(() => bodies.length).toBe(1 + (DECIDE.question?.options?.length ?? 0));
+    // the booklet never sets the canton (it is the home address), so the read alone decides nothing; the question
+    // below names a canton, and still nothing is decided for the eight
+    expect(bodies).toHaveLength(0);
     const afterScan = bodies.length;
     await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('Frau 25, wohne in Zürich, HPV?');
     await page.getByRole('button', { name: 'Beurteilen' }).click();
@@ -1136,6 +1136,11 @@ test.describe('correcting a booklet read on the counter', () => {
     await page.locator('input[name="counter-scans"]').setInputFiles(PHOTO);
     await expect(page.getByText(SUMMARY)).toBeVisible();
     await page.getByRole('button', { name: 'Beurteilen' }).click();
+    // the booklet never sets the canton: give it, so the engine is asked and sees the booklet's doses
+    await page.getByRole('button', { name: /Angabe ergänzen/ }).click();
+    await page.locator('.cx-more').getByRole('button', { name: 'Kanton', exact: true }).click();
+    await page.locator('.cx-case select.cx-select').first().selectOption('ZH');
+    await expect.poll(() => bodies.length).toBeGreaterThan(0);
 
     const check = page.getByRole('complementary');
     const crop = check.getByRole('img', { name: 'Ausschnitt aus Seite 1: FSME' });
