@@ -270,6 +270,42 @@ class HearingTheLanguage(unittest.TestCase):
         self.assertEqual(model.told, ["fr"])
 
 
+class SpokenLanguage(unittest.TestCase):
+    def use(self, io, model):
+        for stt, _ in io.voices.values():
+            stt.model = model
+
+    def test_the_5_dec_french_call(self):
+        """Whisper wrote "Thank you." as English and "Bonsoir." as French and German: the caller speaks French."""
+        io, clock, say = audio_io(clips=[(109.0, np.zeros(RATE, dtype=np.float32))])
+        model = ByLanguage({"en": "Thank you.", "fr": "Bonsoir.", "de": "Bonsoir."},
+                           guess=(("en", 0.5), ("fr", 0.3), ("de", 0.2)))
+        self.use(io, model)
+        self.assertEqual(io.ask_language(say, "en"), ("fr", "Thank you."))
+        self.assertEqual(model.told, ["en", "fr", "de"])
+
+    def test_spellings_of_the_language_names(self):
+        from voice.phone_loop import choose_language
+        offered = ("en", "de", "fr")
+        for text, lang in (("Fransé.", "fr"), ("Francé", "fr"), ("Fransay.", "fr"), ("France.", "fr"),
+                           ("Français.", "fr"), ("Fransızca", "fr"), ("Deutch.", "de"), ("Doitsch.", "de"),
+                           ("Almanca", "de"), ("Inglish.", "en"), ("Ingilizce", "en")):
+            self.assertEqual(choose_language(text, offered), lang, text)
+
+    def test_thanks_alone_or_noise_choose_nothing(self):
+        from voice.phone_loop import spoken_language
+        for texts in (["Thank you.", "Merci.", "Vielen Dank."],
+                      ["Untertitel im Auftrag des ZDF für funk, 2017", "", ""], ["", "", ""]):
+            heard = [(lg, t, -0.3) for lg, t in zip(("en", "fr", "de"), texts)]
+            self.assertIsNone(spoken_language(heard, ("en", "de", "fr")), texts)
+
+    def test_the_most_confident_text_wins_when_two_languages_show(self):
+        from voice.phone_loop import spoken_language
+        heard = [("en", "Yes.", -1.2), ("de", "Ja.", -0.4), ("fr", "Oui.", -0.9)]
+        self.assertEqual(spoken_language(heard, ("en", "de", "fr")), "de")
+        self.assertEqual(spoken_language(heard, ("en", "fr")), "fr")  # a voice not loaded is never chosen
+
+
 class PreparedSentences(unittest.TestCase):
     def test_hello_and_the_question_play_from_prepared_audio_at_once(self):
         """5 Dec: the joined text was synthesized during the call, the caller waited after 'English'."""
