@@ -69,7 +69,7 @@ VACCINE_WORDS = {
             "frühsommer-meningoenzephalitis", "encepur"],
     "herpes_zoster": ["shingles", "zoster", "gürtelrose", "guertelrose", "zona", "shingrix"],
     "dtp_booster": ["tetanus", "tétanos", "tetanos", "diphtheria", "diphtherie", "diphtérie", "pertussis", "keuchhusten",
-                    "coqueluche", "whooping", "keuchhueschte", "chüchhueste", "boostrix", "dtpa", "tdap", "adacel", "repevax", "dt", "td", "starrkrampf", "revaxis", "td-pur", "dtpa-ipv", "ditéper", "diteper", "ditepol", "ditépol", "dtpa-ipv"],
+                    "coqueluche", "whooping", "keuchhueschte", "chüchhueste", "boostrix", "dtpa", "tdap", "adacel", "repevax", "dt", "td", "starrkrampf", "starrchrampf", "revaxis", "td-pur", "dtpa-ipv", "ditéper", "diteper", "ditepol", "ditépol", "dtpa-ipv"],
     "pneumococcal": ["pneumococcal", "pneumokokken", "pneumokokke", "pneumocoque", "pneumocoques", "antipneumococcique", "pneumo", "pcv", "prevenar", "capvaxive",
                      "pneumovax", "lungenentzündung", "lungenentzuendung", "pneumonie", "pneumonia"],
     "meningococcal_acwy": ["meningococcal", "meningokokken", "meningokokke", "méningocoque", "méningocoques", "meningococcus", "acwy",
@@ -173,7 +173,10 @@ ILLNESS_NAMES = {"pneumonia", "pneumonie", "lungenentzündung", "lungenentzuendu
 RELATIVE = (r"(?:\b(?:dad|daddy|mom|mum|mommy|papa)\b|\b(?:my|her|his|their|our|mein\w*|ihr\w*|sein\w*|unser\w*|mi|mis|mini|min|minä|mon|ma|mes|son|sa|ses|notre|leur)\s+"
             r"(?:sister|brother|mother|father|husband|wife|son|daughter|partner|child|kids?|grand\w+|parents?|"
             r"schwester|bruder|mutter|vater|mann|frau|sohn|tochter|kind\w*|enkel\w*|gross\w+|eltern|partner\w*|mueter|muetter|vatter|ätti|schwöschter|brüeder|frou|fründin|maa|"
-            r"sœur|soeur|frère|frere|mère|mere|père|pere|mari|femme|fils|fille|enfant\w*|petit\w*|grand\w+|conjoint\w*|parents?)\b)")
+            r"sœur|soeur|frère|frere|mère|mere|père|pere|mari|femme|fils|fille|enfant\w*|petit\w*|grand\w+|conjoint\w*|parents?|"
+            r"tante|oncle|cousine?|neveu|nièce|niece|belle-mère|beau-père|belle-sœur|beau-frère|"
+            r"aunt|uncle|cousin|nephew|mother-in-law|father-in-law|sister-in-law|brother-in-law|"
+            r"onkel|cousine|neffe|nichte|schwager|schwägerin|schwieger\w+|bueb|büebli|meitli|chind|gotte|götti)\b)")
 # a child of the patient's named without a possessive ('Her baby was born on ...', 'le bébé est né le ...')
 CHILD = r"\b(?:baby|babys|bébé|säugling|newborn|neugeborene?s?|kleine?|the child|das kind|l'enfant|le petit|la petite)\b"
 # a dated mention that is no dose of the patient's: refused, planned, postponed, 'since', a lab test, an illness
@@ -228,7 +231,7 @@ def _vaccine_beside(t: str, mm: re.Match) -> bool:
                              t[max(0, mm.start() - 22):mm.start()]))
 
 
-GERMAN_SUFFIX = r"(?:s?(?:impf|schutz|spritze|auffrisch|vakzin|booster)\w*)?"
+GERMAN_SUFFIX = r"(?:s?(?:impf|schutz|spritze|sprütz|auffrisch|vakzin|booster)\w*)?"
 INJURY = re.compile(r"\b(?:wounds?|wounded|cuts?|bites?|bitten|lacerations?|injur(?:y|ies|ed)|verletz\w*|\w*wunden?|"
                     r"schnittverletz\w*|geschnitten|(?:hunde|katzen|tier)?biss(?:e|es)?|gebissen|plaies?|blessures?|"
                     r"blessée?s?|coupures?|morsures?|mordue?s?)\b")
@@ -323,12 +326,13 @@ def _negated(t: str, start: int, end: int) -> bool:
 
 LOST_RECORD = (r"ne\s+(?:le\s+|la\s+)?trouve\s+(?:plus|pas)|\bperdu|verloren|\blost\b|\b[ée]gar[ée]\w*|\bmisplac\w*|verlegt|(?:have|has|got)\s+none\b|n'en\s+ai\s+(?:pas|plus|aucun)|habe\s+keine[ns]?\b(?!\s+\w)|can'?t\s+find|cannot\s+find|"
                r"could\s*n'?o?t\s+find|\bfinde[nt]?\s+(?:\w+\s+){0,3}?nicht|nicht\s+(?:mehr\s+)?(?:dabei|auffindbar)|unauffindbar|can'?t\s+be\s+found|cannot\s+be\s+found|not\s+be\s+found|introuvable|nicht\s+zu\s+finden|somewhere|irgendwo|quelque\s+part|n'a\s+pas\s+(?:son|sa|le|mon|ma)\s+(?:carnet|livret)|\bat\s+home\b|zu\s*hause|daheim|à\s+la\s+maison|chez\s+(?:moi|elle|lui|eux)|pas\s+sur\s+(?:moi|elle|lui)|not\s+with\s+(?:me|her|him|them)|nicht\s+bei\s+(?:mir|ihr|ihm)|"
-               r"n'ai\s+(?:plus|pas)\s+(?:\w+\s+){0,2}?(?:carnet|livret)|vergessen|vergässe\w*|findi?\w*\s+(?:\w+\s+){0,2}?(?:nüme|nümm|nöd|nid)\b|nüme\s+find\w*|\bleft\s+(?:it|them|(?:her|his|my|the|their)\s+(?:\w+\s+)?(?:card|booklet|record|certificate))\b|liegen\s*(?:ge)?lass\w*|laissé\w*\s+(?:à|chez|sur)\b|dihei|deheim|dehei\b|oubli[ée]|\bforgot|don'?t\s+have\s+(?:\w+\s+){0,2}?(?:booklet|record)")
+               r"n'ai\s+(?:plus|pas)\s+(?:\w+\s+){0,2}?(?:carnet|livret)|vergessen|vergässe\w*|findi?\w*\s+(?:\w+\s+){0,2}?(?:nüme|nümm|nüm|nöd|nid)\b|nüme\s+find\w*|\bleft\s+(?:it|them|(?:her|his|my|the|their)\s+(?:\w+\s+)?(?:card|booklet|record|certificate))\b|liegen\s*(?:ge)?lass\w*|laissé\w*\s+(?:à|chez|sur)\b|dihei|deheim|dehei\b|oubli[ée]|\bforgot|don'?t\s+have\s+(?:\w+\s+){0,2}?(?:booklet|record)")
 UNKNOWN_STATUS = (r"wei(?:ss|ß)\s+nicht,?\s+welche\s+impfung|ne\s+sais\s+pas\s+quels?\s+vaccins|"
                   r"don'?t\s+know\s+(?:which|what)\s+(?:vaccin|shots)|impfstatus\s+(?:ist\s+)?unbekannt|statut\s+vaccinal\s+inconnu|(?:vaccin\w*|vaccination|impf)\s*status\s+(?:is\s+|ist\s+)?unknown|status\s+unknown|"
                   r"unknown\s+(?:vaccin\w*\s+)?status|unbekannte[rnm]?\s+impfstatus|statut\s+(?:vaccinal\s+)?inconnu|impfstatus\s+unklar|no idea (?:what|which) (?:jabs|shots|vaccines?|vaccinations?)|"
                   r"(?:weiss|weiß) nicht,? was (?:sie|er|ich) (?:schon )?(?:für )?impfungen|aucune idée (?:des|de ses|de mes) vaccins|"
                   r"(?:don'?t|do\s+not|doesn'?t|does\s+not)\s+know\s+(?:her|his|their|the|my)\s+(?:vaccin\w*|immuni[sz]ation)\s+(?:status|history)|"
+                  r"(?:vaccin\w*|immuni[sz]ation)\s+(?:history|status|record)\s+(?:is\s+|ist\s+|est\s+)?(?:unknown|unbekannt|inconnu\w*|unclear|unklar)|"
                   r"kenne\w*\s+(?:ihren|seinen|den|meinen)\s+impfstatus\s+nicht|impfstatus\s+(?:ist\s+)?nicht\s+bekannt|"
                   r"ne\s+conna[iî]\w*\s+pas\s+(?:son|leur|le|mon)\s+statut")
 
@@ -944,7 +948,7 @@ def extract(question: str) -> dict:
     # 'pt 58 m ..., Frau schwanger 31+2', 'he asks; wife is 30 weeks pregnant': a male patient's partner is the pregnant one
     if re.search(r"(?:^|[\s,;(])\d{2}\s?m(?=[\s,;)]|$)|\b(?:pat|pt)\.?\s+(?:\d{1,3}\s+)?m\b|\b(?:male|man|homme|herr|mr|monsieur)\b|"
                  + MALE_PRONOUN, t) and not re.search(FEMALE_PRONOUN + r"|\b(?:patientin|patiente|kundin|cliente)\b", t):
-        t = re.sub(r"\b(?:frau|ehefrau|wife|femme|épouse|partner\w*|freundin|girlfriend|copine|compagne)\b[^.;!?,]*", blank, t)
+        t = re.sub(r"\b(?:frau|ehefrau|wife|femme|épouse|partner\w*|freundin|girlfriend|copine|compagne)\b(?:[^.;!?,]|(?<=\d)\.)*", blank, t)
     m = re.search(r"pregnan\w*|schwanger\w*|enceinte|grossesse|\bssw\b|"  # 'SSW' is the pregnancy week
                   r"(?<=\d)\s*sa\b|\b\d{1,2}\s+sa\s*\+|"  # '24 SA' (semaines d'aménorrhée)
                   r"(?:terme|accouchement)\s+prévu|geburtstermin|\bet\s+(?:am|ist|ca\.?)\s+\d|\bdue\s+(?:date|on|in)\b", t)
@@ -1153,6 +1157,10 @@ def extract(question: str) -> dict:
                 break
     if not m:
         m = re.search(UNKNOWN_STATUS, t)
+    if not m:  # 'Das Büchlein vom Sohn ist da; mis eigets findi nüm', 'her own booklet is at home': the patient's own record
+        own = re.search(r"\b(?:mis|mini|min|mein\w*|my|her|his|son|sa|mon|ma|ihr\w*|sein\w*)\s+(?:eige\w*|own|propre)\b[^.;!?]{0,50}", t)
+        if own and re.search(LOST_RECORD, own.group()):
+            m = own
     if m:
         patient["vaccination_record_available"] = False
         ev["vaccination_record_available"] = span(m)
