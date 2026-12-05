@@ -57,9 +57,8 @@ directories.
 
 ### Backend
 
-The backend is not on `main` yet: it lives on the branch `task/2-engine` until that is merged, so run these commands
-from a checkout of that branch. It is a standard-library HTTP server on `127.0.0.1:8000`. Set the external data-pack
-directory before starting it:
+The backend is on `main` and is a standard-library HTTP server on `127.0.0.1:8000`. Set the external data-pack
+directory before starting it. The data pack stays outside the repository and is not included in the public ZIP:
 
 ```sh
 cd backend
@@ -90,6 +89,14 @@ npm install
 npm run dev
 ```
 
+On Windows PowerShell, use `npm.cmd` if the execution policy blocks `npm.ps1`:
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
+
 The Vite development server uses port 5173. For a production build or the frontend test suite:
 
 ```sh
@@ -97,8 +104,26 @@ npm run build
 npm test
 ```
 
-The full integration path depends on the active backend and frontend branches. TODO(owner): document the final
-combined demo command once the integration branch is available.
+The PowerShell equivalents are `npm.cmd run build` and `npm.cmd test`.
+
+### Full local demo
+
+Run the backend and frontend in two terminals from the repository root. Keep the data pack and any Ollama models
+outside the repository:
+
+```powershell
+# Terminal 1
+cd backend
+$env:DATAPACK_DIR = "C:\path\to\data-pack"
+python -m navigator.server --port 8000
+
+# Terminal 2
+cd frontend
+npm.cmd run dev
+```
+
+The browser is then available at `http://localhost:5173`; its `/api` requests proxy to the local engine. The backend
+can start without a data pack for route smoke tests, but `/api/decide` needs `DATAPACK_DIR` for real decisions.
 
 ## Team
 
@@ -111,8 +136,8 @@ combined demo command once the integration branch is available.
 
 ## Open-source licences used
 
-No third-party source code is copied into this repository. Dependencies are declared in `backend/pyproject.toml` (on
-`task/2-engine`) and `frontend/package.json`. What the repo bundles or tells you to download:
+No third-party source code is copied into this repository. Dependencies are declared in `backend/pyproject.toml` and
+`frontend/package.json`. What the repo bundles or tells you to download:
 
 | Component | Licence | How used |
 |---|---|---|
