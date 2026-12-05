@@ -720,7 +720,7 @@ export function useCounter(lang: Lang) {
                   doubts: doubtsOf(c.rest),
                   reason: c.rest,
                   note: c.note,
-                  ...crop,
+                  crop: c.crop ?? null,
                 },
               ],
             };

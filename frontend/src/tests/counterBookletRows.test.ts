@@ -360,6 +360,7 @@ describe('when to check, and the check list', () => {
       doubts: ['handwriting'],
       reason: 'the handwriting is not certain',
       note: null,
+      crop: null,
     };
     const asked = year({ id: 'a', state: 'asked', depends: ['dtp_booster.recommended'] });
     const list = withYearChecks([other], [asked]);

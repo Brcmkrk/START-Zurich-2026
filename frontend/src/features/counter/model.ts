@@ -959,7 +959,7 @@ export const yearCheck = (y: YearEntry): CheckEntry => ({
   doubts: [],
   reason: YEAR_ONLY,
   note: y.note,
-  ...(y.crop ? { crop: y.crop } : {}),
+  crop: y.crop ?? null,
   year: y.year,
   depends: y.depends,
 });
