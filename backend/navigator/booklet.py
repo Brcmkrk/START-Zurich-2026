@@ -326,7 +326,10 @@ def _crop(box) -> dict:
     if not (isinstance(box, (list, tuple)) and len(box) == 4
             and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in box)):
         return dict.fromkeys("xywh", 0.0)
-    x, y, w, h = (float(v) for v in box)
+    try:
+        x, y, w, h = (float(v) for v in box)
+    except OverflowError:  # an integer too large for a float is no box either
+        return dict.fromkeys("xywh", 0.0)
     if not (0 <= x < 1 and 0 <= y < 1 and 0 < w and 0 < h and x + w <= 1.0001 and y + h <= 1.0001):
         return dict.fromkeys("xywh", 0.0)
     # an edge past 1 by rounding only is pulled back onto the image, so every returned box lies within 0..1
