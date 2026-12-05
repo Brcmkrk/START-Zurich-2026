@@ -300,6 +300,22 @@ STATUS = {
 }
 
 # options of the question about an unconfirmed booklet entry ("history[i].confirmed"); no means remove the entry
+# the clause after the status in the headline and VaccineDecision.status_text (engine.status_note)
+STATUS_NOTE = {
+    "order_pregnancy": ("ärztliche Anordnung nötig für die OKP (Schwangerschaft)", "ordre médical nécessaire pour l'AOS (grossesse)",
+                        "doctor's order needed for OKP (pregnancy)"),
+    "order_unknown_status": ("ärztliche Anordnung nötig für die OKP (kein Impfausweis, Status unbekannt)",
+                             "ordre médical nécessaire pour l'AOS (sans carnet, statut inconnu)",
+                             "doctor's order needed for OKP (no record, status unknown)"),
+    "order_catchup": ("ärztliche Anordnung nötig für die OKP (Nachholen der Grundimmunisierung)",
+                      "ordre médical nécessaire pour l'AOS (rattrapage de la primovaccination)",
+                      "doctor's order needed for OKP (catch-up of the basic series)"),
+    "order_post_exposure": ("ärztliche Anordnung nötig für die OKP (nach Exposition)", "ordre médical nécessaire pour l'AOS (après exposition)",
+                            "doctor's order needed for OKP (after exposure)"),
+    "contra_anaphylaxis": ("Kontraindikation (Anaphylaxie)", "contre-indication (anaphylaxie)", "contraindication (anaphylaxis)"),
+    "contra_acute": ("schwere akute Erkrankung: heute nicht impfen", "maladie aiguë sévère : ne pas vacciner aujourd'hui",
+                     "severe acute illness: do not vaccinate today"),
+}
 CONFIRM_OPTIONS = {True: ("Ja, Eintrag stimmt", "Oui, l'inscription est correcte", "Yes, the entry is correct"),
                    False: ("Nein, Eintrag streichen", "Non, supprimer l'inscription", "No, remove the entry")}
 

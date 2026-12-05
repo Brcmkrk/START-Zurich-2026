@@ -10,8 +10,9 @@ from .canton import CANTONS, default_table
 from .conditions import CONDITIONS, IMMUNO_RANK, immuno_level
 from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_months, add_years, birth_window, resolve_dose_name
 from .i18n import (text, LABELS, CALC, QUESTIONS, CONFIRM_OPTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date,
-                   LAST_DOSE_Q, LAST_DOSE_UNKNOWN)
-from .rules import RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite, contraindications
+                   LAST_DOSE_Q, LAST_DOSE_UNKNOWN, STATUS_NOTE)
+from .rules import (RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite, contraindications,
+                    DUE_STATUSES)
 
 CANDIDATES = {  # field -> values to try (order = priority on ties)
     "immunodeficiency": ["none", "moderate", "severe"],
@@ -388,6 +389,32 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig, res=None):
     return best
 
 
+# A dose that is due, which the canton lets the pharmacy give, but which OKP pays from 1 Jan 2027 only on a doctor's
+# order (KLV Art. 4a para 1bis exceptions, D03 p3-4): the status line names the order and why, so a case the brief
+# lists as a doctor case (pregnancy, unknown status) never reads as a plain "due" at first glance.
+MEDICAL_ORDER_NOTES = {"okp.art4a_1bis.pregnancy": "order_pregnancy", "okp.art4a_1bis.unknown_status": "order_unknown_status",
+                       "okp.art4a_1bis.catchup": "order_catchup", "okp.art4a_1bis.post_exposure": "order_post_exposure"}
+
+
+def status_note(r: Result) -> str | None:
+    """The clause the status line adds after the status: a contraindication, or the doctor's order OKP needs."""
+    if r.pharmacy.rule_id == "contra.anaphylaxis" and r.status == "doctor_needed":
+        return "contra_anaphylaxis"
+    if "+contra_acute_today" in r.pharmacy.key:
+        return "contra_acute"
+    if r.status in DUE_STATUSES and r.from_2027.value == "covered_with_medical_order":
+        return MEDICAL_ORDER_NOTES.get(r.from_2027.rule_id)
+    return None
+
+
+def status_line(r: Result, li: int, capital: bool) -> str:
+    s = STATUS[r.status][li]
+    note = status_note(r)
+    if note:
+        s += ", " + STATUS_NOTE[note][li]
+    return s[:1].upper() + s[1:] if capital else s
+
+
 def render_v(v: V, lang: str) -> dict:
     return {"value": v.value, "rule_id": v.rule_id, "reason": text(v.key, lang, v.params),
             "citations": [c.to_json() for c in dict.fromkeys(v.cites)]}
@@ -467,7 +494,7 @@ def decide(req: dict, table=None) -> dict:
     for v in vaccines:
         r = res[v]
         vacs.append({
-            "vaccine": v, "label": LABELS[v][li], "status": r.status,
+            "vaccine": v, "label": LABELS[v][li], "status": r.status, "status_text": status_line(r, li, True),
             "recommended": render_v(r.recommended, lang), "pharmacy": render_v(r.pharmacy, lang),
             "coverage": {"today": render_v(_today_version(r.today), lang), "from_2027_01_01": render_v(r.from_2027, lang)},
             "next_due": r.next_due.isoformat() if r.next_due else None,
@@ -482,7 +509,7 @@ def decide(req: dict, table=None) -> dict:
     did = "d_" + hashlib.sha256(core.encode()).hexdigest()[:12]
     return {"decision_id": did, "today": today, "language": lang,
             "rules_version": f"datapack-2026-12-02 / engine {ENGINE_VERSION}",
-            "headline": " · ".join(f"{LABELS[v][li]}: {STATUS[res[v].status][li]}" for v in vaccines),
+            "headline": " · ".join(f"{LABELS[v][li]}: {status_line(res[v], li, False)}" for v in vaccines),
             "question": question, "vaccines": vacs, "coadministration": co,
             "disclaimer": text("disclaimer", lang)}
 
