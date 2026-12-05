@@ -55,21 +55,20 @@ describe('privacy: the app keeps patient data in memory only', () => {
       </AppProviders>,
     );
 
-    // Opens on the assessment; the counter screen is a navigation item. There the pharmacist types the question.
-    expect(await screen.findByRole('heading', { level: 1, name: t('assessment.title') })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: t('nav.counter') }));
-    expect(await screen.findByRole('heading', { level: 1, name: tc('askLabel') })).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: tc('askLabel') }), 'Ich bin 55 und wohne in Zürich. Grippe?');
-    // ...and attaches a booklet scan, which goes only to the local engine.
+    // Opens on the Impfberatung: first the booklet photos, then what the person asks.
+    expect(await screen.findByRole('heading', { level: 1, name: tc('title') })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t('nav.counter') })).toHaveAttribute('aria-current', 'page');
+    // A booklet scan is read at once, and only by the local engine (unreachable here: the page counts as failed).
     const scan = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], 'seite-1.jpg', { type: 'image/jpeg' });
     await user.upload(document.querySelector<HTMLInputElement>('input[name="counter-scans"]')!, scan);
-    expect(screen.getByText(tc('bookletAttached_one'))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(escape(tc('bookletFailed_one'))))).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: tc('askLabel') }), 'Ich bin 55 und wohne in Zürich. Grippe?');
     await user.click(screen.getByRole('button', { name: tc('read') }));
     // The engine is unreachable: the counter says so, and the question has gone nowhere else.
     expect(await screen.findByText(tc('apiDown'))).toBeInTheDocument();
 
-    // Back to the form view (the counter draws its own header with links to the other views).
-    await user.click(screen.getByRole('button', { name: tc('formView') }));
+    // To the five-section form through the one main navigation.
+    await user.click(screen.getByRole('button', { name: t('nav.assessment') }));
     expect(await screen.findByRole('heading', { level: 1, name: t('assessment.title') })).toBeInTheDocument();
 
     // Fill in what is required: history availability, canton, age and the essential safety questions ("Unknown").

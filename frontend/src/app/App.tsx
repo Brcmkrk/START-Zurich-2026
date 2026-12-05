@@ -11,14 +11,14 @@ import { useAssessmentSession } from './session';
 import { viewHeadingId, type View } from './views';
 
 /**
- * The shell: header, one main area, footer. The pharmacist lands on the five-section assessment (Bora's decision on
- * #55); the counter screen is a navigation item and draws its own flat header (reference date, language, new case)
- * and footer, with links back to the other views.
- * All views stay mounted and inactive ones are hidden, so moving between them never loses form input.
+ * The shell: one header with the main navigation, one main area, one footer, on every view. The pharmacist lands on
+ * the Impfberatung (Bora's decision on #55, 5 Dec 13:08); the five-section form stays a navigation item.
+ * All views stay mounted and inactive ones are hidden, so moving between them never loses a case or form input.
+ * Clearing the form starts a new form session only; the Impfberatung keeps its case until its own "Neuer Fall".
  */
 export function App() {
   const { sessionId } = useAssessmentSession();
-  const [view, setView] = useState<View>('assessment');
+  const [view, setView] = useState<View>('counter');
   const navigated = useRef(false);
 
   const navigate = useCallback((next: View) => {
@@ -35,11 +35,11 @@ export function App() {
   return (
     <div className="flex min-h-screen flex-col">
       <SkipLink targetId="main" />
-      {view !== 'counter' ? <AppHeader view={view} onNavigate={navigate} /> : null}
+      <AppHeader view={view} onNavigate={navigate} />
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:py-8">
         <ApiTargetWarning />
         <div hidden={view !== 'counter'}>
-          <CounterPage key={sessionId} onNavigate={navigate} />
+          <CounterPage />
         </div>
         <div hidden={view !== 'assessment'}>
           <AssessmentPage key={sessionId} />
@@ -51,7 +51,7 @@ export function App() {
           <AboutPage />
         </div>
       </main>
-      {view !== 'counter' ? <AppFooter /> : null}
+      <AppFooter />
     </div>
   );
 }

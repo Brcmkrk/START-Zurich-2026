@@ -241,16 +241,55 @@ export interface UnreadEntry {
   text: string;
 }
 
+/** Why the reader is not sure of an entry, as kinds the screen names in the pharmacist's language. */
+export type DoubtKind = 'date' | 'order' | 'crossed' | 'reads' | 'vaccine' | 'handwriting' | 'implausible' | 'photo';
+
+/**
+ * A booklet entry the reader is not sure of. It is not sent to the engine until the pharmacist keeps one of its
+ * dates (or types the one in the booklet) or strikes it.
+ */
+export interface CheckEntry {
+  id: string;
+  page: number;
+  vaccine: string;
+  product: string | null;
+  /** The readings of the date, first the reader's own (ISO, at least one). */
+  dates: string[];
+  dateRaw: string;
+  doubts: DoubtKind[];
+  /** The reader's reason as written, for anything the kinds do not cover. */
+  reason: string | null;
+  note: string | null;
+}
+
 export interface BookletState {
   pages: number;
   failed: number;
   unread: UnreadEntry[];
+  /** Entries the reader is not sure of, in reading order: the pharmacist answers these before they count. */
+  toCheck: CheckEntry[];
+  /** The reader's note per dose (`doseKey`), shown under the dose: crossed out, copied entry, a remark. */
+  notes: Record<string, string>;
+  /** Doses the pharmacist kept from the check list (`doseKey`). */
+  checked: string[];
   reading: boolean;
+  /** While reading: pages done and pages chosen, for the progress line. */
+  progress: { done: number; total: number } | null;
   /** The owner as printed on each page read: fills only what the question left open (see withBooklet). */
   persons: BookletPerson[];
 }
 
-export const noBooklet = (): BookletState => ({ pages: 0, failed: 0, unread: [], reading: false, persons: [] });
+export const noBooklet = (): BookletState => ({
+  pages: 0,
+  failed: 0,
+  unread: [],
+  toCheck: [],
+  notes: {},
+  checked: [],
+  reading: false,
+  progress: null,
+  persons: [],
+});
 
 /** One value every page agrees on, or null (pages that disagree give no prefill, as in the form's reader). */
 function agreed(values: (string | null | undefined)[]): string | null {
@@ -272,36 +311,77 @@ export function withBooklet(facts: Facts, booklet: BookletState): Facts {
 export const stillMissing = (missing: ('canton' | 'age')[], f: Facts): ('canton' | 'age')[] =>
   missing.filter((m) => (m === 'canton' ? !f.canton : f.age_years == null && !f.birth_date));
 
+/** The key a dose is known by across reads and edits: vaccine and day (the history index shifts on a strike). */
+export const doseKey = (d: { vaccine: string; date: string }) => `${d.vaccine.toLowerCase()}|${d.date}`;
+
+const DOUBTS: [DoubtKind, RegExp][] = [
+  ['crossed', /crossed out|entered by mistake/],
+  ['reads', /second read/],
+  ['order', /month first|slashes|US order|another country/],
+  ['vaccine', /vaccine is not recognised|names more than one vaccine|names nothing|product/],
+  ['handwriting', /handwriting/],
+  ['implausible', /after today|before the birth date|is the birth date|expiry/],
+  ['photo', /without splitting|photo failed/],
+  ['date', /date/],
+];
+
+/** The kinds of doubt in the reader's reason (the engine writes it in English, one clause per doubt). */
+export function doubtsOf(reason: string | null | undefined): DoubtKind[] {
+  const out: DoubtKind[] = [];
+  for (const clause of (reason ?? '').split(';')) {
+    const hit = DOUBTS.find(([, re]) => re.test(clause));
+    if (hit && !out.includes(hit[0])) out.push(hit[0]);
+  }
+  return out;
+}
+
 /**
- * Booklet entries as doses for the engine. Every dose starts unconfirmed: the engine evaluates with and without it
- * and asks the pharmacist about the one that changes an answer. An entry needs a vaccine (the reader's counts_for
- * decides over the table heading) and an exact day; anything else is listed, never guessed. A dose with a vaccine the
- * engine does not assess ("other") is not sent.
+ * Booklet entries for the case. An entry the reader is sure of (not unclear, a vaccine, an exact day) counts at once
+ * as a documented dose. An unclear one with a vaccine and at least one exact reading of its date waits on the check
+ * list and is not sent. Anything else is listed for a look at the booklet, never guessed. The reader's counts_for
+ * decides the vaccine over the table heading; a vaccine the engine does not assess ("other") is not sent.
  */
-export function bookletDoses(entries: BookletEntry[], page: number): { doses: Dose[]; unread: UnreadEntry[] } {
+export function bookletDoses(
+  entries: BookletEntry[],
+  page: number,
+): { doses: Dose[]; toCheck: CheckEntry[]; unread: UnreadEntry[]; notes: Record<string, string> } {
   const doses: Dose[] = [];
+  const toCheck: CheckEntry[] = [];
   const unread: UnreadEntry[] = [];
+  const notes: Record<string, string> = {};
   for (const e of entries) {
     // v0.5 readers say what the entry counts for (null: nothing the engine assesses); older ones give the heading only
     const vaccine = e.counts_for !== undefined ? e.counts_for : e.vaccine;
     if (vaccine === 'other') continue;
-    // an unclear date with other readings is listed with them, never sent as one of the guesses
-    const sure = !(e.unclear && e.alternatives?.length);
-    if (vaccine && sure && e.date && isIsoDate(e.date)) {
-      doses.push({ vaccine, date: e.date, product: e.product ?? null, source: 'booklet', confirmed: false });
+    const note = e.note?.trim() || null;
+    const dates = [...new Set([e.date, ...(e.alternatives ?? [])].filter((d): d is string => !!d && isIsoDate(d)))];
+    if (vaccine && !e.unclear && e.date && isIsoDate(e.date)) {
+      const dose: Dose = { vaccine, date: e.date, product: e.product ?? null, source: 'booklet', confirmed: true };
+      doses.push(dose);
+      if (note) notes[doseKey(dose)] = note;
+    } else if (vaccine && dates.length) {
+      toCheck.push({
+        id: `p${page}-${e.id}`,
+        page,
+        vaccine,
+        product: e.product ?? null,
+        dates,
+        dateRaw: e.date_raw,
+        doubts: doubtsOf(e.unclear_reason),
+        reason: e.unclear_reason,
+        note,
+      });
     } else {
-      const text = [e.product, e.date_raw, sure ? '' : `(${[e.date, ...e.alternatives].filter(Boolean).join(' / ')})`]
-        .filter((x) => x && x.trim())
-        .join(' · ');
+      const text = [e.product, e.date_raw, note].filter((x) => x && x.trim()).join(' · ');
       if (text) unread.push({ page, text });
     }
   }
-  return { doses, unread };
+  return { doses, toCheck, unread, notes };
 }
 
 /** Adds doses the list does not hold yet (same vaccine and day); a dose already confirmed stays confirmed. */
 export function mergeDoses(have: Dose[], add: Dose[]): Dose[] {
-  const key = (d: Dose) => `${d.vaccine.toLowerCase()}|${d.date}`;
+  const key = doseKey;
   const seen = new Set(have.map(key));
   const out = [...have];
   for (const d of add) {

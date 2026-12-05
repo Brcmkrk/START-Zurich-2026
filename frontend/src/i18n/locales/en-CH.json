@@ -12,10 +12,10 @@
   },
   "nav": {
     "label": "Main navigation",
-    "counter": "Counter",
-    "assessment": "New assessment",
+    "counter": "Vaccination consultation",
+    "assessment": "Detailed intake",
     "sources": "Reference sources",
-    "about": "About"
+    "about": "About VaxGuide CH"
   },
   "language": {
     "label": "Language",
@@ -25,8 +25,8 @@
     "current": "Current language: {{language}}"
   },
   "footer": {
-    "disclaimer": "Hackathon decision-support prototype using fictional patient data. Not an official federal or cantonal service.",
-    "privacy": "Entries stay in this browser window only and are not stored."
+    "disclaimer": "Hackathon prototype, not an official federal or cantonal service. General information from official sources: the pharmacist decides.",
+    "privacy": "Fictional data. Nothing is stored, nothing leaves the device."
   },
   "common": {
     "optional": "optional",
@@ -42,17 +42,17 @@
     "hide": "Hide"
   },
   "assessment": {
-    "title": "New assessment",
+    "title": "Detailed intake",
     "intro": "Five short sections: vaccination history, review, patient, safety, assess.",
-    "clear": "Clear assessment",
+    "clear": "Clear intake",
     "submit": "Assess",
     "submitting": "Assessing …",
-    "cleared": "The assessment has been cleared. You can start again.",
+    "cleared": "The intake has been cleared. You can start again.",
     "errorSummary_one": "Please check 1 marked entry.",
     "errorSummary_other": "Please check {{count}} marked entries.",
     "clearDialog": {
-      "title": "Clear this assessment?",
-      "body": "All entries and results of this assessment will be removed from this browser window. This cannot be undone.",
+      "title": "Clear this intake?",
+      "body": "All entries and results of this intake will be removed from this browser window. This cannot be undone.",
       "confirm": "Clear",
       "cancel": "Cancel"
     },
@@ -254,7 +254,7 @@
     },
     "actions": {
       "edit": "Edit assessment",
-      "new": "New assessment",
+      "new": "New intake",
       "reassess": "Assess again",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all"

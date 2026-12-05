@@ -72,10 +72,9 @@ async function mockApi(
   return decideBodies;
 }
 
-/** The app lands on the five-section assessment; the counter screen is the navigation item "Schalter". */
+/** The app lands on the Impfberatung: step 1 the booklet, step 2 the question. */
 async function openCounter(page: Page) {
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Schalter', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Was fragt die Person?' })).toBeVisible();
 }
 
@@ -185,7 +184,8 @@ test.describe('counter screen', () => {
   test('accessibility and layout: compose and case, desktop and phone', async ({ page }) => {
     await mockApi(page);
     await openCounter(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Was fragt die Person?' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Impfberatung' })).toBeAttached();
+    await expect(page.getByRole('heading', { level: 2, name: 'Was fragt die Person?' })).toBeVisible();
     await noSevereA11y(page, 'compose');
     await noHorizontalScroll(page, 'compose');
     await askExample(page);
@@ -517,7 +517,40 @@ test.describe('counter screen', () => {
   });
 });
 
-/** A made-up booklet page as the reader answers it: one dated dose, one unclear date with two readings, one other vaccine. */
+test.describe('booklet first on the Impfberatung', () => {
+  test('lands on the Impfberatung: one main navigation with clear names, the booklet asked first', async ({ page }) => {
+    await openCounter(page);
+    const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
+    await expect(nav).toHaveCount(1);
+    await expect(nav.getByRole('button')).toHaveText(['Impfberatung', 'Ausführliche Anamnese', 'Referenzquellen', 'Über VaxGuide CH']);
+    await expect(nav.getByRole('button', { name: 'Impfberatung' })).toHaveAttribute('aria-current', 'page');
+    const steps = page.getByRole('heading', { level: 2 });
+    await expect(steps.nth(0)).toHaveText(/Impfausweis/);
+    await expect(steps.nth(1)).toHaveText(/Was fragt die Person\?/);
+    // the same navigation on every view, and the case stays while the pharmacist looks elsewhere
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('Grippe?');
+    for (const view of ['Ausführliche Anamnese', 'Referenzquellen', 'Über VaxGuide CH', 'Impfberatung']) {
+      await nav.getByRole('button', { name: view, exact: true }).click();
+      await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(1);
+      await expect(nav.getByRole('button', { name: view, exact: true })).toHaveAttribute('aria-current', 'page');
+    }
+    await expect(page.getByRole('textbox', { name: 'Was fragt die Person?' })).toHaveValue('Grippe?');
+  });
+
+  test('"Kein Impfausweis" folds the booklet step to one line and moves to the question', async ({ page }) => {
+    await openCounter(page);
+    await page.getByRole('button', { name: 'Kein Impfausweis' }).click();
+    await expect(page.getByText('Ohne Impfausweis.')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Was fragt die Person?' })).toBeFocused();
+    await page.getByRole('button', { name: 'Doch Fotos hinzufügen' }).click();
+    await expect(page.getByRole('button', { name: 'Fotos wählen' })).toBeVisible();
+  });
+});
+
+/**
+ * A made-up booklet page as the reader answers it: one dose the reader is sure of, one unclear date with two
+ * readings, one other vaccine.
+ */
 const BOOKLET = {
   person: { birth_date: '1958-03-02', birth_date_raw: '02.03.58', canton: 'ZH' },
   entries: [
@@ -525,17 +558,18 @@ const BOOKLET = {
       product: 'Shingrix', lot: null, expiry_raw: null, confidence: 0.9, unclear: false, unclear_reason: null,
       alternatives: [], counts_for: 'herpes_zoster' },
     { id: 'e2', vaccine: 'tbe', section_heading: 'FSME', date: '2019-06-14', date_raw: '14.6.19?', product: 'Encepur',
-      lot: null, expiry_raw: null, confidence: 0.4, unclear: true, unclear_reason: 'day', alternatives: ['2019-06-11'],
-      counts_for: 'tbe' },
+      lot: null, expiry_raw: null, confidence: 0.4, unclear: true,
+      unclear_reason: 'another reading of the date is 11.6.19', alternatives: ['2019-06-11'], counts_for: 'tbe' },
     { id: 'e3', vaccine: null, section_heading: 'Andere', date: '2001-01-01', date_raw: '2001', product: 'Typhim',
       lot: null, expiry_raw: null, confidence: 0.8, unclear: false, unclear_reason: null, alternatives: [],
       counts_for: 'other' },
   ],
 };
 const SCAN = { name: 'seite-1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) };
+const SUMMARY = '1 Seite(n) gelesen: 1 Impfung mit Datum. 1 Eintrag ist zu bestätigen.';
 
-test.describe('booklet scans on the counter screen', () => {
-  test('a scan alone starts the case: birth date and canton from the booklet, the dose to check, the unclear date listed', async ({
+test.describe('booklet scans on the Impfberatung', () => {
+  test('a scan alone starts the case: the sure dose counts, the unsure date is asked first and sent only once kept', async ({
     page,
   }) => {
     const bodies = await mockApi(page);
@@ -546,39 +580,55 @@ test.describe('booklet scans on the counter screen', () => {
     });
     await openCounter(page);
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
-    await expect(page.getByText('1 Scan angehängt')).toBeVisible();
+    // read at once, before the question
+    await expect(page.getByText(SUMMARY)).toBeVisible();
+    expect(reads).toBe(1);
     await page.getByRole('button', { name: 'Beurteilen' }).click();
 
     const panel = page.getByRole('region', { name: 'Impfausweis' });
     await expect(panel.getByText('Shingrix')).toBeVisible();
-    await expect(panel.getByText('zu prüfen')).toBeVisible();
-    await expect(panel.getByText('(2019-06-14 / 2019-06-11)')).toBeVisible();
+    await expect(panel.getByText('gelesen', { exact: true })).toBeVisible();
     await expect(panel.getByText('Typhim')).toHaveCount(0);
-    expect(reads).toBe(1);
+    await expect(page.getByText('Vorläufig: 1 Eintrag im Impfausweis ist noch zu bestätigen. Er zählt erst danach.')).toBeVisible();
 
+    // the unsure entry is not sent: only the sure dose, as documented
     const sent = bodies.at(-1);
     expect(sent.patient.birth_date).toBe('1958-03-02');
     expect(sent.patient.canton).toBe('ZH');
     expect(sent.patient.history).toEqual([
-      { vaccine: 'herpes_zoster', date: '2025-11-10', product: 'Shingrix', source: 'booklet', confirmed: false },
+      { vaccine: 'herpes_zoster', date: '2025-11-10', product: 'Shingrix', source: 'booklet', confirmed: true },
     ]);
     await expect(page.getByRole('button', { name: /Geburtsdatum/ })).toContainText('02.03.1958');
-    await expect(page.getByText('Impfausweis: 1 Impfung ergänzt')).toBeVisible();
+
+    // the rail asks about it before the engine's question: the two readings, another date, or strike
+    const check = page.getByRole('region', { name: /FSME|tbe/i });
+    await expect(page.getByText('Im Impfausweis nachsehen')).toBeVisible();
+    await expect(check.getByText('Welches Datum steht im Ausweis?')).toBeVisible();
+    await check.getByRole('button', { name: '11.06.2019' }).click();
+    await expect.poll(() => bodies.at(-1)?.patient.history?.length).toBe(2);
+    expect(bodies.at(-1).patient.history[1]).toEqual({
+      vaccine: 'tbe', date: '2019-06-11', product: 'Encepur', source: 'booklet', confirmed: true,
+    });
+    await expect(panel.getByText('bestätigt')).toBeVisible();
+    await expect(page.getByText(/übernommen/)).toBeVisible();
+    await expect(page.getByText('Im Impfausweis nachsehen')).toHaveCount(0);
+    await expect(page.getByText(/^Vorläufig/)).toHaveCount(0);
   });
 
-  test('question and scan together: the question is read first, the dose joins it, and survives an edited question', async ({
+  test('scan first, then the question: the question is read, the dose joins it, and survives an edited question', async ({
     page,
   }) => {
     const bodies = await mockApi(page);
     await page.route('**/api/booklet/read', (r) => r.fulfill({ json: BOOKLET }));
     await openCounter(page);
-    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await expect(page.getByText(SUMMARY)).toBeVisible();
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.getByRole('button', { name: 'Beurteilen' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
     await expect(page.getByRole('region', { name: 'Impfausweis' }).getByText('Shingrix')).toBeVisible();
     // the typed age wins over the booklet's birth date
-    expect(bodies.at(-1).patient.age_years).toBe(55);
+    await expect.poll(() => bodies.at(-1)?.patient.age_years).toBe(55);
     expect(bodies.at(-1).patient.birth_date ?? null).toBeNull();
 
     await page.getByRole('button', { name: 'Frage ändern' }).click();
@@ -588,20 +638,51 @@ test.describe('booklet scans on the counter screen', () => {
     await expect.poll(() => bodies.at(-1)?.patient.history?.length).toBe(1);
   });
 
-  test('Correct keeps the dose as checked; Remove takes it out of what the engine sees', async ({ page }) => {
+  test('a question sent while the photos are still read keeps both: the read joins the question, never replaces it', async ({
+    page,
+  }) => {
+    const bodies = await mockApi(page);
+    // the page takes a moment; the question takes longer, so the read ends while the question is in flight
+    await page.route('**/api/booklet/read', async (r) => {
+      await new Promise((ok) => setTimeout(ok, 600));
+      await r.fulfill({ json: BOOKLET });
+    });
+    await page.route('**/api/ask', async (r) => {
+      await new Promise((ok) => setTimeout(ok, 1800));
+      await r.fallback();
+    });
+    await openCounter(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+    await expect(page.getByRole('region', { name: 'Impfausweis' }).getByText('Shingrix')).toBeVisible();
+    await expect.poll(() => bodies.at(-1)?.patient.age_years).toBe(55);
+    expect(bodies.at(-1).patient.history).toHaveLength(1);
+  });
+
+  test('Streichen takes a sure dose out of what the engine sees; striking an unsure entry sends nothing', async ({ page }) => {
     const bodies = await mockApi(page);
     await page.route('**/api/booklet/read', (r) => r.fulfill({ json: BOOKLET }));
     await openCounter(page);
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await expect(page.getByText(SUMMARY)).toBeVisible();
     await page.getByRole('button', { name: 'Beurteilen' }).click();
     const panel = page.getByRole('region', { name: 'Impfausweis' });
-    await panel.getByRole('button', { name: 'Stimmt' }).click();
-    await expect(panel.getByText('geprüft')).toBeVisible();
-    await expect.poll(() => bodies.at(-1)?.patient.history?.[0]?.confirmed).toBe(true);
+    await expect(panel.getByText('Shingrix')).toBeVisible();
 
-    await page.locator('input[name="counter-scans"]').last().setInputFiles({ ...SCAN, name: 'seite-2.jpg' });
-    // the same dose read again is not added twice
-    await expect(panel.getByText('2 Seite(n) gelesen: 1 Impfung mit Datum.')).toBeVisible();
+    // the same page read again adds no dose and asks nothing twice
+    await panel.locator('input[name="counter-scans"]').setInputFiles({ ...SCAN, name: 'seite-2.jpg' });
+    await expect(panel.getByText('2 Seite(n) gelesen: 1 Impfung mit Datum. 1 Eintrag ist zu bestätigen.')).toBeVisible();
+
+    const before = bodies.length;
+    await page.getByRole('button', { name: 'Streichen, keine gültige Impfung' }).click();
+    await expect(page.getByText('Im Impfausweis nachsehen')).toHaveCount(0);
+    expect(bodies.length).toBe(before);
+
+    await panel.getByRole('button', { name: 'Streichen' }).click();
+    await expect.poll(() => bodies.at(-1)?.patient.history ?? []).toEqual([]);
+    await expect(panel.getByText('Shingrix')).toHaveCount(0);
   });
 
   test('New case stops a read still running: its doses never appear in the next case', async ({ page }) => {
@@ -613,17 +694,18 @@ test.describe('booklet scans on the counter screen', () => {
       await r.fulfill({ json: BOOKLET }).catch(() => undefined);
     });
     await openCounter(page);
-    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await expect(page.getByText('Seite 1 von 1 wird gelesen, lokal auf diesem Gerät.')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.getByRole('button', { name: 'Beurteilen' }).click();
-    await expect(page.getByText('Der Impfausweis wird gelesen, lokal auf diesem Gerät.')).toBeVisible();
-    await page.getByRole('button', { name: 'Neue Beratung' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
+    await page.getByRole('button', { name: 'Neuer Fall' }).click();
     release();
     await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.getByRole('button', { name: 'Beurteilen' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
     await expect(page.getByText('Shingrix')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Impfausweis' }).getByText('zu prüfen')).toHaveCount(0);
+    await expect(page.getByText('Im Impfausweis nachsehen')).toHaveCount(0);
   });
 
   test('a page the reader cannot read is counted, and the case still answers', async ({ page }) => {
@@ -632,10 +714,10 @@ test.describe('booklet scans on the counter screen', () => {
       r.fulfill({ status: 502, json: { error: { code: 'reader_unavailable', message: 'x', field: null } } }),
     );
     await openCounter(page);
-    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await expect(page.getByText(/1 Seite konnte nicht gelesen werden\./)).toBeVisible();
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.getByRole('button', { name: 'Beurteilen' }).click();
-    await expect(page.getByText('1 Seite konnte nicht gelesen werden.')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
   });
 });
