@@ -5,6 +5,7 @@ import { fmtDate, type Lang } from './format';
 import type { CheckEntry } from './model';
 import type { MetaLists } from './useMeta';
 import { COUNTER_NS } from './strings';
+import { CounterLensViewer } from '../evidence-lens/counter/CounterLens';
 
 /**
  * The booklet entries the reader is not sure of, asked one at a time in the place of the engine's question: the
@@ -76,6 +77,11 @@ function CheckCard({
           {e.note ? <p>{t('bookletNote', { note: e.note })}</p> : null}
         </div>
       ) : null}
+      {/* the page this entry was read from, next to the choices: the pharmacist decides looking at the booklet */}
+      <CounterLensViewer
+        target={{ key: `check:${e.id}`, page: e.page, crop: e.crop, label: `${vaccine} · ${e.dateRaw || '?'}` }}
+        compact
+      />
       <p className="cx-check-ask">{e.dates.length > 1 ? t('checkWhich') : t('checkOne')}</p>
       <ul className="cx-opts">
         {e.dates.map((d) => (

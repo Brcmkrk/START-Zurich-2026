@@ -626,7 +626,7 @@ const BOOKLET = {
   ],
 };
 const SCAN = { name: 'seite-1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) };
-const SUMMARY = '1 Seite(n) gelesen: 1 Impfung mit Datum. 1 Eintrag ist zu bestätigen.';
+const SUMMARY = '1 Seite(n) gelesen: 3 Einträge, davon 1 beurteilt. 1 Eintrag ist zu bestätigen.';
 
 test.describe('booklet scans on the Impfberatung', () => {
   test('a scan alone starts the case: the sure dose counts, the unsure date is asked first and sent only once kept', async ({
@@ -648,7 +648,11 @@ test.describe('booklet scans on the Impfberatung', () => {
     const panel = page.getByRole('region', { name: 'Impfausweis' });
     await expect(panel.getByText('Shingrix')).toBeVisible();
     await expect(panel.getByText('gelesen', { exact: true })).toBeVisible();
-    await expect(panel.getByText('Typhim')).toHaveCount(0);
+    // a vaccine outside the eight is listed as read, not assessed, and never sent (below)
+    const other = panel.locator('[data-other="true"]');
+    await expect(other).toHaveCount(1);
+    await expect(other).toContainText('Typhim');
+    await expect(other).toContainText('gelesen, nicht beurteilt');
     await expect(page.getByText('Vorläufig: 1 Eintrag im Impfausweis ist noch zu bestätigen. Er zählt erst danach.')).toBeVisible();
 
     // the unsure entry is not sent: only the sure dose, as documented
@@ -733,7 +737,8 @@ test.describe('booklet scans on the Impfberatung', () => {
 
     // the same page read again adds no dose and asks nothing twice
     await panel.locator('input[name="counter-scans"]').setInputFiles({ ...SCAN, name: 'seite-2.jpg' });
-    await expect(panel.getByText('2 Seite(n) gelesen: 1 Impfung mit Datum. 1 Eintrag ist zu bestätigen.')).toBeVisible();
+    await expect(panel.getByText('2 Seite(n) gelesen: 3 Einträge, davon 1 beurteilt. 1 Eintrag ist zu bestätigen.')).toBeVisible();
+    await expect(panel.locator('[data-other="true"]')).toHaveCount(1);
 
     const before = bodies.length;
     await page.getByRole('button', { name: 'Streichen, keine gültige Impfung' }).click();
