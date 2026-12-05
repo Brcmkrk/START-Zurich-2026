@@ -146,6 +146,9 @@ export function RecordEvidencePanel({
           const original = reading ? originalText(reading, field, t) : null;
           const corrected = state === 'corrected';
           const selected = lens.selection?.recordId === id && lens.selection.field === field;
+          // The review actions of a value open with "Show in booklet" on it, so the panel stays readable; without an
+          // image there is nothing to show, so they are always open.
+          const open = selected || !hasImage;
           return (
             <li key={field} className={cx('py-2.5', selected && 'bg-page')}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -172,34 +175,40 @@ export function RecordEvidencePanel({
               </dl>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {hasImage && (
-                  <SmallButton icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => lens.select(id, field)}>
+                  <SmallButton
+                    icon={<MapPin aria-hidden="true" className="size-4" />}
+                    onClick={() => lens.select(id, field)}
+                    pressed={selected}
+                  >
                     {t('evidenceLens.showInBooklet')}
                   </SmallButton>
                 )}
-                {state !== 'confirmed' && state !== 'corrected' && (
+                {open && state !== 'confirmed' && state !== 'corrected' && (
                   <SmallButton icon={<Check aria-hidden="true" className="size-4" />} onClick={() => setReview(field, 'confirmed')}>
                     {t('evidenceLens.confirmValue')}
                   </SmallButton>
                 )}
-                <SmallButton icon={<Pencil aria-hidden="true" className="size-4" />} onClick={() => setEditing(true)}>
-                  {t('evidenceLens.correctValue')}
-                </SmallButton>
-                {state !== 'unreadable' && (
+                {open && (
+                  <SmallButton icon={<Pencil aria-hidden="true" className="size-4" />} onClick={() => setEditing(true)}>
+                    {t('evidenceLens.correctValue')}
+                  </SmallButton>
+                )}
+                {open && state !== 'unreadable' && (
                   <SmallButton icon={<EyeOff aria-hidden="true" className="size-4" />} onClick={() => setReview(field, 'unreadable')}>
                     {t('evidenceLens.unreadable')}
                   </SmallButton>
                 )}
-                {state !== 'unknown' && (
+                {open && state !== 'unknown' && (
                   <SmallButton icon={<HelpCircle aria-hidden="true" className="size-4" />} onClick={() => setReview(field, 'unknown')}>
                     {t('evidenceLens.unknown')}
                   </SmallButton>
                 )}
-                {(state === 'confirmed' || state === 'unreadable' || state === 'unknown') && (
+                {open && (state === 'confirmed' || state === 'unreadable' || state === 'unknown') && (
                   <SmallButton icon={<Undo2 aria-hidden="true" className="size-4" />} onClick={() => setReview(field, 'unreviewed')}>
                     {t('evidenceLens.resetReview')}
                   </SmallButton>
                 )}
-                {hasImage && (
+                {open && hasImage && (
                   <SmallButton icon={<Crosshair aria-hidden="true" className="size-4" />} onClick={() => locate(field)}>
                     {mark ? t('evidenceLens.replaceMark') : t('evidenceLens.locate')}
                   </SmallButton>
@@ -261,11 +270,22 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-function SmallButton({ icon, children, onClick }: { icon: ReactNode; children: ReactNode; onClick(): void }) {
+function SmallButton({
+  icon,
+  children,
+  onClick,
+  pressed,
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+  onClick(): void;
+  pressed?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={pressed}
       className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-line bg-surface px-2.5 text-[15px] font-semibold text-ink hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       {icon}

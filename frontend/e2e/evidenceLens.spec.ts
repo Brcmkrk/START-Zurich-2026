@@ -153,6 +153,7 @@ test('a correction makes the last result stale; language switch keeps the lens; 
 
   const s = scenario('field');
   const panel = await showEntry(page, s.original_vaccine_name!);
+  await fieldItem(panel, 'dose').getByRole('button', { name: tr(L, 'evidenceLens.showInBooklet') }).click();
   await fieldItem(panel, 'dose').getByRole('button', { name: tr(L, 'evidenceLens.correctValue') }).click();
   const dose = panel.getByLabel(new RegExp(`^${escapeRe(tr(L, 'records.editor.dose'))}`));
   await dose.fill('2/2');

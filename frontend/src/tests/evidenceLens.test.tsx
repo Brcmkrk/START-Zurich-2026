@@ -252,6 +252,9 @@ describe('evidence lens: pharmacist review', () => {
 
     const items = within(region).getAllByRole('listitem');
     const dateItem = items.find((li) => within(li).queryByText(en('evidenceLens.field.administration_date')))!;
+    // The review actions of a value open with "Show in booklet" on that value.
+    expect(within(dateItem).queryByRole('button', { name: en('evidenceLens.confirmValue') })).not.toBeInTheDocument();
+    await user.click(within(dateItem).getByRole('button', { name: en('evidenceLens.showInBooklet') }));
     await user.click(within(dateItem).getByRole('button', { name: en('evidenceLens.confirmValue') }));
     expect(within(dateItem).getByText(en('evidenceLens.review.confirmed'))).toBeInTheDocument();
     expect(JSON.stringify(r.form().getValues('records'))).toBe(before);
@@ -289,6 +292,7 @@ describe('evidence lens: temporary state', () => {
     const dateItem = within(region)
       .getAllByRole('listitem')
       .find((li) => within(li).queryByText(en('evidenceLens.field.administration_date')))!;
+    await user.click(within(dateItem).getByRole('button', { name: en('evidenceLens.showInBooklet') }));
     await user.click(within(dateItem).getByRole('button', { name: en('evidenceLens.confirmValue') }));
     await act(async () => {
       await i18n.changeLanguage('fr-CH');
