@@ -121,7 +121,7 @@ export function BookletPanel({
     const src = booklet.sources[key];
     if (!src) return null;
     const label = `${meta?.vaccineLabel(d.vaccine, lang) ?? d.vaccine} · ${fmtDate(d.date, lang)}`;
-    return { key: `dose:${key}`, page: src.page, crop: src.crop, label };
+    return { key: `dose:${key}`, page: src.page, crop: src.crop, half: src.half, label };
   };
   return (
     <section className="cx-booklet" aria-labelledby={headingId}>
@@ -196,7 +196,7 @@ export function BookletPanel({
                   </span>
                   <span className="cx-dose-lens">
                     <ShowInBookletButton
-                      target={{ key: `other:${k}`, page: o.page, crop: o.crop, label: `${what} · ${date}` }}
+                      target={{ key: `other:${k}`, page: o.page, crop: o.crop, half: o.half, label: `${what} · ${date}` }}
                       onShow={setShown}
                     />
                   </span>
@@ -214,7 +214,7 @@ export function BookletPanel({
               <li key={k}>
                 {t('bookletPage', { page: u.page })}: {u.text}{' '}
                 <ShowInBookletButton
-                  target={{ key: `unread:${k}`, page: u.page, crop: u.crop, label: u.text }}
+                  target={{ key: `unread:${k}`, page: u.page, crop: u.crop, half: u.half, label: u.text }}
                   onShow={setShown}
                 />
               </li>

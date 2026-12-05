@@ -454,7 +454,13 @@ export function useCounter(lang: Lang) {
       const dose = { vaccine: entry.vaccine, date, product: entry.product, source: 'booklet' as const, confirmed: true };
       const notes = entry.note ? { ...x.booklet.notes, [doseKey(dose)]: entry.note } : x.booklet.notes;
       // the kept dose still opens the page it was read from in the evidence lens
-      const source = { page: entry.page, crop: entry.crop ?? null, dateRaw: entry.dateRaw, product: entry.product };
+      const source = {
+        page: entry.page,
+        crop: entry.crop ?? null,
+        ...(entry.half ? { half: entry.half } : {}),
+        dateRaw: entry.dateRaw,
+        product: entry.product,
+      };
       setS((y) => ({
         ...y,
         booklet: {

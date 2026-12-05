@@ -216,6 +216,7 @@ def _openai_read(model: str, image: bytes, media_type: str) -> dict:
     for r in out.get("rows") or []:
         if isinstance(r, dict):
             r["box"] = None
+            r.pop("cut", None)  # only the code that cut the photo says which half a row came from, never a model
     return out
 
 
@@ -278,6 +279,11 @@ def _local_schema(page: bool) -> dict:
             "properties": {"person": person, "tables": {"type": "array", "maxItems": 12, "items": table}}}
 
 
+# Where a landscape spread is cut into its two pages, as fractions of the photo's width (after EXIF rotation): each
+# page runs 2% past the middle, so the gutter is in both. An entry read from one cut carries that cut as photo_half.
+CUTS = {"left": (0.0, 0.52), "right": (0.48, 1.0)}
+
+
 def _pages(image: bytes, max_side: int) -> list[tuple[bytes, str | None, bool]] | None:
     """The images to read as (bytes, side, one page): a landscape spread as its left and right page (each 2% past the
     middle, so the gutter is in both), a portrait photo as one page, long side at most max_side, JPEG quality 85.
@@ -291,7 +297,7 @@ def _pages(image: bytes, max_side: int) -> list[tuple[bytes, str | None, bool]] 
     parts = [(None, 0.0, 1.0)]
     split = os.environ.get("BOOKLET_SPLIT", "1") == "1"
     if split and w > h:
-        parts = [("left", 0.0, 0.52), ("right", 0.48, 1.0)]
+        parts = [(k, a, b) for k, (a, b) in CUTS.items()]
     out = []
     for side, a, b in parts:
         p = im.crop((round(a * w), 0, round(b * w), h))
@@ -384,7 +390,8 @@ def _stream(req: urllib.request.Request, limit: float) -> str | None:
 
 
 def _ollama_read(model: str, image: bytes, media_type: str, max_side: int | None = None) -> dict:
-    """One read by one local model, in PROMPT's row format: each page in turn, sides set from the half that was sent."""
+    """One read by one local model, in PROMPT's row format: each page in turn, sides set from the half that was sent.
+    'cut' is the half of the photo a row was read from, set only when the code cut the photo (never the model's side)."""
     pages = _pages(image, max_side or int(os.environ.get("BOOKLET_MAX_SIDE", "1024")))
     views = pages if pages is not None else [(image, None, False)]
     person, rows = None, []
@@ -395,7 +402,7 @@ def _ollama_read(model: str, image: bytes, media_type: str, max_side: int | None
             person = p
         for t in rd.get("tables") or []:
             for r in t.get("rows") or []:
-                rows.append({"side": side or t.get("side"), "section_heading": t.get("heading"),
+                rows.append({"side": side or t.get("side"), "cut": side, "section_heading": t.get("heading"),
                              "date_raw": r.get("date"), "date_alt": r.get("date_alt"), "product_raw": r.get("product"),
                              "sticker": bool(r.get("lot")), "lot": r.get("lot"), "expiry_raw": r.get("exp"),
                              "legible": r.get("legible"), "note": r.get("note"), "box": None})
@@ -650,6 +657,15 @@ def _month_first(raw: str, birth: date | None, us: bool) -> tuple[list[str], str
     return [], None, False
 
 
+def _photo_half(cut) -> dict | None:
+    """The half of the photo an entry was read from, as {x, y, w, h} fractions of the photo the reader got (EXIF
+    rotation applied, the frame the browser shows): only for a row read from a cut the code made, else None."""
+    if not isinstance(cut, str) or cut not in CUTS:
+        return None
+    a, b = CUTS[cut]
+    return {"x": a, "y": 0.0, "w": round(b - a, 6), "h": 1.0}
+
+
 def entries_from(reads: list[dict], birth: date | None = None) -> dict:
     """The BookletRead answer from one or more reads of the same photo. The first read is the base; every other read
     can only add doubt, never remove it."""
@@ -735,6 +751,7 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
             "note": row.get("note") or (f"written in the {hv} table" if hv and vacc and hv not in (vacc, "other")
                                          and vacc != "other" else None),
             "crop": _crop(box),
+            "photo_half": _photo_half(row.get("cut")),
         })
     person = next((rd.get("person") for rd in reads if (rd.get("person") or {}).get("birth_date_raw")
                    or (rd.get("person") or {}).get("canton")), None)

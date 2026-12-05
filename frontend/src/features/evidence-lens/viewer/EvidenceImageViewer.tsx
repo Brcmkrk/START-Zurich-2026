@@ -169,11 +169,11 @@ function ToolButton({
 }
 
 function OverlayShape({ overlay, width, height }: { overlay: OverlayRegion; width: number; height: number }) {
-  const { region, tone, label, candidate } = overlay;
+  const { region, tone, label, candidate, dimOutside } = overlay;
   const color = TONE_COLORS[tone];
   const paint = {
     fill: color,
-    fillOpacity: 0.1,
+    fillOpacity: dimOutside ? 0 : 0.1,
     stroke: color,
     strokeWidth: tone === 'selected' ? 3 : 2,
     strokeDasharray: candidate ? '6 4' : undefined,
@@ -190,19 +190,30 @@ function OverlayShape({ overlay, width, height }: { overlay: OverlayRegion; widt
     );
   }
   const b = region.boundingBox;
-  return (
+  const [x, y, w, h] = [b.x * width, b.y * height, b.width * width, b.height * height];
+  const rect = (
     <rect
       data-testid="evidence-overlay"
       data-region-id={region.id}
       data-tone={tone}
-      x={b.x * width}
-      y={b.y * height}
-      width={b.width * width}
-      height={b.height * height}
+      data-dim-outside={dimOutside ? 'true' : undefined}
+      x={x}
+      y={y}
+      width={w}
+      height={h}
       {...paint}
     >
       {title}
     </rect>
+  );
+  if (!dimOutside) return rect;
+  // the whole image minus the region (even-odd), lightly tinted: the eye goes to the part that is left clear
+  const outside = `M0 0H${width}V${height}H0Z M${x} ${y}h${w}v${h}h${-w}Z`;
+  return (
+    <g>
+      <path data-testid="evidence-overlay-dim" d={outside} fillRule="evenodd" fill="#0f172a" fillOpacity={0.28} />
+      {rect}
+    </g>
   );
 }
 

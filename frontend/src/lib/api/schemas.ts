@@ -201,6 +201,7 @@ const bookletEntrySchema = z.object({
   counts_for: optionalNullableString,
   note: optionalNullableString,
   crop: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
+  photo_half: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).nullable().optional(),
 });
 
 export const bookletReadSchema = z.object({

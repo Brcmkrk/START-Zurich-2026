@@ -1442,7 +1442,8 @@
       "page": "Page known, location unavailable",
       "multiple": "Several possible locations: check which one is meant",
       "unavailable": "Location unavailable",
-      "manual": "Marked by pharmacist"
+      "manual": "Marked by pharmacist",
+      "half": "Read from this half of the photo"
     },
     "origin": {
       "reader": "region estimated by the booklet reader, not checked",
@@ -1459,6 +1460,7 @@
       "image_missing": "The original image is no longer available (removed or replaced), so the evidence cannot be shown."
     },
     "manualHint": "A mark shows where you found the value. It does not confirm the value.",
+    "halfHint": "The reader gives the half of the photo it read this entry from, not the row itself.",
     "locatingHint": "Draw a rectangle around the {{target}} on the image, then confirm the region.",
     "target": {
       "record": "entry"

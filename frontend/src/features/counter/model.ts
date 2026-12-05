@@ -255,6 +255,8 @@ export interface OtherEntry {
   dateRaw: string;
   /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
   crop?: BookletCrop | null;
+  /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
+  half?: BookletCrop | null;
 }
 
 export interface UnreadEntry {
@@ -262,6 +264,8 @@ export interface UnreadEntry {
   text: string;
   /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
   crop?: BookletCrop | null;
+  /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
+  half?: BookletCrop | null;
 }
 
 /**
@@ -271,6 +275,8 @@ export interface UnreadEntry {
 export interface EntrySource {
   page: number;
   crop: BookletCrop | null;
+  /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
+  half?: BookletCrop | null;
   dateRaw: string;
   product: string | null;
 }
@@ -303,6 +309,8 @@ export interface CheckEntry {
   note: string | null;
   /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
   crop?: BookletCrop | null;
+  /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
+  half?: BookletCrop | null;
 }
 
 export interface BookletState {
@@ -417,6 +425,7 @@ export function bookletDoses(
         date: !e.unclear && e.date && isIsoDate(e.date) ? e.date : null,
         dateRaw: e.date_raw,
         ...(e.crop ? { crop: e.crop } : {}),
+        ...(e.photo_half ? { half: e.photo_half } : {}),
       });
       continue;
     }
@@ -438,10 +447,11 @@ export function bookletDoses(
         reason: e.unclear_reason,
         note,
         ...(e.crop ? { crop: e.crop } : {}),
+        ...(e.photo_half ? { half: e.photo_half } : {}),
       });
     } else {
       const text = [e.product, e.date_raw, note].filter((x) => x && x.trim()).join(' · ');
-      if (text) unread.push({ page, text, ...(e.crop ? { crop: e.crop } : {}) });
+      if (text) unread.push({ page, text, ...(e.crop ? { crop: e.crop } : {}), ...(e.photo_half ? { half: e.photo_half } : {}) });
     }
   }
   return { doses, toCheck, unread, other, notes };
@@ -455,7 +465,15 @@ export function bookletSources(entries: BookletEntry[], page: number): Record<st
   const out: Record<string, EntrySource> = {};
   for (const d of bookletDoses(entries, page).doses) {
     const e = entries.find((x) => x.date === d.date && (x.counts_for !== undefined ? x.counts_for : x.vaccine) === d.vaccine);
-    if (e) out[doseKey(d)] = { page, crop: e.crop ?? null, dateRaw: e.date_raw, product: e.product ?? null };
+    if (e) {
+      out[doseKey(d)] = {
+        page,
+        crop: e.crop ?? null,
+        ...(e.photo_half ? { half: e.photo_half } : {}),
+        dateRaw: e.date_raw,
+        product: e.product ?? null,
+      };
+    }
   }
   return out;
 }

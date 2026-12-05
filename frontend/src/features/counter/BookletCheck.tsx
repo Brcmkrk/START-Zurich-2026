@@ -79,7 +79,7 @@ function CheckCard({
       ) : null}
       {/* the page this entry was read from, next to the choices: the pharmacist decides looking at the booklet */}
       <CounterLensViewer
-        target={{ key: `check:${e.id}`, page: e.page, crop: e.crop, label: `${vaccine} · ${e.dateRaw || '?'}` }}
+        target={{ key: `check:${e.id}`, page: e.page, crop: e.crop, half: e.half, label: `${vaccine} · ${e.dateRaw || '?'}` }}
         compact
       />
       <p className="cx-check-ask">{e.dates.length > 1 ? t('checkWhich') : t('checkOne')}</p>

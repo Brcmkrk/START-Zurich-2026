@@ -194,6 +194,16 @@ components:
         unclear_reason: {type: [string, "null"]}
         alternatives: {type: array, items: {type: string}, description: "Other readings of an unclear date"}
         crop: {type: object, properties: {x: {type: number}, y: {type: number}, w: {type: number}, h: {type: number}}}
+        photo_half:
+          description: >-
+            Optional. The half of the photo the entry was read from, as fractions {x, y, w, h} of the photo the reader
+            got (EXIF rotation applied, the frame the browser shows): {x: 0, y: 0, w: 0.52, h: 1} or
+            {x: 0.48, y: 0, w: 0.52, h: 1} (each cut runs 2% past the middle). Set only when the reader itself cut a
+            landscape photo into its two pages, so the half is fixed by the cut it sent, not chosen by a model. Null when
+            the photo was read whole or the side came from a model. A page region, never a row box: crop stays the row box.
+          oneOf:
+            - {type: object, required: [x, y, w, h], properties: {x: {type: number}, y: {type: number}, w: {type: number}, h: {type: number}}}
+            - {type: "null"}
     BookletRead:
       type: object
       properties:
