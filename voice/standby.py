@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import queue
 import threading
+import warnings
 
 from voice.events import safe
 
@@ -65,6 +66,8 @@ class Desk:
     def watch(self, mic, stop, rate=16000):
         """Publish ringing on/off from the level on the call input. Ends when stop is set."""
         blocks, recent, ringing = int(rate * BLOCK_S), [], False
+        # a silent speaker delivers no loopback data, and soundcard warns about every gap: not news while we wait
+        warnings.filterwarnings("ignore", message="data discontinuity")
         try:
             with mic.recorder(samplerate=rate, channels=1, blocksize=blocks) as rec:
                 while not stop.is_set():
