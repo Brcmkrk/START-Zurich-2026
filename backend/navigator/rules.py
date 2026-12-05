@@ -52,8 +52,28 @@ def cantonal_cite(rule: CantonRule | None, general=None) -> list[Cite]:
 
 
 # ---------------------------------------------------------------- pharmacy (canton) ---------------------------------
+DUE_STATUSES = ("due_now", "booster_due", "catch_up", "on_request")
+
+
+def _contra_anaphylaxis() -> V:
+    return V("doctor_needed", "contra.anaphylaxis", "contra_anaphylaxis", {}, [S.D01_CONTRA])
+
+
 def pharmacy(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bool | None,
              product_has_ipv: bool = False, on: date = TODAY) -> V:
+    """The canton's verdict, after the contraindication for all vaccines (D01 p43, 5 c): anaphylaxis after an earlier
+    vaccination or to a vaccine component sends every vaccine to the doctor. A named egg allergy only adds the plan's
+    sentence, because egg protein counts only when the reaction to it was anaphylactic."""
+    if p.severe_vaccine_reaction:
+        return _contra_anaphylaxis()
+    v = _pharmacy_canton(p, vaccine, table, first_dose, product_has_ipv, on)
+    if p.egg_allergy:
+        v = V(v.value, v.rule_id, v.key + "+contra_egg_note", v.params, v.cites + [S.D01_CONTRA])
+    return v
+
+
+def _pharmacy_canton(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bool | None,
+                     product_has_ipv: bool = False, on: date = TODAY) -> V:
     if table is None:
         return V("needs_info", "canton.table_missing", "table_missing")
     rule = table.rule(p.canton, vaccine)
@@ -150,6 +170,9 @@ def coverage(p: Patient, indication: bool | None, ind_cites: list, pharm: V, cat
         key, cite = exceptions[0]
         new = V("covered_with_medical_order", "okp.art4a_1bis." + key[4:], "okp_medical_order_" + key, {},
                 ind_cites + [cite])
+    elif pharm.rule_id == "contra.anaphylaxis":
+        new = V("covered_with_medical_order", "okp.contraindication", "okp_contra_doctor", {},
+                ind_cites + [S.D01_CONTRA, S.D03_PHARMACY])
     elif age is not None and age < 16:
         new = V("covered_with_medical_order", "okp.pharmacy_min_age", "okp_under16", {},
                 ind_cites + [S.D03_UNDER16, S.D03_UNDER16_DOCTOR])
@@ -197,6 +220,29 @@ def _status(rec: V, pharm: V, due: str | None) -> str:
     if rec.value == "optional_on_request":
         return "on_request"
     return {"booster": "booster_due", "catch_up": "catch_up"}.get(due, "due_now")
+
+
+def contraindications(p: Patient, r: Result) -> Result:
+    """D01 p43, 5 c, applied after the vaccine's own rule. Anaphylaxis: the pharmacy verdict is the contraindication
+    (a rule that set its own doctor verdict keeps doctor_needed) and every open or due dose goes to the doctor.
+    A severe acute illness: a dose due today is postponed; the recommendation stays, its timing moves to later, and
+    the pharmacy reason says not today (the canton's permission itself is unchanged)."""
+    if p.severe_vaccine_reaction:
+        if r.pharmacy.rule_id != "contra.anaphylaxis":
+            c = _contra_anaphylaxis()
+            r.pharmacy = V(c.value, c.rule_id, c.key, {}, list(dict.fromkeys(c.cites + r.pharmacy.cites)))
+        if r.status not in ("not_recommended", "up_to_date", "due_later"):
+            r.status = "doctor_needed"
+        return r
+    if p.acute_illness and r.status not in ("not_recommended", "up_to_date", "due_later"):
+        # whatever is still open, no dose today: the pharmacy reason says so; a dose that is due moves to later
+        r.pharmacy = V(r.pharmacy.value, r.pharmacy.rule_id, r.pharmacy.key + "+contra_acute_today", r.pharmacy.params,
+                       list(dict.fromkeys(r.pharmacy.cites + [S.D01_ACUTE])))
+        if r.status in DUE_STATUSES:
+            r.recommended = V("due_later", "contra.acute_illness", "contra_acute_illness", {},
+                              list(dict.fromkeys(r.recommended.cites + [S.D01_ACUTE])))
+            r.status, r.next_due = "due_later", None
+    return r
 
 
 def _young(p: Patient, vaccine: str, table, on: date = TODAY) -> Result:

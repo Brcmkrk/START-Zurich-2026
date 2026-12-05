@@ -1093,6 +1093,77 @@ def _upcoming_age(t: str):
     return None, None, None
 
 
+_ANAPHYLAXIS = re.compile(
+    r"anaphyla\w*|allergische\w* schock\w*|schwere\w* allergische\w* reaktion\w*|choc\w* allergique\w*|"
+    r"réactions? allergiques? (?:grave|sévère)s?|severe allergic reactions?|allergic shock")
+_EGG = re.compile(r"\b(?:ei|eier|hühnerei\w*|eiweiss\w*|œufs?|oeufs?|eggs?)\b|\bei-?allergi\w*|hühnereiallergi\w*")
+_EGG_ALLERGY = re.compile(
+    r"\b(?:hühner)?ei-?allergi\w*|allergi\w*\s+(?:gegen|auf)\s+(?:hühner)?(?:ei|eier|eiweiss)\b|"
+    r"allergi\w*\s+aux\s+(?:œufs?|oeufs?)|\begg\s+allerg\w*|allerg\w*\s+to\s+eggs?\b")
+# a cause that is not a vaccine: bee or wasp sting, food, a drug, latex, contrast agent
+_OTHER_ALLERGEN = re.compile(
+    r"\b(?:biene\w*|wespe\w*|insekt\w*|stich\w*|bees?|wasps?|insects?|stings?|abeilles?|guêpes?|piqûres?|"
+    r"nüsse\w*|nuss|erdnüsse\w*|erdnuss\w*|nuts?|peanuts?|arachides?|noix|lebensmittel\w*|food|aliment\w*|"
+    r"penicillin\w*|pénicilline|antibiotik\w*|antibiotiques?|antibiotics?|medikament\w*|médicaments?|medications?|drugs?|"
+    r"latex|kontrastmittel\w*|contrast)\b")
+_VACCINE_WORD = re.compile(r"impf\w*|vaccin\w*|spritze\w*|piqûre\w*|\bshots?\b|\bjabs?\b|\bdose\w*|bestandteil\w*|"
+                           r"composant\w*|component\w*")
+_FEVER = re.compile(r"\b(?:fieber\w*|fiebrig\w*|febril\w*|fébrile\w*|fièvre|fever\w*)\b|\b(?:akut|schwer)\w*\s+(?:erkrankt|krank)\b|"
+                    r"maladie\s+aiguë|acutely\s+ill|severe(?:ly)?\s+(?:acute\s+)?ill(?:ness)?\b")
+_NO_FEVER = re.compile(r"fieberfrei|afebril\w*|apyrétique|fever-free|without\s+(?:a\s+)?fever|sans\s+fièvre")
+_PAST = re.compile(r"\b(?:hatte\w*|gehabt|letzte\w*|vorige\w*|früher\w*|vor\s+(?:\d+|einer|einem|zwei|drei|wenigen)\b|"
+                   r"had|last|ago|previous\w*|earlier|avait|eu|dernière?s?|passée?s?|précédente?s?|il\s+y\s+a|"
+                   r"nach\s+der|after|après)\b")
+_NOW = re.compile(r"\b(?:heute|aktuell|derzeit|jetzt|momentan|seit\s+gestern|today|currently|now|right now|"
+                  r"aujourd'hui|actuellement|en\s+ce\s+moment|depuis\s+hier)\b")
+
+
+_CLAUSE_END = re.compile(r"[;!?]|(?<!\d)[.,]|[.,](?!\d)")  # '39,5 Grad' stays in one clause
+
+
+def _clause_at(t: str, m: re.Match) -> str:
+    """The comma-separated statement around a match."""
+    a = max((x.end() for x in _CLAUSE_END.finditer(t, 0, m.start())), default=0)
+    b = _CLAUSE_END.search(t, m.end())
+    return t[a:b.start() if b else len(t)]
+
+
+def _contraindication_facts(t: str, patient: dict, ev: dict, span) -> None:
+    """D01 p43, 5 c: anaphylaxis after an earlier vaccination or to a vaccine component (severe_vaccine_reaction), a
+    severe acute illness today (acute_illness: the vaccination is postponed), and an egg allergy. Anaphylaxis to a
+    cause that is not a vaccine (a sting, a food, a drug) is not read; anaphylaxis to egg is read as both, because
+    egg protein can be a vaccine component. A fever in the past or after an earlier vaccination is not acute now."""
+    for m in _ANAPHYLAXIS.finditer(t):
+        clause = _clause_at(t, m)
+        if _negated(t, m.start(), m.end()):
+            patient.setdefault("severe_vaccine_reaction", False)
+            continue
+        egg = _EGG.search(clause)
+        if egg:
+            patient["egg_allergy"] = True
+            ev["egg_allergy"] = span(m)
+        elif _OTHER_ALLERGEN.search(clause) and not _VACCINE_WORD.search(clause):
+            continue
+        patient["severe_vaccine_reaction"] = True
+        ev["severe_vaccine_reaction"] = span(m)
+        break
+    m = _EGG_ALLERGY.search(t)
+    if m and not _negated(t, m.start(), m.end()) and "egg_allergy" not in patient:
+        patient["egg_allergy"] = True
+        ev["egg_allergy"] = span(m)
+    for m in _FEVER.finditer(t):
+        clause = _clause_at(t, m)
+        if _NO_FEVER.search(clause) or _negated(t, m.start(), m.end()):
+            patient["acute_illness"] = False
+            ev["acute_illness"] = span(m)
+            continue
+        if _PAST.search(clause) and not _NOW.search(clause):
+            continue
+        patient["acute_illness"] = True
+        ev["acute_illness"] = span(m)
+        break
+
+
 def extract(question: str) -> dict:
     """Return {"language", "vaccines", "out_of_scope", "patient", "evidence": {fact: words}, "open": [...],
     "dates": [(history index, first day, last day)]}."""
@@ -1376,6 +1447,7 @@ def extract(question: str) -> dict:
     if m:
         patient["nursing_home_resident"] = True
         ev["nursing_home_resident"] = span(m)
+    _contraindication_facts(t, patient, ev, span)
     # health: definite codes, then graded ones (negated words skipped)
     conds, cond_ev, open_items, negated = [], [], [], []
     diabetes_controlled = False

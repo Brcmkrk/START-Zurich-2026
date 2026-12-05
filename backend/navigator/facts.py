@@ -184,6 +184,11 @@ class Patient:
     tbe_dose_count: int | None = None
     zoster_dose_count: int | None = None
     pregnancy_day: int | None = None  # day within the completed week, when given
+    # contraindications (D01 p43, 5 c): anaphylaxis after an earlier vaccination or to a vaccine component; a severe
+    # acute illness today (the vaccination is postponed); an egg allergy (only anaphylaxis to a component counts)
+    severe_vaccine_reaction: bool | None = None
+    acute_illness: bool | None = None
+    egg_allergy: bool | None = None
 
     def with_(self, **kw) -> "Patient":
         return replace(self, **kw)

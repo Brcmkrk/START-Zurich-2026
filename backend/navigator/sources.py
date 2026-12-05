@@ -192,4 +192,7 @@ D03_UNDER16_DOCTOR = c("D03", 3, "2.1", "Bei jüngeren Versicherten überprüfen
 D01_MEN_1115 = c("D01", 14, "1.4 d", "allen Jugendlichen im Alter von 11– 15 Jahren als ergänzende Impfung empfohlen")
 D01_MEN_CATCHUP = c("D01", 16, "2", "ggf. fehlende Impfung gegen Meningokokken B und ACWY (bis zum 5. bzw. bis zum 20. Geburtstag)")
 D05_MAT_WINDOW = c("D05", 4, "Schwangere", "Abrysvo® soll allen Schwangeren zwischen der 32+0 und 36+0 SSW (Schwangerschaftswoche) angeboten und verabreicht werden, wenn der voraussichtliche Geburtstermin zwischen Anfang Oktober und Ende März liegt")
+# contraindications for all vaccines and a severe acute illness (D01 p43, 5. Allgemeine Hinweise, c)
+D01_CONTRA = c("D01", 43, "5 c", "Kontraindikationen für alle Impfungen: anaphylaktische Reaktion auf eine frühere Impfung oder einen Impfstoffbestandteil.")
+D01_ACUTE = c("D01", 43, "5 c", "Bei einer schweren, akuten Erkrankung ist die Impfung zu verschieben.")
 D01_TBE_AGE = c("D01", 22, "3.1 a", "Die Impfung wird allen Erwachsenen und Kindern im Allgemeinen neu bereits ab 3 Jahren empfohlen")

@@ -221,6 +221,22 @@ T = {
     "ans_today": ("Heute:", "Aujourd'hui :", "Today:"),
     "ans_2027": ("Ab 1.1.2027:", "Dès le 1.1.2027 :", "From 1 Jan 2027:"),
     "ans_question": ("Noch zu klären:", "À clarifier :", "Still to ask:"),
+    # --- contraindications (D01 p43, 5 c)
+    "contra_anaphylaxis": ("Anaphylaxie nach einer früheren Impfung oder auf einen Impfstoffbestandteil: Kontraindikation für alle Impfungen. Nicht in der Apotheke impfen, ärztlich abklären.",
+                           "Anaphylaxie après une vaccination antérieure ou à un composant du vaccin : contre-indication pour tous les vaccins. Ne pas vacciner en pharmacie, faire évaluer par un médecin.",
+                           "Anaphylaxis after an earlier vaccination or to a vaccine component: a contraindication for all vaccines. Do not vaccinate in the pharmacy; refer to a doctor."),
+    "okp_contra_doctor": ("Bezahlt, aber wegen der Kontraindikation nur über den Arzt (ärztliche Anordnung).",
+                          "Remboursé, mais en raison de la contre-indication seulement via le médecin (ordre médical).",
+                          "Covered, but because of the contraindication only via a doctor (doctor's order)."),
+    "contra_acute_illness": ("Schwere akute Erkrankung: Impfung verschieben und nach der Genesung impfen.",
+                             "Maladie aiguë sévère : reporter la vaccination et vacciner après la guérison.",
+                             "Severe acute illness: postpone the vaccination and give it after recovery."),
+    "contra_acute_today": ("Heute nicht impfen: schwere akute Erkrankung.",
+                           "Ne pas vacciner aujourd'hui : maladie aiguë sévère.",
+                           "Do not vaccinate today: severe acute illness."),
+    "contra_egg_note": ("Eiallergie: Kontraindikation ist nur eine anaphylaktische Reaktion auf eine frühere Impfung oder einen Impfstoffbestandteil; Bestandteile in der Fachinformation prüfen.",
+                        "Allergie aux œufs : seule une réaction anaphylactique à une vaccination antérieure ou à un composant du vaccin est une contre-indication ; vérifier les composants dans l'information professionnelle.",
+                        "Egg allergy: only an anaphylactic reaction to an earlier vaccination or to a vaccine component is a contraindication; check the components in the product information."),
     # --- co-administration and disclaimer
     "coadmin_ok": ("Gleichzeitig möglich: zwischen inaktivierten Impfstoffen ist kein Abstand nötig (verschiedene Injektionsstellen).", "Possible le même jour : aucun intervalle nécessaire entre vaccins inactivés (sites d'injection différents).", "Can be given together: no interval needed between inactivated vaccines (separate sites)."),
     "disclaimer": ("Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet.", "Information générale issue de sources officielles (état 02.12.2026). Le/la pharmacien·ne décide.", "General information from official sources (data frozen 2 Dec 2026). The pharmacist decides."),
@@ -325,6 +341,14 @@ QUESTIONS = {
 }
 
 LANG_IX = {"de": 0, "fr": 1, "en": 2}
+# contract I1: the date of the last dose when the record shows none (Question.input "date")
+LAST_DOSE_Q = {
+    "dtp_booster": ("Wann war die letzte Tetanusimpfung (dT, dTpa)? Datum aus dem Impfausweis.",
+                    "Quand a eu lieu le dernier vaccin contre le tétanos (dT, dTpa) ? Date du carnet de vaccination.",
+                    "When was the last tetanus dose (dT, dTpa)? Date from the vaccination record."),
+}
+LAST_DOSE_UNKNOWN = ("Datum unbekannt (Impfstatus unbekannt)", "Date inconnue (statut vaccinal inconnu)",
+                     "Date unknown (vaccination status unknown)")
 
 
 def fmt_date(d, lang):

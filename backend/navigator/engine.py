@@ -9,8 +9,9 @@ from . import ENGINE_VERSION, sources as S
 from .canton import CANTONS, default_table
 from .conditions import CONDITIONS, IMMUNO_RANK, immuno_level
 from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_months, add_years, birth_window, resolve_dose_name
-from .i18n import text, LABELS, CALC, QUESTIONS, CONFIRM_OPTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date
-from .rules import RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite
+from .i18n import (text, LABELS, CALC, QUESTIONS, CONFIRM_OPTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date,
+                   LAST_DOSE_Q, LAST_DOSE_UNKNOWN)
+from .rules import RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite, contraindications
 
 CANDIDATES = {  # field -> values to try (order = priority on ties)
     "immunodeficiency": ["none", "moderate", "severe"],
@@ -23,6 +24,9 @@ CANDIDATES = {  # field -> values to try (order = priority on ties)
     "heart_failure_covid_criterion": [True, False],
 }
 INJURY = (None, "none", "clean_minor", "other_wound")
+# Verdicts that wait for the date of the last dose when the record has none of that vaccine: the counter asks for the
+# date (contract I1, field "last_dose.<vaccine>"); "unknown" there means an unknown vaccination status.
+LAST_DOSE_RULES = {"dtp_booster": ("dtp.rec.last_dose",)}
 
 
 class InputError(ValueError):
@@ -57,7 +61,7 @@ def _int(d: dict, key: str, lo: int, hi: int, field: str):
 BOOL_FIELDS = ("pregnant", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
                "stays_in_tbe_area", "dt_basic_complete", "heart_failure_covid_criterion",
                "immunodeficiency_present", "pertussis_this_pregnancy", "rsv_previous_dose", "infant_rsv_antibody",
-               "tbe_last_only")
+               "tbe_last_only", "severe_vaccine_reaction", "acute_illness", "egg_allergy")
 DOSE_SOURCES = ("booklet", "patient", "pharmacist")
 # A misspelt key ("pregnent") would otherwise drop a fact without a trace, so unknown keys are refused.
 REQUEST_FIELDS = ("patient", "vaccines", "language", "today", "product_has_ipv")
@@ -66,7 +70,8 @@ PATIENT_FIELDS = ("canton", "birth_date", "age_years", "pregnant", "pregnancy_we
                   "stays_in_tbe_area", "injury", "dt_basic_complete", "history", "heart_failure_covid_criterion",
                   "covid19_infection", "immunodeficiency_present", "pertussis_this_pregnancy",
                   "birth_month", "pregnancy_day", "delivery_date", "rsv_previous_dose", "infant_rsv_antibody",
-                  "tbe_last_only", "tbe_dose_count", "zoster_dose_count")
+                  "tbe_last_only", "tbe_dose_count", "zoster_dose_count", "severe_vaccine_reaction",
+                  "acute_illness", "egg_allergy")
 DOSE_FIELDS = ("vaccine", "date", "product", "source", "confirmed")
 
 
@@ -168,7 +173,9 @@ def parse_patient(d: dict) -> Patient:
                 infant_rsv_antibody=d.get("infant_rsv_antibody"),
                 tbe_last_only=d.get("tbe_last_only"),
                 tbe_dose_count=_int(d, "tbe_dose_count", 1, None, "patient.tbe_dose_count"),
-                zoster_dose_count=_int(d, "zoster_dose_count", 1, None, "patient.zoster_dose_count"))
+                zoster_dose_count=_int(d, "zoster_dose_count", 1, None, "patient.zoster_dose_count"),
+                severe_vaccine_reaction=d.get("severe_vaccine_reaction"), acute_illness=d.get("acute_illness"),
+                egg_allergy=d.get("egg_allergy"))
     if p.delivery_date and p.delivery_date > TODAY:
         raise InputError("The delivery date cannot be after today.", "patient.delivery_date")
     if p.injury not in INJURY:
@@ -199,6 +206,7 @@ def evaluate(p: Patient, vaccines, table, ipv=False, on=TODAY) -> dict[str, Resu
             out[v] = RULES[v](p, table, product_has_ipv=ipv, on=on)
         else:
             out[v] = RULES[v](p, table, on=on)
+        contraindications(p, out[v])
     return out
 
 
@@ -304,7 +312,7 @@ def _today_version(v):
     return v
 
 
-def best_question(p: Patient, vaccines, table, ipv, base_sig):
+def best_question(p: Patient, vaccines, table, ipv, base_sig, res=None):
     """The one unknown fact whose answer changes the most verdicts (computed, not listed)."""
     best = None
     for field, values in CANDIDATES.items():
@@ -349,6 +357,14 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
                 codes.append(code)
         if changed and (best is None or len(changed) > len(best[1])):
             best = ("conditions", changed, codes)
+    if p.record() is True:
+        # the record is there but shows no dose of a vaccine whose verdict waits for the last dose: ask for its date
+        res = res or verdicts(p, vaccines, table, ipv)
+        for v in vaccines:
+            if res[v].recommended.rule_id in LAST_DOSE_RULES.get(v, ()) and not p.doses(v):
+                changed = {k for k in base_sig if k.startswith(v + ".") and base_sig[k] == "needs_info"}
+                if changed and (best is None or len(changed) >= len(best[1])):
+                    best = (f"last_dose.{v}", changed, None)
     if "tbe" in vaccines and (field := p.tbe_series_open()):
         changed = {k for k in base_sig if k.startswith("tbe.") and base_sig[k] == "needs_info"}
         if changed:
@@ -419,10 +435,14 @@ def decide(req: dict, table=None) -> dict:
     p = parse_patient(req.get("patient") or {})
     res = verdicts(p, vaccines, table, ipv)
     sig = signature(res)
-    q = best_question(p, vaccines, table, ipv, sig)
+    q = best_question(p, vaccines, table, ipv, sig, res)
     li = LANG_IX[lang]
     question = None
-    if q:
+    if q and q[0].startswith("last_dose."):
+        field, changed, _ = q
+        question = {"field": field, "text": LAST_DOSE_Q[field.split(".", 1)[1]][li], "input": "date",
+                    "options": [{"value": "unknown", "label": LAST_DOSE_UNKNOWN[li]}], "changes": sorted(changed)}
+    elif q:
         field, changed, values = q
         m = re.fullmatch(r"history\[(\d+)\]\.confirmed", field)
         if m:
