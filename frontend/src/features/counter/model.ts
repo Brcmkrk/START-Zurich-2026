@@ -307,12 +307,12 @@ export interface CheckEntry {
   year?: number;
   /** For a year-only entry: the answers (cell keys) that differ between the first and the last possible day. */
   depends?: string[];
-  /** A year-only entry like another one on the same page (two doses written "1975"): it needs its own date. */
+  /** A year-only entry like another one on the same page (two doses written "1981"): it needs its own date. */
   sameYear?: boolean;
 }
 
 /**
- * A row the reader found struck out or entered by mistake ("falscher Patient"): never asked, never sent. The panel lists
+ * A row the reader found struck out or entered by mistake ("falsche Person"): never asked, never sent. The panel lists
  * it apart, and the pharmacist can still count it.
  */
 export interface CrossedEntry {
@@ -324,7 +324,7 @@ export interface CrossedEntry {
   /** The readings of its date (ISO); empty when the date could not be read. */
   dates: string[];
   dateRaw: string;
-  /** The remark next to the row ("falscher Patient"), or the word the reader saw. */
+  /** The remark next to the row ("falsche Person"), or the word the reader saw. */
   remark: string | null;
   note: string | null;
   /** The reader's reason without the crossed-out clause: what is still unsure once the pharmacist counts it. */
@@ -767,7 +767,7 @@ export function withYearChecks(toCheck: CheckEntry[], years: YearEntry[]): Check
 
 /**
  * Crossed-out rows and year-only entries of newly read pages, added to the case's own. A page read again (a row like
- * one from another page) adds nothing. A second year-only entry like one on the same page (two doses written "1975")
+ * one from another page) adds nothing. A second year-only entry like one on the same page (two doses written "1981")
  * is not counted from the year alone: it goes to the check list, where the pharmacist types its date or strikes it.
  */
 export function addBookletRows(

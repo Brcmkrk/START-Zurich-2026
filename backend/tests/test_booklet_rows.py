@@ -24,7 +24,7 @@ def test_reason_words_the_counter_routes_on():
     assert CROSSED == "the row may be crossed out or entered by mistake"
     e = one(row(date_raw="1981"))
     assert (e["date"], e["unclear_reason"], e["alternatives"]) == ("1981-01-01", YEAR_ONLY, [])
-    e = one(row(product_raw="Fluarix", section_heading="Grippe", date_raw="2.11.19", note="falscher Patient"))
+    e = one(row(product_raw="Fluarix", section_heading="Grippe", date_raw="2.11.19", note="falsche Person eingetragen"))
     assert e["unclear_reason"] == f"{CROSSED} ('falsch' is written next to it)"
 
 
@@ -60,7 +60,7 @@ def test_ordinary_rows_are_not_read_as_crossed_out(kw):
     assert CROSSED not in (e["unclear_reason"] or "")
 
 
-@pytest.mark.parametrize("note", ["falscher Patient", "irrtümlich eingetragen", "storniert", "annulé", "barré",
+@pytest.mark.parametrize("note", ["falsche Person", "irrtümlich eingetragen", "storniert", "annulé", "barré",
                                   "crossed out", "Fehleintrag", "nicht verabreicht", "errore"])
 def test_remarks_that_void_the_row_are_read_as_crossed_out(note):
     e = one(row(note=note))

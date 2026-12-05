@@ -55,7 +55,7 @@ describe('routing', () => {
           date: '2019-11-02',
           date_raw: '2.11.19',
           unclear_reason: CROSSED,
-          note: 'falscher Patient',
+          note: 'falsche Person eingetragen',
         }),
       ],
       2,
@@ -69,8 +69,8 @@ describe('routing', () => {
         product: 'Vaxigrip',
         dates: ['2019-11-02'],
         dateRaw: '2.11.19',
-        remark: 'falscher Patient',
-        note: 'falscher Patient',
+        remark: 'falsche Person eingetragen',
+        note: 'falsche Person eingetragen',
         rest: null,
       },
     ]);
@@ -403,8 +403,8 @@ describe('addBookletRows', () => {
     product: 'Vaxigrip',
     dates: ['2019-11-02'],
     dateRaw: '2.11.19',
-    remark: 'falscher Patient',
-    note: 'falscher Patient',
+    remark: 'falsche Person eingetragen',
+    note: 'falsche Person eingetragen',
     rest: null,
   });
 
