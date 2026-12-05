@@ -1497,6 +1497,35 @@ test.describe('the engine answer beside its verdicts', () => {
     await expect(page.getByText('Verdict lines')).toHaveCount(0);
   });
 
+  test('a vaccine outside the eight beside a verdict is named once, in the engine lines', async ({ page }) => {
+    const HPV = 'HPV: im Schweizerischen Impfplan 2026 nachschlagen (Kapitel 1.4 b, Seite 14).';
+    await mockApi(page);
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de',
+          recognised: true,
+          missing: [],
+          read: {
+            language: 'de',
+            vaccines: DECIDE.vaccines.map((v: any) => v.vaccine),
+            out_of_scope: [{ vaccine: 'hpv', words: 'HPV', pointer: { kind: 'plan', citations: [] } }],
+            patient: { canton: 'ZH', age_years: 55 },
+            evidence: { age_years: 'bin 55', canton: 'Zürich' },
+            open: [],
+            recognised: ['age_years', 'canton'],
+          },
+          decision: DECIDE,
+          answer: `Verdict lines\n${HPV}`,
+          notes: [HPV],
+        },
+      }),
+    );
+    await askExample(page);
+    await expect(page.getByRole('region', { name: 'Zur Frage ausserdem' })).toContainText(HPV);
+    await expect(page.getByText(/^Nicht im Umfang/)).toHaveCount(0);
+  });
+
   test('Liechtenstein without a Swiss canton: the answer stays and the canton is asked beside it', async ({ page }) => {
     const bodies = await mockApi(page);
     await page.route('**/api/ask', (r) =>

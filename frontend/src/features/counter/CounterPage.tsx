@@ -399,7 +399,8 @@ export function CounterPage() {
             />
           ) : null}
           {!s.recognised ? <p className="cx-note">{t('nothingRead')}</p> : null}
-          {s.outOfScope.length && !engineAnswer ? (
+          {/* beside a verdict the engine lines say where to look; this list stands in for an older engine */}
+          {s.outOfScope.length && !engineAnswer && !(s.decision && s.notes.length) ? (
             <p className="cx-note" role="status">
               {t('outOfScope', {
                 list: s.outOfScope
