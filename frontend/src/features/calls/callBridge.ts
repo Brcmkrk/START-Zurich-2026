@@ -1,0 +1,77 @@
+import type { UseFormSetValue } from 'react-hook-form';
+import { CANTON_CODES, type CantonCode } from '../../lib/config';
+import type { IncomingCallEntry } from '../../lib/api/voiceDesk';
+import { ESSENTIAL_SAFETY_QUESTIONS } from '../assessment/model';
+import type { AssessmentFormValues, TriState } from '../assessment/schema';
+import { applyVoiceFields, type VoiceFieldValues } from '../assessment/voiceBridge';
+
+function toTriState(v: boolean | null | undefined): TriState {
+  if (v === true) return 'yes';
+  if (v === false) return 'no';
+  return 'unknown';
+}
+
+function toCanton(code: string | null | undefined): CantonCode | '' {
+  if (!code) return '';
+  const upper = code.toUpperCase() as CantonCode;
+  return (CANTON_CODES as readonly string[]).includes(upper) ? upper : '';
+}
+
+/**
+ * Populates the assessment form from an incoming phone pre-check entry (#88), reusing `applyVoiceFields`.
+ * Leaves unasked essential safety questions as `'unknown'` so `/api/decide` can run immediately and surface
+ * any remaining follow-up question for the pharmacist to ask on callback.
+ */
+export function applyIncomingCallToForm(
+  entry: IncomingCallEntry,
+  setValue: UseFormSetValue<AssessmentFormValues>,
+): void {
+  const p = entry.patient;
+  const options = { shouldDirty: true, shouldTouch: true, shouldValidate: false };
+
+  setValue('records', [], options);
+  setValue('notes', [], options);
+  setValue('birthDate', '', options);
+  setValue('birthDateSource', 'manual', options);
+  setValue('birthDateConfirmed', true, options);
+
+  if (p.vaccination_record_available === false) {
+    setValue('historyMode', 'unavailable', options);
+    setValue('historyStatus', 'none_documented', options);
+  } else {
+    setValue('historyMode', 'manual', options);
+    setValue('historyStatus', 'unknown', options);
+  }
+
+  for (const qId of ESSENTIAL_SAFETY_QUESTIONS) {
+    setValue(`safety.${qId}`, 'unknown', options);
+  }
+
+  const voiceValues: VoiceFieldValues = {
+    canton: toCanton(p.canton),
+    ageYears: p.age_years != null ? String(p.age_years) : '',
+    pregnant: toTriState(p.pregnant),
+    recordAvailable: toTriState(p.vaccination_record_available),
+    vaccines: [...entry.vaccines],
+  };
+
+  if (p.immunodeficiency === 'none' || p.immunodeficiency === 'moderate' || p.immunodeficiency === 'severe') {
+    voiceValues.immunodeficiency = p.immunodeficiency;
+  } else if (p.immunodeficiency_present === false) {
+    voiceValues.immunodeficiency = 'none';
+  } else if (p.immunodeficiency_present === true) {
+    setValue('safety.immunodeficiency', 'yes', options);
+    setValue('immunodeficiencySeverity', 'unknown', options);
+  } else {
+    voiceValues.immunodeficiency = 'unknown';
+  }
+
+  applyVoiceFields(voiceValues, setValue, false);
+
+  if (p.conditions && p.conditions.length > 0) {
+    setValue('safety.chronic_conditions', 'yes', options);
+    setValue('conditions', [...p.conditions], options);
+  } else {
+    setValue('conditions', [], options);
+  }
+}

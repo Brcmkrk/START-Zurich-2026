@@ -1487,5 +1487,16 @@
       "multiple": "Démo : la même date figure deux fois",
       "manual": "Démo : aucun emplacement, à repérer à la main"
     }
+  },
+  "incomingCalls": {
+    "title": "Appels entrants",
+    "description": "Pré-vérifications téléphoniques pour le rappel. Aucun nom ni numéro enregistré.",
+    "allVaccines": "Tous les 8 vaccins",
+    "allAnswered": "Toutes les questions répondues",
+    "endedEarly": "Appel terminé prématurément",
+    "statusLabel": "Statut",
+    "noFactsYet": "Aucune donnée saisie",
+    "open": "Ouvrir",
+    "calledBack": "Rappelé"
   }
 }

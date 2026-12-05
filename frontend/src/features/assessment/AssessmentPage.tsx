@@ -11,10 +11,13 @@ import { DEMO_ASSESSMENT_DATE } from '../../lib/config';
 import { formatIsoDate, isIsoDate } from '../../lib/date';
 import type { Question } from '../../types/api';
 import { BookletImagesProvider } from '../booklet/imageStore';
+import { applyIncomingCallToForm } from '../calls/callBridge';
+import { IncomingCallsPanel } from '../calls/IncomingCallsPanel';
 import { DemoLoader } from '../evidence-lens/DemoLoader';
 import { EvidenceLensProvider } from '../evidence-lens/EvidenceStore';
 import { HistoryEntrySection } from '../history/HistoryEntrySection';
 import { RecordsTable } from '../records/RecordsTable';
+import type { IncomingCallEntry } from '../../lib/api/voiceDesk';
 import { useAssessment } from '../results/hooks/useAssessment';
 import { RESULTS_SECTION_ID, ResultsSection } from '../results/ResultsSection';
 import { RECORDING } from '../replay/replay';
@@ -247,6 +250,16 @@ export function AssessmentPage() {
     });
   }, []);
 
+  const handleOpenCall = useCallback(
+    (entry: IncomingCallEntry) => {
+      session.setReplayMode(false);
+      applyIncomingCallToForm(entry, setValue);
+      setOpenSteps((s) => ({ ...s, 3: true, 4: true }));
+      void submitWith({});
+    },
+    [session, setValue, submitWith],
+  );
+
   const controls = useMemo<AssessmentControls>(
     () => ({
       getValues: () => form.getValues(),
@@ -327,6 +340,8 @@ export function AssessmentPage() {
             </div>
 
             {session.justCleared && <Alert tone="success">{t('assessment.cleared')}</Alert>}
+
+            <IncomingCallsPanel onOpenCall={handleOpenCall} />
 
             {errorItems.length > 0 && (
               <Alert tone="error" live="polite" title={t('assessment.errorSummary', { count: errorItems.length })}>
