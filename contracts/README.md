@@ -19,3 +19,16 @@ the examples and both sides together.
   `coverage.today` and `coverage.from_2027_01_01` (OKP). `status` is the one line the pharmacist reads first.
 - `value`, `rule_id` and citations never depend on `language`; only `reason`, `label`, `headline` and question text do.
 - No data pack content in this repo: the backend reads the pack from `DATAPACK_DIR` in `.env`.
+
+## Additions (v0.2, 5 Dec, all optional and additive)
+
+- `Patient.severe_vaccine_reaction`, `Patient.acute_illness`, `Patient.egg_allergy`: the contraindications of the
+  plan (D01 p43, 5 c). Anaphylaxis gives pharmacy rule `contra.anaphylaxis`; a severe acute illness postpones a due
+  dose (recommended rule `contra.acute_illness`).
+- `Question.input: "date"`: the answer is a date. Field `last_dose.<vaccine>` asks for the last dose when the record
+  shows none; the counter adds `{vaccine, date, source: "patient", confirmed: true}` to `patient.history`, and the
+  option `unknown` sets `vaccination_record_available` to false (`examples/decide.last_dose_question.json`).
+- `VaccineDecision.next_if_given_today`: the next dose date if the due dose is given today, with its own calculation
+  step and citation. Calculation steps may carry `citations`.
+- `VaccineDecision.status_text`: the status line with the clause a doctor case adds (OKP order, contraindication).
+- The status enum lists `on_request`, which the engine already returned.

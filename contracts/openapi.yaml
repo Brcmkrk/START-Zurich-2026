@@ -85,6 +85,15 @@ components:
         nursing_home_resident: {type: [boolean, "null"]}
         vaccination_record_available: {type: [boolean, "null"], description: "false = unknown vaccination status (doctor's order needed for OKP)"}
         injury: {type: [string, "null"], enum: [none, clean_minor, other_wound, null]}
+        severe_vaccine_reaction:
+          type: [boolean, "null"]
+          description: "Anaphylaxis after an earlier vaccination or to a vaccine component (D01 p43, 5 c): every vaccine goes to the doctor (pharmacy rule contra.anaphylaxis)"
+        acute_illness:
+          type: [boolean, "null"]
+          description: "A severe acute illness today (D01 p43, 5 c): a due dose is postponed (recommended rule contra.acute_illness, status due_later)"
+        egg_allergy:
+          type: [boolean, "null"]
+          description: "A named egg allergy: the pharmacy reason adds that only anaphylaxis to a vaccine or a component is a contraindication"
         history:
           type: array
           items: {$ref: "#/components/schemas/Dose"}
@@ -124,8 +133,11 @@ components:
         label: {type: string}
         status:
           type: string
-          enum: [due_now, booster_due, catch_up, up_to_date, due_later, not_recommended, info_missing, doctor_needed]
+          enum: [due_now, booster_due, catch_up, up_to_date, due_later, not_recommended, info_missing, doctor_needed, on_request]
           description: The one line the pharmacist reads first
+        status_text:
+          type: string
+          description: "The status line in the requested language, with the clause a doctor case adds, e.g. 'Jetzt fällig, ärztliche Anordnung nötig für die OKP (Schwangerschaft)' or 'Über den Arzt, Kontraindikation (Anaphylaxie)'. The headline uses the same clause."
         recommended:
           allOf: [{$ref: "#/components/schemas/Verdict"}]
           description: "value: recommended | optional_on_request | not_recommended | due_later | needs_info"
@@ -139,6 +151,10 @@ components:
             from_2027_01_01: {$ref: "#/components/schemas/Verdict"}
           description: "value: covered_pharmacy | covered_with_medical_order | not_covered | needs_info"
         next_due: {type: [string, "null"], format: date}
+        next_if_given_today:
+          type: [string, "null"]
+          format: date
+          description: "The next dose date if the dose that is due is given today; its calculation step (step 'Falls heute geimpft: nächste Dosis') carries the rule and the citation. Null when today's dose ends the series, when nothing is due today, or when the date depends on an open fact or on the product."
         calculation:
           type: array
           description: "Show calculation: each step with the fact, the rule and the result"
@@ -148,6 +164,7 @@ components:
               step: {type: string}
               value: {type: string}
               rule_id: {type: [string, "null"]}
+              citations: {type: array, items: {$ref: "#/components/schemas/Citation"}, description: "The passage the step applies, where it has one"}
         conflicts:
           type: array
           description: Two sources disagree; the engine states which wins and why, and shows both passages
@@ -161,8 +178,12 @@ components:
       type: object
       description: The single most decisive missing fact. Present only if an unknown fact would change a verdict.
       properties:
-        field: {type: string, description: "Patient field path, e.g. immunodeficiency"}
+        field: {type: string, description: "Patient field path, e.g. immunodeficiency; last_dose.<VaccineId> asks for the date of the last dose (see input)"}
         text: {type: string}
+        input:
+          type: string
+          enum: [date]
+          description: "Optional. date: the answer is a date (YYYY-MM-DD) besides the options. For last_dose.<vaccine> the counter adds {vaccine, date, source: patient, confirmed: true} to patient.history; the option unknown sets patient.vaccination_record_available to false."
         options: {type: array, items: {type: object, properties: {value: {}, label: {type: string}}}}
         changes: {type: array, items: {type: string}, description: "Which verdicts flip, e.g. herpes_zoster.recommended"}
     Decision:

@@ -1,0 +1,355 @@
+{
+  "_comment": "Contract I1 and I2: a record without a tetanus dose asks for the last dose date (input: date); shingles dose 1 today gives next_if_given_today. Engine output; cantonal table citations left out.",
+  "request": {
+    "today": "2026-12-05",
+    "language": "de",
+    "vaccines": [
+      "dtp_booster",
+      "herpes_zoster"
+    ],
+    "patient": {
+      "age_years": 70,
+      "canton": "BE",
+      "pregnant": false,
+      "immunodeficiency": "none",
+      "conditions": [],
+      "vaccination_record_available": true,
+      "dt_basic_complete": true,
+      "history": []
+    }
+  },
+  "response": {
+    "decision_id": "d_a7d85e160df3",
+    "today": "2026-12-05",
+    "language": "de",
+    "rules_version": "datapack-2026-12-02 / engine 0.1.0",
+    "headline": "Diphtherie-Tetanus(-Pertussis) Auffrischung: Angabe fehlt · Gürtelrose (Herpes Zoster): jetzt fällig",
+    "question": {
+      "field": "last_dose.dtp_booster",
+      "text": "Wann war die letzte Tetanusimpfung (dT, dTpa)? Datum aus dem Impfausweis.",
+      "input": "date",
+      "options": [
+        {
+          "value": "unknown",
+          "label": "Datum unbekannt (Impfstatus unbekannt)"
+        }
+      ],
+      "changes": [
+        "dtp_booster.coverage.from_2027_01_01",
+        "dtp_booster.coverage.today",
+        "dtp_booster.pharmacy",
+        "dtp_booster.recommended"
+      ]
+    },
+    "vaccines": [
+      {
+        "vaccine": "dtp_booster",
+        "label": "Diphtherie-Tetanus(-Pertussis) Auffrischung",
+        "status": "info_missing",
+        "status_text": "Angabe fehlt",
+        "recommended": {
+          "value": "needs_info",
+          "rule_id": "dtp.rec.last_dose",
+          "reason": "Datum der letzten Tetanusimpfung im Impfausweis prüfen.",
+          "citations": [
+            {
+              "doc_id": "D01",
+              "title": "Schweizerischer Impfplan 2026",
+              "version": "Stand Februar 2026",
+              "page": 19,
+              "section": "Tabelle 2",
+              "quote": "Mit 25 Jahren eine einmalige Impfdosis dTpa. Weitere dT-Auffrischimpfungen alle 20 Jahre bis zum Alter von 65 Jahren und danach alle 10 Jahre.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=19"
+            }
+          ]
+        },
+        "pharmacy": {
+          "value": "needs_info",
+          "rule_id": "dtp.rec.last_dose",
+          "reason": "Datum der letzten Tetanusimpfung im Impfausweis prüfen.",
+          "citations": [
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 3,
+              "section": "2.1",
+              "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+            },
+            {
+              "doc_id": "D01",
+              "title": "Schweizerischer Impfplan 2026",
+              "version": "Stand Februar 2026",
+              "page": 19,
+              "section": "Tabelle 2",
+              "quote": "Mit 25 Jahren eine einmalige Impfdosis dTpa. Weitere dT-Auffrischimpfungen alle 20 Jahre bis zum Alter von 65 Jahren und danach alle 10 Jahre.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=19"
+            }
+          ]
+        },
+        "coverage": {
+          "today": {
+            "value": "needs_info",
+            "rule_id": "okp.indication",
+            "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+            "citations": [
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 4,
+                "section": "4.1",
+                "quote": "Alter 25–64 Jahre: Auffrischimpfung 1 Dosis alle 20 Jahre (nach letzter Dosis)",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=4"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 1,
+                "section": null,
+                "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+              }
+            ]
+          },
+          "from_2027_01_01": {
+            "value": "needs_info",
+            "rule_id": "okp.indication",
+            "reason": "Kostenübernahme hängt von einer fehlenden Angabe ab.",
+            "citations": [
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 4,
+                "section": "4.1",
+                "quote": "Alter 25–64 Jahre: Auffrischimpfung 1 Dosis alle 20 Jahre (nach letzter Dosis)",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=4"
+              }
+            ]
+          }
+        },
+        "next_due": null,
+        "next_if_given_today": null,
+        "calculation": [
+          {
+            "step": "Alter am 05.12.2026",
+            "value": "Alter: 70",
+            "rule_id": null
+          }
+        ],
+        "conflicts": []
+      },
+      {
+        "vaccine": "herpes_zoster",
+        "label": "Gürtelrose (Herpes Zoster)",
+        "status": "due_now",
+        "status_text": "Jetzt fällig",
+        "recommended": {
+          "value": "recommended",
+          "rule_id": "hz.rec.age65",
+          "reason": "Ab 65 empfohlen (2 Dosen, 0 und 2 Monate).",
+          "citations": [
+            {
+              "doc_id": "D01",
+              "title": "Schweizerischer Impfplan 2026",
+              "version": "Stand Februar 2026",
+              "page": 15,
+              "section": "1.5 b",
+              "quote": "Immunkompetente Personen ab dem Alter von 65 Jahren profitieren von der Impfung gegen Herpes Zoster",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+            },
+            {
+              "doc_id": "D01",
+              "title": "Schweizerischer Impfplan 2026",
+              "version": "Stand Februar 2026",
+              "page": 15,
+              "section": "1.5 b",
+              "quote": "2 Dosen des adjuvantierten Subunit-Impfstoffs (Shingrix®) zu den Zeitpunkten 0 und 2 Monate.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+            }
+          ]
+        },
+        "pharmacy": {
+          "value": "allowed",
+          "rule_id": "canton.BE.herpes_zoster",
+          "reason": "BE erlaubt diese Impfung in der Apotheke ab 16 Jahren.",
+          "citations": [
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 3,
+              "section": "2.1",
+              "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+            }
+          ]
+        },
+        "coverage": {
+          "today": {
+            "value": "covered_with_medical_order",
+            "rule_id": "okp.before_reform",
+            "reason": "Vor dem 1.1.2027 zahlt die OKP nur bei ärztlicher Durchführung oder Verordnung.",
+            "citations": [
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 19,
+                "section": "4.17",
+                "quote": "Personen ab 65 Jahren 2 Dosen im Abstand von 2 Monaten",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 19,
+                "section": "4.17",
+                "quote": "Kostenübernahme nur bei Verwendung des adjuvantierten Subunit-Impfstoffs",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+              },
+              {
+                "doc_id": "D03",
+                "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+                "version": "publiziert 24.06.2026",
+                "page": 4,
+                "section": "2.1",
+                "quote": "Diese Änderung tritt per 1. Januar 2027 in Kraft.",
+                "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=4"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 1,
+                "section": null,
+                "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+              }
+            ]
+          },
+          "from_2027_01_01": {
+            "value": "covered_pharmacy",
+            "rule_id": "okp.pharmacy_2027",
+            "reason": "Ab 1.1.2027 von der OKP bezahlt, ohne ärztliche Anordnung in der Apotheke (franchisebefreit, Selbstbehalt bleibt).",
+            "citations": [
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 19,
+                "section": "4.17",
+                "quote": "Personen ab 65 Jahren 2 Dosen im Abstand von 2 Monaten",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 19,
+                "section": "4.17",
+                "quote": "Kostenübernahme nur bei Verwendung des adjuvantierten Subunit-Impfstoffs",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=19"
+              },
+              {
+                "doc_id": "D03",
+                "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+                "version": "publiziert 24.06.2026",
+                "page": 3,
+                "section": "2.1",
+                "quote": "von einzelnen Ausnahmen abgesehen bei Versicherten ab 16 Jahren ohne ärztliche Anordnung",
+                "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 2,
+                "section": "2",
+                "quote": "Seit dem 1. Januar 2026 sind die Impfungen nach Artikel 12a KLV und die dazugehörige Beratung von der Franchise befreit.",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=2"
+              },
+              {
+                "doc_id": "D02",
+                "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+                "version": "vom 1. Januar 2027",
+                "page": 2,
+                "section": "2",
+                "quote": "Der Selbstbehalt für die Versicherten bleibt unverändert.",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=2"
+              }
+            ]
+          }
+        },
+        "next_due": null,
+        "next_if_given_today": "2027-02-05",
+        "calculation": [
+          {
+            "step": "Alter am 05.12.2026",
+            "value": "Alter: 70",
+            "rule_id": null
+          },
+          {
+            "step": "65. Geburtstag, Immunstatus",
+            "value": "Immunstatus: keine",
+            "rule_id": "hz.rec.age65"
+          },
+          {
+            "step": "Gürtelrose-Schema: 2 Dosen im Abstand von 2 Monaten",
+            "value": "Dosen: 0",
+            "rule_id": "hz.schedule",
+            "citations": [
+              {
+                "doc_id": "D01",
+                "title": "Schweizerischer Impfplan 2026",
+                "version": "Stand Februar 2026",
+                "page": 15,
+                "section": "1.5 b",
+                "quote": "2 Dosen des adjuvantierten Subunit-Impfstoffs (Shingrix®) zu den Zeitpunkten 0 und 2 Monate.",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+              }
+            ]
+          },
+          {
+            "step": "Falls heute geimpft: nächste Dosis",
+            "value": "1. Dosis: 05.12.2026; Abstand (Monate): 2; nächste: 05.02.2027",
+            "rule_id": "hz.schedule",
+            "citations": [
+              {
+                "doc_id": "D01",
+                "title": "Schweizerischer Impfplan 2026",
+                "version": "Stand Februar 2026",
+                "page": 15,
+                "section": "1.5 b",
+                "quote": "2 Dosen des adjuvantierten Subunit-Impfstoffs (Shingrix®) zu den Zeitpunkten 0 und 2 Monate.",
+                "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+              }
+            ]
+          }
+        ],
+        "conflicts": []
+      }
+    ],
+    "coadministration": {
+      "value": "same_visit_ok",
+      "rule_id": "coadmin.inactivated",
+      "reason": "Gleichzeitig möglich: zwischen inaktivierten Impfstoffen ist kein Abstand nötig (verschiedene Injektionsstellen).",
+      "citations": [
+        {
+          "doc_id": "D01",
+          "title": "Schweizerischer Impfplan 2026",
+          "version": "Stand Februar 2026",
+          "page": 43,
+          "section": "Abstände",
+          "quote": "Bei inaktivierten Impfstoffen oder sequentieller Gabe von inaktivierten und Lebendimpfstoffen ist ein solcher Abstand nicht nötig",
+          "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=43"
+        }
+      ]
+    },
+    "disclaimer": "Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet."
+  }
+}
