@@ -79,8 +79,8 @@ The engine serves `GET /api/meta`, `POST /api/decide`, `POST /api/ask` and `POST
 The frontend development server proxies `/api` to `http://localhost:8000` (override with `VITE_API_PROXY_TARGET`).
 
 The booklet reader calls a local Ollama server (`BOOKLET_PROVIDER=ollama`, `http://127.0.0.1:11434`, model
-`qwen3-vl:4b-instruct` by default). It refuses a provider or base URL that leaves the machine unless
-`BOOKLET_ALLOW_CLOUD=1` is set.
+`qwen3-vl:4b-instruct` by default). It refuses a base URL that leaves the machine and any cloud model name;
+there is no switch to turn this off.
 
 ### Frontend
 

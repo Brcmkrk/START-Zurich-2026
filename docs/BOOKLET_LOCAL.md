@@ -12,7 +12,7 @@ flag and a bounding box. Code then maps rows to vaccines and dates, and two read
 "unclear". The local path is the reader's default: `BOOKLET_PROVIDER=ollama` calls Ollama's native chat API on
 `http://127.0.0.1:11434` (`BOOKLET_BASE_URL`) with the image, JSON format and temperature 0. `BOOKLET_MODELS` lists one
 model per read (default `qwen3-vl:4b-instruct`, a single read) and the reads run in parallel; `BOOKLET_NUM_CTX` sets the
-context (default 16384). A provider or base URL that leaves the machine is refused unless `BOOKLET_ALLOW_CLOUD=1`
+context (default 16384). A base URL that leaves the machine and any cloud model are refused, with no override
 (team decision: local only; the engine docstring records it, see CASE.md open question 2).
 
 What we saw on the photos (looked at locally, not copied anywhere): 12 double-page spreads (B1-B5), each about
