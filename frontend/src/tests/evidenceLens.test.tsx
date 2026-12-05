@@ -16,7 +16,7 @@ import { RecordsTable } from '../features/records/RecordsTable';
  * and per-field confirmations stay out of the form. Everything lives in memory and goes with the provider.
  */
 
-const en = (key: string, vars?: Record<string, unknown>) => i18n.getFixedT('en-CH')(key, vars as never) as string;
+const en = (key: string, vars?: Record<string, unknown>) => String(i18n.getFixedT('en-CH')(key, vars as never));
 
 let urlCounter = 0;
 const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
@@ -293,10 +293,10 @@ describe('evidence lens: temporary state', () => {
     await act(async () => {
       await i18n.changeLanguage('fr-CH');
     });
-    const fr = i18n.getFixedT('fr-CH');
+    const fr = (key: string) => String(i18n.getFixedT('fr-CH')(key));
     const after = await screen.findByRole('region', { name: /^Boostrix/ });
-    expect(within(after).getByText(fr('evidenceLens.review.confirmed') as string)).toBeInTheDocument();
-    expect(within(after).getByText(fr('evidenceLens.precision.record') as string)).toBeInTheDocument();
+    expect(within(after).getByText(fr('evidenceLens.review.confirmed'))).toBeInTheDocument();
+    expect(within(after).getByText(fr('evidenceLens.precision.record'))).toBeInTheDocument();
   });
 
   it('a new assessment (provider remount) drops the selection, marks and review state', async () => {
