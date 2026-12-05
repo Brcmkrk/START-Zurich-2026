@@ -1213,7 +1213,10 @@ main:has(> div:not([hidden]) > .cx) {
 }
 .cx-preview-note {
   margin: 0;
+  /* room for the hint on two lines, whether or not it shows */
+  min-block-size: calc(2 * 1.45 * 13px);
   font-size: 13px;
+  line-height: 1.45;
   color: var(--ink-3);
 }
 

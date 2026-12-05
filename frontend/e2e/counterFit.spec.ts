@@ -148,6 +148,18 @@ async function misfits(page: Page): Promise<string[]> {
   });
 }
 
+/** The page height over 20 frames, as distinct values: more than one means the layout keeps moving. */
+async function heights(page: Page): Promise<number[]> {
+  return page.evaluate(async () => {
+    const seen = new Set<number>();
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => requestAnimationFrame(r));
+      seen.add(document.documentElement.scrollHeight);
+    }
+    return Array.from(seen);
+  });
+}
+
 async function open(page: Page, count: number, lang: string) {
   await mock(page, count);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -172,6 +184,8 @@ test.describe('counter layout fit', () => {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(200);
           for (const m of await misfits(page)) found.push(`${width}px: ${m}`);
+          const h = await heights(page);
+          if (h.length > 1) found.push(`${width}px: the page height keeps changing (${h.join(', ')})`);
         }
         expect(found).toEqual([]);
       });
@@ -231,6 +245,34 @@ test.describe('counter layout fit', () => {
   });
 });
 
+test.describe('counter layout while the pointer rests on an option', () => {
+  for (const [width, lang] of [
+    [360, 'FR'],
+    [390, 'DE'],
+    [1024, 'EN'],
+  ] as const) {
+    test(`${width}px, ${lang}: a pointer resting on an option does not set the page moving`, async ({ page }) => {
+      await open(page, 2, lang);
+      await page.setViewportSize({ width, height: 844 });
+      // The question stacks above the answers here. With the top of the question scrolled away, a hint that grew the
+      // question would push the answers down; scroll anchoring then moves the page, and a pointer near the bottom of
+      // the last option would fall off it, hide the hint, and start again: the page moved every frame.
+      const last = page.locator('.cx-q .cx-opt').last();
+      for (const edge of [2, 6, 12]) {
+        await last.evaluate((o) => {
+          o.scrollIntoView({ block: 'center' });
+          window.scrollBy(0, (document.querySelector('.cx-rail') as HTMLElement).getBoundingClientRect().top + 120);
+        });
+        const box = (await last.boundingBox())!;
+        // the mouse only: hover() would scroll the option into view again
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height - edge);
+        expect(await heights(page), `${edge} px above the option's bottom edge`).toHaveLength(1);
+        await page.mouse.move(0, 0);
+      }
+    });
+  }
+});
+
 test.describe('counter layout fit on a phone', () => {
   test.skip(() => test.info().project.name !== 'phone', 'phone width only');
   for (const lang of ['DE', 'FR', 'EN']) {
@@ -242,6 +284,7 @@ test.describe('counter layout fit on a phone', () => {
           .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
           .toBe(0);
         expect(await misfits(page), `${width}px`).toEqual([]);
+        expect(await heights(page), `${width}px: the layout settles`).toHaveLength(1);
       }
     });
   }
