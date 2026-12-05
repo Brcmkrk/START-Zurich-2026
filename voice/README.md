@@ -213,6 +213,9 @@ presses the button.
   `POST /calls/done` with `{"id": "..."}` removes an entry once the pharmacist called back.
 - The entry holds what `/api/decide` gets and nothing else: no name, no phone number, no transcript. The pharmacist
   finds the number in the pharmacy phone's own call list, by `received_at`.
+- The inbox lives in memory as long as the loop runs. With `--standby` the loop runs call after call. Without it
+  (one call), the loop does not quit after the call while an entry waits: it keeps the inbox up until the pharmacist
+  has marked every entry called back, then exits. Ctrl+C quits at once and forgets the inbox.
 - The inbox is in memory (at most 50 entries) and is gone when the loop stops. Pages on `localhost` / `127.0.0.1`
   (the pharmacist's screen in the app) may read it and tick entries off; other sites get no answer the browser lets
   them read. The call buttons stay with the monitor's own page.

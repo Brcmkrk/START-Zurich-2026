@@ -396,6 +396,13 @@ def main(argv=None):
                 tap.ended()
             if not desk:
                 break
+        if args.callback and monitor.pending():
+            # a one-call run: keep the inbox up until the pharmacist has called back, or the entry would vanish
+            # before the pharmacist's screen reads it (memory only; Ctrl+C forgets it)
+            print(f"call inbox: {monitor.pending()} call(s) wait for a callback at {monitor.url}/calls. "
+                  "Waiting until the pharmacist marks them called back (Ctrl+C quits and forgets them)")
+            monitor.wait_until_empty()
+            print("call inbox empty: every caller was called back")
     except KeyboardInterrupt:
         print("\nstopped")
     finally:

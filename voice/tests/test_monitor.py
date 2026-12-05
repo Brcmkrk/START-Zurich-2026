@@ -170,7 +170,7 @@ class Server(unittest.TestCase):
             self.assertEqual(r.status, 200)
             self.assertIn("default-src 'none'", r.headers["Content-Security-Policy"])
             self.assertEqual(r.headers["Cache-Control"], "no-store")
-        self.assertEqual(body, PAGE.read_text(encoding="utf-8"))
+        self.assertEqual(body.encode("utf-8"), PAGE.read_bytes())   # bytes: a CRLF checkout on Windows matches too
         self.assertIn("Live call monitor", body)
         for word in ("http://", "https://", "//cdn", "localStorage.", "sessionStorage.", "document.cookie"):
             self.assertNotIn(word, body)
@@ -467,6 +467,19 @@ class Inbox(unittest.TestCase):
         self.assertEqual(self.request("/answer", self.APP, b"{}")[0], 403)   # only the monitor's own page
         self.assertEqual(pressed, [])
         self.assertEqual(len(self.mon.hub.calls), 1)
+
+    def test_a_one_call_run_keeps_the_inbox_until_the_pharmacist_called_back(self):
+        self.assertEqual(self.mon.pending(), 0)
+        self.assertTrue(self.mon.wait_until_empty(timeout=0.1))          # nothing waiting: returns at once
+        entry = self.mon.add_call({"language": "en", "vaccines": ["influenza"], "patient": {}, "complete": True,
+                                   "open_question": None, "headline": None, "engine": []})
+        self.assertEqual(self.mon.pending(), 1)
+        self.assertFalse(self.mon.wait_until_empty(timeout=0.3, interval=0.05))   # still waiting for the callback
+        self.assertEqual(json.loads(self.request("/calls")[2])["calls"][0]["id"], entry["id"])  # still readable
+        threading.Timer(0.2, lambda: self.request("/calls/done", self.APP,
+                                                  json.dumps({"id": entry["id"]}).encode())).start()
+        self.assertTrue(self.mon.wait_until_empty(timeout=5, interval=0.05))
+        self.assertEqual(self.mon.pending(), 0)
 
     def test_a_page_opened_later_gets_the_inbox_and_close_forgets_it(self):
         self.mon.add_call({"language": "en", "vaccines": ["rsv"], "patient": {}, "complete": True,
