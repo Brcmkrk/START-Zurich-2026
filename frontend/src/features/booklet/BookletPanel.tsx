@@ -187,7 +187,7 @@ export function BookletPanel({ onConfirm }: { onConfirm: (doses: DoseFormValues[
             type="file"
             accept="image/*"
             aria-describedby={fieldDescribedBy(fileId, { hint: true })}
-            className="block w-full min-h-11 rounded-sm border border-line-strong bg-surface p-2 text-base text-ink file:mr-3 file:min-h-9 file:rounded-sm file:border file:border-line-strong file:bg-page file:px-3 file:font-semibold file:text-ink"
+            className="block w-full min-h-24 cursor-pointer border border-dashed border-line-strong bg-primary-soft px-4 py-6 text-base text-ink-muted transition-colors hover:border-accent hover:bg-surface file:mr-4 file:min-h-11 file:cursor-pointer file:border-0 file:bg-ink file:px-5 file:font-semibold file:text-white hover:file:bg-accent"
             onChange={(event) => void onFile(event)}
           />
         </Field>
@@ -209,7 +209,7 @@ export function BookletPanel({ onConfirm }: { onConfirm: (doses: DoseFormValues[
           <img
             src={previewUrl}
             alt={t('booklet.previewAlt')}
-            className="max-h-96 w-auto max-w-full self-start rounded-sm border border-line"
+            className="max-h-[28rem] w-auto max-w-full self-start border border-line-strong"
           />
         )}
 
@@ -321,37 +321,41 @@ function EntryItem({ entry, index, locale, resolution, added, onResolve }: Entry
   }
 
   return (
-    <li className="rounded-md border border-line bg-surface p-4">
+    <li className="border border-line bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[15px] text-ink-muted">{t('booklet.entry', { index })}</p>
-          <p className="font-semibold text-ink">{entry.section_heading}</p>
+          {vaccine ? (
+            <p className="font-semibold text-ink">{t(`vaccines.${vaccine}`, { defaultValue: vaccine })}</p>
+          ) : (
+            <p className="font-semibold text-warning">{t('booklet.vaccineUnknown')}</p>
+          )}
+          <p className={isUsableDate(date) ? 'text-ink' : 'text-ink-muted'}>
+            {isUsableDate(date) ? formatIsoDate(date, locale) : t('booklet.dateMissing')}
+          </p>
         </div>
         <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
       </div>
 
-      <div className="mt-2 flex flex-col gap-1 text-ink">
-        <p>{t('booklet.read', { raw: entry.date_raw })}</p>
-        <p className="font-semibold">
-          {isUsableDate(date) ? t('booklet.date', { date: formatIsoDate(date, locale) }) : t('booklet.dateMissing')}
-        </p>
-        {vaccine ? (
-          <p>{t(`vaccines.${vaccine}`, { defaultValue: vaccine })}</p>
-        ) : (
-          <p className="font-semibold text-warning">{t('booklet.vaccineUnknown')}</p>
-        )}
-        {entry.product && <p>{t('booklet.product', { product: entry.product })}</p>}
-        {entry.lot && <p>{t('booklet.lot', { lot: entry.lot })}</p>}
-        {entry.expiry_raw && <p className="text-ink-muted">{t('booklet.expiry', { expiry: entry.expiry_raw })}</p>}
-        <p className="text-ink-muted">
-          {t('booklet.confidence', {
-            value: new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(entry.confidence),
-          })}
-        </p>
-      </div>
+      <details className="mt-2 text-[15px] text-ink-muted">
+        <summary className="cursor-pointer select-none font-semibold text-ink hover:text-accent">
+          {t('booklet.details', { index })}
+        </summary>
+        <div className="mt-1 flex flex-col gap-0.5">
+          <p>{entry.section_heading}</p>
+          <p>{t('booklet.read', { raw: entry.date_raw })}</p>
+          {entry.product && <p>{t('booklet.product', { product: entry.product })}</p>}
+          {entry.lot && <p>{t('booklet.lot', { lot: entry.lot })}</p>}
+          {entry.expiry_raw && <p>{t('booklet.expiry', { expiry: entry.expiry_raw })}</p>}
+          <p>
+            {t('booklet.confidence', {
+              value: new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(entry.confidence),
+            })}
+          </p>
+        </div>
+      </details>
 
       {!added && (needsDate || needsVaccine) && (
-        <div className="mt-3 flex flex-col gap-3 rounded-md border border-warning bg-warning-soft p-3">
+        <div className="mt-3 flex flex-col gap-3 border-l-4 border-warning bg-warning-soft p-3">
           {entry.unclear_reason && (
             <p className="font-semibold text-ink">{t('booklet.unclearReason', { reason: entry.unclear_reason })}</p>
           )}
