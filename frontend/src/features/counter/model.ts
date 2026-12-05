@@ -810,7 +810,9 @@ const CODE_FIELDS = new Set([
 /**
  * The decision as shown: where the engine's texts quote the day a year-only dose is sent with ("Letzte Dosis
  * 01.01.1981", "Last dose 1981-01-01"), they name the year instead ("1981 (nur Jahr)"), so no screen and no patient
- * sheet states a day the booklet does not show. Values, codes, due dates and the quoted sources are left as they are.
+ * sheet gives that day as the date of the dose. A date the engine computes from it ("fällig seit 01.01.2001") is left
+ * as it is: no answer depends on the day, and it starts from the first one. Values, codes, due dates and the quoted
+ * sources are left as they are.
  */
 export function showYearOnly(d: Decision, years: YearEntry[], label: (year: number) => string): Decision {
   const swap = new Map<string, string>();

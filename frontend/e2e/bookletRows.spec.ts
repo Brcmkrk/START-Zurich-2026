@@ -2,7 +2,7 @@
 /**
  * Booklet rows on the Impfberatung that a careful reader does not ask about: a year written alone ("1981", counted
  * once the case can be assessed and the answers do not depend on the day) and a row struck out in the booklet
- * ("falscher Patient", listed apart, never sent unless the pharmacist counts it). /api/** is mocked with invented rows.
+ * ("falsche Person eingetragen", listed apart, never sent unless the pharmacist counts it). /api/** is mocked with invented rows.
  */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -50,11 +50,11 @@ const CROSSED_FLU = entry({
   vaccine: 'influenza',
   counts_for: 'influenza',
   section_heading: 'Grippe',
-  product: 'Efluelda',
-  date: '2023-10-27',
-  date_raw: '27.10.23',
+  product: 'Vaxigrip Tetra',
+  date: '2022-11-14',
+  date_raw: '14.11.22',
   unclear_reason: CROSSED_REASON,
-  note: 'falscher Patient',
+  note: 'falsche Person eingetragen',
 });
 const SURE_HZ = entry({
   id: 'e3',
@@ -62,8 +62,8 @@ const SURE_HZ = entry({
   counts_for: 'herpes_zoster',
   section_heading: 'Herpes zoster',
   product: 'Shingrix',
-  date: '2024-05-02',
-  date_raw: '2.5.24',
+  date: '2023-09-18',
+  date_raw: '18.9.23',
   confidence: 0.95,
   unclear: false,
   unclear_reason: null,
@@ -116,7 +116,7 @@ async function scanAndStart(page: Page) {
 async function setCanton(page: Page, code: string) {
   await page
     .locator('.cx-chips')
-    .getByRole('button', { name: /Kanton/ })
+    .getByRole('button', { name: /Kanton|Canton/ })
     .click();
   await page.locator('.cx-case select.cx-select').first().selectOption(code);
 }
@@ -146,10 +146,12 @@ test.describe('booklet rows: a year written alone, a row struck out', () => {
     await expect(panel.getByText('Im Ausweis durchgestrichen, nicht gezählt:')).toBeVisible();
     const crossed = panel.locator('[data-crossed="true"]');
     await expect(crossed).toHaveCount(1);
-    await expect(crossed).toContainText('Efluelda');
-    await expect(crossed).toContainText('27.10.23');
-    await expect(crossed).toContainText('Vermerk: falscher Patient');
-    await expect(crossed.getByRole('button', { name: 'Im Impfausweis anzeigen: Efluelda · 27.10.23' })).toBeVisible();
+    await expect(crossed).toContainText('Vaxigrip Tetra');
+    await expect(crossed).toContainText('14.11.22');
+    await expect(crossed).toContainText('Vermerk: falsche Person eingetragen');
+    await expect(
+      crossed.getByRole('button', { name: 'Im Impfausweis anzeigen: Vaxigrip Tetra · 14.11.22' }),
+    ).toBeVisible();
     await expect(page.getByText('Im Impfausweis nachsehen')).toHaveCount(0);
 
     expect(bodies).toHaveLength(0);
@@ -158,7 +160,7 @@ test.describe('booklet rows: a year written alone, a row struck out', () => {
     // the engine is asked with 1 Jan and 31 Dec 1981; the answers agree, so the dose counts, sent with 1 Jan
     await expect.poll(() => history(bodies.at(-1))).toContain('dtp_booster 1981-01-01');
     expect(has(bodies, 'dtp_booster 1981-12-31')).toBe(true);
-    expect(history(bodies.at(-1))).toEqual(['herpes_zoster 2024-05-02', 'dtp_booster 1981-01-01']);
+    expect(history(bodies.at(-1))).toEqual(['herpes_zoster 2023-09-18', 'dtp_booster 1981-01-01']);
     expect(bodies.at(-1)!.patient.history![1]).toEqual({
       vaccine: 'dtp_booster',
       date: '1981-01-01',
@@ -192,19 +194,62 @@ test.describe('booklet rows: a year written alone, a row struck out', () => {
     // the pharmacist counts the struck row anyway: a dose with its one exact date, confirmed
     await expect(page.getByText('Crossed out in the booklet, not counted:')).toBeVisible();
     await crossed.getByRole('button', { name: 'Count it anyway' }).click();
-    await expect.poll(() => history(bodies.at(-1))).toContain('influenza 2023-10-27');
+    await expect.poll(() => history(bodies.at(-1))).toContain('influenza 2022-11-14');
     await expect(crossed).toHaveCount(0);
-    const flu = panel.locator('li.cx-dose', { hasText: 'Efluelda' });
+    const flu = panel.locator('li.cx-dose', { hasText: 'Vaxigrip Tetra' });
     await expect(flu).toContainText('confirmed');
-    await expect(flu).toContainText('Note: falscher Patient');
+    await expect(flu).toContainText('Note: falsche Person eingetragen');
     // still one dT dose, still sent with 1 Jan
     expect(history(bodies.at(-1)).filter((h) => h.startsWith('dtp_booster'))).toEqual(['dtp_booster 1981-01-01']);
+
+    // the pharmacist removes the year-only dose: a later change of facts never adds it back
+    await dt.getByRole('button', { name: 'Remove' }).click();
+    await expect.poll(() => history(bodies.at(-1)).some((h) => h.startsWith('dtp_booster'))).toBe(false);
+    await setCanton(page, 'BE');
+    await expect.poll(() => bodies.at(-1)?.patient.canton).toBe('BE');
+    expect(history(bodies.at(-1)).some((h) => h.startsWith('dtp_booster'))).toBe(false);
+    await expect(panel.getByText('Td-pur')).toHaveCount(0);
 
     // New case: nothing of this booklet stays
     await page.getByRole('button', { name: 'New case' }).click();
     await expect(page.getByText('Td-pur')).toHaveCount(0);
-    await expect(page.getByText('Efluelda')).toHaveCount(0);
+    await expect(page.getByText('Vaxigrip Tetra')).toHaveCount(0);
     await expect(page.getByText(/year only/)).toHaveCount(0);
+  });
+
+  test('a page scanned after the question: the receipt counts the year-only dose with the sure ones', async ({
+    page,
+  }) => {
+    const bodies = await mockApi(page, { person: PERSON, entries: [SURE_HZ, YEAR_DT] });
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de',
+          recognised: true,
+          missing: [],
+          read: {
+            language: 'de',
+            vaccines: DECIDE.vaccines.map((v: any) => v.vaccine),
+            out_of_scope: [],
+            patient: { canton: 'ZH', age_years: 67 },
+            evidence: {},
+            open: [],
+            recognised: ['age_years', 'canton'],
+          },
+          decision: DECIDE,
+        },
+      }),
+    );
+    await page.goto('/');
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('Mann, 67, ZH, Grippe und Gürtelrose?');
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    // the question is answered first: the engine asks its next question before any page is read
+    await expect(page.getByRole('heading', { name: /Immunschwäche/ })).toBeVisible();
+    const panel = page.getByRole('region', { name: 'Impfausweis' });
+    await panel.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    await expect.poll(() => history(bodies.at(-1))).toEqual(['herpes_zoster 2023-09-18', 'dtp_booster 1981-01-01']);
+    await expect(page.getByText('Impfausweis: 2 Impfungen ergänzt')).toBeVisible();
+    await expect(panel.locator('li.cx-dose', { hasText: 'Td-pur' })).toContainText('1981 (nur Jahr)');
   });
 
   test('a year-only dose whose answers depend on the day is asked, names those answers, and follows the facts', async ({
@@ -273,7 +318,7 @@ test.describe('booklet rows: a year written alone, a row struck out', () => {
   test('a struck row counted with an unsure date goes to the check list; one without a vaccine cannot be counted', async ({
     page,
   }) => {
-    const unsure = { ...CROSSED_FLU, date: '2023-10-27', alternatives: ['2023-10-21'] };
+    const unsure = { ...CROSSED_FLU, date: '2022-11-14', alternatives: ['2022-11-11'] };
     const nameless = entry({
       id: 'e9',
       vaccine: null,
@@ -295,9 +340,9 @@ test.describe('booklet rows: a year written alone, a row struck out', () => {
     await rows.nth(0).getByRole('button', { name: 'Trotzdem zählen' }).click();
     const card = page.locator('.cx-check');
     await expect(card).toContainText('Welches Datum steht im Ausweis?');
-    await expect(card.getByRole('button', { name: '21.10.2023' })).toBeVisible();
+    await expect(card.getByRole('button', { name: '11.11.2022' })).toBeVisible();
     expect(bodies.some((b) => history(b).some((h) => h.startsWith('influenza')))).toBe(false);
-    await card.getByRole('button', { name: '21.10.2023' }).click();
-    await expect.poll(() => history(bodies.at(-1))).toEqual(['influenza 2023-10-21']);
+    await card.getByRole('button', { name: '11.11.2022' }).click();
+    await expect.poll(() => history(bodies.at(-1))).toEqual(['influenza 2022-11-11']);
   });
 });

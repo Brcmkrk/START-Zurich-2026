@@ -232,8 +232,8 @@ const facts = (history: Dose[] = [], over: Partial<Facts> = {}): Facts => ({
 });
 const sure: Dose = {
   vaccine: 'dtp_booster',
-  date: '2018-10-04',
-  product: 'Revaxis',
+  date: '2016-06-21',
+  product: 'Boostrix',
   source: 'booklet',
   confirmed: true,
 };
@@ -255,8 +255,8 @@ describe('checkYears', () => {
     expect(r.years).toEqual([year({ state: 'counted', date: '1981-01-01' })]);
     expect(r.history).toEqual([sure, { ...sure, date: '1981-01-01', product: 'Td-pur' }]);
     expect(e.calls.map((h) => h.map((d) => d.date))).toEqual([
-      ['2018-10-04', '1981-01-01'],
-      ['2018-10-04', '1981-12-31'],
+      ['2016-06-21', '1981-01-01'],
+      ['2016-06-21', '1981-12-31'],
     ]);
   });
 

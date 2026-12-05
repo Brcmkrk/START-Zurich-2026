@@ -206,6 +206,11 @@ export function useCounter(lang: Lang) {
           checked = await checkYears(facts, years, REFERENCE_DATE, (f) => decide(f, vaccines, langRef.current));
           if (my !== seq.current) return;
           facts = { ...facts, history: checked.history };
+          // a page just read: its receipt counts the year-only doses that count now with the sure ones
+          const counted = (ys: typeof years) => new Set(ys.filter((y) => y.state === 'counted').map((y) => y.id));
+          const before = counted(years);
+          const added = [...counted(checked.years)].filter((id) => !before.has(id)).length;
+          if (change?.field === '_booklet' && added) change = { ...change, to: Number(change.to) + added };
         }
         // a year-only dose is named by its year in the engine's texts, never by the day it is sent with
         const d = showYearOnly(await decide(facts, vaccines, langRef.current), checked?.years ?? years, (year) =>
