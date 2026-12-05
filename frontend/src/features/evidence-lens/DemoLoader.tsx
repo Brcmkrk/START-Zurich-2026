@@ -16,13 +16,14 @@ import {
   SYNTHETIC_PAGE,
   SYNTHETIC_SCENARIOS,
   buildSyntheticBookletSvg,
+  type SyntheticScenario,
   rasterizeSvgToPng,
   syntheticTokens,
 } from './fixtures/syntheticBooklet';
 import { evidenceFromOcr } from './lib/adapters';
 import { noteKey } from './presentation';
 
-type Scenario = (typeof SYNTHETIC_SCENARIOS)[number];
+type Scenario = SyntheticScenario;
 
 const DEMO_FILE_NAME = 'synthetic-demo-page.png';
 
@@ -39,7 +40,7 @@ export function demoRecord(s: Scenario, imageId: string, page: number): RecordDr
     temporary_record_id: newId('rec'),
     vaccine_id: s.vaccine_id,
     original_vaccine_name: s.original_vaccine_name,
-    antigen_components: [],
+    antigen_components: [...s.antigen_components],
     administration_date: date.value,
     date_precision: date.precision,
     original_date_text: s.date_text ?? null,
@@ -53,11 +54,11 @@ export function demoRecord(s: Scenario, imageId: string, page: number): RecordDr
       image_id: imageId,
       expiry_date_text: null,
       note: null,
-      lot: null,
+      lot: s.lot,
       confidence: null,
       extracted_text: [s.original_vaccine_name, s.date_text].filter(Boolean).join(' · ') || null,
       region: s.crop ? { ...s.crop } : null,
-      section_heading: null,
+      section_heading: s.section_heading,
       unclear: s.situation === 'multiple',
       unclear_reason: null,
       alternatives: [],
@@ -101,7 +102,8 @@ export function DemoLoader() {
       for (const s of SYNTHETIC_SCENARIOS) {
         const record = demoRecord(s, imageId, pageIndex);
         records.add(record);
-        if (s.situation === 'field' || s.situation === 'multiple') {
+        // `ocr` scenarios get evidence from exact token matches; `reader` ones use their crop like real reader output.
+        if (s.source === 'ocr') {
           lens.registerDemoEvidence(
             record.temporary_record_id,
             evidenceFromOcr({ recordId: record.temporary_record_id, imageId, pageIndex, fields: s.fields, tokens, frame, demo: true }),
@@ -110,7 +112,7 @@ export function DemoLoader() {
       }
       const note: BookletNote = {
         id: newId('note'),
-        text: SYNTHETIC_ALLERGY_NOTE,
+        text: SYNTHETIC_ALLERGY_NOTE.text,
         source_page: pageIndex,
         kind: 'allergy',
         extraction_source: 'demo',
@@ -118,7 +120,7 @@ export function DemoLoader() {
       setValue('notes', [...(getValues('notes') ?? []), note], { shouldDirty: true });
       lens.registerDemoEvidence(
         noteKey(note),
-        evidenceFromOcr({ recordId: noteKey(note), imageId, pageIndex, fields: { allergy: note.text }, tokens, frame, demo: true }),
+        evidenceFromOcr({ recordId: noteKey(note), imageId, pageIndex, fields: { [SYNTHETIC_ALLERGY_NOTE.field]: note.text }, tokens, frame, demo: true }),
       );
       lens.setCurrentImageId(imageId);
       setState('idle');
