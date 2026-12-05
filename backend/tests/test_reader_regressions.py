@@ -140,7 +140,8 @@ def test_dose_count_is_not_an_age_and_reaches_across_a_comma():
     x = extract("Zeckenimpfung mit 3 Dosen, 45 Jahre, Bern")
     assert x["patient"]["age_years"] == 45 and "history" not in x["patient"]
     x = extract("Mann 45, Bern, FSME vor 3 Jahren, 3 Dosen, Auffrischung?")
-    assert [h["vaccine"] for h in x["patient"]["history"]] == ["tbe"] * 3
+    assert x["patient"]["tbe_dose_count"] == 3
+    assert [h["vaccine"] for h in x["patient"]["history"]] == ["tbe"]
 
 
 def test_men_teen_dose_done_says_done(synth_table):
