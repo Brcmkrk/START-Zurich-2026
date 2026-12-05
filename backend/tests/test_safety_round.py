@@ -511,3 +511,55 @@ def test_reader_round_nine_facts(text, field, want):
 ])
 def test_reader_round_nine_illness_is_no_dose(text):
     assert not extract(text)["patient"].get("history")
+
+
+# Round 10: date-then-vaccine lists, a relative's or partner's facts, lay words for conditions the engine knows, a dated
+# recent infarct, 'only about X', due dates written month first
+@pytest.mark.parametrize("text, want", [
+    ("Laut Impfausweis: 02.09.2024 Pneumokokken, 11.10.2024 Grippe. Covid?",
+     [("influenza", "2024-10-11"), ("pneumococcal", "2024-09-02")]),
+    ("Card shows 5 Oct 2025 flu, 19 Oct 2025 RSV. Covid?", [("influenza", "2025-10-05"), ("rsv", "2025-10-19")]),
+    ("Tetanus 12.03.2019, Grippe 01.10.2025 laut Impfausweis. Covid?", [("dT", "2019-03-12"), ("influenza", "2025-10-01")]),
+])
+def test_reader_round_ten_date_first_lists(text, want):
+    got = sorted((h["vaccine"], h["date"]) for h in extract(text)["patient"].get("history") or [])
+    assert got == want
+
+
+@pytest.mark.parametrize("text, field, want", [
+    ("pt 61 m Thun, Frau schwanger 28+1. Keuchhusten für ihn?", "pregnant", False),
+    ("Mi Mueter wohnt im Altersheim. I bi 45. Grippe?", "nursing_home_resident", None),
+    ("I work at a nursing home in Basel, 39. Flu?", "nursing_home_resident", None),
+    ("My wife has asthma. I am 50, flu?", "conditions", None),
+    ("Mon fils a 17 ans, enceinte? non. Pour moi le rappel coqueluche, j'ai 44 ans.", "age_years", 44),
+    ("Pregnant, due March 3, 2027. Pertussis?", "due_date", "2027-03-03"),
+    ("Kundin schwanger, Termin 12. Mai 2027. Keuchhusten?", "due_date", "2027-05-12"),
+    ("Ich muss zur Blutwäsche, 3x pro Woche. RSV?", "conditions", ["dialysis"]),
+    ("J'ai reçu un rein il y a 4 ans. Zona ?", "conditions", ["transplant"]),
+    ("On m'a enlevé la rate en 2001. Pneumocoque ?", "conditions", ["asplenia"]),
+    ("Spleen was taken out after a crash. MenACWY?", "conditions", ["asplenia"]),
+    ("Patient aged 47, coeliac disease. Flu?", "conditions", ["celiac"]),
+    ("Sie hat ein Cochleaimplantat. Pneumokokken?", "conditions", ["cochlear_implant"]),
+    ("HIV, CD4 150. Shingles?", "conditions", ["hiv_cd4_low"]),
+    ("Herzinfarkt am 03.03.2026. Covid?", "conditions", ["mi_last_12_months"]),
+    ("Herzinfarkt am 03.03.2019. Covid?", "conditions", ["post_mi"]),
+    ("Patient aged 39, flu?", "age_years", 39),
+    ("I bi 70 und wott d Grippeimpfig.", "age_years", 70),
+    ("Impfstatus unbekannt, 50 Jahre. Grippe?", "vaccination_record_available", False),
+    ("Carnet introuvable. Rappel tétanos ?", "vaccination_record_available", False),
+])
+def test_reader_round_ten_facts(text, field, want):
+    assert extract(text)["patient"].get(field) == want
+
+
+@pytest.mark.parametrize("text, vaccines", [
+    ("Im Impfheft: 01.09.2025 Pneumokokken, 02.10.2025 Grippe, beides verabreicht. Grippe diesen Winter fällig?", ["influenza"]),
+    ("FSME-Grundimmunisierung vollständig. Die Kundin fragt nur nach der Gürtelroseimpfung.", ["herpes_zoster"]),
+])
+def test_reader_round_ten_vaccines_asked(text, vaccines):
+    assert extract(text)["vaccines"] == vaccines
+
+
+def test_reader_round_ten_pertussis_in_plain_words():
+    p = extract("Enceinte, terme 2027-03-01. Vaccin coqueluche reçu pendant cette grossesse. RSV ?")["patient"]
+    assert p.get("pertussis_this_pregnancy") is True
