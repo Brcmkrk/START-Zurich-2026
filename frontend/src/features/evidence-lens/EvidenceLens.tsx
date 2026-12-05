@@ -131,6 +131,15 @@ export function EvidenceLens({
   }, [lens.focusSerial]);
 
   // Also without images: an entry whose page was removed must still say that its evidence is gone.
+  // Starting "Locate manually" from the entry panel brings the image into view: the rectangle is drawn there.
+  const locatingKey = lens.locating ? `${lens.locating.recordId}:${lens.locating.target}` : null;
+  useEffect(() => {
+    const el = viewerRef.current;
+    if (!locatingKey || !el || typeof el.scrollIntoView !== 'function') return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > window.innerHeight) el.scrollIntoView({ block: 'start' });
+  }, [locatingKey]);
+
   const hasLens = images.images.length > 0 || records.some((r) => r.meta.origin === 'extracted' && r.meta.image_id !== null);
   // The viewer applies the focus once the focus page is shown (it waits for focusImageId).
   const focusKey = focus ? `${lens.focusSerial}` : null;

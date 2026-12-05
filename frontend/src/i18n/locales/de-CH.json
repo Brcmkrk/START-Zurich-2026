@@ -1373,7 +1373,7 @@
   "evidenceLens": {
     "title": "Originalbeleg",
     "showInBooklet": "Im Impfausweis anzeigen",
-    "showInBookletLabel": "{{record}} im Impfausweis anzeigen",
+    "showInBookletLabel": "Im Impfausweis anzeigen: {{record}}",
     "showAll": "Alle Bereiche dieser Seite zeigen",
     "page": "Impfausweis, Seite {{page}}",
     "manualRecord": "Von der Apotheke erfasst: Für diesen Eintrag gibt es keinen Beleg im Impfausweis.",

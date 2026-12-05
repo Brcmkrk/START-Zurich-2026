@@ -1373,7 +1373,7 @@
   "evidenceLens": {
     "title": "Justificatif original",
     "showInBooklet": "Afficher dans le carnet",
-    "showInBookletLabel": "Afficher {{record}} dans le carnet",
+    "showInBookletLabel": "Afficher dans le carnet : {{record}}",
     "showAll": "Afficher toutes les zones de cette page",
     "page": "Carnet, page {{page}}",
     "manualRecord": "Saisi par la pharmacie : aucun justificatif du carnet pour cette inscription.",

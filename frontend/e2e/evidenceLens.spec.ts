@@ -49,10 +49,10 @@ async function loadLensDemo(page: Page) {
   await expect(s2.getByText(tr(L, 'evidenceLens.demo.loaded', { page: 1 }))).toBeVisible();
 }
 
-/** "Show in booklet" on the review row of a demo entry (aria-label "Show <name>, <date> in the booklet"). */
+/** "Show in booklet" on the review row of an entry (aria-label "Show in booklet: <name>, <date>"). */
 async function showEntry(page: Page, name: string) {
   await step(page, 2)
-    .getByRole('button', { name: new RegExp(`^Show ${escapeRe(name)},`) })
+    .getByRole('button', { name: new RegExp(`^${escapeRe(tr(L, 'evidenceLens.showInBooklet'))}: ${escapeRe(name)},`) })
     .click();
   return entryPanel(page, name);
 }
@@ -67,6 +67,7 @@ const fieldItem = (panel: Locator, field: string) => panel.getByRole('listitem')
  * the overlay and the image share one transform, so the overlay must sit on the same fraction of the stage.
  */
 async function expectAligned(page: Page, overlay: Locator) {
+  await overlay.scrollIntoViewIfNeeded();
   const stageBox = (await stage(page).boundingBox())!;
   const { x, y, w, h, vw, vh } = await overlay.evaluate((node) => {
     const el = node as unknown as SVGGraphicsElement;
@@ -76,11 +77,18 @@ async function expectAligned(page: Page, overlay: Locator) {
     return { x: r.x, y: r.y, w: r.width, h: r.height, vw: vw0!, vh: vh0! };
   });
   const box = (await overlay.boundingBox())!;
-  const tol = 2.5;
-  expect(Math.abs(box.x - (stageBox.x + (x / vw) * stageBox.width))).toBeLessThan(tol);
-  expect(Math.abs(box.y - (stageBox.y + (y / vh) * stageBox.height))).toBeLessThan(tol);
-  expect(Math.abs(box.width - (w / vw) * stageBox.width)).toBeLessThan(tol);
-  expect(Math.abs(box.height - (h / vh) * stageBox.height)).toBeLessThan(tol);
+  // The client box includes the 2px outline (non-scaling stroke) on each side: centres must match within a pixel,
+  // sizes within the outline.
+  const want = {
+    cx: stageBox.x + ((x + w / 2) / vw) * stageBox.width,
+    cy: stageBox.y + ((y + h / 2) / vh) * stageBox.height,
+    w: (w / vw) * stageBox.width,
+    h: (h / vh) * stageBox.height,
+  };
+  expect(Math.abs(box.x + box.width / 2 - want.cx)).toBeLessThan(1.5);
+  expect(Math.abs(box.y + box.height / 2 - want.cy)).toBeLessThan(1.5);
+  expect(Math.abs(box.width - want.w)).toBeLessThan(5);
+  expect(Math.abs(box.height - want.h)).toBeLessThan(5);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -131,6 +139,7 @@ test('locate manually: drag a rectangle, confirm, and it is labelled as marked b
   await loadLensDemo(page);
   const panel = await showEntry(page, scenario('manual').original_vaccine_name!);
   await panel.getByRole('button', { name: tr(L, 'evidenceLens.locate') }).first().click();
+  await expect(stage(page)).toBeInViewport();
   const box = (await stage(page).boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
   await page.mouse.down();
@@ -282,7 +291,8 @@ test('uploaded photo: the reader box is drawn on that photo, aligned, labelled a
   await expectAligned(page, overlay);
   // The stage shows the uploaded photo (an in-memory object URL), not the synthetic demo page.
   await expect(stage(page).locator('img')).toHaveAttribute('src', /^blob:/);
-  await expect(step(page, 2).getByText(tr(L, 'evidenceLens.demo.badge'))).toHaveCount(1); // only the loader's badge
+  // Real reader output carries no demo badge: the only one is the demo loader's own.
+  await expect(step(page, 2).getByText(tr(L, 'evidenceLens.demo.badge'), { exact: true })).toHaveCount(1);
 });
 
 test('uploaded photo with an EXIF rotation: page shown, no box, and the reason is said', async ({ page }) => {

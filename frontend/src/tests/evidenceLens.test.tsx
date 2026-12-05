@@ -170,7 +170,7 @@ function loadImages(width = 1000, height = 700) {
 const overlays = () => [...document.querySelectorAll<SVGElement>('[data-testid="evidence-overlay"]')];
 
 async function showInBooklet(user: ReturnType<typeof userEvent.setup>, record = 'Boostrix') {
-  const button = await screen.findByRole('button', { name: new RegExp(`^Show ${record}.* in the booklet$`) });
+  const button = await screen.findByRole('button', { name: new RegExp(`^Show in booklet: ${record},`) });
   await user.click(button);
   loadImages();
 }

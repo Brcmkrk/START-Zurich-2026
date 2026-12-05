@@ -1373,7 +1373,7 @@
   "evidenceLens": {
     "title": "Original evidence",
     "showInBooklet": "Show in booklet",
-    "showInBookletLabel": "Show {{record}} in the booklet",
+    "showInBookletLabel": "Show in booklet: {{record}}",
     "showAll": "Show all regions on this page",
     "page": "Booklet page {{page}}",
     "manualRecord": "Typed by the pharmacist: there is no booklet evidence for this entry.",
