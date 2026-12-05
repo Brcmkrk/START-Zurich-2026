@@ -338,14 +338,14 @@ class Standby(unittest.TestCase):
     def test_language_from_the_answer(self):
         from voice.phone_loop import choose_language
         offered = ("en", "de", "fr")
-        self.assertEqual(choose_language("German, please.", "en", offered), "de")
-        self.assertEqual(choose_language("Deutsch", "de", offered), "de")
-        self.assertEqual(choose_language("En français, s'il vous plaît.", "fr", offered), "fr")
-        self.assertEqual(choose_language("Ja, gerne.", "de", offered), "de")     # no name: the language spoken
-        self.assertEqual(choose_language("English.", "en", offered), "en")
-        self.assertIsNone(choose_language("", "en", offered))
-        self.assertIsNone(choose_language("Merhaba", "tr", offered))
-        self.assertIsNone(choose_language("Deutsch", "de", ("en",)))             # a voice we did not load
+        self.assertEqual(choose_language("German, please.", offered), "de")
+        self.assertEqual(choose_language("Deutsch", offered), "de")
+        self.assertEqual(choose_language("En français, s'il vous plaît.", offered), "fr")
+        self.assertEqual(choose_language("English, please.", offered), "en")
+        self.assertIsNone(choose_language("", offered))
+        self.assertIsNone(choose_language("Untertitel im Auftrag des ZDF für funk, 2017", offered))  # Whisper on noise
+        self.assertIsNone(choose_language("Ja, gerne.", offered))                # no language named: ask again
+        self.assertIsNone(choose_language("Deutsch", ("en",)))                   # a voice we did not load
 
     def test_confirm_on_the_page(self):
         desk, mon = self.desk()

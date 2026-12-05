@@ -40,14 +40,15 @@ LANGUAGE_WORDS = (("de", r"german|deutsch|allemand"), ("fr", r"french|fran[cç]a
                   ("en", r"english|englisch|anglais"))
 
 
-def choose_language(text: str, detected, offered) -> str | None:
-    """The call language from the caller's answer: a language name they said, else the language Whisper heard
-    them speak ("Auf Deutsch, bitte" is German even without the word). None = not clear."""
+def choose_language(text: str, offered) -> str | None:
+    """The call language, only from a language name the caller said. None = not clear, ask again.
+    The language Whisper thinks it heard is not used: on a noisy or silent clip it writes a sentence nobody said
+    (seen on 5 Dec 2026: "Untertitel im Auftrag des ZDF ..." after the caller said "English, please")."""
     low = (text or "").lower()
     for lang, rx in LANGUAGE_WORDS:
         if lang in offered and re.search(rx, low):
             return lang
-    return detected if low.strip() and detected in offered else None
+    return None
 
 
 def port_free(port: int) -> bool:
@@ -150,7 +151,7 @@ class TextIO:
             text = input("caller> ")
         except EOFError:
             text = ""
-        return choose_language(text, None, ("de", "fr", "en")) or default, text
+        return choose_language(text, ("de", "fr", "en")) or default, text
 
 
 class AudioIO:
@@ -179,20 +180,22 @@ class AudioIO:
         self.stt, self.tts = self.voices[lang]
 
     def ask_language(self, say, default: str) -> tuple:
-        """Ask in English which language the caller wants; (language, what was heard). Whisper is not told a
-        language for this one answer, so it also reports which language it heard."""
+        """Ask in English which language the caller wants; (language, what was heard). Asked up to three times;
+        without a clear answer the call goes on in the default language. Whisper drops the parts of the clip without
+        speech first (its built-in voice detection), so noise on the line is not turned into words."""
         self.use("en" if "en" in self.voices else default)
         text = ""
-        for _ in range(2):
+        for _ in range(3):
             say(ASK_LANGUAGE)
             print("  listening ...")
             clip = self.audio.record_turn(self.mic)
             if clip is None:
                 continue
-            segments, info = self.stt.model.transcribe(clip, beam_size=1, condition_on_previous_text=False)
+            segments, info = self.stt.model.transcribe(clip, beam_size=1, condition_on_previous_text=False,
+                                                       vad_filter=True, initial_prompt="English, Deutsch, français.")
             text = " ".join(s.text.strip() for s in segments).strip()
-            lang = choose_language(text, info.language, self.voices)
-            print(f"caller (whisper heard {info.language})> {text}")
+            lang = choose_language(text, self.voices)
+            print(f"caller (whisper, heard as {info.language})> {text}")
             if lang:
                 self.use(lang)
                 return lang, text
