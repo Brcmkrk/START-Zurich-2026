@@ -4,6 +4,7 @@ import { REFERENCE_DATE } from '../../lib/config';
 import { fmtDate, type Lang } from './format';
 import { Crop } from './Crop';
 import { noteParts, type CheckEntry } from './model';
+import { ProductField } from './ProductField';
 import type { MetaLists } from './useMeta';
 import { COUNTER_NS } from './strings';
 
@@ -18,6 +19,7 @@ export function BookletCheck({
   lang,
   meta,
   busy,
+  minDate = null,
   onResolve,
 }: {
   entries: CheckEntry[];
@@ -26,7 +28,9 @@ export function BookletCheck({
   lang: Lang;
   meta: MetaLists | undefined;
   busy: boolean;
-  onResolve: (id: string, date: string | null, vaccine?: string) => void;
+  /** The earliest day a dose can have (the birth date): a typed date before it is not taken. */
+  minDate?: string | null;
+  onResolve: (id: string, date: string | null, vaccine?: string, product?: string | null) => void;
 }) {
   const { t } = useTranslation(COUNTER_NS);
   const e = entries[0];
@@ -41,6 +45,7 @@ export function BookletCheck({
       lang={lang}
       meta={meta}
       busy={busy}
+      minDate={minDate}
       t={t}
       onResolve={onResolve}
     />
@@ -60,6 +65,7 @@ function CheckCard({
   lang,
   meta,
   busy,
+  minDate,
   t,
   onResolve,
 }: {
@@ -69,8 +75,9 @@ function CheckCard({
   lang: Lang;
   meta: MetaLists | undefined;
   busy: boolean;
+  minDate: string | null;
   t: (key: string, o?: Record<string, unknown>) => string;
-  onResolve: (id: string, date: string | null, vaccine?: string) => void;
+  onResolve: (id: string, date: string | null, vaccine?: string, product?: string | null) => void;
 }) {
   const headId = useId();
   const otherId = useId();
@@ -79,9 +86,11 @@ function CheckCard({
   const [typing, setTyping] = useState(false);
   /** The vaccine the entry counts for: the reader's, or the one the pharmacist sees in the booklet. */
   const [chosen, setChosen] = useState(e.vaccine);
+  /** The product as written: the reader's, corrected by the pharmacist (for pneumococcal the type decides). */
+  const [product, setProduct] = useState(e.product ?? '');
   const label = (v: string) => meta?.vaccineLabel(v, lang) ?? v;
   const vaccine = label(e.vaccine);
-  const resolve = (date: string) => onResolve(e.id, date, chosen);
+  const resolve = (date: string) => onResolve(e.id, date, chosen, product.trim() || null);
   return (
     <section className="cx-q cx-check" data-tone="open" aria-labelledby={headId} aria-busy={busy || undefined}>
       <p className="cx-q-kicker">
@@ -98,7 +107,17 @@ function CheckCard({
       <Crop src={image} crop={e.crop} label={t('cropLabel', { page: e.page, vaccine })} />
       <div className="cx-check-vaccine">
         <label htmlFor={vaccineId}>{t('checkVaccine')}</label>
-        <select id={vaccineId} className="cx-select" value={chosen} disabled={busy} onChange={(ev) => setChosen(ev.target.value)}>
+        <select
+          id={vaccineId}
+          className="cx-select"
+          value={chosen}
+          disabled={busy}
+          onChange={(ev) => {
+            // the printed product belongs to the vaccine read; another vaccine starts without it
+            setProduct(ev.target.value === e.vaccine ? (e.product ?? '') : '');
+            setChosen(ev.target.value);
+          }}
+        >
           {meta?.vaccines.some((v) => v.id === e.vaccine) ? null : <option value={e.vaccine}>{vaccine}</option>}
           {(meta?.vaccines ?? []).map((v) => (
             <option key={v.id} value={v.id}>
@@ -106,6 +125,7 @@ function CheckCard({
             </option>
           ))}
         </select>
+        <ProductField vaccine={chosen} value={product} disabled={busy} onChange={setProduct} />
       </div>
       {e.doubts.length || e.note ? (
         <div className="cx-check-why">
@@ -134,7 +154,7 @@ function CheckCard({
               className="cx-inline cx-check-other"
               onSubmit={(ev) => {
                 ev.preventDefault();
-                if (other) resolve(other);
+                if (other && !(minDate && other < minDate)) resolve(other);
               }}
             >
               <label htmlFor={otherId} className="cx-visually-hidden">
@@ -144,14 +164,18 @@ function CheckCard({
                 id={otherId}
                 className="cx-input"
                 type="date"
+                min={minDate ?? undefined}
                 max={REFERENCE_DATE}
                 value={other}
                 onChange={(ev) => setOther(ev.target.value)}
                 autoFocus
               />
-              <button type="submit" className="cx-btn" disabled={!other || busy}>
+              <button type="submit" className="cx-btn" disabled={!other || !!(minDate && other < minDate) || busy}>
                 {t('checkOtherSave')}
               </button>
+              {other && minDate && other < minDate ? (
+                <p className="cx-q-date-err">{t('dateBeforeBirth', { date: fmtDate(minDate, lang) })}</p>
+              ) : null}
             </form>
           ) : (
             <button type="button" className="cx-link" onClick={() => setTyping(true)}>

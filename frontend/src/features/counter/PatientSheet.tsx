@@ -4,7 +4,7 @@ import { apiClient } from '../../lib/api/client';
 import type { Decision, VaccineId } from '../../types/api';
 import type { Lang } from './format';
 import { patientBody, type Facts } from './model';
-import { aboutKey, encode, ics, LABELS, longDate, nextLine, sheetNext, tone, type LinkItem } from './patientLink.js';
+import { aboutKey, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone, type LinkItem } from './patientLink.js';
 import { Mark } from './Mark';
 
 /** Product names never reach the patient's sheet: the engine's reasons may name one ('Shingrix'); the sheet says the vaccine. */
@@ -103,15 +103,15 @@ function printSheet(node: HTMLElement, title: string, lang: string) {
  * The button that opens it is the pharmacist's and follows the screen's language (locale key patientSheet.open).
  */
 const SHEET: Record<Lang, Record<string, string>> = {
-  de: { page: 'S.', print: 'Drucken oder als PDF', close: 'Schliessen',
+  de: { print: 'Drucken oder als PDF', close: 'Schliessen',
     loading: 'Wird in der Sprache der Person geladen', failed: 'Konnte nicht in dieser Sprache geladen werden.',
     reminders: 'Kalendererinnerung für die nächste Dosis',
     local: 'Der QR-Code zeigt auf diesen Rechner (localhost) und öffnet sich auf keinem Handy. Für die Vorführung VITE_PATIENT_PAGE_URL auf die Adresse dieses Rechners im WLAN setzen (docs/OPERATIONS.md).' },
-  fr: { page: 'p.', print: 'Imprimer ou PDF', close: 'Fermer',
+  fr: { print: 'Imprimer ou PDF', close: 'Fermer',
     loading: 'Chargement dans la langue de la personne', failed: 'Impossible de charger dans cette langue.',
     reminders: 'Rappel de calendrier pour la prochaine dose',
     local: 'Le code QR pointe vers cet ordinateur (localhost) et ne s’ouvre sur aucun téléphone. Pour la démonstration, régler VITE_PATIENT_PAGE_URL sur l’adresse de cet ordinateur dans le Wi-Fi (docs/OPERATIONS.md).' },
-  en: { page: 'p.', print: 'Print or PDF', close: 'Close',
+  en: { print: 'Print or PDF', close: 'Close',
     loading: 'Loading in the patient’s language', failed: 'Could not load in this language.',
     reminders: 'Calendar reminder for the next dose',
     local: 'The QR code points to this computer (localhost) and opens on no phone. For the demo, set VITE_PATIENT_PAGE_URL to this computer’s address on the Wi-Fi (docs/OPERATIONS.md).' },
@@ -308,7 +308,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
                       </div>
                     </dl>
                     <p className="ps-src">
-                      {cite ? `${L.sourceWord}: ${cite.title}, ${cite.version}${cite.page ? `, ${S.page} ${cite.page}` : ''}` : L.source}
+                      {sourceLine(cite ?? null, lang)}
                     </p>
                   </article>
                 );

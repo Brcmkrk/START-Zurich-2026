@@ -10,13 +10,18 @@ import {
   bookletDoses,
   cropOf,
   doubtsOf,
+  earliestDose,
   factOfField,
   lastDoseVaccine,
   mergeDoses,
   noBooklet,
   noteParts,
   outOfScopeItems,
+  secondReadOf,
+  spellingRatio,
+  startProduct,
   stillMissing,
+  uniqueCites,
   withBooklet,
 } from '../features/counter/model';
 
@@ -86,7 +91,7 @@ describe('bookletDoses', () => {
     expect(doses).toEqual([]);
     // the vaccine is known, only the day is not: the pharmacist's "Impfung zuordnen" starts from it
     expect(unread).toEqual([
-      { id: 'p2-e', page: 2, text: 'Encepur · 30.2.26', vaccine: 'tbe', product: 'Encepur', date: null, crop: null },
+      { id: 'p2-e', page: 2, text: 'Encepur · 30.2.26', vaccine: 'tbe', product: 'Encepur', secondRead: null, date: null, crop: null },
     ]);
   });
 
@@ -115,7 +120,7 @@ describe('bookletDoses', () => {
     );
     expect([doses, toCheck]).toEqual([[], []]);
     expect(unread).toEqual([
-      { id: 'p2-e', page: 2, text: 'Pocken · 1977', vaccine: null, product: 'Pocken', date: null, crop: null },
+      { id: 'p2-e', page: 2, text: 'Pocken · 1977', vaccine: null, product: 'Pocken', secondRead: null, date: null, crop: null },
     ]);
   });
 
@@ -221,5 +226,138 @@ describe('doubtsOf', () => {
     ).toEqual(['order', 'handwriting', 'reads', 'implausible']);
     expect(doubtsOf('the date is the birth date: it may be the birth date copied into the table')).toEqual(['implausible']);
     expect(doubtsOf(null)).toEqual([]);
+  });
+});
+
+describe('repair round: the product a second read gives (B8 "Pevamar 20")', () => {
+  // the stored B8 read of the organisers' booklet: the first read wrote an unknown product, a second read Prevenar 20
+  const b8 = entry({
+    id: 'e3',
+    vaccine: null,
+    counts_for: null,
+    section_heading: 'Vaccinations de base',
+    date: '2024-10-21',
+    date_raw: '21.10.2024',
+    product: 'Pevamar 20',
+    unclear: true,
+    unclear_reason: 'a second read gives the vaccine as Prevenar 20; the vaccine is not recognised',
+  });
+
+  it('keeps the second read beside the first, for the row and the assign form', () => {
+    const { unread } = bookletDoses([b8], 1);
+    expect(unread).toEqual([
+      expect.objectContaining({ product: 'Pevamar 20', secondRead: 'Prevenar 20', date: '2024-10-21', vaccine: null }),
+    ]);
+  });
+
+  it('measures spellings as the reader does (difflib ratio, Python values)', () => {
+    // python3 -c "import difflib; ..." with the reader's fold: 0.762, 0.9, 0.815, 0.118
+    expect(spellingRatio('Pevamar 20', 'Prevenar 20')).toBeCloseTo(0.762, 3);
+    expect(spellingRatio('RSME-Immun', 'FSME-Immun')).toBeCloseTo(0.9, 3);
+    expect(spellingRatio('Comirnaty LPBI', 'Combinary LPBI')).toBeCloseTo(0.815, 3);
+    expect(spellingRatio('Shingix*', 'Encepur N')).toBeCloseTo(0.118, 3);
+  });
+
+  it('starts from the second read only when it is the same word read again', () => {
+    expect(startProduct({ vaccine: null, product: 'Pevamar 20', secondRead: 'Prevenar 20' })).toEqual({
+      product: 'Prevenar 20',
+      fromSecondRead: true,
+    });
+    // B8 page 2: the second read slipped to the line of a TBE dose; the first read stays
+    expect(startProduct({ vaccine: null, product: 'Shingix*', secondRead: 'Encepur N' })).toEqual({
+      product: 'Shingix*',
+      fromSecondRead: false,
+    });
+    // a first read the reader placed keeps its product
+    expect(startProduct({ vaccine: 'tbe', product: 'RSME-Immun', secondRead: 'FSME-Immun' })).toEqual({
+      product: 'RSME-Immun',
+      fromSecondRead: false,
+    });
+  });
+
+  it('reads only the second-read clause, never "?" or the first read again', () => {
+    expect(secondReadOf('another reading of the date is 1.2.20; a second read gives the vaccine as PCV13', 'X')).toBe('PCV13');
+    expect(secondReadOf('a second read gives the vaccine as ?', 'X')).toBeNull();
+    expect(secondReadOf('a second read gives the vaccine as Boostrix', 'boostrix')).toBeNull();
+    expect(secondReadOf('a second read did not find this entry', 'X')).toBeNull();
+    expect(secondReadOf(null, 'X')).toBeNull();
+  });
+});
+
+describe('repair round: a new last-dose answer replaces the earlier one (I1)', () => {
+  const facts = { ...blankFacts(), age_years: 40, canton: 'BE' };
+  const refused = applyAnswer(facts, 'last_dose.dtp_booster', '1975-01-01');
+
+  it('a second date replaces the refused one; only one stated dose is sent', () => {
+    const again = applyAnswer(refused, 'last_dose.dtp_booster', '2012-05-01');
+    expect(again.history).toEqual([{ vaccine: 'dtp_booster', date: '2012-05-01', source: 'patient', confirmed: true }]);
+  });
+
+  it('"unknown" after a refused date drops it as well', () => {
+    const unknown = applyAnswer(refused, 'last_dose.dtp_booster', 'unknown');
+    expect(unknown.history).toEqual([]);
+    expect(unknown.vaccination_record_available).toBe(false);
+  });
+
+  it('booklet doses and stated doses of other vaccines stay', () => {
+    const withBook = {
+      ...refused,
+      history: [
+        ...refused.history,
+        { vaccine: 'dtp_booster', date: '2008-09-03', product: 'Boostrix', source: 'booklet' as const, confirmed: true },
+        { vaccine: 'tbe', date: '2020-04-01', source: 'patient' as const, confirmed: true },
+      ],
+    };
+    const again = applyAnswer(withBook, 'last_dose.dtp_booster', '2012-05-01');
+    expect(again.history.map((h) => `${h.vaccine}:${h.date}:${h.source}`)).toEqual([
+      'dtp_booster:2008-09-03:booklet',
+      'tbe:2020-04-01:patient',
+      'dtp_booster:2012-05-01:patient',
+    ]);
+  });
+});
+
+describe('repair round: the earliest date a dose can have', () => {
+  it('mirrors the engine birth_window: age 40 on 5 Dec 2026 allows births from 6 Dec 1985', () => {
+    // the engine's refusal for the same case names 1985-12-06 as the earliest birth date age_years allows
+    expect(earliestDose({ age_years: 40, birth_date: null }, '2026-12-05')).toBe('1985-12-06');
+    expect(earliestDose({ age_years: 0, birth_date: null }, '2026-12-05')).toBe('2025-12-06');
+  });
+
+  it('a birth date wins over the age; nothing known gives no limit', () => {
+    expect(earliestDose({ age_years: 40, birth_date: '1986-03-01' }, '2026-12-05')).toBe('1986-03-01');
+    expect(earliestDose({ age_years: null, birth_date: null }, '2026-12-05')).toBeNull();
+  });
+
+  it('29 February: the year before is counted as the engine add_years does (28 February)', () => {
+    // 29 Feb 2028 minus 3 years is 28 Feb 2025 (not 1 March), so the earliest birth date is 1 March 2025
+    expect(earliestDose({ age_years: 2, birth_date: null }, '2028-02-29')).toBe('2025-03-01');
+  });
+});
+
+describe('repair round: one link per place to look up', () => {
+  const cite = (quote: string, page = 38) => ({
+    doc_id: 'D01',
+    title: 'Schweizerischer Impfplan 2026',
+    version: 'Stand Februar 2026',
+    page,
+    section: '3.3 a',
+    quote,
+    url: 'https://example.org/plan.pdf#page=38',
+  });
+
+  it('two quotes from the same page of the yellow-fever pointer give one link', () => {
+    const [o] = outOfScopeItems([
+      {
+        vaccine: 'yellow_fever',
+        words: 'Gelbfieber',
+        pointer: { kind: 'travel', citations: [cite('Für Auslandreisende ...'), cite('Diese Impfempfehlungen ...')] },
+      },
+    ]);
+    expect(o?.citations).toHaveLength(1);
+  });
+
+  it('a different page or section stays', () => {
+    expect(uniqueCites([cite('a'), cite('b', 39), { ...cite('c'), section: '3.3 b' }])).toHaveLength(3);
   });
 });

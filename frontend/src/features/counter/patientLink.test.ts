@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { aboutKey, decode, encode, ics, LABELS, longDate, nextLine, sheetNext, tone } from './patientLink.js';
+import { aboutKey, decode, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone } from './patientLink.js';
 import { pointsToLoopback, unbrand } from './PatientSheet';
 
 const items = [
@@ -141,5 +141,62 @@ describe('unbrand', () => {
     expect(unbrand('Zwei Dosen Shingrix® im Abstand von 2 Monaten.')).toBe('Zwei Dosen im Abstand von 2 Monaten.');
     expect(unbrand('Impfstoff (Prevenar 20) empfohlen.')).toBe('Impfstoff empfohlen.');
     expect(unbrand('Recommandé chaque année dès 65 ans.')).toBe('Recommandé chaque année dès 65 ans.');
+  });
+});
+
+describe('the source line in the patient language', () => {
+  // the engine's documents as it cites them (backend/navigator/sources.py): id, German title and version
+  const py = readFileSync(resolve(__dirname, '../../../../backend/navigator/sources.py'), 'utf8');
+  const docs = [...py.matchAll(/"([DT]\d\d)": \{"title": "([^"]+)",[\s\S]*?"version": "([^"]+)"/g)].map((m) => ({
+    doc_id: m[1]!,
+    title: m[2]!,
+    version: m[3]!,
+  }));
+  const GERMAN = /\b(Impfung|Impfungen|Impfplan|Empfehlungen|publiziert|Stand|vom|Erlaubte|Kantone|Referenzdokument|Kommentar|Tabelle|Kantonale|Schweizerischer|Änderungen)\b/;
+  const MONTH: Record<string, { fr: string; en: string }> = {
+    Januar: { fr: 'janvier', en: 'January' },
+    Februar: { fr: 'février', en: 'February' },
+  };
+
+  it('reads every document the engine cites', () => {
+    expect(docs.map((d) => d.doc_id)).toEqual(['D01', 'D02', 'D03', 'D04', 'D05', 'T01']);
+  });
+
+  it.each(['fr', 'en'] as const)('%s: every document is named in that language, with the engine edition date', (lang) => {
+    for (const d of docs) {
+      const line = sourceLine({ ...d, page: 4 }, lang);
+      expect(line, d.doc_id).not.toMatch(GERMAN);
+      expect(line, d.doc_id).not.toContain(d.title);
+      const num = /\d{2}\.\d{2}\.\d{4}/.exec(d.version)?.[0];
+      const named = /(\d+\.\s)?(Januar|Februar) (\d{4})/.exec(d.version);
+      if (num) expect(line, d.doc_id).toContain(num);
+      else if (named) {
+        expect(line, d.doc_id).toContain(MONTH[named[2]!]![lang]);
+        expect(line, d.doc_id).toContain(named[3]);
+      } else throw new Error(`${d.doc_id}: no date in ${d.version}`);
+      expect(line.endsWith(', p. 4'), d.doc_id).toBe(true);
+    }
+  });
+
+  it('marks the documents the pack holds only in German', () => {
+    for (const id of ['D02', 'D03', 'D04', 'D05']) {
+      const d = docs.find((x) => x.doc_id === id)!;
+      expect(sourceLine(d, 'fr')).toContain('en allemand');
+      expect(sourceLine(d, 'en')).toContain('in German');
+    }
+  });
+
+  it('the French sheet of a pregnant woman (pa-preg-fr) names the plan and the RSV recommendation in French', () => {
+    const [d01, , , , d05] = docs;
+    expect(sourceLine({ ...d01!, page: 26 }, 'fr')).toBe(
+      'Source : Plan de vaccination suisse 2026 (OFSP/CFV), état : février 2026, p. 26',
+    );
+    expect(sourceLine({ ...d05!, page: 4 }, 'fr')).toMatch(/^Source : Recommandations de l’OFSP et de la CFV .*VRS.*, p\. 4$/);
+  });
+
+  it('German: the document as the engine cites it; no citation gives the general source', () => {
+    const d01 = docs[0]!;
+    expect(sourceLine({ ...d01, page: 15 }, 'de')).toBe('Quelle: Schweizerischer Impfplan 2026, Stand Februar 2026, S. 15');
+    expect(sourceLine(null, 'fr')).toBe(LABELS.fr.source);
   });
 });

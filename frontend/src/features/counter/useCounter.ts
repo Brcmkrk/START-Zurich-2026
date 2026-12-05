@@ -418,7 +418,7 @@ export function useCounter(lang: Lang) {
    * typed), which adds the dose as documented, or null, which strikes the entry. Either way it leaves the check list.
    */
   const resolveCheck = useCallback(
-    (id: string, date: string | null, vaccine?: string) => {
+    (id: string, date: string | null, vaccine?: string, typedProduct?: string | null) => {
       const x = ref.current;
       const entry = x.booklet.toCheck.find((c) => c.id === id);
       if (!entry) return;
@@ -432,9 +432,10 @@ export function useCounter(lang: Lang) {
         }));
         return;
       }
-      // a corrected vaccine drops the printed product: the engine would count it for the product's own vaccine too
+      // a corrected vaccine drops the printed product: the engine would count it for the product's own vaccine too.
+      // A product the pharmacist typed on the card (the type of a pneumococcal dose) is what the booklet says.
       const v = vaccine || entry.vaccine;
-      const product = v === entry.vaccine ? entry.product : null;
+      const product = typedProduct !== undefined ? typedProduct : v === entry.vaccine ? entry.product : null;
       const dose = { vaccine: v, date, product, source: 'booklet' as const, confirmed: true };
       const notes = entry.note ? { ...x.booklet.notes, [doseKey(dose)]: entry.note } : x.booklet.notes;
       setS((y) => ({
@@ -471,12 +472,14 @@ export function useCounter(lang: Lang) {
    * that stand in the booklet, and it counts as a documented dose.
    */
   const assignUnread = useCallback(
-    (id: string, vaccine: string, date: string) => {
+    (id: string, vaccine: string, date: string, typedProduct?: string | null) => {
       const x = ref.current;
       const u = x.booklet.unread.find((e) => e.id === id);
       if (!u || !vaccine || !date) return;
-      // the reader's product text is kept when it named no other vaccine: it can tell PCV20 from PCV13
-      const product = !u.vaccine || u.vaccine === vaccine ? u.product : null;
+      // the product as the pharmacist confirmed it in the form (it tells PCV20 from PCV13); without the form, the
+      // reader's product text is kept when it named no other vaccine
+      const product =
+        typedProduct !== undefined ? typedProduct : !u.vaccine || u.vaccine === vaccine ? u.product : null;
       const dose: Dose = { vaccine, date, product, source: 'booklet', confirmed: true };
       putDose(dose, { ...x.booklet, unread: x.booklet.unread.filter((e) => e.id !== id) }, null, '_check');
     },
@@ -490,22 +493,28 @@ export function useCounter(lang: Lang) {
 
   /** A dose in the booklet the reader missed: added as documented. */
   const addDose = useCallback(
-    (vaccine: string, date: string) => {
+    (vaccine: string, date: string, product: string | null = null) => {
       if (!vaccine || !date) return;
-      putDose({ vaccine, date, product: null, source: 'booklet', confirmed: true }, ref.current.booklet, null, '_add');
+      putDose({ vaccine, date, product, source: 'booklet', confirmed: true }, ref.current.booklet, null, '_add');
     },
     [putDose],
   );
 
-  /** Corrects a read dose's vaccine or date (the reader misread it); a changed vaccine drops the printed product. */
+  /**
+   * Corrects a read dose's vaccine, date or product (the reader misread it; "Pevamar 20" is Prevenar 20). Without a
+   * typed product, a changed vaccine drops the printed one.
+   */
   const editDose = useCallback(
-    (key: string, vaccine: string, date: string) => {
+    (key: string, vaccine: string, date: string, typedProduct?: string | null) => {
       const x = ref.current;
       const old = x.facts.history.find((h) => doseKey(h) === key);
-      if (!old || !vaccine || !date || (old.vaccine === vaccine && old.date === date)) return;
-      const dose: Dose = { ...old, vaccine, date, product: old.vaccine === vaccine ? old.product : null, confirmed: true };
+      if (!old || !vaccine || !date) return;
+      const product =
+        typedProduct !== undefined ? typedProduct : old.vaccine === vaccine ? (old.product ?? null) : null;
+      if (old.vaccine === vaccine && old.date === date && (old.product ?? null) === product) return;
+      const dose: Dose = { ...old, vaccine, date, product, confirmed: true };
       const notes = { ...x.booklet.notes };
-      if (notes[key]) {
+      if (notes[key] && doseKey(dose) !== key) {
         notes[doseKey(dose)] = notes[key]!;
         delete notes[key];
       }

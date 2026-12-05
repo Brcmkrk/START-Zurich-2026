@@ -22,6 +22,11 @@ interface Labels {
   none: string;
   from2027: string;
   sourceWord: string;
+  /** Between the word "Source" and the document: ": " or the French " : ". */
+  sep: string;
+  pageWord: string;
+  /** The document by its id, in this language (empty for German: the engine's own title is used). */
+  docs: Record<string, string>;
   scan: string;
   ics: string;
   reminder: string;
@@ -41,6 +46,10 @@ export function decode(fragment: string): LinkItem[];
 export function ics(item: LinkItem & { next: string }, lang: Lang3): string;
 export function longDate(iso: string, lang: Lang3): string;
 export function aboutKey(recommended: string, status: string): string | null;
+export function sourceLine(
+  cite: { doc_id: string; title: string; version?: string | null; page?: number | null } | null,
+  lang: Lang3,
+): string;
 export function nextLine(item: LinkItem, lang: Lang3): { date: string; note: string | null };
 export function sheetNext(
   v: { next_due?: string | null; next_if_given_today?: string | null },

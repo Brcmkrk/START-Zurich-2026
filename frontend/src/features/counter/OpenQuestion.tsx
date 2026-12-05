@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Question } from '../../types/api';
 import { REFERENCE_DATE } from '../../lib/config';
-import { keepPunct } from './format';
+import { fmtDate, keepPunct, type Lang } from './format';
 import { COUNTER_NS } from './strings';
 import type { Preview } from './useCounter';
 import type { MetaLists } from './useMeta';
@@ -23,6 +23,9 @@ interface Props {
   previews: (Preview | null)[] | null;
   meta: MetaLists | undefined;
   busy: boolean;
+  /** The earliest day a past date can be (the birth date): the engine refuses a dose dated before it. */
+  minDate?: string | null;
+  lang?: Lang;
   onAnswer: (field: string, value: unknown) => void;
   onSetFact: (field: string, value: unknown) => void;
   onPreview: (index: number | null) => void;
@@ -43,6 +46,8 @@ export function OpenQuestion({
   previews,
   meta,
   busy,
+  minDate = null,
+  lang = 'de',
   onAnswer,
   onSetFact,
   onPreview,
@@ -107,7 +112,16 @@ export function OpenQuestion({
       </h2>
       <p className="cx-q-sub">{t('oneQuestionSub')}</p>
       {isDate ? (
-        <DateAnswer field={question.field} label={question.text} busy={busy} onSet={(v) => onAnswer(question.field, v)} />
+        <DateAnswer
+          // a new question starts with an empty field
+          key={question.field}
+          field={question.field}
+          label={question.text}
+          busy={busy}
+          minDate={minDate}
+          lang={lang}
+          onSet={(v) => onAnswer(question.field, v)}
+        />
       ) : null}
       {question.options?.length ? (
         <ul className="cx-opts" onMouseLeave={() => onPreview(null)}>
@@ -208,22 +222,33 @@ function DateAnswer({
   field,
   label,
   busy = false,
+  minDate = null,
+  lang,
   onSet,
 }: {
   field: string;
   label: string;
   busy?: boolean;
+  minDate?: string | null;
+  lang: Lang;
   onSet: (v: string) => void;
 }) {
   const { t } = useTranslation(COUNTER_NS);
   const [v, setV] = useState('');
+  const errId = useId();
   const future = field === 'due_date';
+  const min = future ? REFERENCE_DATE : (minDate ?? undefined);
+  const max = future ? undefined : REFERENCE_DATE;
+  // a typed date outside the range is named and not sent (the picker alone does not stop typing)
+  const tooEarly = !!(v && min && v < min);
+  const tooLate = !!(v && max && v > max);
+
   return (
     <form
       className="cx-inline cx-q-date"
       onSubmit={(e) => {
         e.preventDefault();
-        if (v) onSet(v);
+        if (v && !tooEarly && !tooLate) onSet(v);
       }}
     >
       <input
@@ -231,13 +256,24 @@ function DateAnswer({
         type="date"
         aria-label={label}
         value={v}
-        min={future ? REFERENCE_DATE : undefined}
-        max={future ? undefined : REFERENCE_DATE}
+        min={min}
+        max={max}
+        aria-invalid={tooEarly || tooLate || undefined}
+        aria-describedby={tooEarly || tooLate ? errId : undefined}
         onChange={(e) => setV(e.target.value)}
       />
-      <button type="submit" className="cx-btn" disabled={!v || busy}>
+      <button type="submit" className="cx-btn" disabled={!v || tooEarly || tooLate || busy}>
         {t('save')}
       </button>
+      {tooEarly || tooLate ? (
+        <p id={errId} className="cx-q-date-err">
+          {future
+            ? t(tooEarly ? 'dateBeforeToday' : 'dateAfterToday')
+            : tooEarly
+              ? t('dateBeforeBirth', { date: fmtDate(min!, lang) })
+              : t('dateAfterToday')}
+        </p>
+      ) : null}
     </form>
   );
 }

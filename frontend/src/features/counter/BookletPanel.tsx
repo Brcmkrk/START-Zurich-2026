@@ -5,9 +5,10 @@ import { ACCEPTED_IMAGE_TYPES, REFERENCE_DATE } from '../../lib/config';
 import { fmtDate, type Lang } from './format';
 import { Crop } from './Crop';
 import { noteText } from './BookletCheck';
-import { doseKey, type BookletState, type UnreadEntry } from './model';
+import { doseKey, startProduct, type BookletState, type UnreadEntry } from './model';
 import type { MetaLists } from './useMeta';
 import { COUNTER_NS } from './strings';
+import { ProductField } from './ProductField';
 
 /** The file control for booklet scans: one button, several images, read when chosen. */
 export function BookletPick({
@@ -86,9 +87,14 @@ export function BookletStatus({
   );
 }
 
+/** A typed product, or null for an empty field. */
+const productOf = (p: string) => p.trim() || null;
+
 /**
- * A vaccine and a date as they stand in the booklet, typed by the pharmacist: to place an entry the reader could not
- * place, to add a dose it missed, or to correct one it misread. Nothing is sent before both are given.
+ * A vaccine, a date and the product as they stand in the booklet, typed by the pharmacist: to place an entry the
+ * reader could not place, to add a dose it missed, or to correct one it misread. Nothing is sent before vaccine and
+ * date are given. A vaccine changed away from the one read clears the printed product: the engine would otherwise
+ * count it for the product's own vaccine too (a Boostrix line counts for pertussis).
  */
 function DoseForm({
   meta,
@@ -96,6 +102,9 @@ function DoseForm({
   busy,
   vaccine: v0,
   date: d0,
+  product: p0 = null,
+  fromSecondRead = false,
+  minDate = null,
   submit,
   onSave,
   onCancel,
@@ -105,25 +114,44 @@ function DoseForm({
   busy: boolean;
   vaccine: string | null;
   date: string | null;
+  product?: string | null;
+  fromSecondRead?: boolean;
+  /** The earliest day a dose can have (the birth date): the engine refuses one before it. */
+  minDate?: string | null;
   submit: string;
-  onSave: (vaccine: string, date: string) => void;
+  onSave: (vaccine: string, date: string, product: string | null) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation(COUNTER_NS);
   const vId = useId();
   const dId = useId();
+  const errId = useId();
   const [vaccine, setVaccine] = useState(v0 ?? '');
   const [date, setDate] = useState(d0 ?? '');
+  const [product, setProduct] = useState(p0 ?? '');
+  const tooEarly = !!(date && minDate && date < minDate);
+  const tooLate = !!(date && date > REFERENCE_DATE);
   return (
     <form
       className="cx-doseform"
       onSubmit={(e) => {
         e.preventDefault();
-        if (vaccine && date) onSave(vaccine, date);
+        if (vaccine && date && !tooEarly && !tooLate) onSave(vaccine, date, productOf(product));
       }}
     >
       <label htmlFor={vId}>{t('formVaccine')}</label>
-      <select id={vId} className="cx-select" value={vaccine} onChange={(e) => setVaccine(e.target.value)} autoFocus>
+      <select
+        id={vId}
+        className="cx-select"
+        value={vaccine}
+        onChange={(e) => {
+          const next = e.target.value;
+          // the product read with another vaccine does not belong to the one chosen now
+          if (v0) setProduct(next === v0 ? (p0 ?? '') : '');
+          setVaccine(next);
+        }}
+        autoFocus
+      >
         <option value="" disabled>
           {t('formChooseVaccine')}
         </option>
@@ -134,9 +162,25 @@ function DoseForm({
         ))}
       </select>
       <label htmlFor={dId}>{t('formDate')}</label>
-      <input id={dId} className="cx-input" type="date" max={REFERENCE_DATE} value={date} onChange={(e) => setDate(e.target.value)} />
+      <input
+        id={dId}
+        className="cx-input"
+        type="date"
+        min={minDate ?? undefined}
+        max={REFERENCE_DATE}
+        value={date}
+        aria-invalid={tooEarly || tooLate || undefined}
+        aria-describedby={tooEarly || tooLate ? errId : undefined}
+        onChange={(e) => setDate(e.target.value)}
+      />
+      {tooEarly || tooLate ? (
+        <p id={errId} className="cx-doseform-hint" data-tone="stop">
+          {tooEarly ? t('dateBeforeBirth', { date: fmtDate(minDate!, lang) }) : t('dateAfterToday')}
+        </p>
+      ) : null}
+      <ProductField vaccine={vaccine} value={product} fromSecondRead={fromSecondRead && product === (p0 ?? '')} onChange={setProduct} />
       <span className="cx-doseform-acts">
-        <button type="submit" className="cx-btn" disabled={!vaccine || !date || busy}>
+        <button type="submit" className="cx-btn" disabled={!vaccine || !date || tooEarly || tooLate || busy}>
           {submit}
         </button>
         <button type="button" className="cx-link" onClick={onCancel}>
@@ -154,6 +198,7 @@ function UnreadRow({
   meta,
   lang,
   busy,
+  minDate,
   onAssign,
   onDismiss,
 }: {
@@ -162,16 +207,20 @@ function UnreadRow({
   meta: MetaLists | undefined;
   lang: Lang;
   busy: boolean;
-  onAssign: (id: string, vaccine: string, date: string) => void;
+  minDate: string | null;
+  onAssign: (id: string, vaccine: string, date: string, product: string | null) => void;
   onDismiss: (id: string) => void;
 }) {
   const { t } = useTranslation(COUNTER_NS);
   const [open, setOpen] = useState(false);
+  // a first read that named no known vaccine, read again as the same word: the second read is the better start
+  const start = startProduct(u);
   return (
     <li className="cx-unread-row">
       <span className="cx-unread-what">
         {t('bookletPage', { page: u.page })}: {u.text}
       </span>
+      {u.secondRead ? <span className="cx-unread-second">{t('secondRead', { name: u.secondRead })}</span> : null}
       {open ? (
         <>
           <Crop src={image} crop={u.crop} label={t('cropLabel', { page: u.page, vaccine: u.text })} />
@@ -181,8 +230,11 @@ function UnreadRow({
             busy={busy}
             vaccine={u.vaccine}
             date={u.date}
+            product={start.product}
+            fromSecondRead={start.fromSecondRead}
+            minDate={minDate}
             submit={t('assignSave')}
-            onSave={(v, d) => onAssign(u.id, v, d)}
+            onSave={(v, d, p) => onAssign(u.id, v, d, p)}
             onCancel={() => setOpen(false)}
           />
         </>
@@ -218,6 +270,7 @@ export function BookletPanel({
   onDismiss = () => undefined,
   onAdd = () => undefined,
   onEdit = () => undefined,
+  minDate = null,
 }: {
   history: Dose[];
   booklet: BookletState;
@@ -227,10 +280,12 @@ export function BookletPanel({
   onFiles: (files: File[]) => void;
   onDose: (index: number, keep: boolean) => void;
   onDrop: (key: string) => void;
-  onAssign?: (id: string, vaccine: string, date: string) => void;
+  onAssign?: (id: string, vaccine: string, date: string, product: string | null) => void;
   onDismiss?: (id: string) => void;
-  onAdd?: (vaccine: string, date: string) => void;
-  onEdit?: (key: string, vaccine: string, date: string) => void;
+  onAdd?: (vaccine: string, date: string, product: string | null) => void;
+  onEdit?: (key: string, vaccine: string, date: string, product: string | null) => void;
+  /** The earliest day a dose can have (birth date, or the earliest the age allows). */
+  minDate?: string | null;
 }) {
   const { t } = useTranslation(COUNTER_NS);
   // doses from the booklet, and doses the person stated (the last-dose question): each can be changed or struck
@@ -268,10 +323,12 @@ export function BookletPanel({
                     busy={busy}
                     vaccine={d.vaccine}
                     date={d.date}
+                    product={d.product ?? null}
+                    minDate={minDate}
                     submit={t('editSave')}
-                    onSave={(v, date) => {
+                    onSave={(v, date, p) => {
                       setEditing(null);
-                      onEdit(key, v, date);
+                      onEdit(key, v, date, p);
                     }}
                     onCancel={() => setEditing(null)}
                   />
@@ -335,6 +392,7 @@ export function BookletPanel({
                 meta={meta}
                 lang={lang}
                 busy={busy}
+                minDate={minDate}
                 onAssign={onAssign}
                 onDismiss={onDismiss}
               />
@@ -350,10 +408,11 @@ export function BookletPanel({
             busy={busy}
             vaccine={null}
             date={null}
+            minDate={minDate}
             submit={t('addSave')}
-            onSave={(v, date) => {
+            onSave={(v, date, p) => {
               setEditing(null);
-              onAdd(v, date);
+              onAdd(v, date, p);
             }}
             onCancel={() => setEditing(null)}
           />

@@ -2050,3 +2050,32 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   white-space: normal;
   text-align: left;
 }
+
+/* ---------- the product as written (pneumococcal type), a date before birth, a refused date (repair round) ---------- */
+.cx-doseform-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.cx-doseform-hint[data-tone='stop'],
+.cx-q-date-err {
+  color: var(--stop);
+  font-weight: 600;
+}
+.cx-q-date-err {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  font-size: 13.5px;
+}
+.cx-check-vaccine .cx-doseform-hint {
+  flex-basis: 100%;
+}
+.cx-unread-second {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.cx-error-lead {
+  font-weight: 600;
+}

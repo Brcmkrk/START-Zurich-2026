@@ -1186,3 +1186,195 @@ test.describe('the patient sheet (I2)', () => {
     await expect(page.getByRole('button', { name: 'Kalendererinnerung hinzufügen' })).toHaveCount(1);
   });
 });
+
+/* ---------- repair round: the product decides pneumococcal, a refused date is answered again, French sources ---------- */
+
+/** The organisers' booklet B8, page 1 entry e3 as the reader returns it (stored read): first read Pevamar 20. */
+const B8_UNPLACED = {
+  person: { birth_date: '1958-07-22', birth_date_raw: '22.07.1958', canton: null },
+  entries: [
+    { id: 'e3', vaccine: null, section_heading: 'Vaccinations de base', date: '2024-10-21', date_raw: '21.10.2024',
+      product: 'Pevamar 20', lot: null, expiry_raw: null, confidence: 0.5, unclear: true,
+      unclear_reason: 'a second read gives the vaccine as Prevenar 20; the vaccine is not recognised',
+      alternatives: [], counts_for: null },
+  ],
+};
+
+test.describe('the product as the booklet gives it (pneumococcal type)', () => {
+  test('the second read is shown and starts the product; a product-only correction is sent', async ({ page }) => {
+    const bodies = await mockApi(page);
+    await page.route('**/api/meta', (r) => r.fulfill({ json: META8 }));
+    await page.route('**/api/decide', (r) => {
+      bodies.push(r.request().postDataJSON());
+      return r.fulfill({ json: settled() });
+    });
+    await page.route('**/api/booklet/read', (r) => r.fulfill({ json: B8_UNPLACED }));
+    await askExample(page);
+    const panel = page.getByRole('region', { name: 'Impfausweis' });
+    await panel.locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    const row = panel.locator('.cx-unread-row').filter({ hasText: 'Pevamar 20' });
+    await expect(row.getByText('Zweite Lesung: Prevenar 20')).toBeVisible();
+
+    await row.getByRole('button', { name: 'Impfung zuordnen' }).click();
+    await panel.getByLabel('Impfung', { exact: true }).selectOption('pneumococcal');
+    const product = panel.getByLabel('Produkt im Ausweis');
+    await expect(product).toHaveValue('Prevenar 20');
+    await expect(panel.getByText(/Aus der zweiten Lesung übernommen/)).toBeVisible();
+    await expect(panel.getByText(/Bei Pneumokokken entscheidet der Impfstofftyp/)).toBeVisible();
+    await panel.getByRole('button', { name: 'Zuordnen', exact: true }).click();
+    await expect
+      .poll(() => bodies.at(-1)?.patient.history)
+      .toEqual([{ vaccine: 'pneumococcal', date: '2024-10-21', product: 'Prevenar 20', source: 'booklet', confirmed: true }]);
+
+    // the pharmacist reads PCV13 in the booklet: only the product changes, and it is sent
+    const sent = bodies.length;
+    await panel.getByRole('button', { name: /ändern$/ }).first().click();
+    await panel.getByLabel('Produkt im Ausweis').fill('PCV13');
+    await panel.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+    await expect.poll(() => bodies.length).toBeGreaterThan(sent);
+    expect(bodies.at(-1).patient.history).toEqual([
+      { vaccine: 'pneumococcal', date: '2024-10-21', product: 'PCV13', source: 'booklet', confirmed: true },
+    ]);
+  });
+
+  test('the check card: another vaccine clears the printed product, a typed type is sent', async ({ page }) => {
+    const bodies = await mockApi(page);
+    await page.route('**/api/meta', (r) => r.fulfill({ json: META8 }));
+    await page.route('**/api/booklet/read', (r) => r.fulfill({ json: BOOKLET }));
+    await askExample(page);
+    await page.getByRole('region', { name: 'Impfausweis' }).locator('input[name="counter-scans"]').setInputFiles(SCAN);
+    const card = page.getByRole('complementary');
+    const product = card.getByLabel('Produkt im Ausweis');
+    await expect(product).toHaveValue('Encepur');
+    await card.getByLabel('Impfung laut Ausweis').selectOption('pneumococcal');
+    await expect(product).toHaveValue('');
+    await expect(card.getByText(/Bei Pneumokokken entscheidet der Impfstofftyp/)).toBeVisible();
+    await product.fill('PCV20');
+    await card.getByRole('button', { name: '14.06.2019' }).click();
+    await expect
+      .poll(() => bodies.at(-1)?.patient.history?.find((h: any) => h.date === '2019-06-14'))
+      .toEqual({ vaccine: 'pneumococcal', date: '2019-06-14', product: 'PCV20', source: 'booklet', confirmed: true });
+  });
+});
+
+test.describe('a last-dose date the engine refuses (I1)', () => {
+  /** The question and the refusal as the engine-rules backend gives them (age 40, Bern, record at hand). */
+  const QUESTION_I1 = {
+    field: 'last_dose.dtp_booster',
+    text: 'Wann war die letzte Tetanusimpfung (dT, dTpa)? Datum aus dem Impfausweis.',
+    input: 'date',
+    options: [{ value: 'unknown', label: 'Datum unbekannt (Impfstatus unbekannt)' }],
+    changes: ['dtp_booster.coverage.from_2027_01_01', 'dtp_booster.coverage.today', 'dtp_booster.pharmacy', 'dtp_booster.recommended'],
+  };
+  const refusal = (date: string) => ({
+    error: {
+      code: 'invalid_input',
+      message: `The dose on ${date} is dated before birth (the earliest birth date age_years allows: 1985-12-06). Check the date.`,
+      field: 'patient.history[0].date',
+    },
+  });
+
+  async function setup(page: Page, refuse: (date: string) => boolean) {
+    const bodies = await mockApi(page);
+    await page.route('**/api/meta', (r) => r.fulfill({ json: META8 }));
+    await page.route('**/api/decide', (r) => {
+      const body = r.request().postDataJSON();
+      bodies.push(body);
+      const dt = (body.patient?.history ?? []).filter((h: any) => h.vaccine === 'dtp_booster');
+      if (dt.some((h: any) => refuse(h.date))) return r.fulfill({ status: 422, json: refusal(dt[0].date) });
+      const d = structuredClone(DECIDE);
+      d.question = dt.length || body.patient?.vaccination_record_available === false ? null : QUESTION_I1;
+      return r.fulfill({ json: d });
+    });
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de', recognised: true, missing: [], answer: '',
+          read: { language: 'de', vaccines: ['dtp_booster'], out_of_scope: [], open: [], recognised: true,
+            patient: { canton: 'BE', age_years: 40, vaccination_record_available: true, dt_basic_complete: true },
+            evidence: { age_years: 'bin 40', canton: 'Bern' } },
+          decision: { ...structuredClone(DECIDE), question: QUESTION_I1 },
+        },
+      }),
+    );
+    await askExample(page, 'Ich bin 40, wohne in Bern, Impfausweis dabei. Tetanus-Auffrischung?');
+    return bodies;
+  }
+
+  test('a date before the earliest birth the age allows is named and not sent', async ({ page }) => {
+    const bodies = await setup(page, () => false);
+    const rail = page.getByRole('complementary');
+    const date = rail.locator('input[type="date"]');
+    await expect(date).toHaveAttribute('min', '1985-12-06');
+    const sent = bodies.length;
+    await date.fill('1975-01-01');
+    await expect(rail.getByText('Das Datum liegt vor der Geburt; frühestens 06.12.1985.')).toBeVisible();
+    await expect(rail.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+    await date.fill('1985-12-06');
+    await expect(rail.getByRole('button', { name: 'Übernehmen' })).toBeEnabled();
+    expect(bodies.length).toBe(sent);
+  });
+
+  test('after a refusal, the next answer replaces the refused date', async ({ page }) => {
+    // the engine refuses a date the field allows (here 1990-01-01): the answer is given again on the same question
+    const bodies = await setup(page, (d) => d === '1990-01-01');
+    const rail = page.getByRole('complementary');
+    await rail.locator('input[type="date"]').fill('1990-01-01');
+    await rail.getByRole('button', { name: 'Übernehmen' }).click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Diese Eingabe nimmt die Entscheidungslogik nicht an');
+    await expect(alert).toContainText(/Bitte das Datum prüfen: .* vom 01\.01\.1990\./);
+    await expect(rail.getByRole('heading', { name: /letzte Tetanusimpfung/ })).toBeVisible();
+
+    await rail.locator('input[type="date"]').fill('2012-05-01');
+    await rail.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(bodies.at(-1).patient.history).toEqual([
+      { vaccine: 'dtp_booster', date: '2012-05-01', source: 'patient', confirmed: true },
+    ]);
+  });
+
+  test('after a refusal, "unknown" drops the refused date too', async ({ page }) => {
+    const bodies = await setup(page, (d) => d === '1990-01-01');
+    const rail = page.getByRole('complementary');
+    await rail.locator('input[type="date"]').fill('1990-01-01');
+    await rail.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await rail.getByRole('button', { name: /^Datum unbekannt/ }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(bodies.at(-1).patient.history ?? []).toEqual([]);
+    expect(bodies.at(-1).patient.vaccination_record_available).toBe(false);
+  });
+});
+
+test.describe('the patient sheet names its sources in the patient language', () => {
+  test('French: the plan and the RSV recommendation in French, no German title', async ({ page }) => {
+    await mockApi(page);
+    const rsvCite = {
+      doc_id: 'D05',
+      title: 'Empfehlungen zur Impfung und Immunisierung gegen RSV, Update 2026 (BAG-Bulletin 2026)',
+      version: 'publiziert 29.09.2026',
+      page: 4,
+      section: null,
+      quote: 'x',
+      url: null,
+    };
+    const withRsv = () => {
+      const d = structuredClone(DECIDE);
+      d.vaccines[1].recommended.citations = [rsvCite];
+      return d;
+    };
+    await page.route('**/api/decide', (r) => r.fulfill({ json: { ...withRsv(), language: r.request().postDataJSON().language } }));
+    await askExample(page);
+    await page.getByRole('button', { name: 'Für die Person (Deutsch)', exact: true }).click();
+    const dialog = page.locator('dialog.cx-ps-dialog');
+    // German: the document as the engine cites it (the contract example gives the version as 'Februar 2026')
+    await expect(dialog.getByText('Quelle: Schweizerischer Impfplan 2026, Februar 2026, S. 25')).toBeVisible();
+    await dialog.getByRole('button', { name: 'FR', exact: true }).click();
+    const fr = page.getByRole('dialog', { name: 'Votre résumé de vaccination' });
+    await expect(fr.getByText('Source : Plan de vaccination suisse 2026 (OFSP/CFV), état : février 2026, p. 25')).toBeVisible();
+    await expect(fr.getByText(/^Source : Recommandations de l’OFSP et de la CFV .*VRS.*en allemand, p\. 4$/)).toBeVisible();
+    const text = await fr.innerText();
+    expect(text).not.toMatch(/\b(Impfung|Impfplan|Empfehlungen|publiziert|Stand|Schweizerischer)\b/);
+  });
+});

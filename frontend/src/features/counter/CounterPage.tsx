@@ -15,7 +15,17 @@ import { AnswerReel } from './AnswerReel';
 import { BookletPanel, BookletPick, BookletStatus } from './BookletPanel';
 import { BookletCheck } from './BookletCheck';
 import { factName, factText, fmtDate, type Lang, keepPunct } from './format';
-import { groupCitations, lastDoseVaccine, ROWS, toneOf, verdictOf, type OutOfScope, type RowKey } from './model';
+import {
+  earliestDose,
+  groupCitations,
+  lastDoseVaccine,
+  ROWS,
+  toneOf,
+  uniqueCites,
+  verdictOf,
+  type OutOfScope,
+  type RowKey,
+} from './model';
 import { COUNTER_NS, EXAMPLES } from './strings';
 import { useCounter } from './useCounter';
 import { useMeta } from './useMeta';
@@ -106,6 +116,14 @@ export function CounterPage() {
   const booklet = s.facts.history.filter((h) => h.source === 'booklet').length;
   const reading = s.booklet.reading;
   const unreadN = s.booklet.unread.length;
+  /** The earliest day a dose can have: the engine refuses a dose dated before birth, so no date field offers one. */
+  const minDose = earliestDose(s.facts, REFERENCE_DATE);
+  /** A dose the engine refused (its date), named in the pharmacist's language above the engine's own message. */
+  const refusedDose = (() => {
+    const m = /^patient\.history\[(\d+)\]\.date$/.exec(s.error?.field ?? '');
+    const d = m ? s.facts.history[Number(m[1])] : undefined;
+    return d ? t('inputErrDose', { vaccine: meta?.vaccineLabel(d.vaccine, lang) ?? d.vaccine, date: fmtDate(d.date, lang) }) : null;
+  })();
   /** No decision, and the engine said why in its own words (a vaccine out of scope, nothing to assess). */
   const engineAnswer = hasCase && !s.decision && !s.busy && !s.missing.length && !s.error ? s.answer : null;
   const scopeOnly = !s.vaccines.length && s.outOfScope.length > 0;
@@ -312,7 +330,7 @@ export function CounterPage() {
               })}
             </p>
           ) : null}
-          {s.error ? <ErrorNote error={s.error} onRetry={retry} /> : null}
+          {s.error ? <ErrorNote error={s.error} onRetry={retry} lead={refusedDose} /> : null}
 
           {/* above the question and the answers at every width: on a phone the question comes first */}
           {reading ? (
@@ -387,6 +405,7 @@ export function CounterPage() {
                 onDismiss={dismissUnread}
                 onAdd={addDose}
                 onEdit={editDose}
+                minDate={minDose}
               />
             </div>
             <aside className="cx-rail" aria-label={t('oneQuestion')}>
@@ -397,6 +416,7 @@ export function CounterPage() {
                   lang={lang}
                   meta={meta}
                   busy={s.busy}
+                  minDate={minDose}
                   onResolve={resolveCheck}
                 />
               ) : (
@@ -411,6 +431,8 @@ export function CounterPage() {
                 previews={s.previews}
                 meta={meta}
                 busy={s.busy}
+                minDate={minDose}
+                lang={lang}
                 onAnswer={answer}
                 onSetFact={setFact}
                 onPreview={setPreviewIdx}
@@ -510,7 +532,7 @@ function EngineAnswer({ text, outOfScope }: { text: string; outOfScope: OutOfSco
   // a pointer the answer does not already carry is added under it; with none at all, the general places to check
   const extra = outOfScope.filter((o) => o.pointer && !text.includes(o.pointer)).map((o) => `${o.words}: ${o.pointer}`);
   const pointed = outOfScope.some((o) => o.pointer || o.citations?.length);
-  const cites = outOfScope.flatMap((o) => o.citations ?? []);
+  const cites = uniqueCites(outOfScope.flatMap((o) => o.citations ?? []));
   return (
     <section className="cx-engine-answer" aria-labelledby={id} role="status">
       <h2 id={id} className="cx-engine-answer-h">
@@ -546,11 +568,21 @@ function EngineAnswer({ text, outOfScope }: { text: string; outOfScope: OutOfSco
   );
 }
 
-function ErrorNote({ error, onRetry }: { error: { kind: 'down' | 'input'; message: string }; onRetry: () => void }) {
+function ErrorNote({
+  error,
+  onRetry,
+  lead = null,
+}: {
+  error: { kind: 'down' | 'input'; message: string };
+  onRetry: () => void;
+  /** The refused entry in the pharmacist's language, when the engine names one. */
+  lead?: string | null;
+}) {
   const { t } = useTranslation(COUNTER_NS);
   return (
     <div className="cx-error" role="alert">
       <p className="cx-error-h">{error.kind === 'down' ? t('apiDown') : t('inputErr')}</p>
+      {error.kind === 'input' && lead ? <p className="cx-error-lead">{lead}</p> : null}
       <p>{error.kind === 'down' ? t('apiDownHint') : error.message}</p>
       {error.kind === 'down' ? (
         <button type="button" className="cx-btn" onClick={onRetry}>

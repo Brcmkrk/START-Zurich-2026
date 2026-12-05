@@ -54,7 +54,8 @@ export const LABELS = {
       info_missing: "Dafür fehlt noch eine Angabe. Die Apotheke klärt das mit Ihnen.", doctor_needed: "Bitte besprechen Sie diese Impfung in einer Arztpraxis.",
       on_request: "Diese Impfung ist auf Ihren Wunsch möglich." },
     calendar: "In den Kalender (.ics)",
-    sourceWord: "Quelle", source: "Quelle: Schweizerischer Impfplan 2026 (BAG/EKIF)", scan: "Mit dem Handy scannen, um dies zu sehen und eine Kalendererinnerung hinzuzufügen.",
+    sourceWord: "Quelle", sep: ": ", pageWord: "S.", docs: {},
+    source: "Quelle: Schweizerischer Impfplan 2026 (BAG/EKIF)", scan: "Mit dem Handy scannen, um dies zu sehen und eine Kalendererinnerung hinzuzufügen.",
     ics: "Kalendererinnerung hinzufügen", reminder: "Impfung", empty: "Dieser Link enthält keine Informationen.",
   },
   fr: {
@@ -72,7 +73,18 @@ export const LABELS = {
       info_missing: "Il manque encore une information. La pharmacie la clarifie avec vous.", doctor_needed: "Veuillez discuter de ce vaccin chez un médecin.",
       on_request: "Ce vaccin est possible si vous le souhaitez." },
     calendar: "Dans le calendrier (.ics)",
-    sourceWord: "Source", source: "Source : Plan de vaccination suisse 2026 (OFSP/CFV)", scan: "Scannez pour voir cette page sur votre téléphone et ajouter un rappel au calendrier.",
+    sourceWord: "Source", sep: " : ", pageWord: "p.",
+    // The pack holds a French edition of the plan only (same page for the cited chapters); the other documents are
+    // German, so the sheet names them in French and says they are in German, never with an invented official title.
+    docs: {
+      D01: "Plan de vaccination suisse 2026 (OFSP/CFV), état : février 2026",
+      D02: "Document de référence de l’OFSP sur les vaccinations prophylactiques (art. 12a OPAS), version du 1er janvier 2027, en allemand",
+      D03: "Commentaire de l’OFSP sur les modifications de l’OPAS du 9 juin 2026, publié le 24.06.2026, en allemand",
+      D04: "pharmaSuisse, vaccinations autorisées en pharmacie par canton, état au 11.11.2026, en allemand",
+      D05: "Recommandations de l’OFSP et de la CFV pour la vaccination et l’immunisation contre le VRS, mise à jour 2026 (Bulletin de l’OFSP), publiées le 29.09.2026, en allemand",
+      T01: "Tableau cantonal des vaccinations en pharmacie, état au 02.12.2026",
+    },
+    source: "Source : Plan de vaccination suisse 2026 (OFSP/CFV)", scan: "Scannez pour voir cette page sur votre téléphone et ajouter un rappel au calendrier.",
     ics: "Ajouter un rappel au calendrier", reminder: "Vaccination", empty: "Ce lien ne contient aucune information.",
   },
   en: {
@@ -90,10 +102,33 @@ export const LABELS = {
       info_missing: "One piece of information is still missing. The pharmacy will clarify it with you.", doctor_needed: "Please discuss this vaccination with a doctor.",
       on_request: "This vaccination is possible if you wish." },
     calendar: "Add to calendar (.ics)",
-    sourceWord: "Source", source: "Source: Swiss vaccination schedule 2026 (FOPH/FCV)", scan: "Scan to see this on your phone and add a calendar reminder.",
+    sourceWord: "Source", sep: ": ", pageWord: "p.",
+    // No English edition is in the pack: every document is named in English and marked with the edition it cites.
+    docs: {
+      D01: "Swiss vaccination schedule 2026 (FOPH/FCV), as of February 2026, German and French editions",
+      D02: "FOPH reference document on prophylactic vaccinations (Art. 12a KLV), version of 1 January 2027, in German",
+      D03: "FOPH commentary on the KLV amendments of 9 June 2026, published 24.06.2026, in German",
+      D04: "pharmaSuisse, vaccinations allowed in pharmacies by canton, as of 11.11.2026, in German",
+      D05: "FOPH/FCV recommendations for vaccination and immunisation against RSV, 2026 update (FOPH Bulletin), published 29.09.2026, in German",
+      T01: "Cantonal table of vaccinations in pharmacies, as of 02.12.2026",
+    },
+    source: "Source: Swiss vaccination schedule 2026 (FOPH/FCV)", scan: "Scan to see this on your phone and add a calendar reminder.",
     ics: "Add a calendar reminder", reminder: "Vaccination", empty: "This link holds no information.",
   },
 };
+
+/**
+ * The source line under a vaccine on the sheet, in the sheet's language: the document, its edition and the page.
+ * German sheets name the document as the engine cites it; French and English sheets name it in their language and
+ * say when it exists only in German. Without a citation, the general source.
+ */
+export function sourceLine(cite, lang) {
+  const L = LABELS[lang];
+  if (!cite) return L.source;
+  const doc = lang === "de" ? [cite.title, cite.version].filter(Boolean).join(", ") : own(L.docs, cite.doc_id) ?? cite.title;
+  if (!doc) return L.source;
+  return `${L.sourceWord}${L.sep}${doc}${cite.page ? `, ${L.pageWord} ${cite.page}` : ""}`;
+}
 
 /** An all-day calendar event on the next date, with a reminder the day before (RFC 5545). */
 export function ics(item, lang) {
