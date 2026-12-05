@@ -27,6 +27,35 @@ DIAB_FR = ("Bonjour, mon père a 58 ans, il a un diabète de type 2 et vit à Sa
 PAIRS = {
     "pregnancy": (PREG_DE, PREG_FR, {"age_years": 31}),
     "diabetes": (DIAB_DE, DIAB_FR, None),
+    # Pairs written for the reading audit (the auditor's own question files were not available): each pair states the
+    # same facts in common pharmacy phrasings of both languages.
+    "no_history_zoster": ("Frau, 67 Jahre, aus Zürich, ohne Vorerkrankungen, möchte die Gürtelrose-Impfung.",
+                          "Femme de 67 ans de Zurich, sans antécédents, souhaite le vaccin contre le zona.", None),
+    "no_chronic_disease_flu": ("Mann, 72 Jahre, aus Lausanne, keine chronische Krankheit, Grippeimpfung?",
+                               "Homme de 72 ans de Lausanne, sans maladie chronique, vaccin contre la grippe ?", None),
+    "winterthur_flu": ("Mann, 70 Jahre, aus Winterthur, gesund, Grippeimpfung?",
+                       "Homme de 70 ans de Winterthour, en bonne santé, vaccin contre la grippe ?", None),
+    "tbe_series_is_not_tetanus": (
+        "Mann, 40 Jahre, aus Bern, Grundimmunisierung FSME vollständig, keine Vorerkrankungen, letzte Tetanusimpfung "
+        "am 01.06.2016. Tetanus-Auffrischung?",
+        "Homme de 40 ans de Berne, primovaccination FSME complète, sans antécédents, dernier rappel tétanos le "
+        "01.06.2016. Rappel tétanos ?", None),
+    "tetanus_month": ("Mann, 40 Jahre, aus Winterthur, Grundimmunisierung Tetanus vollständig, keine Immunschwäche, "
+                      "letzte Tetanusimpfung im Juni 2016. Auffrischung?",
+                      "Homme de 40 ans de Winterthour, primovaccination tétanos complète, pas d'immunodéficience, "
+                      "dernier rappel tétanos en juin 2016. Rappel ?", None),
+    "tofacitinib_flu": ("Frau, 58 Jahre, aus Zug, nimmt Tofacitinib, Grippeimpfung?",
+                        "Femme de 58 ans de Zoug, sous tofacitinib, vaccin contre la grippe ?", None),
+    "adalimumab_zoster": ("Mann, 55 Jahre, aus Luzern, nimmt Adalimumab, Gürtelrose-Impfung?",
+                          "Homme de 55 ans de Lucerne, sous adalimumab, vaccin contre le zona ?", None),
+    "rituximab_flu": ("Mann, 45 Jahre, aus Genf, wird mit Rituximab behandelt, Grippeimpfung?",
+                      "Homme de 45 ans de Genève, traité par rituximab, vaccin contre la grippe ?", None),
+    "mycophenolate_zoster": ("Frau, 50 Jahre, aus Basel, nimmt Mycophenolat, Gürtelrose-Impfung?",
+                             "Femme de 50 ans de Bâle, sous mycophénolate, vaccin contre le zona ?", None),
+    "tbe_two_doses": ("Frau, 35 Jahre, aus Sitten, gesund, nicht schwanger, FSME: erste Dosis am 01.10.2026, zweite am "
+                      "01.11.2026. Wann die dritte?",
+                      "Femme de 35 ans de Sion, en bonne santé, pas enceinte, FSME : première dose le 01.10.2026, "
+                      "deuxième le 01.11.2026. Quand la troisième ?", None),
 }
 
 

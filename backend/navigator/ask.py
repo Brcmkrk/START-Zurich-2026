@@ -20,7 +20,7 @@ from .i18n import LANG_IX, QUESTIONS, fmt_date, text
 from .sources import Cite
 
 CANTON_NAMES = {
-    "ZH": ["zürich", "zurich", "zuerich", "winterthur", "uster", "dübendorf", "duebendorf", "dietikon", "wetzikon", "kloten", "bülach", "buelach", "horgen", "wädenswil", "waedenswil", "thalwil", "adliswil", "regensdorf", "schlieren", "opfikon", "wallisellen", "volketswil", "meilen", "küsnacht", "illnau-effretikon", "effretikon", "oerlikon", "affoltern am albis", "stäfa", "richterswil"], "BE": ["bern", "berne", "biel", "bienne", "thun", "köniz", "koeniz", "burgdorf", "langenthal", "ostermundigen", "spiez", "steffisburg", "münsingen", "interlaken", "lyss", "worb", "saint-imier", "tramelan", "biel/bienne", "ittigen", "zollikofen", "belp"],
+    "ZH": ["zürich", "zurich", "zuerich", "winterthur", "winterthour", "uster", "dübendorf", "duebendorf", "dietikon", "wetzikon", "kloten", "bülach", "buelach", "horgen", "wädenswil", "waedenswil", "thalwil", "adliswil", "regensdorf", "schlieren", "opfikon", "wallisellen", "volketswil", "meilen", "küsnacht", "illnau-effretikon", "effretikon", "oerlikon", "affoltern am albis", "stäfa", "richterswil"], "BE": ["bern", "berne", "biel", "bienne", "thun", "köniz", "koeniz", "burgdorf", "langenthal", "ostermundigen", "spiez", "steffisburg", "münsingen", "interlaken", "lyss", "worb", "saint-imier", "tramelan", "biel/bienne", "ittigen", "zollikofen", "belp"],
     "LU": ["luzern", "lozärn", "lucerne", "emmen", "kriens", "horw", "ebikon", "sursee", "hochdorf", "willisau", "entlebuch"], "UR": ["uri", "altdorf", "andermatt", "erstfeld"], "SZ": ["schwyz", "einsiedeln", "freienbach", "küssnacht", "lachen", "arth", "goldau"], "OW": ["obwalden", "sarnen", "engelberg", "kerns", "alpnach"], "NW": ["nidwalden", "stans", "hergiswil", "buochs"],
     "GL": ["glarus", "glaris", "näfels", "glarus nord", "glarus süd"], "ZG": ["zug", "zoug", "baar", "cham", "steinhausen", "risch", "rotkreuz", "unterägeri", "oberägeri"], "FR": ["fribourg", "freiburg", "bulle", "villars-sur-glâne", "marly", "murten", "morat", "düdingen", "estavayer", "estavayer-le-lac", "romont", "châtel-saint-denis"], "SO": ["solothurn", "soleure", "olten", "grenchen", "zuchwil", "dornach", "balsthal"],
     "BS": ["basel-stadt", "bâle-ville", "basel stadt", "basel", "bâle", "basle", "riehen", "bettingen"], "BL": ["basel-landschaft", "basel-land", "baselland", "bâle-campagne", "liestal", "allschwil", "muttenz", "pratteln", "binningen", "münchenstein", "sissach", "arlesheim", "birsfelden", "laufen"],
@@ -182,10 +182,20 @@ PERTUSSIS_DOSE = r"(?:boostrix(?:[- ]polio)?|dtpa(?:-ipv)?|tdap(?:-ipv)?|adacel(
 PERTUSSIS_ANY = (r"(?:" + PERTUSSIS_DOSE[3:-1] + r"|(?:vaccin|rappel|dose)\w*\s+(?:contre\s+la\s+|de\s+|anti-?)?coqueluche|"
                  r"keuchhusten\w*(?:impf\w*|booster|auffrisch\w*|spritze)|keuchhusten\b(?=(?:[^.;!?]|(?<=\d)\.(?=\d)){0,60}\b(?:geimpft|verabreicht|erhalten|bekommen)\b)|"
                  r"vaccin\w*\s+(?:contre\s+la\s+)?coqueluche|(?:pertussis|whooping\s+cough)\s+(?:vaccin\w*|jab|shot|booster|dose))")
+# immunosuppressants named by their active substance. D01 p24 (3.1 h, herpes zoster) puts JAK inhibitors among the
+# severely immunosuppressed and "Personen unter Biologika, Azathioprin, niedrig dosiertem Methotrexat" in the lower
+# group; D01 p30 (3.1 l) counts B-cell depleting therapies (anti-CD20) as treatments causing severe immunosuppression.
+JAK_INHIBITORS = r"tofacitinib\w*|baricitinib\w*|upadacitinib\w*|filgotinib\w*|ruxolitinib\w*"
+B_CELL_DEPLETING = r"rituximab\w*|ocrelizumab\w*|ofatumumab\w*|obinutuzumab\w*"
+IMMUNOSUPPRESSANT_DRUGS = (r"adalimumab\w*|infliximab\w*|etanercept\w*|étanercept\w*|certolizumab\w*|golimumab\w*|"
+                           r"tocilizumab\w*|sarilumab\w*|abatacept\w*|ustekinumab\w*|secukinumab\w*|vedolizumab\w*|"
+                           r"mycoph[eé]nol\w*|ciclosporin\w*|cyclosporin\w*|tacrolimus|sirolimus|everolimus|"
+                           r"évérolimus|cyclophosphamid\w*|leflunomid\w*|léflunomide|fingolimod\w*|"
+                           + JAK_INHIBITORS + "|" + B_CELL_DEPLETING)
 # definite codes: the words name one code of /api/meta
 CONDITION_WORDS = [
     ("autoimmune_immunosuppressed", r"rheumato\w*|polyarthrite\w*|arthrite rhumato\w*|morbus crohn|crohn\w*|colitis|lupus|psoria\w*"),
-    ("immunosuppressive_therapy", r"methotrex\w*|méthotrex\w*|\bmtx\b|\bbiologi(?:ka|kum|cs?)\b|biothérap\w*|immunosuppress\w*|immunsuppress\w*|kortison\w*|cortison\w*|prednis\w*|azathioprin\w*"),
+    ("immunosuppressive_therapy", r"methotrex\w*|méthotrex\w*|\bmtx\b|\bbiologi(?:ka|kum|cs?)\b|biothérap\w*|immunosuppress\w*|immunsuppress\w*|kortison\w*|cortison\w*|prednis\w*|azathioprin\w*|" + IMMUNOSUPPRESSANT_DRUGS),
     ("cancer_treatment", r"chemo\w*|chimio\w*"),
     ("hematologic_cancer", r"leuk\w*|leucém\w*|lymphom\w*|lymphome\w*|myelom\w*|myélome\w*"),
     ("transplant", r"\w*transplant\w*|greff\w*|spenderniere|spenderorgan\w*|(?:reçu|received|got|bekommen|erhalten|übercho)\s+(?:\w+\s+){0,2}?"
@@ -389,8 +399,10 @@ CLEAN = re.compile(r"\b(?:sauber\w*|oberflächlich\w*|geringfügig\w*|bagatell\w
                    r"kratzer\w*|clean|minor|superficial|small cut|propres?|superficielle?s?|petite?s?\s+(?:coupure|plaie)s?|"
                    r"égratignures?)\b")
 HEALTHY = (r"(?<!wieder )(?<!again )\b(?:healthy|gsund\w*|gesund(?:e[rsnm]?)?|en bonne santé|bonne santé|no (?:chronic )?(?:diseases?|conditions?|illness\w*)|"
-           r"keine (?:chronischen? |anderen? |weiteren? )?(?:vorerkrankung|krankheit|erkrankung)\w*|"
-           r"(?:aucune|pas de) (?:autre )?maladie(?:s)?(?: chroniques?)?)\b")
+           r"(?:keine|ohne) (?:chronischen? |anderen? |weiteren? |bekannten? )?(?:vorerkrankung|krankheit|erkrankung)\w*|"
+           r"(?:aucune|pas de|sans) (?:autre )?maladie(?:s)?(?: chroniques?)?|"
+           r"sans antécédents?(?: (?:médicaux|particuliers|notables|pathologiques))?(?!\s+(?:de\s+|d')?vacc)|"
+           r"no (?:relevant |significant )?(?:past )?medical history|no pre-?existing conditions?)\b")
 MALE = r"\b(?:mann|herr|vater|sohn|bruder|grossvater|grossvater|opa|ehemann|homme|monsieur|père|fils|frère|grand-père|mari|man|male|father|son|brother|grandfather|husband|gentleman)\b"
 FEMALE = (r"\b(?:frau|patientin|mutter|tochter|schwester|grossmutter|oma|ehefrau|femme|madame|patiente|mère|fille|sœur|"
           r"soeur|grand-mère|woman|female|mother|daughter|sister|grandmother|wife|lady|schwanger\w*|enceinte|pregnan\w*)\b")
@@ -1616,7 +1628,8 @@ def extract(question: str) -> dict:
                     conds.append(code)
             # Drug names alone do not turn inhaled asthma treatment into systemic immunosuppression.
             if inhaled and "immunosuppressive_therapy" in conds and not re.search(
-                    r"methotrex\w*|\bmtx\b|biologi\w*|prednis\w*|azathioprin\w*|\b(?:immunosuppress|immunsuppress)\w*", t):
+                    r"methotrex\w*|\bmtx\b|biologi\w*|prednis\w*|azathioprin\w*|\b(?:immunosuppress|immunsuppress)\w*|"
+                    + IMMUNOSUPPRESSANT_DRUGS, t):
                 conds.remove("immunosuppressive_therapy")
         if item == "diabetes" and graded is None:
             for window in windows:
@@ -1705,7 +1718,8 @@ def extract(question: str) -> dict:
             ev["immunodeficiency"] = span(cd4)
     # a stated intensity of immunosuppression fixes the level (D01 p24: low-dose methotrexate from 50, strong from 18)
     low = re.search(r"niedrig\s*dosiert\w*|low[- ]dose|faible dose|petite dose|basse dose", t)
-    high = re.search(r"hoch\s*dosiert\w*|high[- ]dose|forte dose|haute dose|jak[- ]?inhib\w*|stark immunsupp\w*|intensive?\w* immun\w*", t)
+    high = re.search(r"hoch\s*dosiert\w*|high[- ]dose|forte dose|haute dose|jak[- ]?inhib\w*|stark immunsupp\w*|intensive?\w* immun\w*|"
+                     + JAK_INHIBITORS + "|" + B_CELL_DEPLETING, t)
     sustained_prednisone = re.search(
         r"\bpredniso[nl]\w*\s+(\d+(?:[.,]\d+)?)\s*mg\s+(?:täglich|daily|par jour)\s+"
         r"(?:seit|for|depuis)\s+(\d+)\s+(monat\w*|months?|mois|wochen?|weeks?|semaines?|tag\w*|days?|jours?)\b", t)
@@ -1999,7 +2013,7 @@ def extract(question: str) -> dict:
              r"(?P<d1>\d{1,2})\.?\s*(?:er\s+)?(?P<m1>" + MONTH_RX + r")\s+(?P<y1>(?:19|20)\d{2})|"
              r"(?P<m2>" + MONTH_RX + r")\s+(?P<d2>\d{1,2})(?:st|nd|rd|th)?,?\s+(?P<y2>(?:19|20)\d{2})")
     given = (r"\b(?:erhalten|bekommen|bekam|erhielt|verabreicht|geimpft|impfte|gespritzt|gegeben|gemacht|eingetragen|"
-             r"dokumentiert|vermerkt|steht|laut|gem\.|dosis|reçu\w*|eu|fait\w*|administr\w*|injecté\w*|vaccinée?s?|"
+             r"dokumentiert|vermerkt|steht|laut|gem\.|dosis|dosen|doses|reçu\w*|eu|fait\w*|administr\w*|injecté\w*|vaccinée?s?|"
              r"indique|mentionne|inscrit\w*|noté\w*|figure|selon|dose|received|got|had|given|gave|administered|lists?|"
              r"listed|shows?|showed|recorded|documented|remembers?|remembered|recalls?|recalled|according|shot|jab|"
              r"vaccinated|injected|getting|hx|anamnese|anamnèse|history|antécédents|hatte|hat|habe|bestätigt|confirms?|confirmed|"
@@ -2037,6 +2051,9 @@ def extract(question: str) -> dict:
     dose_gap = (r"\s*(?:" + dose_ordinal + r"\s*)?(?:(?:doses?|dosen|dosis)\s+[1-9]\s*)?"
                 r"(?:(?:[1-9]\s*(?:x|mal|fois|dosen|doses?))\s*)?"
                 r"(?:(?:zuletzt|zletscht|im|in|en|am|on|le|vom|du|erhalten|bekommen|reçu\w*|received)\s+)*")
+    bare_ordinal = (r"\s*(?:(?:und|and|et|puis|dann|then)\s+)?(?:die\s+|the\s+|la\s+|le\s+)?(?:zweite\w*|dritte\w*|vierte\w*|"
+                    r"deuxième|seconde?|troisième|quatrième|second|third|fourth|[2-4]\.|[2-4](?:e|ème|nd|rd|th))\s+"
+                    r"(?:(?:am|le|on|im|en|in|vom|du)\b|\d)")
     same_day = re.compile(r"\b(?:am selben tag|am gleichen tag|le même jour|on the same day|that same day)\b")
     dose_sentence = re.compile(r"(?:[^.;!?]|(?<=\d)\.(?=\d|\s*(?:" + MONTH_RX +
                                r"|dosis\b|dose\b|impfung\b|spritze\b|teilimpfung\b)))+")
@@ -2074,7 +2091,8 @@ def extract(question: str) -> dict:
         preceding_days = set()
         for lo, hi, ds, vs in windows:
             inherited = False
-            if ds and not vs and len(named_vaccines) == 1 and re.search(dose_ordinal, t[lo:hi]):
+            if ds and not vs and len(named_vaccines) == 1 and (re.search(dose_ordinal, t[lo:hi]) or (
+                    re.match(bare_ordinal, t[lo:hi]) and re.search(dose_ordinal, sent.group()))):
                 vs = [min(sentence_vaccines, key=lambda vx: abs(vx[1].start() - lo))]
             # 'Shingrix on 17 September 2024 and 19 November 2024': a date-only part after 'and' repeats the vaccine before
             # (the segment split stops at the conjunction's first letter, so the part starts inside 'and')
@@ -2426,6 +2444,8 @@ def extract(question: str) -> dict:
         re.escape(w) for v2, ws in VACCINE_WORDS.items() if v2 != "dtp_booster" for w in ws)
     if m and re.search(r"(?:" + other_vacc + r")[\w-]*[\s:-]*$", t[max(0, m.start() - 30):m.start()]):
         m = None  # the basic series of another vaccine
+    if m and re.search(r"(?:" + other_vacc + r")", m.group()):
+        m = None  # 'primovaccination FSME complète', 'Grundimmunisierung FSME vollständig'
     if m:
         patient["dt_basic_complete"] = not (m.group(1) or "").strip()
         ev["dt_basic_complete"] = span(m)
@@ -2654,7 +2674,11 @@ def ask(req: dict, table=None) -> dict:
                 changed = _diff(sig, _sig(alternate))
                 for current, other in zip(out["vaccines"], alternate["vaccines"]):
                     a, b = current["status"], other["status"]
-                    date_changes_window = (a == b == "due_later" and lo[:7] == hi[:7]
+                    periodic_booster = (current["vaccine"] == "dtp_booster"
+                                        and current["recommended"]["rule_id"] == other["recommended"]["rule_id"]
+                                        and current["recommended"]["rule_id"].startswith("dtp.rec.")
+                                        and "wound" not in current["recommended"]["rule_id"])
+                    date_changes_window = (a == b == "due_later" and lo[:7] == hi[:7] and not periodic_booster
                                            and current["next_due"] != other["next_due"])
                     if (a != b and {a, b} & {"due_later", "up_to_date"}) or date_changes_window:
                         changed = sorted(set(changed) | {f"{current['vaccine']}.recommended"})
