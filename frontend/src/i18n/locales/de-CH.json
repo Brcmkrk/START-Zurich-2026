@@ -1490,6 +1490,8 @@
     }
   },
   "incomingCalls": {
+    "checkFirst": "Zuerst prüfen",
+    "vaccinesField": "Impfungen",
     "title": "Eingehende Anrufe",
     "description": "Telefonische Vorabklärungen für den Rückruf. Keine Namen oder Telefonnummern gespeichert.",
     "allVaccines": "Alle 8 Impfungen",

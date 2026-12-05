@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n';
-import { IncomingCallsPanel } from '../features/calls/IncomingCallsPanel';
+import { IncomingCallsPanel, checkFirstText } from '../features/calls/IncomingCallsPanel';
 import { applyIncomingCallToForm, counterFactsOfCall } from '../features/calls/callBridge';
 import type { IncomingCallEntry } from '../lib/api/voiceDesk';
 
@@ -146,5 +146,18 @@ describe('IncomingCallsPanel (#88)', () => {
     expect(setValue).toHaveBeenCalledWith('safety.pregnancy', 'no', expect.anything());
     expect(setValue).toHaveBeenCalledWith('safety.immunodeficiency', 'unknown', expect.anything());
     expect(setValue).toHaveBeenCalledWith('vaccines', ['herpes_zoster'], expect.anything());
+  });
+});
+
+describe('check first (callback mode, #43)', () => {
+  it('names the fields to check, deduplicated, and never shows an unknown id', async () => {
+    await i18n.changeLanguage('de-CH');
+    const t = (k: string) => i18n.t(k);
+    expect(checkFirstText(SAMPLE_CALL, t)).toBeNull();
+    const entry = { ...SAMPLE_CALL, to_check: ['age_years', 'immunodeficiency', 'immunodeficiency_present', 'vaccines', 'free text'] };
+    expect(checkFirstText(entry, t)).toBe(
+      [t('patient.ageYears.label'), t('safety.short.immunodeficiency'), t('incomingCalls.vaccinesField')].join(', '),
+    );
+    expect(checkFirstText(entry, t)).not.toContain('free text');
   });
 });

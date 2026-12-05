@@ -1490,6 +1490,8 @@
     }
   },
   "incomingCalls": {
+    "checkFirst": "À vérifier d’abord",
+    "vaccinesField": "Vaccins",
     "title": "Appels entrants",
     "description": "Pré-vérifications téléphoniques pour le rappel. Aucun nom ni numéro enregistré.",
     "allVaccines": "Tous les 8 vaccins",

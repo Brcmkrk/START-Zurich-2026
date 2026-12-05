@@ -1490,6 +1490,8 @@
     }
   },
   "incomingCalls": {
+    "checkFirst": "Check first",
+    "vaccinesField": "Vaccinations",
     "title": "Incoming calls",
     "description": "Phone pre-checks waiting for callback. No names or phone numbers stored.",
     "allVaccines": "All 8 vaccines",

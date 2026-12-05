@@ -28,6 +28,21 @@ function summarizeFacts(entry: IncomingCallEntry, t: (k: string, o?: Record<stri
   return parts.length > 0 ? parts.join(' · ') : t('incomingCalls.noFactsYet');
 }
 
+const CHECK_LABEL: Record<string, string> = {
+  vaccines: 'incomingCalls.vaccinesField',
+  canton: 'patient.canton.label',
+  age_years: 'patient.ageYears.label',
+  pregnant: 'safety.short.pregnancy',
+  immunodeficiency: 'safety.short.immunodeficiency',
+  immunodeficiency_present: 'safety.short.immunodeficiency',
+};
+
+/** "Check first: Age, Vaccinations": only known field names, deduplicated; unknown ids are dropped, never shown. */
+export function checkFirstText(entry: IncomingCallEntry, t: (k: string) => string): string | null {
+  const labels = [...new Set((entry.to_check ?? []).filter((k) => k in CHECK_LABEL).map((k) => t(CHECK_LABEL[k]!)))];
+  return labels.length > 0 ? labels.join(', ') : null;
+}
+
 export interface IncomingCallsPanelProps {
   /** Default: the voice desk opens the entry in the assessment. */
   onOpenCall?: (entry: IncomingCallEntry) => void;
@@ -206,6 +221,11 @@ export function IncomingCallsPanel({
                   <p className="text-sm font-medium text-ink">
                     {t('incomingCalls.statusLabel')}: {statusText}
                   </p>
+                  {checkFirstText(entry, t) ? (
+                    <p className="text-sm font-medium text-ink">
+                      {t('incomingCalls.checkFirst')}: {checkFirstText(entry, t)}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {open ? (

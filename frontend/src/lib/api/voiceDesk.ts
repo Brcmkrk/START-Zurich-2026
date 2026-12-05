@@ -36,6 +36,8 @@ export interface IncomingCallEntry {
   patient: IncomingCallPatient;
   complete: boolean;
   open_question: IncomingCallQuestion | null;
+  /** Field names the pharmacist should check first on the callback (reader and model disagreed). Never words. */
+  to_check?: string[];
   headline?: string | null;
   engine?: unknown;
 }
