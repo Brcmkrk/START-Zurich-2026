@@ -102,6 +102,41 @@ def test_no_past_or_other_persons_fever_does_not_postpone(question, pack_table):
     assert _v(r["decision"], "tbe")["recommended"]["rule_id"] != "contra.acute_illness"
 
 
+@pytest.mark.parametrize("question", [
+    "Man 40, Zurich, yellow fever and flu shot?",
+    "Homme 40 ans, Genève, fièvre jaune et grippe ?",
+    "Homme 40 ans, Genève, vaccin fièvre typhoïde et grippe ?",
+    "Man 40, Zurich, hay fever, flu shot?",
+    "Man 40, Zurich, dengue fever vaccine and flu?",
+    "Mann 40, Zürich, Dengue-Fieber in der Vorgeschichte, Grippe?",
+    "Frau 40, Zürich, hat eine Fieberblase, Grippe?",
+])
+def test_a_disease_named_with_fever_is_not_a_fever_today(question, pack_table):
+    assert ask({"question": question}, pack_table)["read"]["patient"].get("acute_illness") is None
+
+
+@pytest.mark.parametrize("question", [
+    "Man 40, Zurich, has had a fever since yesterday, flu shot?",
+    "Mann 40, Zürich, hat seit letzter Nacht Fieber, Grippe?",
+    "Homme 40 ans, Genève, a de la fièvre depuis la nuit dernière, grippe ?",
+])
+def test_a_fever_that_still_goes_on_is_acute(question, pack_table):
+    assert ask({"question": question}, pack_table)["read"]["patient"]["acute_illness"] is True
+
+
+def test_the_reported_fever_sentence_says_not_today_while_facts_are_open(pack_table):
+    # the sentence as the pharmacist typed it: the record is unknown, so whether a TBE dose is due is still open
+    r = ask({"question": "Mann 30, Zürich, keine Immunschwäche, hat heute 39 Grad Fieber, FSME-Impfung?"}, pack_table)
+    d = r["decision"]
+    tbe = _v(d, "tbe")
+    assert tbe["pharmacy"]["value"] == "allowed"  # the canton's permission itself is unchanged
+    assert "Heute nicht impfen" in tbe["pharmacy"]["reason"]
+    assert "schwere akute Erkrankung: heute nicht impfen" in d["headline"]
+    assert tbe["status_text"].endswith("schwere akute Erkrankung: heute nicht impfen")
+    step = next(s for s in tbe["calculation"] if s["rule_id"] == "contra.acute_illness")
+    assert step["citations"][0]["page"] == 43 and "verschieben" in step["citations"][0]["quote"]
+
+
 def test_acute_illness_keeps_the_cantonal_permission_and_says_not_today(pack_table):
     d = _decide({"acute_illness": True, "age_years": 70}, ["influenza"], pack_table)
     flu = _v(d, "influenza")

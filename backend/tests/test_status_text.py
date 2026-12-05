@@ -1,4 +1,4 @@
-"""Doctor cases named in the brief read as such at first glance (audit rank 9): the pharmacy verdict stays as the
+"""Doctor cases named in the brief read as such at first glance: the pharmacy verdict stays as the
 canton states it; the headline and VaccineDecision.status_text name the doctor's order OKP needs."""
 import pytest
 

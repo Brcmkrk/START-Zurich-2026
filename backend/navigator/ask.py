@@ -1108,14 +1108,22 @@ _OTHER_ALLERGEN = re.compile(
     r"latex|kontrastmittel\w*|contrast)\b")
 _VACCINE_WORD = re.compile(r"impf\w*|vaccin\w*|spritze\w*|piqûre\w*|\bshots?\b|\bjabs?\b|\bdose\w*|bestandteil\w*|"
                            r"composant\w*|component\w*")
-_FEVER = re.compile(r"\b(?:fieber\w*|fiebrig\w*|febril\w*|fébrile\w*|fièvre|fever\w*)\b|\b(?:akut|schwer)\w*\s+(?:erkrankt|krank)\b|"
-                    r"maladie\s+aiguë|acutely\s+ill|severe(?:ly)?\s+(?:acute\s+)?ill(?:ness)?\b")
+_FEVER = re.compile(r"\b(?:fieber(?:n|s|t|haft\w*)?|fiebrig\w*|febril\w*|fébrile\w*|fièvre|fevers?|feverish)\b|"
+                    r"\b(?:akut|schwer)\w*\s+(?:erkrankt|krank)\b|maladie\s+aiguë|acutely\s+ill|"
+                    r"severe(?:ly)?\s+(?:acute\s+)?ill(?:ness)?\b")
+# a disease named with the word fever is not a fever today: yellow fever, Dengue-Fieber, fièvre jaune, hay fever
+_FEVER_DISEASE_BEFORE = re.compile(
+    r"(?:yellow|dengue|hay|typhoid|paratyphoid|scarlet|rheumatic|\bq|glandular|lassa|valley|nile|rift|ha?emorrhagic|"
+    r"spotted|relapsing|marburg|ebola|enteric|gelb|typhus|zecken|pfeiffer\w*|drei[- ]?tage)[\s-]*$")
+_FEVER_DISEASE_AFTER = re.compile(
+    r"\s*(?:jaune|typho\w*|paratypho\w*|aphteuse|hémorragique|q\b|de\s+lassa|du\s+nil|récurrente|boutonneuse|"
+    r"de\s+la\s+vallée|de\s+dengue)")
 _NO_FEVER = re.compile(r"fieberfrei|afebril\w*|apyrétique|fever-free|without\s+(?:a\s+)?fever|sans\s+fièvre")
 _PAST = re.compile(r"\b(?:hatte\w*|gehabt|letzte\w*|vorige\w*|früher\w*|vor\s+(?:\d+|einer|einem|zwei|drei|wenigen)\b|"
                    r"had|last|ago|previous\w*|earlier|avait|eu|dernière?s?|passée?s?|précédente?s?|il\s+y\s+a|"
                    r"nach\s+der|after|après)\b")
-_NOW = re.compile(r"\b(?:heute|aktuell|derzeit|jetzt|momentan|seit\s+gestern|today|currently|now|right now|"
-                  r"aujourd'hui|actuellement|en\s+ce\s+moment|depuis\s+hier)\b")
+_NOW = re.compile(r"\b(?:heute|aktuell|derzeit|jetzt|momentan|seit|anhaltend\w*|today|currently|now|right now|since|"
+                  r"ongoing|aujourd'hui|actuellement|en\s+ce\s+moment|depuis)\b")  # 'seit', 'since': still ill
 
 
 _CLAUSE_END = re.compile(r"[;!?]|(?<!\d)[.,]|[.,](?!\d)")  # '39,5 Grad' stays in one clause
@@ -1152,6 +1160,8 @@ def _contraindication_facts(t: str, patient: dict, ev: dict, span) -> None:
         patient["egg_allergy"] = True
         ev["egg_allergy"] = span(m)
     for m in _FEVER.finditer(t):
+        if _FEVER_DISEASE_BEFORE.search(t[max(0, m.start() - 25):m.start()]) or _FEVER_DISEASE_AFTER.match(t, m.end()):
+            continue
         clause = _clause_at(t, m)
         if _NO_FEVER.search(clause) or _negated(t, m.start(), m.end()):
             patient["acute_illness"] = False

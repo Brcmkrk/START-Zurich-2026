@@ -1,4 +1,4 @@
-"""Show calculation (audit rank 8) and the next dose if the due dose is given today (contract I2)."""
+"""Show calculation, and the next dose if the due dose is given today (contract I2)."""
 import pytest
 
 from navigator.ask import ask
@@ -19,7 +19,7 @@ def _steps(v):
     return {s["step"]: s for s in v["calculation"]}
 
 
-# ---------------------------------------------------------------- rank 8
+# ---------------------------------------------------------------- show calculation
 def test_shingles_dose_two_shows_the_anchor_and_the_interval(pack_table):
     r = ask({"question": "67-jährige Frau aus Aarau, keine Immunschwäche, erste Shingrix-Dosis am 15.09.2026. "
                          "Wann die zweite?"}, pack_table)

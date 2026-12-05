@@ -235,6 +235,7 @@ def contraindications(p: Patient, r: Result) -> Result:
         if r.pharmacy.rule_id != "contra.anaphylaxis":
             c = _contra_anaphylaxis()
             r.pharmacy = V(c.value, c.rule_id, c.key, {}, list(dict.fromkeys(c.cites + r.pharmacy.cites)))
+        r.calc = r.calc + [("contra_anaphylaxis", {}, "contra.anaphylaxis", [S.D01_CONTRA])]
         if r.status not in ("not_recommended", "up_to_date", "due_later"):
             r.status = "doctor_needed"
         return r
@@ -242,6 +243,7 @@ def contraindications(p: Patient, r: Result) -> Result:
         # whatever is still open, no dose today: the pharmacy reason says so; a dose that is due moves to later
         r.pharmacy = V(r.pharmacy.value, r.pharmacy.rule_id, r.pharmacy.key + "+contra_acute_today", r.pharmacy.params,
                        list(dict.fromkeys(r.pharmacy.cites + [S.D01_ACUTE])))
+        r.calc = r.calc + [("contra_acute", {}, "contra.acute_illness", [S.D01_ACUTE])]
         if r.status in DUE_STATUSES:
             r.recommended = V("due_later", "contra.acute_illness", "contra_acute_illness", {},
                               list(dict.fromkeys(r.recommended.cites + [S.D01_ACUTE])))

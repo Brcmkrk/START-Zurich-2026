@@ -1,4 +1,4 @@
-"""A dose dated before birth is refused with the field that holds it (audit rank 7, engine part)."""
+"""A dose dated before birth is refused with the field that holds it."""
 import json
 
 import pytest
@@ -40,6 +40,25 @@ def test_unconfirmed_reading_before_birth_goes_through_its_confirm_question(pack
     d = decide(_req({"birth_date": "1990-01-01", "pregnant": False,
                      "history": [{"vaccine": "dT", "date": "1985-06-01", "confirmed": False}]}), pack_table)
     assert d["question"]["field"] == "history[0].confirmed"
+
+
+@pytest.mark.parametrize("question", [
+    "Frau, geboren 15.06.1990, Zürich, nicht schwanger, Tetanus 1990, Tetanus-Auffrischung?",
+    "Femme née le 15.06.1990, Genève, pas enceinte, tétanos en 1990, rappel tétanos ?",
+    "Frau, geboren 15.06.1990, Zürich, Tetanus im Juni 1990, Auffrischung?",
+])
+def test_a_reported_year_or_month_of_the_birth_year_is_not_refused(question, pack_table, monkeypatch):
+    # the reader stores "1990" as 1990-01-01 and "Juni 1990" as 1990-06-01: the period still holds dates after birth
+    monkeypatch.delenv("DECISION_LOG", raising=False)
+    status, _ = server.handle("POST", "/api/ask", json.dumps({"question": question}).encode())
+    assert status == 200
+
+
+def test_a_reported_dose_in_an_earlier_year_is_refused(pack_table):
+    with pytest.raises(InputError):
+        decide(_req({"birth_date": "1990-06-15",
+                     "history": [{"vaccine": "dT", "date": "1989-01-01", "source": "patient", "confirmed": True}]}),
+               pack_table)
 
 
 @pytest.mark.parametrize("path,body", [

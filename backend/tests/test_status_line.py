@@ -1,4 +1,4 @@
-"""The status line (VaccineDecision.status): due or not, and doctor needed, at a glance (audit rank 10)."""
+"""The status line (VaccineDecision.status): due or not, and doctor needed, at a glance."""
 import pytest
 
 from navigator.ask import ask
