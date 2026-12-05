@@ -1,0 +1,77 @@
+"""Seams between the packages merged in task/rubric-all: what each package did alone, checked together."""
+import os
+
+import pytest
+
+from navigator import engine, i18n, quotes, sources as S
+from navigator.ask import extract
+
+needs_pack = pytest.mark.skipif(quotes.datapack_dir() is None, reason="DATAPACK_DIR not set")
+
+# invented patient, as in test_status_text.py
+PREGNANT_GE = {"age_years": 30, "canton": "GE", "pregnant": True, "pregnancy_week": 28, "immunodeficiency": "none",
+               "conditions": [], "vaccination_record_available": True, "history": []}
+
+
+# ---------------------------------------------------------------- a fever named only as what a medicine is for
+@pytest.mark.parametrize("question", [
+    "Femme 70 ans, Genève, sous méthotrexate, vaccin grippe ? Que prendre contre la fièvre ?",
+    "Frau 70, Genf, Methotrexat, Grippe? Was soll sie gegen Fieber nehmen?",
+    "Woman 70, Geneva, methotrexate, flu? What should she take for fever?",
+    "Mann 50, Bern, Grippeimpfung? Welches Medikament gegen Fieber?",
+])
+def test_a_medicine_asked_for_a_fever_states_no_fever(question):
+    assert "acute_illness" not in extract(question)["patient"]
+
+
+@pytest.mark.parametrize("question", [
+    "Femme 30 ans, Genève, a de la fièvre, que prendre ?",
+    "Frau 30, Zürich, hat Fieber, was soll sie nehmen?",
+    "Frau 30, Zürich, Grippeimpfung? Was soll sie gegen ihr Fieber nehmen?",
+    "Woman 30 in Basel has a fever today, what should she take?",
+    "Femme 70 ans, Genève, vaccin grippe, a de la fièvre aujourd'hui",
+])
+def test_a_fever_the_person_has_is_still_read(question):
+    assert extract(question)["patient"].get("acute_illness") is True
+
+
+# ---------------------------------------------------------------- a held verdict carries no stale status line
+def _pack_without(tmp_path, doc):
+    src, drop = quotes.datapack_dir(), "01_Official_documents/" + S.SOURCES[doc]["file"]
+    for rel in quotes.pack_files(src):
+        if rel != drop:
+            dst = tmp_path / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(os.path.join(src, rel), dst)
+    return str(tmp_path)
+
+
+def _v(d, name):
+    return next(v for v in d["vaccines"] if v["vaccine"] == name)
+
+
+@needs_pack
+@pytest.mark.parametrize("lang", ["de", "fr", "en"])
+def test_a_held_verdict_drops_its_order_clause(tmp_path, monkeypatch, pack_table, lang):
+    req = {"patient": PREGNANT_GE, "vaccines": ["influenza"], "language": lang}
+    clause = i18n.STATUS_NOTE["order_pregnancy"][i18n.LANG_IX[lang]]
+    before = _v(engine.decide(req, pack_table), "influenza")
+    assert before["status_note"] == "order_pregnancy" and clause in before["status_text"]
+    monkeypatch.setenv("DATAPACK_DIR", _pack_without(tmp_path, "D01"))
+    d = engine.decide(req, pack_table)
+    flu = _v(d, "influenza")
+    assert flu["recommended"]["rule_id"] == "source.changed" and flu["status"] == "info_missing"
+    open_word = i18n.STATUS["info_missing"][i18n.LANG_IX[lang]]
+    assert flu["status_note"] is None and flu["status_text"].lower() == open_word.lower()
+    assert clause not in d["headline"] and open_word in d["headline"]
+
+
+@needs_pack
+def test_a_vaccine_that_is_not_held_keeps_its_clause_in_the_headline(tmp_path, monkeypatch, pack_table):
+    req = {"patient": PREGNANT_GE, "vaccines": ["rsv", "influenza"], "language": "de"}
+    monkeypatch.setenv("DATAPACK_DIR", _pack_without(tmp_path, "D05"))
+    d = engine.decide(req, pack_table)
+    assert _v(d, "rsv")["status"] == "info_missing" and _v(d, "rsv")["status_note"] is None
+    flu = _v(d, "influenza")
+    assert flu["recommended"]["rule_id"] != "source.changed" and flu["status_note"] == "order_pregnancy"
+    assert i18n.STATUS_NOTE["order_pregnancy"][0] in d["headline"]

@@ -336,6 +336,11 @@ def finish(out: dict, lang: str) -> dict:
         if any(held.values()):
             touched = True
             vac["status"] = "info_missing"
+            # the status line and its clause belong to the verdict that is held: the chip shows the open status
+            if "status_text" in vac:
+                vac["status_text"] = STATUS["info_missing"][li][:1].upper() + STATUS["info_missing"][li][1:]
+            if "status_note" in vac:
+                vac["status_note"] = None
             if held.get("recommended"):
                 for k in ("next_due", "next_if_given_today"):
                     if k in vac:
@@ -343,7 +348,12 @@ def finish(out: dict, lang: str) -> dict:
     if isinstance(out.get("coadministration"), dict):
         hold(out["coadministration"])
     if touched and out.get("vaccines"):
-        out["headline"] = " · ".join(f"{v['label']}: {STATUS[v['status']][li]}" for v in out["vaccines"])
+        # a held vaccine reads as open; the others keep their line, with its clause or date
+        parts = (out.get("headline") or "").split(" · ")
+        mine = parts if len(parts) == len(out["vaccines"]) else [None] * len(out["vaccines"])
+        out["headline"] = " · ".join(
+            f"{v['label']}: {STATUS[v['status']][li]}" if v["status"] == "info_missing" or not old else old
+            for v, old in zip(out["vaccines"], mine))
     return out
 
 
