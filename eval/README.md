@@ -218,8 +218,10 @@ The phone demo feeds a real call (Phone Link over Bluetooth hands-free, or a G.7
 To see whether Whisper copes with narrowband audio before trying a real call:
 
 ```sh
-# 1. synthetic 16 kHz clips; on a laptop without a de/fr System.Speech voice, use Piper voices instead of the .ps1
-python eval/voice/make_piper_clips.py --out C:/voice-clips/piper16     --voice de=C:/voice-models/piper/de_DE-thorsten-medium.onnx --voice fr=C:/voice-models/piper/fr_FR-siwis-medium.onnx
+# 1. synthetic 16 kHz clips; on a laptop without a de/fr System.Speech voice, use Piper voices instead of the .ps1.
+#    Piper (GPL-3.0) runs as its own process from a separate environment (--piper-python); it is never imported.
+#    Its output varies slightly from run to run, so a regenerated clip set is a new set: score it again.
+python eval/voice/make_piper_clips.py --out C:/voice-clips/piper16 --piper-python C:/venvs/piper/Scripts/python.exe     --voice de=C:/voice-models/piper/de_DE-thorsten-medium.onnx --voice fr=C:/voice-models/piper/fr_FR-siwis-medium.onnx
 # 2. telephone copies: 8 kHz mono 16-bit, 300-3400 Hz band-pass, G.711 mu-law encode/decode (--no-mulaw to skip)
 python eval/voice/telephone_clips.py C:/voice-clips/piper16 C:/voice-clips/piper-tel8k
 # 3. the same scorer on both folders, transcribing in-process with faster-whisper small int8 on CPU
