@@ -7,7 +7,8 @@
 const VAC = { influenza: 'flu', herpes_zoster: 'hz', covid19: 'cov', dtp_booster: 'dtp', rsv: 'rsv',
   pneumococcal: 'pnc', meningococcal_acwy: 'men', tbe: 'tbe' };
 const REC = { recommended: 'R', optional_on_request: 'O', not_recommended: 'N', due_later: 'L', needs_info: 'Q' };
-const PHA = { allowed: 'A', doctor_needed: 'D', followup_doses_only: 'F', needs_info: 'Q' };
+// L: the canton allows it, but not today (a severe acute illness); older links never carry it
+const PHA = { allowed: 'A', doctor_needed: 'D', followup_doses_only: 'F', needs_info: 'Q', due_later: 'L' };
 const PAY = { covered_pharmacy: 'P', covered_with_medical_order: 'M', not_covered: 'N', needs_info: 'Q' };
 const inv = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [v, k]));
 const VAC_I = inv(VAC), REC_I = inv(REC), PHA_I = inv(PHA), PAY_I = inv(PAY);

@@ -136,6 +136,15 @@ describe('patient link', () => {
   });
 });
 
+describe('a postponed dose on the phone page', () => {
+  it('keeps the pharmacy value due_later through the QR fragment, so the phone says later, not open', () => {
+    const item = { vaccine: 'tbe', recommended: 'due_later', pharmacy: 'due_later', coverage: 'covered_pharmacy', next: null };
+    expect(encode([item])).toBe('tbe.LLP');
+    expect(decode(`#${encode([item])}`)).toEqual([item]);
+    expect(LABELS.de.pha.due_later).toBe('Später, heute nicht');
+  });
+});
+
 describe('unbrand', () => {
   it('removes product names and the gaps they leave', () => {
     expect(unbrand('Zwei Dosen Shingrix® im Abstand von 2 Monaten.')).toBe('Zwei Dosen im Abstand von 2 Monaten.');
