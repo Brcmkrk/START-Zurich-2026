@@ -10,8 +10,13 @@ confirms it first (the pack README asks that an uncertain reading be stated as u
 Providers, chosen by environment. Everything runs on this machine: the case partner allows no cloud model, and no
 setting turns that off.
   BOOKLET_PROVIDER=ollama (default): a local Ollama server's native chat API (BOOKLET_BASE_URL, default
-      http://127.0.0.1:11434), BOOKLET_MODELS comma separated, one model per read (default LOCAL_MODELS),
-      BOOKLET_NUM_CTX (default 16384). Standard library only.
+      http://127.0.0.1:11434), BOOKLET_MODELS comma separated, one model per read, run one after the other (default
+      LOCAL_MODELS), BOOKLET_NUM_CTX (default 4096). Each page of the spread is read on its own at 1024 px
+      (BOOKLET_SPLIT=0 and BOOKLET_MAX_SIDE change that), then again at 1400 px, and every entry the two reads
+      disagree on is unclear (BOOKLET_SECOND_READ=0 keeps the first read only, at about half the time).
+      Splitting needs Pillow (pip install pillow); without Pillow the whole photo is read and every entry is marked
+      unclear, because whole-spread reads gave confidently wrong entries on the pack photos. Otherwise standard
+      library only.
   BOOKLET_PROVIDER=openai: a local OpenAI-compatible chat endpoint with image input (a llama.cpp or vLLM server on
       this machine): BOOKLET_BASE_URL, BOOKLET_API_KEY, BOOKLET_MODELS. Standard library only.
 Refused, with no override: a base URL whose host does not resolve to a loopback address (checked again at every
@@ -22,6 +27,7 @@ Requests ignore HTTP(S)_PROXY and never follow a redirect.
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import re
@@ -35,7 +41,7 @@ from urllib.parse import urlparse
 
 from .facts import DOSE_ALIASES, TODAY, resolve_dose_name
 
-LOCAL_MODELS = "qwen3-vl:4b-instruct"
+LOCAL_MODELS = "gemma4:e4b"
 
 PROMPT = """You are transcribing one photo of a Swiss vaccination booklet (a double page). Copy, never interpret.
 
@@ -204,14 +210,126 @@ def _openai_read(model: str, image: bytes, media_type: str) -> dict:
         return _json_of(json.loads(resp.read())["choices"][0]["message"]["content"])
 
 
-def _ollama_read(model: str, image: bytes, media_type: str) -> dict:
+# The local reader. Measured on the 12 pack photos with gemma4:e4b (5 Dec 2026): the time went to thinking tokens
+# (about 1,000 per photo) and to verbose rows (about 165 tokens each, the table heading repeated in every row), not to
+# the image. So thinking is off, each page is read on its own at 1024 px, rows are grouped under their table, and the
+# output is constrained to a JSON schema; on the L40S that read gave 60 exact and 0 confidently wrong entries, the 4 it
+# could not match all flagged unclear, with at most 461 output tokens per page. With most layers on the CPU (16 of 43
+# on the GPU, or none) the same read wrote one date with a 3 for an 8 and marked it clear; the second read at 1400 px
+# disagreed and made it unclear, so the second read is on by default.
+LOCAL_PROMPT = """You are transcribing one photo of a Swiss vaccination booklet ({view}). Copy, never interpret.
+
+Return one JSON object and nothing else:
+{{"person": {{"birth_date_raw": str|null, "postcode_locality": str|null, "canton": str|null}},
+ "tables": [{{{side}"heading": str, "rows": [{{"date": str, "date_alt": str|null, "product": str, "lot": str|null,
+   "exp": str|null, "legible": "clear"|"uncertain"|"illegible", "note": str|null}}]}}]}}
+
+Rules:
+- One entry in "tables" per vaccination table with at least one filled line, {order}. heading: the printed title
+  of the table exactly as printed (first line only).
+- One row per filled line of that table, top to bottom. Skip empty lines.
+- date: the date exactly as written, character for character ("3.4.15", "19/1.16", "1977"). Never expand a
+  two-digit year, never reorder, never complete a missing part.
+- date_alt: if any character of the date could be read another way (a slash that may be a 1, a 7 that may be a 1,
+  a 3 that may be an 8), the other reading written the same way; else null.
+- product: the vaccine or product text of the row as written (for a sticker, its product name line only).
+- lot and exp: only from a printed sticker ("Lot: ...", "EXP: ..."); the expiry is never a vaccination date.
+- legible: "clear" only when every character of the date and the product is certain.
+- note: anything a pharmacist should know about the row (crossed out, copied entry "recopié", written in another
+  table than its vaccine, a stamp without a date); else null.
+- person: only from a personal-details page, if shown: the birth date as written, postcode and place, and the
+  two-letter canton code of that place. No names.
+Write the JSON on one line, without indentation or line breaks.
+"""
+_S, _N = {"type": "string"}, {"type": ["string", "null"]}
+UNSPLIT = "the photo was read without splitting its pages (Pillow is not installed)"
+
+
+def _local_prompt(page: bool) -> str:
+    if page:
+        return LOCAL_PROMPT.format(view="one page of a double-page spread", side="", order="top to bottom")
+    return LOCAL_PROMPT.format(view="a double page", side='"side": "left"|"right", ',
+                               order="left page first, each page top to bottom")
+
+
+def _local_schema(page: bool) -> dict:
+    """LOCAL_PROMPT's object as a JSON schema: Ollama constrains decoding to it, so a read cannot run on past it."""
+    row = {"type": "object", "required": ["date", "date_alt", "product", "lot", "exp", "legible", "note"],
+           "properties": {"date": _S, "date_alt": _N, "product": _S, "lot": _N, "exp": _N,
+                          "legible": {"enum": ["clear", "uncertain", "illegible"]}, "note": _N}}
+    table = {"type": "object", "required": ([] if page else ["side"]) + ["heading", "rows"],
+             "properties": {**({} if page else {"side": {"enum": ["left", "right"]}}),
+                            "heading": _S, "rows": {"type": "array", "maxItems": 30, "items": row}}}
+    person = {"type": "object", "required": ["birth_date_raw", "postcode_locality", "canton"],
+              "properties": {"birth_date_raw": _N, "postcode_locality": _N, "canton": _N}}
+    return {"type": "object", "required": ["person", "tables"],
+            "properties": {"person": person, "tables": {"type": "array", "maxItems": 12, "items": table}}}
+
+
+def _pages(image: bytes, max_side: int) -> list[tuple[bytes, str | None, bool]] | None:
+    """The images to read as (bytes, side, one page): a landscape spread as its left and right page (each 2% past the
+    middle, so the gutter is in both), a portrait photo as one page, long side at most max_side, JPEG quality 85.
+    None when Pillow is missing."""
+    try:
+        from PIL import Image, ImageOps  # optional: the rest of the reader is standard library
+    except ImportError:
+        return None
+    im = ImageOps.exif_transpose(Image.open(io.BytesIO(image))).convert("RGB")
+    w, h = im.size
+    parts = [(None, 0.0, 1.0)]
+    split = os.environ.get("BOOKLET_SPLIT", "1") == "1"
+    if split and w > h:
+        parts = [("left", 0.0, 0.52), ("right", 0.48, 1.0)]
+    out = []
+    for side, a, b in parts:
+        p = im.crop((round(a * w), 0, round(b * w), h))
+        if max_side and max(p.size) > max_side:
+            p.thumbnail((max_side, max_side), Image.LANCZOS)
+        buf = io.BytesIO()
+        p.save(buf, "JPEG", quality=85)
+        out.append((buf.getvalue(), side, side is not None or (split and w <= h)))
+    return out
+
+
+def _ollama_chat(model: str, image: bytes, page: bool) -> dict:
     url = _ollama_base()
-    body = {"model": model, "stream": False, "format": "json",
-            "options": {"temperature": 0, "num_ctx": int(os.environ.get("BOOKLET_NUM_CTX", "16384")), "num_predict": 8000},
-            "messages": [{"role": "user", "content": PROMPT, "images": [base64.b64encode(image).decode()]}]}
+    # num_predict: the longest measured page took 461 tokens for 7 rows (about 60 a row), so 1024 holds about 15 rows;
+    # a read that runs past it is cut and fails loudly instead of taking minutes
+    cap = int(os.environ.get("BOOKLET_NUM_PREDICT", "1024" if page else "1800"))
+    opts = {"temperature": 0, "num_ctx": int(os.environ.get("BOOKLET_NUM_CTX", "4096")), "num_predict": cap}
+    for k in ("num_gpu", "num_thread"):  # optional: GPU layers and CPU threads, when Ollama's own choice is poor
+        if os.environ.get("BOOKLET_" + k.upper()):
+            opts[k] = int(os.environ["BOOKLET_" + k.upper()])
+    body = {"model": model, "stream": False, "format": _local_schema(page), "think": False, "options": opts,
+            "messages": [{"role": "user", "content": _local_prompt(page), "images": [base64.b64encode(image).decode()]}]}
     req = urllib.request.Request(url + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
     with _open(req, float(os.environ.get("BOOKLET_TIMEOUT", "300"))) as resp:
-        return _json_of(json.loads(resp.read())["message"]["content"])
+        r = json.loads(resp.read())
+    if r.get("done_reason") == "length":
+        raise ValueError(f"the reader's output was cut off at {cap} tokens")
+    return _json_of(r["message"]["content"])
+
+
+def _ollama_read(model: str, image: bytes, media_type: str, max_side: int | None = None) -> dict:
+    """One read by one local model, in PROMPT's row format: each page in turn, sides set from the half that was sent."""
+    pages = _pages(image, max_side or int(os.environ.get("BOOKLET_MAX_SIDE", "1024")))
+    views = pages if pages is not None else [(image, None, False)]
+    person, rows = None, []
+    for img, side, page in views:
+        rd = _ollama_chat(model, img, page)
+        p = rd.get("person") or {}
+        if person is None and any(p.values()):
+            person = p
+        for t in rd.get("tables") or []:
+            for r in t.get("rows") or []:
+                rows.append({"side": side or t.get("side"), "section_heading": t.get("heading"),
+                             "date_raw": r.get("date"), "date_alt": r.get("date_alt"), "product_raw": r.get("product"),
+                             "sticker": bool(r.get("lot")), "lot": r.get("lot"), "expiry_raw": r.get("exp"),
+                             "legible": r.get("legible"), "note": r.get("note"), "box": None})
+    out = {"person": person or {}, "rows": rows}
+    if pages is None:
+        out["unsplit"] = True
+    return out
 
 
 def _ollama_base() -> str:
@@ -255,8 +373,14 @@ def transcribe(image: bytes, media_type: str = "image/jpeg") -> list[dict]:
     if provider == "ollama":
         _check_ollama_local(models)
     fn = {"ollama": _ollama_read, "openai": _openai_read}[provider]
-    with ThreadPoolExecutor(len(models)) as ex:
-        futs = [ex.submit(fn, m, image, media_type) for m in models]
+    jobs = [(fn, m, image, media_type) for m in models]
+    if provider == "ollama" and os.environ.get("BOOKLET_SECOND_READ", "1") == "1":
+        # the same model again on the pages at 1400 px: a different image gives a partly independent read, and every
+        # entry the two reads disagree on becomes unclear
+        jobs += [(fn, m, image, media_type, 1400) for m in models]
+    # local reads run one after the other: a 4 GB card holds one model, so parallel reads would only swap models
+    with ThreadPoolExecutor(1 if provider == "ollama" else len(models)) as ex:
+        futs = [ex.submit(*j) for j in jobs]
     reads, errors = [], []
     for f in futs:
         try:
@@ -265,6 +389,8 @@ def transcribe(image: bytes, media_type: str = "image/jpeg") -> list[dict]:
             errors.append(f"{type(e).__name__}: {e}")
     if not reads:
         raise RuntimeError("; ".join(errors))
+    if errors:  # fewer reads than asked for: nothing the missing read would have doubted can be taken as checked
+        reads[0]["failed_reads"] = errors
     return reads
 
 
@@ -405,7 +531,13 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
 
 
 def read(image: bytes, media_type: str = "image/jpeg", birth: date | None = None) -> dict:
-    out = entries_from(transcribe(image, media_type), birth)
+    reads = transcribe(image, media_type)
+    out = entries_from(reads, birth)
+    doubts = ([UNSPLIT] if any(rd.get("unsplit") for rd in reads) else []) + \
+        (["a second read of the photo failed"] if reads[0].get("failed_reads") else [])
+    for e in out["entries"] if doubts else []:
+        reasons = ([e["unclear_reason"]] if e["unclear_reason"] else []) + doubts
+        e.update(unclear=True, confidence=0.5, unclear_reason="; ".join(reasons))
     out["booklet_id"] = "upload"
     return out
 

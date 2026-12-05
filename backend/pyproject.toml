@@ -7,6 +7,7 @@ dependencies = []
 
 [project.optional-dependencies]
 api = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
+booklet = ["pillow"]
 dev = ["pytest>=8"]
 
 [tool.pytest.ini_options]
