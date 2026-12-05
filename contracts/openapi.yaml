@@ -121,6 +121,22 @@ components:
         section: {type: [string, "null"]}
         quote: {type: string, description: Verbatim from the source, checked by a test}
         url: {type: string}
+        quote_local:
+          type: string
+          description: >-
+            Additive, only in a French answer and only for a plan (D01) citation: the same passage verbatim from the
+            French edition of the plan (D01_FR), checked on its page like quote. doc_id, page and quote stay the
+            original's, so values and citations stay identical across languages.
+        page_local: {type: integer, description: "Page of quote_local in the French edition"}
+        doc_local:
+          type: object
+          description: The edition quote_local comes from
+          properties:
+            doc_id: {type: string, description: "D01_FR"}
+            title: {type: string}
+            version: {type: string}
+            publisher: {type: string}
+            url: {type: string}
     Verdict:
       type: object
       required: [value, rule_id, reason, citations]
@@ -201,7 +217,12 @@ components:
         decision_id: {type: string}
         today: {type: string, format: date}
         language: {$ref: "#/components/schemas/Lang"}
-        rules_version: {type: string}
+        rules_version:
+          type: string
+          description: >-
+            "datapack-<freeze date>+<8 hex of a hash over the pack's source files> / engine <version>"; changes when a
+            source file changes
+        dataset_date: {type: [string, "null"], format: date, description: "The pack's freeze date; null without a pack"}
         headline: {type: string}
         question: {oneOf: [{$ref: "#/components/schemas/Question"}, {type: "null"}]}
         vaccines: {type: array, items: {$ref: "#/components/schemas/VaccineDecision"}}
@@ -232,6 +253,17 @@ components:
       type: object
       properties:
         today: {type: string}
+        rules_version: {type: string, description: "Same value as Decision.rules_version"}
+        dataset_date: {type: [string, "null"], format: date}
+        source_check:
+          type: object
+          description: Every cited passage checked against the loaded pack once at start
+          properties:
+            status: {type: string, enum: [ok, partial, changed, unchecked]}
+            extractor: {type: [string, "null"], description: "pdftotext or pypdf; null when neither is installed"}
+            checked: {type: integer}
+            unchecked: {type: integer}
+            changed: {type: array, items: {type: object}}
         cantons: {type: array, items: {type: object}}
         vaccines: {type: array, items: {type: object}}
         conditions: {type: array, items: {type: object}}

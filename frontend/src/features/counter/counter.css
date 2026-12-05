@@ -1503,6 +1503,19 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   font-size: 13px;
   color: var(--ink-3);
 }
+.cx-cite-orig > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cx-cite-orig[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .cx-quote {
   margin: 0;
   padding: 2px 0 2px 14px;

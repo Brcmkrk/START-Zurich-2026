@@ -27,7 +27,14 @@
   },
   "footer": {
     "disclaimer": "Hackathon-Prototyp, kein offizieller Dienst des Bundes oder der Kantone. Allgemeine Information aus offiziellen Quellen: Die Apothekerin oder der Apotheker entscheidet.",
-    "privacy": "Fiktive Daten. Nichts wird gespeichert, nichts verlässt das Gerät."
+    "privacy": "Fiktive Daten. Nichts wird gespeichert, nichts verlässt das Gerät.",
+    "rulesVersion": "Regelstand: {{version}}",
+    "sourcesOk_one": "Quellen beim Start geprüft: {{count}} Passage gefunden",
+    "sourcesOk_other": "Quellen beim Start geprüft: alle {{count}} Passagen gefunden",
+    "sourcesPartial": "Quellen beim Start teilweise geprüft: {{checked}} von {{total}} Passagen",
+    "sourcesUnchecked": "Quellen beim Start nicht geprüft",
+    "sourcesChanged_one": "Quelle geändert: {{count}} Passage nicht mehr gefunden, die Antworten dazu werden zurückgehalten",
+    "sourcesChanged_other": "Quelle geändert: {{count}} Passagen nicht mehr gefunden, die Antworten dazu werden zurückgehalten"
   },
   "common": {
     "optional": "optional",
@@ -1279,7 +1286,9 @@
       "body": "Der Beurteilungsdienst hat für diese Aussage keine Textstelle geliefert. Sie gilt deshalb nicht als belegt.",
       "bodyFor": "Der Beurteilungsdienst hat für «{{conclusion}}» keine Textstelle geliefert. Die Aussage gilt deshalb nicht als belegt.",
       "verify": "Prüfen Sie die offizielle Quelle unter «Referenzquellen», bevor Sie sich darauf stützen."
-    }
+    },
+    "otherEdition": "Gleiche Stelle in der deutschen Ausgabe",
+    "openOtherEdition": "Deutsche Ausgabe öffnen"
   },
   "calculation": {
     "show": "Berechnung anzeigen",

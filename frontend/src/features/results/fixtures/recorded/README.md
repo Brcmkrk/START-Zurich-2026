@@ -115,3 +115,17 @@ request echoed in today, language and the vaccine list.
   gets a Source schema or the engine adds the fields.
 - **Mismatch 2, content:** 12 citations (the `National_2027!B5` ones above) have `quote: ""` and `url: ""`. This is valid by type,
   but it breaks the contract's "quote: Verbatim from the source, checked by a test".
+
+## Later edits (5 Dec 2026, evening)
+
+- The engine no longer quotes product names. In `zoster-first-dose.{de,fr,en}.decision.json` and
+  `pregnant.de.decision.json` the plan and RSV-bulletin passages that named a product were replaced with the engine's
+  current passage for the same citation (`sources.D01_HZ_SCHEME` and `sources.D05_MAT_WINDOW`), in which `[…]` stands
+  for the product name. Nothing else in these files changed.
+- `zoster-first-dose.fr.decision.json` gained `quote_local`, `page_local` and `doc_local` on each plan (D01) citation,
+  copied from the engine's registry: the same passage in the French edition of the plan, as a French answer now carries it.
+- `sources-local.fr.decision.json` and `sources-local.de.decision.json` (requests `sources-local.fr.request.json` and
+  `sources-local.request.json`: ZH, age_years 70, immunodeficiency none, conditions [], record true, nursing_home_resident
+  false, vaccines [influenza, herpes_zoster], today 2026-12-05) were recorded with `server.handle` on branch
+  `task/sources-version`, with the data pack loaded and pypdf as the text tool. Their `rules_version` is
+  `datapack-2026-12-02+a342edde / engine 0.1.0` and they carry `dataset_date`.

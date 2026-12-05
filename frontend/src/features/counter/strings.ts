@@ -138,6 +138,8 @@ const de = {
   sources: 'Quellen',
   page: 'S.',
   openSource: 'Originaldokument öffnen',
+  otherEdition: 'Gleiche Stelle in der deutschen Ausgabe',
+  openOtherEdition: 'Deutsche Ausgabe öffnen',
   close: 'Schliessen',
   ruleRef: {
     details: 'Technische Details',
@@ -361,6 +363,8 @@ const fr: Bundle = {
   sources: 'Sources',
   page: 'p.',
   openSource: 'Ouvrir le document original',
+  otherEdition: 'Même passage dans l’édition allemande',
+  openOtherEdition: 'Ouvrir l’édition allemande',
   close: 'Fermer',
   ruleRef: {
     details: 'Détails techniques',
@@ -582,6 +586,8 @@ const en: Bundle = {
   sources: 'Sources',
   page: 'p.',
   openSource: 'Open the original document',
+  otherEdition: 'Same passage in the German edition',
+  openOtherEdition: 'Open the German edition',
   close: 'Close',
   ruleRef: {
     details: 'Technical details',

@@ -129,7 +129,7 @@ T = {
     "men_not_rec": ("Ohne Risiko nicht empfohlen (Reise/Beruf: empfohlen, aber nicht OKP).", "Sans risque pas recommandé (voyage/profession : recommandé mais non remboursé).", "Not recommended without risk (travel/work: recommended but not OKP)."),
     # --- rsv
     "rsv_need_maternal": ("Schwangerschaftswoche und Geburtstermin fehlen.", "Semaine de grossesse et terme manquants.", "Pregnancy week and due date missing."),
-    "rsv_maternal": ("Woche {week}, Termin Oktober bis März: 1 Dosis Abrysvo, mind. 14 Tage vor Termin, sofern das Neugeborene nicht den Antikörper erhalten soll (gleichwertige Alternative).", "Semaine {week}, terme octobre à mars : 1 dose d'Abrysvo, au moins 14 jours avant le terme, sauf si le nouveau-né doit recevoir l'anticorps (alternative équivalente).", "Week {week}, due Oct to Mar: one Abrysvo dose at least 14 days before term, unless the newborn is to get the antibody (equivalent alternative)."),
+    "rsv_maternal": ("Woche {week}, Termin Oktober bis März: 1 Dosis des RSV-Impfstoffs für Schwangere, mind. 14 Tage vor Termin, sofern das Neugeborene nicht den Antikörper erhalten soll (gleichwertige Alternative).", "Semaine {week}, terme octobre à mars : 1 dose du vaccin VRS pour femmes enceintes, au moins 14 jours avant le terme, sauf si le nouveau-né doit recevoir l'anticorps (alternative équivalente).", "Week {week}, due Oct to Mar: one dose of the RSV vaccine for pregnant women at least 14 days before term, unless the newborn is to get the antibody (equivalent alternative)."),
     "rsv_maternal_later": ("Woche {week}: ab Woche 32+0 empfohlen ({date}).", "Semaine {week} : recommandé dès 32+0 ({date}).", "Week {week}: recommended from week 32+0 ({date})."),
     "rsv_maternal_window": ("Ausserhalb von Woche 32+0 bis 36+0, weniger als 14 Tage vor Termin oder Termin nicht Oktober bis März.", "Hors semaines 32+0 à 36+0, moins de 14 jours avant le terme ou terme hors octobre à mars.", "Outside weeks 32+0 to 36+0, under 14 days before term, or due date not October to March."),
     "rsv_done": ("Bereits geimpft: Schutz mindestens 3 Jahre.", "Déjà vacciné : protection d'au moins 3 ans.", "Already vaccinated: protection at least 3 years."),
@@ -308,6 +308,8 @@ T = {
                         "Egg allergy: only an anaphylactic reaction to an earlier vaccination or to a vaccine component is a contraindication; check the components in the product information."),
     # --- co-administration and disclaimer
     "coadmin_ok": ("Gleichzeitig möglich: zwischen inaktivierten Impfstoffen ist kein Abstand nötig (verschiedene Injektionsstellen).", "Possible le même jour : aucun intervalle nécessaire entre vaccins inactivés (sites d'injection différents).", "Can be given together: no interval needed between inactivated vaccines (separate sites)."),
+    # a cited passage is no longer on its page of the loaded pack (quotes.finish): the verdict is held
+    "source_changed": ("Quelle geändert: {source} prüfen, bevor diese Angabe verwendet wird.", "Source modifiée : vérifier {source} avant d'utiliser cette indication.", "Source changed: check {source} before using this answer."),
     "disclaimer": ("Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet.", "Information générale issue de sources officielles (état 02.12.2026). Le/la pharmacien·ne décide.", "General information from official sources (data frozen 2 Dec 2026). The pharmacist decides."),
 }
 

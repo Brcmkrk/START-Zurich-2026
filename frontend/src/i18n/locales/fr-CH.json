@@ -27,7 +27,14 @@
   },
   "footer": {
     "disclaimer": "Prototype de hackathon, pas un service officiel de la Confédération ou des cantons. Information générale tirée de sources officielles : le pharmacien ou la pharmacienne décide.",
-    "privacy": "Données fictives. Rien n’est enregistré, rien ne quitte l’appareil."
+    "privacy": "Données fictives. Rien n’est enregistré, rien ne quitte l’appareil.",
+    "rulesVersion": "Version des règles : {{version}}",
+    "sourcesOk_one": "Sources vérifiées au démarrage : {{count}} passage trouvé",
+    "sourcesOk_other": "Sources vérifiées au démarrage : les {{count}} passages trouvés",
+    "sourcesPartial": "Sources vérifiées en partie au démarrage : {{checked}} passages sur {{total}}",
+    "sourcesUnchecked": "Sources non vérifiées au démarrage",
+    "sourcesChanged_one": "Source modifiée : {{count}} passage introuvable, les réponses concernées sont retenues",
+    "sourcesChanged_other": "Source modifiée : {{count}} passages introuvables, les réponses concernées sont retenues"
   },
   "common": {
     "optional": "facultatif",
@@ -1279,7 +1286,9 @@
       "body": "Le service d’évaluation n’a fourni aucun passage pour cette conclusion. Elle n’est donc pas considérée comme étayée.",
       "bodyFor": "Le service d’évaluation n’a fourni aucun passage pour « {{conclusion}} ». Cette conclusion n’est donc pas considérée comme étayée.",
       "verify": "Vérifiez la source officielle sous « Sources de référence » avant de vous y fier."
-    }
+    },
+    "otherEdition": "Même passage dans l’édition allemande",
+    "openOtherEdition": "Ouvrir l’édition allemande"
   },
   "calculation": {
     "show": "Afficher le calcul",
