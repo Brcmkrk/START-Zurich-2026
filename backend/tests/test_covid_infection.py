@@ -59,13 +59,14 @@ def test_dose_later_than_infection_sets_the_interval(synth_table):
     assert v["coverage"]["today"]["rule_id"] == "okp.not_due"
 
 
+# English dates read as on the counter ("2 Jul 2026", like its "5 Dec 2026" header), no longer as ISO dates
 def test_infection_later_than_dose_sets_the_interval(synth_table):
     _, v = covid(synth_table, covid19_infection="2026-07-02", history=[{"vaccine": "covid19", "date": "2025-11-01"}])
     assert row(v)[:2] == ("due_later", "2027-01-02")
-    assert "infection (2026-07-02) sets" in v["recommended"]["reason"]
+    assert "infection (2 Jul 2026) sets" in v["recommended"]["reason"]
     step = next(c for c in v["calculation"] if c["rule_id"] == "covid.interval6m")
-    assert "last dose: 2025-11-01" in step["value"] and "confirmed infection: 2026-07-02" in step["value"]
-    assert "end of the 6 months: 2027-01-02" in step["value"] and "next: 2027-01-02" in step["value"]
+    assert "last dose: 1 Nov 2025" in step["value"] and "confirmed infection: 2 Jul 2026" in step["value"]
+    assert "end of the 6 months: 2 Jan 2027" in step["value"] and "next: 2 Jan 2027" in step["value"]
 
 
 def test_equal_dates_keep_the_dose_reading(synth_table):
@@ -120,7 +121,7 @@ def test_unknown_omitted_and_none_recent_give_the_same_verdicts(synth_table):
 # ---------------------------------------------------------------- D: reasons, steps and citations -----------------
 @pytest.mark.parametrize("lang,words", [("de", "bestätigte Covid-19-Infektion (02.07.2026)"),
                                         ("fr", "infection Covid-19 confirmée (02.07.2026)"),
-                                        ("en", "confirmed COVID-19 infection (2026-07-02)")])
+                                        ("en", "confirmed COVID-19 infection (2 Jul 2026)")])
 def test_reason_names_the_infection_in_each_language(synth_table, lang, words):
     _, v = covid(synth_table, lang=lang, covid19_infection="2026-07-02")
     assert words in v["recommended"]["reason"]

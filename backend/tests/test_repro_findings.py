@@ -273,8 +273,9 @@ def _grid():
     for bd in ["1961-12-20", "1962-01-02", "1951-12-20", "1976-12-20", "2001-12-05", "2009-11-29", "1982-02-01"]:
         for imm in (None, "none", "moderate", "severe"):
             for conds in (None, [], ["heart_failure"]):
+                # a dose cannot predate birth (the engine refuses it): the 2009 birth date gets a dose at 11
                 pats.append(dict(birth_date=bd, immunodeficiency=imm, conditions=conds,
-                                 history=[{"vaccine": "dT", "date": "2007-03-01"}]))
+                                 history=[{"vaccine": "dT", "date": "2007-03-01" if bd < "2007-03-01" else "2020-12-01"}]))
     for inj in ("clean_minor", "other_wound"):
         for comp in (None, True, False):
             for imm in (None, "none"):

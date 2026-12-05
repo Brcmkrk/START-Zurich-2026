@@ -1374,6 +1374,135 @@ def _vaccine_id(kind: str) -> str:
     return kind
 
 
+_ANAPHYLAXIS = re.compile(
+    r"anaphyla\w*|allergische\w* schock\w*|schwere\w* allergische\w* reaktion\w*|choc\w* allergique\w*|"
+    r"réactions? allergiques? (?:grave|sévère)s?|severe allergic reactions?|allergic shock")
+_EGG = re.compile(r"\b(?:ei|eier|hühnerei\w*|eiweiss\w*|œufs?|oeufs?|eggs?)\b|\bei-?allergi\w*|hühnereiallergi\w*")
+_EGG_ALLERGY = re.compile(
+    r"\b(?:hühner)?ei-?allergi\w*|allergi\w*\s+(?:gegen|auf)\s+(?:hühner)?(?:ei|eier|eiweiss)\b|"
+    r"allergi\w*\s+aux\s+(?:œufs?|oeufs?)|\begg\s+allerg\w*|allerg\w*\s+to\s+eggs?\b")
+# a cause that is not a vaccine: bee or wasp sting, food, a drug, latex, contrast agent
+_OTHER_ALLERGEN = re.compile(
+    r"\b(?:biene\w*|wespe\w*|insekt\w*|stich\w*|bees?|wasps?|insects?|stings?|abeilles?|guêpes?|piqûres?|"
+    r"nüsse\w*|nuss|erdnüsse\w*|erdnuss\w*|nuts?|peanuts?|arachides?|noix|lebensmittel\w*|food|aliment\w*|"
+    r"penicillin\w*|pénicilline|antibiotik\w*|antibiotiques?|antibiotics?|medikament\w*|médicaments?|medications?|drugs?|"
+    r"latex|kontrastmittel\w*|contrast)\b")
+_VACCINE_WORD = re.compile(r"impf\w*|vaccin\w*|spritze\w*|piqûre\w*|\bshots?\b|\bjabs?\b|\bdose\w*|bestandteil\w*|"
+                           r"composant\w*|component\w*")
+# 'piqûre' is also the French word for an injection: an insect's piqûre is removed before the vaccine word is looked for
+_INSECT_PIQURE = re.compile(r"piqûres?\s+(?:de\s+|d')\s*(?:guêpes?|abeilles?|insectes?|frelons?|bourdons?|moustiques?|"
+                            r"tiques?|méduses?)")
+# a fever, or a severe acute illness named in words (D01 p43, 5 c: 'schweren, akuten Erkrankung'): the intensifier is
+# part of the pattern, because a mild illness does not postpone a vaccination
+_FEVER = re.compile(r"\b(?:fieber(?:n|s|t|haft\w*)?|fiebrig\w*|febril\w*|fébrile\w*|fièvre|fevers?|feverish)\b|"
+                    r"\b(?:akut|schwer|sehr|ernsthaft)\w*\s+(?:erkrankt|krank)\b|"
+                    r"\bmaladie\s+(?:aiguë|grave)\b|\b(?:gravement|très|sévèrement|sérieusement|fortement)\s+malade\b|"
+                    r"\b(?:acutely|seriously|severely|very|badly|really)\s+(?:ill|sick|unwell)\b|"
+                    r"\bsevere(?:ly)?\s+(?:acute\s+)?(?:ill(?:ness)?|sick(?:ness)?)\b")
+# a disease named with the word fever is not a fever today: yellow fever, Dengue-Fieber, fièvre jaune, hay fever
+_FEVER_DISEASE_BEFORE = re.compile(
+    r"(?:yellow|dengue|hay|typhoid|paratyphoid|scarlet|rheumatic|\bq|glandular|lassa|valley|nile|rift|ha?emorrhagic|"
+    r"spotted|relapsing|marburg|ebola|enteric|gelb|typhus|zecken|pfeiffer\w*|drei[- ]?tage)[\s-]*$")
+_FEVER_DISEASE_AFTER = re.compile(
+    r"\s*(?:jaune|typho\w*|paratypho\w*|aphteuse|hémorragique|q\b|de\s+lassa|du\s+nil|récurrente|boutonneuse|"
+    r"de\s+la\s+vallée|de\s+dengue)")
+_NO_FEVER = re.compile(r"fieberfrei|afebril\w*|apyrétique|fever-free|without\s+(?:a\s+)?fever|sans\s+fièvre")
+_PAST = re.compile(r"\b(?:hatte\w*|gehabt|letzte\w*|vorige\w*|früher\w*|vor\s+(?:\d+|einer|einem|zwei|drei|wenigen)\b|"
+                   r"had|last|ago|previous\w*|earlier|avait|eu|derniers?|dernière?s?|passée?s?|précédente?s?|"
+                   r"il\s+y\s+a|nach\s+der|after|après)\b")
+_NOW = re.compile(r"\b(?:heute|aktuell|derzeit|jetzt|momentan|seit|anhaltend\w*|today|currently|now|right now|since|"
+                  r"ongoing|aujourd'hui|actuellement|en\s+ce\s+moment|depuis)\b")  # 'seit', 'since': still ill
+
+
+_CLAUSE_END = re.compile(r"[;!?]|(?<!\d)[.,]|[.,](?!\d)")  # '39,5 Grad' stays in one clause
+# a joined second statement: 'keine Immunschwäche aber Anaphylaxie', 'kein Fieber und anaphylaktischer Schock'
+_JOIN = re.compile(r"\b(?:aber|sondern|jedoch|und|sowie|mais|et|cependant|but|and|however|whereas)\b")
+# the words that may stand between a negation and what it negates ('n'a jamais eu de choc anaphylactique', 'has never
+# had an anaphylactic reaction', 'hatte noch nie einen anaphylaktischen Schock'): a closed list, so a negation of
+# another fact earlier in the statement does not reach the contraindication
+_FILLER = (r"(?:eu|fait|présenté|de|d'|du|des|la|le|l'|un|une|gehabt|hatte|hat|habe|einen|eine|einer|ein|eines|noch|"
+           r"je|jemals|mehr|plus|had|has|have|ever|an|a|any|experienced|suffered|is|est|ist|choc|chocs|réactions?|"
+           r"reactions?|reaktion|schock|shock|allergische\w*|allergic|schwere\w*|severe|sévère|grave|hohes|high|"
+           r"forte|starkes|longer)")
+_LOCAL_NEG = re.compile(r"\b" + NEG + r"(?:\s+|(?<='))(?:" + _FILLER + r"(?:\s+|(?<=')))*$")
+# a no that answers the question: the word alone, before punctuation or the end ('? Nein.'), never the first word of
+# the next statement ('? Kein Impfausweis.', '? No record.')
+_ANSWER_NO = re.compile(r"\s*(?:nein|non|no|nope|never|nie|jamais|aucune?|keine?)\s*(?:[.,;!]|$)")
+
+
+def _clause_bounds(t: str, m: re.Match) -> tuple[int, int]:
+    """The comma-separated statement around a match: its start and end offsets."""
+    a = max((x.end() for x in _CLAUSE_END.finditer(t, 0, m.start())), default=0)
+    b = _CLAUSE_END.search(t, m.end())
+    return a, b.start() if b else len(t)
+
+
+def _clause_at(t: str, m: re.Match) -> str:
+    a, b = _clause_bounds(t, m)
+    return t[a:b]
+
+
+def _part_at(t: str, m: re.Match) -> str:
+    """The part of the statement that holds the match, between joining words: 'war gestern noch gesund und hat 39
+    Grad Fieber' -> 'hat 39 Grad Fieber', so a time word of the other part does not date this one."""
+    a, b = _clause_bounds(t, m)
+    before = [j.end() for j in _JOIN.finditer(t, a, m.start())]
+    after = _JOIN.search(t, m.end(), b)
+    return t[before[-1] if before else a:after.start() if after else b]
+
+
+def _denied(t: str, m: re.Match) -> bool:
+    """The statement says the fact is absent: a negation just before it in its own part of the statement ('nie',
+    'n'a jamais eu de', 'never had an'), or a no answering it as a question ('Anaphylaxie nach Impfung? Nein.')."""
+    a, b = _clause_bounds(t, m)
+    before = t[a:m.start()]
+    joins = list(_JOIN.finditer(before))
+    if joins:
+        before = before[joins[-1].end():]
+    if _LOCAL_NEG.search(before + " ") or re.match(POS_AFTER, t[m.end():m.end() + 40]):
+        return True
+    return t[b:b + 1] == "?" and bool(_ANSWER_NO.match(t, b + 1))
+
+
+def _contraindication_facts(t: str, patient: dict, ev: dict, span) -> None:
+    """D01 p43, 5 c: anaphylaxis after an earlier vaccination or to a vaccine component (severe_vaccine_reaction), a
+    severe acute illness today (acute_illness: the vaccination is postponed), and an egg allergy. Anaphylaxis to a
+    cause that is not a vaccine (a sting, a food, a drug) is not read; anaphylaxis to egg is read as both, because
+    egg protein can be a vaccine component. A fever in the past or after an earlier vaccination is not acute now."""
+    for m in _ANAPHYLAXIS.finditer(t):
+        clause = _clause_at(t, m)
+        if _denied(t, m):
+            patient.setdefault("severe_vaccine_reaction", False)
+            continue
+        egg = _EGG.search(clause)
+        if egg:
+            patient["egg_allergy"] = True
+            ev["egg_allergy"] = span(m)
+        elif _OTHER_ALLERGEN.search(clause) and not _VACCINE_WORD.search(_INSECT_PIQURE.sub(" ", clause)):
+            continue
+        patient["severe_vaccine_reaction"] = True
+        ev["severe_vaccine_reaction"] = span(m)
+        break
+    m = _EGG_ALLERGY.search(t)
+    if m and not _negated(t, m.start(), m.end()) and "egg_allergy" not in patient:
+        patient["egg_allergy"] = True
+        ev["egg_allergy"] = span(m)
+    for m in _FEVER.finditer(t):
+        if _FEVER_DISEASE_BEFORE.search(t[max(0, m.start() - 25):m.start()]) or _FEVER_DISEASE_AFTER.match(t, m.end()):
+            continue
+        clause = _clause_at(t, m)
+        if _NO_FEVER.search(clause) or _denied(t, m):
+            patient["acute_illness"] = False
+            ev["acute_illness"] = span(m)
+            continue
+        part = _part_at(t, m)
+        if _PAST.search(part) and not _NOW.search(part):
+            continue
+        patient["acute_illness"] = True
+        ev["acute_illness"] = span(m)
+        break
+
+
 def extract(question: str) -> dict:
     """Return {"language", "vaccines", "out_of_scope", "patient", "evidence": {fact: words}, "open": [...],
     "dates": [(history index, first day, last day)]}."""
@@ -1768,6 +1897,7 @@ def extract(question: str) -> dict:
     if m:
         patient["nursing_home_resident"] = True
         ev["nursing_home_resident"] = span(m)
+    _contraindication_facts(t, patient, ev, span)
     # health: definite codes, then graded ones (negated words skipped)
     conds, cond_ev, open_items, negated = [], [], [], []
     diabetes_controlled = False
@@ -2759,6 +2889,19 @@ def _age_at(age: int, at: int):
     return _years_before(TODAY, age - at + 1), _years_before(TODAY, max(age - at - 1, 0))
 
 
+def _refuse_dose_before_birth(patient: dict, x: dict, given: dict) -> None:
+    """A dose read with its exact day before an exact birth date cannot be right: refused like /api/decide refuses a
+    confirmed dose before birth. A dose read only to its year or month (x["dates"]) is left to the engine's rule."""
+    birth = patient.get("birth_date")
+    if not birth or "history" in given:
+        return
+    approx = {i for i, lo, hi in x["dates"] if lo != hi}
+    for i, h in enumerate(patient.get("history") or []):
+        if i not in approx and isinstance(h.get("date"), str) and h["date"] < birth:
+            raise InputError(f"The dose on {h['date']} is dated before birth (birth_date: {birth}). Check the date.",
+                             f"patient.history[{i}].date")
+
+
 def ask(req: dict, table=None) -> dict:
     """req: {"question": str, "language"?: de|fr|en, "patient"?: facts from earlier turns, "vaccines"?: [...]}.
     Facts in req["patient"] (the pharmacist's answers and confirmations) win over facts read from the text.
@@ -2850,6 +2993,7 @@ def _ask(req: dict, table=None) -> dict:
     if any(o.get("field") == "injury" for o in x["open"]) and "injury" not in given:
         patient = {**patient, "injury": "clean_minor"}
         base = {**base, "patient": patient}
+    _refuse_dose_before_birth(patient, x, given)
     out = decide(base, table)
     sig = _sig(out)
     asks = []  # (question, cells it changes); every changed cell is shown open, one question is asked

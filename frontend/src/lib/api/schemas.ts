@@ -76,6 +76,9 @@ export const vaccineDecisionSchema = z.object({
   vaccine: z.enum(VACCINE_IDS),
   label: z.string().optional(),
   status: z.enum(STATUS_VALUES),
+  // The status line with its clause and the code of that clause (status chip words and colour).
+  status_text: optionalNullableString,
+  status_note: optionalNullableString,
   recommended: verdictSchema,
   pharmacy: verdictSchema,
   coverage: z.object({

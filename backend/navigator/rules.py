@@ -52,8 +52,28 @@ def cantonal_cite(rule: CantonRule | None, general=None) -> list[Cite]:
 
 
 # ---------------------------------------------------------------- pharmacy (canton) ---------------------------------
+DUE_STATUSES = ("due_now", "booster_due", "catch_up", "on_request")
+
+
+def _contra_anaphylaxis() -> V:
+    return V("doctor_needed", "contra.anaphylaxis", "contra_anaphylaxis", {}, [S.D01_CONTRA])
+
+
 def pharmacy(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bool | None,
              product_has_ipv: bool = False, on: date = TODAY) -> V:
+    """The canton's verdict, after the contraindication for all vaccines (D01 p43, 5 c): anaphylaxis after an earlier
+    vaccination or to a vaccine component sends every vaccine to the doctor. A named egg allergy only adds the plan's
+    sentence, because egg protein counts only when the reaction to it was anaphylactic."""
+    if p.severe_vaccine_reaction:
+        return _contra_anaphylaxis()
+    v = _pharmacy_canton(p, vaccine, table, first_dose, product_has_ipv, on)
+    if p.egg_allergy:
+        v = V(v.value, v.rule_id, v.key + "+contra_egg_note", v.params, v.cites + [S.D01_CONTRA])
+    return v
+
+
+def _pharmacy_canton(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bool | None,
+                     product_has_ipv: bool = False, on: date = TODAY) -> V:
     if table is None:
         return V("needs_info", "canton.table_missing", "table_missing")
     rule = table.rule(p.canton, vaccine)
@@ -150,6 +170,9 @@ def coverage(p: Patient, indication: bool | None, ind_cites: list, pharm: V, cat
         key, cite = exceptions[0]
         new = V("covered_with_medical_order", "okp.art4a_1bis." + key[4:], "okp_medical_order_" + key, {},
                 ind_cites + [cite])
+    elif pharm.rule_id == "contra.anaphylaxis":
+        new = V("covered_with_medical_order", "okp.contraindication", "okp_contra_doctor", {},
+                ind_cites + [S.D01_CONTRA, S.D03_PHARMACY])
     elif age is not None and age < 16:
         new = V("covered_with_medical_order", "okp.pharmacy_min_age", "okp_under16", {},
                 ind_cites + [S.D03_UNDER16, S.D03_UNDER16_DOCTOR])
@@ -180,6 +203,9 @@ def _not_due(today: V, new: V, due: str | None, nd: date | None, cites: list, ke
 
 
 def _status(rec: V, pharm: V, due: str | None) -> str:
+    """The one line the pharmacist reads first: is a dose due, and does the doctor give it. A dose the canton leaves
+    to the doctor is a doctor case even while the dose itself still waits for a fact; a dose the history already
+    shows as due is shown as due while the pharmacy cell waits for its fact ('Hier in der Apotheke: offen')."""
     if rec.value == "not_recommended":
         return "not_recommended"
     if rec.value == "due_later":
@@ -188,15 +214,100 @@ def _status(rec: V, pharm: V, due: str | None) -> str:
         return "up_to_date"
     if due == "due_later":
         return "due_later"
-    if rec.value == "needs_info" or due == "needs_info":
+    doctor = pharm.value in ("doctor_needed", "followup_doses_only")
+    if rec.value == "needs_info":
         return "info_missing"
-    if pharm.value in ("doctor_needed", "followup_doses_only"):
+    if doctor:
         return "doctor_needed"
-    if pharm.value == "needs_info":
+    if due == "needs_info":
         return "info_missing"
     if rec.value == "optional_on_request":
         return "on_request"
     return {"booster": "booster_due", "catch_up": "catch_up"}.get(due, "due_now")
+
+
+def contraindications(p: Patient, r: Result) -> Result:
+    """D01 p43, 5 c, applied after the vaccine's own rule. Anaphylaxis: the pharmacy verdict is the contraindication
+    (a rule that set its own doctor verdict keeps doctor_needed) and every open or due dose goes to the doctor.
+    A severe acute illness: a dose due today is postponed; the recommendation stays, its timing moves to later, and
+    the pharmacy reason says not today (the canton's permission itself is unchanged)."""
+    if p.severe_vaccine_reaction:
+        if r.pharmacy.rule_id != "contra.anaphylaxis":
+            c = _contra_anaphylaxis()
+            r.pharmacy = V(c.value, c.rule_id, c.key, {}, list(dict.fromkeys(c.cites + r.pharmacy.cites)))
+        r.calc = r.calc + [("contra_anaphylaxis", {}, "contra.anaphylaxis", [S.D01_CONTRA])]
+        if r.status not in ("not_recommended", "up_to_date", "due_later"):
+            r.status = "doctor_needed"
+        return r
+    if p.acute_illness and r.status not in ("not_recommended", "up_to_date", "due_later"):
+        # whatever is still open, no dose today. A pharmacy the canton allows answers 'later' (the reason keeps the
+        # canton's rule and adds why not today); a doctor or an open pharmacy verdict stays as it is. A dose that is
+        # recommended moves to later even while whether it is due still waits for a fact (the plan postpones any
+        # vaccination); a recommendation that is itself open stays open.
+        cites = list(dict.fromkeys(r.pharmacy.cites + [S.D01_ACUTE]))
+        key = r.pharmacy.key + "+contra_acute_today"
+        if r.pharmacy.value == "allowed":
+            r.pharmacy = V("due_later", "contra.acute_illness", key, r.pharmacy.params, cites)
+        else:
+            r.pharmacy = V(r.pharmacy.value, r.pharmacy.rule_id, key, r.pharmacy.params, cites)
+        r.calc = r.calc + [("contra_acute", {}, "contra.acute_illness", [S.D01_ACUTE])]
+        if r.status in DUE_STATUSES or (r.status == "info_missing"
+                                        and r.recommended.value in ("recommended", "optional_on_request")):
+            r.recommended = V("due_later", "contra.acute_illness", "contra_acute_illness", {},
+                              list(dict.fromkeys(r.recommended.cites + [S.D01_ACUTE])))
+            r.status, r.next_due = "due_later", None
+    return r
+
+
+def next_if_given_today(p: Patient, vaccine: str, r: Result, on: date = TODAY) -> tuple[date | None, tuple | None]:
+    """Contract I2: the next dose date if the dose that is due is given today, and the calculation step behind it.
+    None where today's dose ends the series (shingles dose 2, pneumococcal, RSV, MenACWY), where the date depends on
+    the product (TBE dose 3 after a dose 2 today) or on a fact that is still open (two possible intervals)."""
+    if r.status not in DUE_STATUSES or r.recommended.value not in ("recommended", "optional_on_request"):
+        return None, None
+    age = p.age(on)
+
+    def step(nd, params, rule, cites):
+        return nd, ("if_today", {**params, "next": nd}, rule, cites)
+
+    if vaccine == "herpes_zoster":
+        if max(len(p.doses("herpes_zoster")), p.zoster_dose_count or 0) == 0:
+            return step(add_months(on, 2), {"first": on, "interval_months": 2}, "hz.schedule", [S.D01_HZ_SCHEME])
+    elif vaccine == "tbe":
+        doses = p.doses("tbe")
+        n = max(len(doses), p.tbe_dose_count or 0) if doses else 0
+        if n == 0:
+            return step(add_months(on, 1), {"first": on, "interval_months": 1}, "tbe.schedule", [S.D01_TBE_SCHEME])
+        if n >= 2:  # today's dose completes the series or is the booster: the next one 10 years later
+            return step(add_years(on, 10), {"last": on, "interval": 10}, "tbe.booster", [S.D01_TBE_BOOST])
+    elif vaccine == "dtp_booster":
+        if (r.status == "catch_up" or r.recommended.rule_id in ("dtp.rec.catchup", "dtp.rec.unknown_status")
+                or age is None or _dt_series(p)[0] is not True):
+            return None, None  # a catch-up series (Table 4) or a series that may be one: no single next date
+        if age < 25:
+            # 10 years after a dose at 16-24, but the dTpa dose at 25 comes first when it is earlier (D01 p14, p19)
+            if p.birth_date is None:
+                return None, None
+            nd, t25 = add_years(on, 10), p.birthday(25)
+            if t25 < nd:
+                return step(t25, {"last": on, "age_last": age}, "dtp.rec.age25_dtpa", [S.D01_DT_ADULT, S.D01_DT_T4_25])
+            return step(nd, {"last": on, "age_last": age, "interval": 10}, "dtp.rec.16_24",
+                        [S.D01_DT_AGE_AT_DOSE, S.D02_DT_16_24])
+        imm = immuno_level(p)
+        if age < 65 and imm is None:  # 10 years with immunodeficiency, else 20: the fact is open
+            return None, None
+        interval, rule, cite = _dt_interval(age, age, imm)
+        extra = [S.D01_DT_65] if age < 65 and interval == 20 else []
+        return step(add_years(on, interval), {"last": on, "age_last": age, "interval": interval}, rule, [cite] + extra)
+    elif vaccine == "influenza":
+        if r.recommended.rule_id in ("flu.rec.age65", "flu.rec.chronic", "flu.rec.nursing", "flu.rec.contact"):
+            season = on.year if on.month >= 9 else on.year - 1
+            return step(date(season + 1, 10, 15), {}, "flu.season", [S.D01_FLU_SEASON])
+    elif vaccine == "covid19":
+        if r.recommended.rule_id in ("covid.rec.age65", "covid.rec.risk"):
+            six = S.D01_COVID_RISK_6M if r.recommended.rule_id == "covid.rec.risk" else S.D01_COVID_6M
+            return step(_covid_next(on, None)[1], {"last": on}, "covid.interval6m", [six, S.D01_COVID_65])
+    return None, None
 
 
 def _young(p: Patient, vaccine: str, table, on: date = TODAY) -> Result:
@@ -389,7 +500,14 @@ def tbe(p: Patient, table, on: date = TODAY) -> Result:
     else:
         nd = add_years(doses[-1].date, 10)
         due = "booster" if nd <= on else "up_to_date"
-    calc.append(("tbe_doses", {"n": n, "last": doses[-1].date if doses else None, "next": nd}, "tbe.schedule"))
+    if n in (1, 2):  # schedule 0, 1 and 6-12 months, counted from the first dose (D01 p22)
+        calc.append(("tbe_doses", {"n": n, "first": doses[0].date, "interval_months": 1 if n == 1 else 6, "next": nd},
+                     "tbe.schedule", [S.D01_TBE_SCHEME]))
+    elif n >= 3:
+        calc.append(("tbe_doses", {"n": n, "last": doses[-1].date, "interval": 10, "next": nd}, "tbe.schedule",
+                     [S.D01_TBE_BOOST]))
+    else:
+        calc.append(("tbe_doses", {"n": n, "next": nd}, "tbe.schedule", [S.D01_TBE_SCHEME]))
     if due == "catch_up" and nd and nd > on:
         due = "due_later"
     ind = {"recommended": True, "not_recommended": False}.get(rec.value)
@@ -443,7 +561,9 @@ def herpes_zoster(p: Patient, table, on: date = TODAY) -> Result:
             nd = add_months(live[-1].date, 2)
             if nd > on:
                 due = "due_later"
-    calc.append(("hz_doses", {"n": len(doses), "next": nd}, "hz.schedule"))
+    calc.append(("hz_doses", {"n": len(doses), "first": doses[0].date if len(doses) == 1 else None,
+                              "interval_months": 2 if len(doses) == 1 or nd else None, "next": nd},
+                 "hz.schedule", [S.D01_HZ_SCHEME]))
     ind = {"recommended": True, "needs_info": None}.get(rec.value, False)
     ph = pharmacy(p, "herpes_zoster", table, first_dose=len(doses) == 0, on=on)
     rows = {"hz.rec.age65": [S.D02_HZ_65], "hz.rec.age18_severe": [S.D02_HZ_18],
@@ -474,6 +594,17 @@ def _dt_series(p: Patient) -> tuple[bool | None, int, int | None]:
     return p.dt_basic_complete, n, None
 
 
+DUE_NOW = ("due_now", "booster_due", "catch_up")
+
+
+def _merge_status(a: str, b: str) -> str:
+    """Two readings that both give a dose today (a booster in one, a catch-up dose in the other) agree that a dose is
+    due now; which kind waits for the open fact. Any other difference stays open."""
+    if a == b:
+        return a
+    return "due_now" if a in DUE_NOW and b in DUE_NOW else "info_missing"
+
+
 def _merge(a: Result, b: Result, key: str, cites: list, field: str) -> Result:
     """Keep what two readings of an unknown fact agree on; the rest becomes needs_info naming that fact."""
     def m(x: V, y: V) -> V:
@@ -485,7 +616,7 @@ def _merge(a: Result, b: Result, key: str, cites: list, field: str) -> Result:
         if c not in calc:  # only steps both readings share (a step from one reading would read as a fact), each once
             calc.append(c)
     return Result(a.vaccine, m(a.recommended, b.recommended), m(a.pharmacy, b.pharmacy), m(a.today, b.today),
-                  m(a.from_2027, b.from_2027), a.status if a.status == b.status else "info_missing",
+                  m(a.from_2027, b.from_2027), _merge_status(a.status, b.status),
                   a.next_due if a.next_due == b.next_due else None,
                   calc,
                   a.conflicts, a.indication if same else None)

@@ -138,6 +138,11 @@ export interface VaccineDecision {
   vaccine: VaccineId;
   label?: string;
   status: VaccineStatus;
+  /** The status line in the decision language, with the date a catch-up fell due and a doctor case's clause. */
+  status_text?: string | null;
+  /** The clause's code: order_pregnancy | order_unknown_status | order_catchup | order_post_exposure |
+   *  contra_anaphylaxis | contra_acute; null = none. */
+  status_note?: string | null;
   /** value: recommended | optional_on_request | not_recommended | due_later | needs_info */
   recommended: Verdict;
   /** value: allowed | doctor_needed | followup_doses_only | needs_info */

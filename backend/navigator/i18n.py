@@ -290,6 +290,22 @@ T = {
     "ans_today": ("Heute:", "Aujourd'hui :", "Today:"),
     "ans_2027": ("Ab 1.1.2027:", "Dès le 1.1.2027 :", "From 1 Jan 2027:"),
     "ans_question": ("Noch zu klären:", "À clarifier :", "Still to ask:"),
+    # --- contraindications (D01 p43, 5 c)
+    "contra_anaphylaxis": ("Anaphylaxie nach einer früheren Impfung oder auf einen Impfstoffbestandteil: Kontraindikation für alle Impfungen. Nicht in der Apotheke impfen, ärztlich abklären.",
+                           "Anaphylaxie après une vaccination antérieure ou à un composant du vaccin : contre-indication pour tous les vaccins. Ne pas vacciner en pharmacie, faire évaluer par un médecin.",
+                           "Anaphylaxis after an earlier vaccination or to a vaccine component: a contraindication for all vaccines. Do not vaccinate in the pharmacy; refer to a doctor."),
+    "okp_contra_doctor": ("Bezahlt, aber wegen der Kontraindikation nur über den Arzt (ärztliche Anordnung).",
+                          "Remboursé, mais en raison de la contre-indication seulement via le médecin (ordre médical).",
+                          "Covered, but because of the contraindication only via a doctor (doctor's order)."),
+    "contra_acute_illness": ("Schwere akute Erkrankung: Impfung verschieben und nach der Genesung impfen.",
+                             "Maladie aiguë sévère : reporter la vaccination et vacciner après la guérison.",
+                             "Severe acute illness: postpone the vaccination and give it after recovery."),
+    "contra_acute_today": ("Heute nicht impfen: schwere akute Erkrankung.",
+                           "Ne pas vacciner aujourd'hui : maladie aiguë sévère.",
+                           "Do not vaccinate today: severe acute illness."),
+    "contra_egg_note": ("Eiallergie: Kontraindikation ist nur eine anaphylaktische Reaktion auf eine frühere Impfung oder einen Impfstoffbestandteil; Bestandteile in der Fachinformation prüfen.",
+                        "Allergie aux œufs : seule une réaction anaphylactique à une vaccination antérieure ou à un composant du vaccin est une contre-indication ; vérifier les composants dans l'information professionnelle.",
+                        "Egg allergy: only an anaphylactic reaction to an earlier vaccination or to a vaccine component is a contraindication; check the components in the product information."),
     # --- co-administration and disclaimer
     "coadmin_ok": ("Gleichzeitig möglich: zwischen inaktivierten Impfstoffen ist kein Abstand nötig (verschiedene Injektionsstellen).", "Possible le même jour : aucun intervalle nécessaire entre vaccins inactivés (sites d'injection différents).", "Can be given together: no interval needed between inactivated vaccines (separate sites)."),
     "disclaimer": ("Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet.", "Information générale issue de sources officielles (état 02.12.2026). Le/la pharmacien·ne décide.", "General information from official sources (data frozen 2 Dec 2026). The pharmacist decides."),
@@ -314,15 +330,30 @@ CALC = {
     "covid_6m_inf": ("Letzte Covid-Dosis und bestätigte Infektion: frühestens 6 Monate nach dem späteren Datum, in der nächsten Herbst/Winter-Saison",
                      "Dernière dose Covid et infection confirmée : au plus tôt 6 mois après la date la plus récente, à la saison automne/hiver suivante",
                      "Last COVID dose and confirmed infection: at least 6 months after the later date, in the next autumn/winter season"),
-    "tbe_doses": ("FSME-Dosen, letzte, nächste fällig", "Doses FSME, dernière, prochaine", "TBE doses, last, next due"),
+    "tbe_doses": ("FSME-Schema 0, 1 und 6–12 Monate, danach alle 10 Jahre", "Schéma FSME 0, 1 et 6–12 mois, puis tous les 10 ans",
+                  "TBE schedule 0, 1 and 6–12 months, then every 10 years"),
     "hz_rule": ("65. Geburtstag, Immunstatus", "65e anniversaire, statut immunitaire", "65th birthday, immune status"),
-    "hz_doses": ("Gürtelrose-Impfdosen, nächste", "Doses contre le zona, prochaine", "Shingles vaccine doses, next"),
+    "hz_doses": ("Gürtelrose-Schema: 2 Dosen im Abstand von 2 Monaten", "Schéma zona : 2 doses à 2 mois d'intervalle",
+                 "Shingles schedule: 2 doses 2 months apart"),
+    "contra_anaphylaxis": ("Kontraindikation: Anaphylaxie nach einer früheren Impfung oder auf einen Impfstoffbestandteil",
+                           "Contre-indication : anaphylaxie après une vaccination antérieure ou à un composant du vaccin",
+                           "Contraindication: anaphylaxis after an earlier vaccination or to a vaccine component"),
+    "contra_acute": ("Schwere akute Erkrankung: Impfung verschieben", "Maladie aiguë sévère : reporter la vaccination",
+                     "Severe acute illness: postpone the vaccination"),
+    "if_today": ("Falls heute geimpft: nächste Dosis", "Si vacciné aujourd'hui : prochaine dose", "If vaccinated today: next dose"),
     "dtp_interval": ("Letzte Dosis, Alter damals, Intervall, nächste fällig", "Dernière dose, âge alors, intervalle, prochaine", "Last dose, age then, interval, next due"),
     "men_doses": ("MenACWY-Dosen (MenC zählt nicht)", "Doses MenACWY (MenC ne compte pas)", "MenACWY doses (MenC does not count)"),
     "rsv_ga": ("Geburtstermin, Schwangerschaftswoche an diesem Datum", "Terme, semaine de grossesse à cette date", "Due date, pregnancy week on this date"),
     "dtp_series": ("Tetanus-Grundimmunisierung (Tabelle 4)", "Primovaccination tétanos (tableau 4)", "Tetanus basic series (Table 4)"),
     "dtp_wound": ("Verletzung: Schwelle nach Tabelle 10", "Blessure : seuil selon le tableau 10", "Wound: threshold per Table 10"),
     "unknown_pregnant": ("Schwangerschaft offen: beide Fälle geprüft", "Grossesse inconnue : les deux cas vérifiés", "Pregnancy unknown: both cases checked"),
+    "unknown_immunodeficiency": ("Schweregrad der Immunschwäche offen: mässig und schwer beide geprüft",
+                                 "Degré de l'immunodéficience inconnu : modéré et sévère vérifiés",
+                                 "Severity of the immunodeficiency unknown: moderate and severe both checked"),
+    "unknown_history_confirmed": ("Impfausweis-Eintrag noch nicht bestätigt: mit und ohne ihn geprüft",
+                                  "Inscription du carnet pas encore confirmée : vérifié avec et sans elle",
+                                  "Record entry not confirmed yet: checked with and without it"),
+    "unknown_fact": ("Angabe offen: beide Fälle geprüft", "Information inconnue : les deux cas vérifiés", "Fact unknown: both cases checked"),
     "unknown_dt_basic_complete": ("Grundimmunisierung offen: Auffrischung und Nachholimpfung beide geprüft", "Primovaccination inconnue : rappel et rattrapage vérifiés", "Basic series unknown: booster and catch-up both checked"),
 }
 
@@ -340,6 +371,8 @@ PARAM = {
     "ga": ("Woche", "semaine", "week"),
     "infection": ("bestätigte Infektion", "infection confirmée", "confirmed infection"),
     "min6": ("Ende der 6 Monate", "fin des 6 mois", "end of the 6 months"),
+    "first": ("1. Dosis", "1re dose", "first dose"),
+    "interval_months": ("Abstand (Monate)", "intervalle (mois)", "interval (months)"),
 }
 VALUE = {True: ("ja", "oui", "yes"), False: ("nein", "non", "no"), "none": ("keine", "aucune", "none"),
          "moderate": ("mässig", "modérée", "moderate"), "severe": ("schwer", "sévère", "severe")}
@@ -352,7 +385,29 @@ STATUS = {
     "doctor_needed": ("über den Arzt", "via le médecin", "doctor needed"), "on_request": ("auf Wunsch", "sur demande", "on request"),
 }
 
+# a catch-up or a booster whose date has passed: the status line says since when (next_due before today)
+STATUS_SINCE = {
+    "catch_up": ("nachholen, fällig seit {date}", "rattrapage, dû depuis le {date}", "catch-up, due since {date}"),
+    "booster_due": ("Auffrischung fällig seit {date}", "rappel dû depuis le {date}", "booster due since {date}"),
+}
+
 # options of the question about an unconfirmed booklet entry ("history[i].confirmed"); no means remove the entry
+# the clause after the status in the headline and VaccineDecision.status_text (engine.status_note)
+STATUS_NOTE = {
+    "order_pregnancy": ("ärztliche Anordnung nötig für die OKP (Schwangerschaft)", "ordre médical nécessaire pour l'AOS (grossesse)",
+                        "doctor's order needed for OKP (pregnancy)"),
+    "order_unknown_status": ("ärztliche Anordnung nötig für die OKP (kein Impfausweis, Status unbekannt)",
+                             "ordre médical nécessaire pour l'AOS (sans carnet, statut inconnu)",
+                             "doctor's order needed for OKP (no record, status unknown)"),
+    "order_catchup": ("ärztliche Anordnung nötig für die OKP (Nachholen der Grundimmunisierung)",
+                      "ordre médical nécessaire pour l'AOS (rattrapage de la primovaccination)",
+                      "doctor's order needed for OKP (catch-up of the basic series)"),
+    "order_post_exposure": ("ärztliche Anordnung nötig für die OKP (nach Exposition)", "ordre médical nécessaire pour l'AOS (après exposition)",
+                            "doctor's order needed for OKP (after exposure)"),
+    "contra_anaphylaxis": ("Kontraindikation (Anaphylaxie)", "contre-indication (anaphylaxie)", "contraindication (anaphylaxis)"),
+    "contra_acute": ("schwere akute Erkrankung: heute nicht impfen", "maladie aiguë sévère : ne pas vacciner aujourd'hui",
+                     "severe acute illness: do not vaccinate today"),
+}
 CONFIRM_OPTIONS = {True: ("Ja, Eintrag stimmt", "Oui, l'inscription est correcte", "Yes, the entry is correct"),
                    False: ("Nein, Eintrag streichen", "Non, supprimer l'inscription", "No, remove the entry")}
 
@@ -394,13 +449,21 @@ QUESTIONS = {
 }
 
 LANG_IX = {"de": 0, "fr": 1, "en": 2}
+# contract I1: the date of the last dose when the record shows none (Question.input "date")
+LAST_DOSE_Q = {
+    "dtp_booster": ("Wann war die letzte Tetanusimpfung (dT, dTpa)? Datum aus dem Impfausweis.",
+                    "Quand a eu lieu le dernier vaccin contre le tétanos (dT, dTpa) ? Date du carnet de vaccination.",
+                    "When was the last tetanus dose (dT, dTpa)? Date from the vaccination record."),
+}
+LAST_DOSE_UNKNOWN = ("Datum unbekannt (Impfstatus unbekannt)", "Date inconnue (statut vaccinal inconnu)",
+                     "Date unknown (vaccination status unknown)")
 
 
 def fmt_date(d, lang):
     if isinstance(d, date):
-        return d.strftime("%d.%m.%Y") if lang in ("de", "fr") else d.isoformat()
+        return d.strftime("%d.%m.%Y") if lang in ("de", "fr") else f"{d.day} {d.strftime('%b %Y')}"
     if isinstance(d, str) and len(d) == 7 and d[4] == "-" and d[:4].isdigit() and d[5:].isdigit():  # a month: 2026-10
-        return f"{d[5:]}.{d[:4]}" if lang in ("de", "fr") else d
+        return f"{d[5:]}.{d[:4]}" if lang in ("de", "fr") else date(int(d[:4]), int(d[5:]), 1).strftime("%b %Y")
     return d
 
 

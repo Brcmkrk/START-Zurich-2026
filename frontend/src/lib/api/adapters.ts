@@ -61,12 +61,14 @@ export const RECOMMENDATION_PRESENTATION: Record<RecommendationValue, Presentati
   needs_info: { labelKey: 'presentation.recommendation.needs_info', tone: 'attention' },
 };
 
-export type PharmacyValue = 'allowed' | 'doctor_needed' | 'followup_doses_only' | 'needs_info';
+export type PharmacyValue = 'allowed' | 'doctor_needed' | 'followup_doses_only' | 'needs_info' | 'due_later';
 export const PHARMACY_PRESENTATION: Record<PharmacyValue, Presentation> = {
   allowed: { labelKey: 'presentation.pharmacy.allowed', tone: 'confirmed' },
   followup_doses_only: { labelKey: 'presentation.pharmacy.followup_doses_only', tone: 'restriction' },
   doctor_needed: { labelKey: 'presentation.pharmacy.doctor_needed', tone: 'restriction' },
   needs_info: { labelKey: 'presentation.pharmacy.needs_info', tone: 'attention' },
+  // the canton allows it, but not today: a severe acute illness postpones the dose (rule contra.acute_illness)
+  due_later: { labelKey: 'presentation.pharmacy.due_later', tone: 'attention' },
 };
 
 export type CoverageValue = 'covered_pharmacy' | 'covered_with_medical_order' | 'not_covered' | 'needs_info';
