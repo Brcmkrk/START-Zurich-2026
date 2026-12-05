@@ -11,8 +11,14 @@ import { DEMO_ASSESSMENT_DATE } from '../../lib/config';
 import { formatIsoDate, isIsoDate } from '../../lib/date';
 import type { Question } from '../../types/api';
 import { BookletImagesProvider } from '../booklet/imageStore';
+import { applyIncomingCallToForm } from '../calls/callBridge';
+import { IncomingCallsPanel } from '../calls/IncomingCallsPanel';
+import { useOnCallOpened, useOpenCallGuard, useOptionalVoiceDesk } from '../voice-agent/VoiceDeskProvider';
+import { DemoLoader } from '../evidence-lens/DemoLoader';
+import { EvidenceLensProvider } from '../evidence-lens/EvidenceStore';
 import { HistoryEntrySection } from '../history/HistoryEntrySection';
 import { RecordsTable } from '../records/RecordsTable';
+import type { IncomingCallEntry } from '../../lib/api/voiceDesk';
 import { useAssessment } from '../results/hooks/useAssessment';
 import { RESULTS_SECTION_ID, ResultsSection } from '../results/ResultsSection';
 import { RECORDING } from '../replay/replay';
@@ -245,6 +251,26 @@ export function AssessmentPage() {
     });
   }, []);
 
+  // The form as it was when it was empty or when a call was last opened into it: different = input an open would lose.
+  const formSnapshot = useRef<string | null>(null);
+  if (formSnapshot.current === null) formSnapshot.current = JSON.stringify(form.getValues());
+  useOpenCallGuard(() => JSON.stringify(form.getValues()) !== formSnapshot.current);
+
+  const handleOpenCall = useCallback(
+    (entry: IncomingCallEntry) => {
+      session.setReplayMode(false);
+      applyIncomingCallToForm(entry, setValue);
+      formSnapshot.current = JSON.stringify(form.getValues());
+      setOpenSteps((s) => ({ ...s, 3: true, 4: true }));
+      void submitWith({});
+    },
+    [session, setValue, submitWith, form],
+  );
+
+  // "Open" on any callback queue (counter, Voice agent, this page): the call becomes this form's case as well.
+  const desk = useOptionalVoiceDesk();
+  useOnCallOpened(handleOpenCall);
+
   const controls = useMemo<AssessmentControls>(
     () => ({
       getValues: () => form.getValues(),
@@ -273,155 +299,162 @@ export function AssessmentPage() {
 
   return (
     <BookletImagesProvider>
-      <AssessmentControlsContext.Provider value={controls}>
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h1
-                id={viewHeadingId('assessment')}
-                ref={headingRef}
-                tabIndex={-1}
-                className="text-3xl font-bold leading-tight text-ink focus:outline-none"
-              >
-                {t('assessment.title')}
-              </h1>
-              <p className="mt-2 text-ink-muted">{t('assessment.intro')}</p>
-              <p className="mt-1 flex flex-wrap items-center gap-2 text-ink">
-                <span className="font-semibold">
-                  {t('assessment.assessmentDateLine', {
-                    date: isIsoDate(assessmentDate) ? formatIsoDate(assessmentDate, i18n.language, 'long') : '–',
-                  })}
-                </span>
-                {assessmentDate === DEMO_ASSESSMENT_DATE && <DemoBadge label={t('patient.assessmentDate.demoBadge')} />}
-                <button
-                  type="button"
-                  onClick={() => goTo('assessmentDate', 3)}
-                  className="min-h-11 text-[15px] text-primary underline underline-offset-2 hover:text-primary-hover"
+      <EvidenceLensProvider>
+        <AssessmentControlsContext.Provider value={controls}>
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h1
+                  id={viewHeadingId('assessment')}
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className="text-3xl font-bold leading-tight text-ink focus:outline-none"
                 >
-                  {t('assessment.changeDate')}
-                </button>
-              </p>
-            </div>
-            <div className="flex flex-wrap items-start gap-2">
-              <div className="flex max-w-xs flex-col gap-1">
-                <Button
-                  variant={session.replayMode ? 'primary' : 'secondary'}
-                  aria-pressed={session.replayMode}
-                  aria-describedby="assessment-replay-hint"
-                  icon={<CirclePlay aria-hidden="true" className="size-5" />}
-                  onClick={session.replayMode ? exitReplay : showReplay}
-                >
-                  {t('replay.toggle')}
-                </Button>
-                <p id="assessment-replay-hint" className="text-[15px] leading-snug text-ink-muted">
-                  {t('replay.toggleHint')}
+                  {t('assessment.title')}
+                </h1>
+                <p className="mt-2 text-ink-muted">{t('assessment.intro')}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-ink">
+                  <span className="font-semibold">
+                    {t('assessment.assessmentDateLine', {
+                      date: isIsoDate(assessmentDate) ? formatIsoDate(assessmentDate, i18n.language, 'long') : '–',
+                    })}
+                  </span>
+                  {assessmentDate === DEMO_ASSESSMENT_DATE && <DemoBadge label={t('patient.assessmentDate.demoBadge')} />}
+                  <button
+                    type="button"
+                    onClick={() => goTo('assessmentDate', 3)}
+                    className="min-h-11 text-[15px] text-primary underline underline-offset-2 hover:text-primary-hover"
+                  >
+                    {t('assessment.changeDate')}
+                  </button>
                 </p>
               </div>
-              <Button variant="danger" icon={<Eraser aria-hidden="true" className="size-5" />} onClick={() => setClearOpen(true)}>
-                {t('assessment.clear')}
-              </Button>
+              <div className="flex flex-wrap items-start gap-2">
+                <div className="flex max-w-xs flex-col gap-1">
+                  <Button
+                    variant={session.replayMode ? 'primary' : 'secondary'}
+                    aria-pressed={session.replayMode}
+                    aria-describedby="assessment-replay-hint"
+                    icon={<CirclePlay aria-hidden="true" className="size-5" />}
+                    onClick={session.replayMode ? exitReplay : showReplay}
+                  >
+                    {t('replay.toggle')}
+                  </Button>
+                  <p id="assessment-replay-hint" className="text-[15px] leading-snug text-ink-muted">
+                    {t('replay.toggleHint')}
+                  </p>
+                </div>
+                <Button variant="danger" icon={<Eraser aria-hidden="true" className="size-5" />} onClick={() => setClearOpen(true)}>
+                  {t('assessment.clear')}
+                </Button>
+              </div>
             </div>
-          </div>
 
-          {session.justCleared && <Alert tone="success">{t('assessment.cleared')}</Alert>}
+            {session.justCleared && <Alert tone="success">{t('assessment.cleared')}</Alert>}
 
-          {errorItems.length > 0 && (
-            <Alert tone="error" live="polite" title={t('assessment.errorSummary', { count: errorItems.length })}>
-              <ul className="space-y-1">
-                {errorItems.map((item) => (
-                  <li key={item.path}>
-                    {/* The label only: the message itself stands next to the field (focus lands there). */}
-                    <button
-                      type="button"
-                      onClick={() => goTo(item.path, item.step)}
-                      className="min-h-11 text-left font-semibold text-error underline underline-offset-2 hover:text-ink"
-                    >
-                      {item.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Alert>
-          )}
+            <IncomingCallsPanel onOpenCall={desk ? (entry) => desk.openCall(entry, { stay: true }) : handleOpenCall} />
 
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
-            <FormProvider {...form}>
-              <form
-                noValidate
-                aria-labelledby={viewHeadingId('assessment')}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submitWith(session.extraFacts);
-                }}
-                className="min-w-0 space-y-4"
+            {errorItems.length > 0 && (
+              <Alert tone="error" live="polite" title={t('assessment.errorSummary', { count: errorItems.length })}>
+                <ul className="space-y-1">
+                  {errorItems.map((item) => (
+                    <li key={item.path}>
+                      {/* The label only: the message itself stands next to the field (focus lands there). */}
+                      <button
+                        type="button"
+                        onClick={() => goTo(item.path, item.step)}
+                        className="min-h-11 text-left font-semibold text-error underline underline-offset-2 hover:text-ink"
+                      >
+                        {item.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Alert>
+            )}
+
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
+              <FormProvider {...form}>
+                <form
+                  noValidate
+                  aria-labelledby={viewHeadingId('assessment')}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submitWith(session.extraFacts);
+                  }}
+                  className="min-w-0 space-y-4"
+                >
+                  <AssessmentStep {...stepProps(1)} title={t('steps.history.title')} description={t('steps.history.description')}>
+                    <HistoryEntrySection />
+                  </AssessmentStep>
+                  <AssessmentStep {...stepProps(2)} title={t('steps.review.title')} description={t('steps.review.description')}>
+                    {recordsLength === 0 ? (
+                      <div className="space-y-3">
+                        <p className="text-ink-muted">{t('steps.review.nothing')}</p>
+                        <DemoLoader />
+                      </div>
+                    ) : (
+                      <RecordsTable variant="review" />
+                    )}
+                  </AssessmentStep>
+                  <AssessmentStep {...stepProps(3)} title={t('steps.patient.title')} description={t('steps.patient.description')}>
+                    <PatientSection />
+                  </AssessmentStep>
+                  <AssessmentStep {...stepProps(4)} title={t('steps.safety.title')} description={t('steps.safety.description')}>
+                    <SafetySection requested={requested} />
+                  </AssessmentStep>
+                  <AssessmentStep {...stepProps(5)} title={t('steps.final.title')} description={t('steps.final.description')}>
+                    <ReviewSection
+                      pending={assessmentState === 'submitting' || assessmentState === 'validating'}
+                      serviceUnavailable={assessmentState === 'failed' && assessmentError?.kind === 'unavailable'}
+                      onGoTo={goTo}
+                    />
+                  </AssessmentStep>
+                </form>
+              </FormProvider>
+
+              {/* Scrolls on its own on wide screens, so it must be reachable by keyboard (tabIndex 0). */}
+              <div
+                tabIndex={0}
+                role="group"
+                aria-labelledby={`${RESULTS_SECTION_ID}-heading`}
+                className="min-w-0 rounded-md xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto"
               >
-                <AssessmentStep {...stepProps(1)} title={t('steps.history.title')} description={t('steps.history.description')}>
-                  <HistoryEntrySection />
-                </AssessmentStep>
-                <AssessmentStep {...stepProps(2)} title={t('steps.review.title')} description={t('steps.review.description')}>
-                  {recordsLength === 0 ? (
-                    <p className="text-ink-muted">{t('steps.review.nothing')}</p>
-                  ) : (
-                    <RecordsTable variant="review" />
-                  )}
-                </AssessmentStep>
-                <AssessmentStep {...stepProps(3)} title={t('steps.patient.title')} description={t('steps.patient.description')}>
-                  <PatientSection />
-                </AssessmentStep>
-                <AssessmentStep {...stepProps(4)} title={t('steps.safety.title')} description={t('steps.safety.description')}>
-                  <SafetySection requested={requested} />
-                </AssessmentStep>
-                <AssessmentStep {...stepProps(5)} title={t('steps.final.title')} description={t('steps.final.description')}>
-                  <ReviewSection
-                    pending={assessmentState === 'submitting' || assessmentState === 'validating'}
-                    serviceUnavailable={assessmentState === 'failed' && assessmentError?.kind === 'unavailable'}
-                    onGoTo={goTo}
-                  />
-                </AssessmentStep>
-              </form>
-            </FormProvider>
-
-            {/* Scrolls on its own on wide screens, so it must be reachable by keyboard (tabIndex 0). */}
-            <div
-              tabIndex={0}
-              role="group"
-              aria-labelledby={`${RESULTS_SECTION_ID}-heading`}
-              className="min-w-0 rounded-md xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto"
-            >
-              <ResultsSection
-                assessment={assessment}
-                stale={stale}
-                onAnswer={onAnswer}
-                onRetry={assessment.retry}
-                onCancel={assessment.cancel}
-                onReassess={() => void submitWith(session.extraFacts)}
-                onEdit={editAssessment}
-                onNew={() => setClearOpen(true)}
-                onShowReplay={showReplay}
-                onExitReplay={exitReplay}
-                onChangeDate={() => goTo('assessmentDate', 3)}
-              />
+                <ResultsSection
+                  assessment={assessment}
+                  stale={stale}
+                  onAnswer={onAnswer}
+                  onRetry={assessment.retry}
+                  onCancel={assessment.cancel}
+                  onReassess={() => void submitWith(session.extraFacts)}
+                  onEdit={editAssessment}
+                  onNew={() => setClearOpen(true)}
+                  onShowReplay={showReplay}
+                  onExitReplay={exitReplay}
+                  onChangeDate={() => goTo('assessmentDate', 3)}
+                />
+              </div>
             </div>
-          </div>
 
-          <Dialog
-            open={clearOpen}
-            onClose={() => setClearOpen(false)}
-            title={t('assessment.clearDialog.title')}
-            description={t('assessment.clearDialog.body')}
-            footer={
-              <>
-                <Button variant="secondary" onClick={() => setClearOpen(false)}>
-                  {t('assessment.clearDialog.cancel')}
-                </Button>
-                <Button variant="danger" onClick={confirmClear}>
-                  {t('assessment.clearDialog.confirm')}
-                </Button>
-              </>
-            }
-          />
-        </div>
-      </AssessmentControlsContext.Provider>
+            <Dialog
+              open={clearOpen}
+              onClose={() => setClearOpen(false)}
+              title={t('assessment.clearDialog.title')}
+              description={t('assessment.clearDialog.body')}
+              footer={
+                <>
+                  <Button variant="secondary" onClick={() => setClearOpen(false)}>
+                    {t('assessment.clearDialog.cancel')}
+                  </Button>
+                  <Button variant="danger" onClick={confirmClear}>
+                    {t('assessment.clearDialog.confirm')}
+                  </Button>
+                </>
+              }
+            />
+          </div>
+        </AssessmentControlsContext.Provider>
+      </EvidenceLensProvider>
     </BookletImagesProvider>
   );
 }

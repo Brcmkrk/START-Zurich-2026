@@ -12,10 +12,11 @@
   },
   "nav": {
     "label": "Main navigation",
-    "counter": "Counter",
-    "assessment": "New assessment",
+    "counter": "Vaccination consultation",
+    "assessment": "Detailed intake",
     "sources": "Reference sources",
-    "about": "About"
+    "about": "About VaxGuide CH",
+    "voice": "Voice agent"
   },
   "language": {
     "label": "Language",
@@ -25,8 +26,16 @@
     "current": "Current language: {{language}}"
   },
   "footer": {
-    "disclaimer": "Hackathon decision-support prototype using fictional patient data. Not an official federal or cantonal service.",
-    "privacy": "Entries stay in this browser window only and are not stored."
+    "disclaimer": "Hackathon prototype, not an official federal or cantonal service. General information from official sources: the pharmacist decides.",
+    "privacy": "Fictional data. Nothing is stored. Only the booklet photos are read on a dedicated NVIDIA L40S GPU, never on a commercial cloud.",
+    "privacy_local": "Fictional data. Nothing is stored, nothing leaves the device.",
+    "rulesVersion": "Rules version: {{version}}",
+    "sourcesOk_one": "Sources checked at start: {{count}} passage found",
+    "sourcesOk_other": "Sources checked at start: all {{count}} passages found",
+    "sourcesPartial": "Sources partly checked at start: {{checked}} of {{total}} passages",
+    "sourcesUnchecked": "Sources not checked at start",
+    "sourcesChanged_one": "Source changed: {{count}} passage no longer found; the answers that rest on it are held",
+    "sourcesChanged_other": "Source changed: {{count}} passages no longer found; the answers that rest on them are held"
   },
   "common": {
     "optional": "optional",
@@ -42,17 +51,17 @@
     "hide": "Hide"
   },
   "assessment": {
-    "title": "New assessment",
+    "title": "Detailed intake",
     "intro": "Five short sections: vaccination history, review, patient, safety, assess.",
-    "clear": "Clear assessment",
+    "clear": "Clear intake",
     "submit": "Assess",
     "submitting": "Assessing …",
-    "cleared": "The assessment has been cleared. You can start again.",
+    "cleared": "The intake has been cleared. You can start again.",
     "errorSummary_one": "Please check 1 marked entry.",
     "errorSummary_other": "Please check {{count}} marked entries.",
     "clearDialog": {
-      "title": "Clear this assessment?",
-      "body": "All entries and results of this assessment will be removed from this browser window. This cannot be undone.",
+      "title": "Clear this intake?",
+      "body": "All entries and results of this intake will be removed from this browser window. This cannot be undone.",
       "confirm": "Clear",
       "cancel": "Cancel"
     },
@@ -189,7 +198,6 @@
     "historyCount_other": "{{count}} vaccinations entered",
     "answeredFacts": "Answers to follow-up questions",
     "engineTexts": "Reasons and sources come unchanged from the assessment service.",
-    "calculationRule": "Rule {{rule}}",
     "statusLabel": "Status",
     "notSupplied": "Not supplied by the assessment service",
     "open": "Cannot determine with the available information.",
@@ -197,7 +205,11 @@
     "notEvaluatedBody": "The assessment service supplied no answer for this vaccine. This does not mean the vaccination status is up to date.",
     "notAuthoritative": "Not authoritative: no source passage was supplied for this conclusion.",
     "reasonLabel": "Reason given by the assessment service",
-    "rule": "Rule {{rule}}",
+    "ruleReference": {
+      "details": "Technical details",
+      "label": "Technical reference of the assessment service",
+      "hint": "Identifies the rule for audits and support. The content is the explanation above."
+    },
     "sourcesButton": "Show sources ({{n}})",
     "sourcesButtonFor": "Show sources ({{n}}): {{conclusion}}",
     "drawerTitle": "Sources: {{vaccine}}",
@@ -208,7 +220,7 @@
       "pharmacy": "Pharmacy vaccination authorisation",
       "coverage_today": "Reimbursement on the assessment date",
       "coverage_2027": "Reimbursement from 1 January 2027",
-      "medical_order": "Medical assessment or prescription",
+      "medical_order": "Medical assessment or medical order",
       "next_due": "Next vaccination",
       "coadministration": "Given at the same visit"
     },
@@ -251,10 +263,28 @@
     },
     "actions": {
       "edit": "Edit assessment",
-      "new": "New assessment",
+      "new": "New intake",
       "reassess": "Assess again",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all"
+    },
+    "flip": {
+      "title": "Live demo: change one fact",
+      "hint": "Change one fictional fact and reassess. The engine's changed verdicts are highlighted below.",
+      "age": "Age preset",
+      "canton": "Pharmacy canton",
+      "pregnancy": "Pregnancy",
+      "immunodeficiency": "Immunodeficiency",
+      "language": "Assessment language",
+      "changed": "Changed after flip",
+      "values": {
+        "pregnant": "Pregnant",
+        "notPregnant": "Not pregnant",
+        "unknown": "Unknown",
+        "none": "No immunodeficiency",
+        "moderate": "Moderate",
+        "severe": "Severe"
+      }
     },
     "summary": {
       "title": "Overview",
@@ -373,7 +403,7 @@
     "doctor_needed": "Medical assessment needed",
     "followup_doses_only": "Follow-up doses only",
     "covered_pharmacy": "Covered (pharmacy)",
-    "covered_with_medical_order": "Covered with a medical prescription",
+    "covered_with_medical_order": "Covered with a medical order",
     "not_covered": "Not covered",
     "same_visit_ok": "Possible at the same visit"
   },
@@ -545,7 +575,8 @@
       "followup_doses_only": "Only follow-up doses are allowed at the pharmacy.",
       "doctor_needed": "The pharmacy cannot vaccinate without a medical assessment.",
       "needs_info": "Whether the pharmacy can vaccinate is still open.",
-      "unknown": "No information received."
+      "unknown": "No information received.",
+      "due_later": "Do not vaccinate at the pharmacy today: severe acute illness, vaccinate later."
     },
     "coverage": {
       "covered_pharmacy": "Basic health insurance can cover the costs if the conditions are met.",
@@ -583,6 +614,14 @@
       "pdf": "Export PDF",
       "qr": "Show QR code",
       "pending": "PDF export and QR code will follow in a later step."
+    }
+  },
+  "patientSheet": {
+    "open": "For the patient ({{language}})",
+    "language": {
+      "de": "German",
+      "fr": "French",
+      "en": "English"
     }
   },
   "voice": {
@@ -670,7 +709,7 @@
       "vaccine": "Vaccine",
       "pharmacist": "Whether pharmacists may give this vaccine",
       "minAge": "Minimum age",
-      "prescription": "Whether a medical prescription is needed",
+      "prescription": "Whether a medical order is needed",
       "note": "Note on this vaccine in the canton",
       "pharmaSuisse": "What the pharmaSuisse overview of 11 November 2026 says, for comparison",
       "status": "Status of the row according to the dataset",
@@ -688,7 +727,8 @@
     "prototypeTitle": "Prototype",
     "prototype": "Prototype built at START Hack League Zurich 2026. Fictional patient data only. Not an official service. The pharmacist always makes the decision.",
     "privacyTitle": "Privacy",
-    "privacy": "Entries stay only in the memory of this browser window. Only the chosen language is stored. No analytics or tracking services.",
+    "privacy": "Entries stay only in the memory of this browser window; booklet photos are read on a dedicated NVIDIA L40S GPU, never on a commercial cloud. Only the chosen language is stored. No analytics or tracking services.",
+    "privacy_local": "Entries stay only in the memory of this browser window. Only the chosen language is stored. No analytics or tracking services.",
     "translationsTitle": "Translations",
     "translations": "The interface translations have not been clinically validated.",
     "rulesTitle": "Rules and sources",
@@ -779,7 +819,8 @@
     "choose": "Choose images",
     "camera": "Take photo",
     "limits": "JPG or PNG, up to {{size}} MB per image, at most {{pages}} pages.",
-    "privacy": "The images stay in the memory of this browser window. They are sent only when you press “Read booklet”, and only to the booklet reader of this application.",
+    "privacy": "The images stay in the memory of this browser window. They are sent only when you press “Read booklet”, and only to the booklet reader of this application, which reads them on a dedicated NVIDIA L40S GPU.",
+    "privacy_local": "The images stay in the memory of this browser window. They are sent only when you press “Read booklet”, and only to the booklet reader of this application.",
     "empty": "No page added yet.",
     "pagesList": "Booklet pages ({{count}})",
     "pageLabel": "Page {{page}}",
@@ -957,6 +998,49 @@
     "noMatch": "No canton matches.",
     "resultCount_one": "1 canton",
     "resultCount_other": "{{count}} cantons"
+  },
+  "evidenceViewer": {
+    "viewerLabel": "Page image",
+    "keyboardHint": "Plus and minus zoom, arrow keys move the image, 0 resets the view, Page Up and Page Down change the page.",
+    "tools": "Image tools",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "pageOf": "Page {{page}} of {{total}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "resetView": "Reset view",
+    "rotate": "Rotate 90°",
+    "expand": "Expanded view",
+    "leaveExpanded": "Leave expanded view",
+    "loading": "Loading the page image …",
+    "imageError": "This page image cannot be displayed. The entries read from it are unchanged; check them against the paper booklet.",
+    "missing": "This page image is no longer available.",
+    "legend": "Marked regions",
+    "candidate": "possible place",
+    "tone": {
+      "selected": "Selected",
+      "confirmed": "Confirmed",
+      "unclear": "Unclear",
+      "safety": "Safety-relevant",
+      "neutral": "Other region"
+    },
+    "origin": {
+      "manual": "Marked by pharmacist"
+    },
+    "locate": {
+      "start": "Locate manually",
+      "instructions": "Drag a rectangle around the entry on the image.",
+      "keyboard": "Keyboard: Enter places a rectangle, arrow keys move it (with Shift: faster), Alt and arrow keys change its size, Enter confirms, Escape cancels.",
+      "confirm": "Confirm region",
+      "redraw": "Redraw",
+      "cancel": "Cancel",
+      "draft": "Rectangle drawn by you",
+      "tooSmall": "The rectangle is too small. Draw it around the whole entry.",
+      "active": "Manual locating is on. Draw a rectangle around the entry.",
+      "placed": "Rectangle placed. Confirm it or draw it again.",
+      "confirmed": "Region confirmed.",
+      "ended": "Manual locating ended."
+    }
   },
   "records": {
     "summary": "{{total}} records: {{verified}} verified, {{open}} still open.",
@@ -1190,7 +1274,6 @@
       "section": "Section",
       "table": "Table",
       "rowKey": "Row",
-      "ruleId": "Rule ID",
       "supports": "Supports"
     },
     "dimension": {
@@ -1206,7 +1289,9 @@
       "body": "The assessment service supplied no passage for this conclusion, so it is not treated as supported.",
       "bodyFor": "The assessment service supplied no passage for “{{conclusion}}”, so this conclusion is not treated as supported.",
       "verify": "Check the official source under “Reference sources” before relying on it."
-    }
+    },
+    "otherEdition": "Same passage in the German edition",
+    "openOtherEdition": "Open the German edition"
   },
   "calculation": {
     "show": "Show calculation",
@@ -1215,7 +1300,6 @@
     "intro": "The steps appear exactly as the assessment service supplied them. The app calculates nothing itself.",
     "stepsLabel": "Calculation steps",
     "step": "Step {{index}}",
-    "ruleId": "Rule ID: {{id}}",
     "showStepSources_one": "Show the source for this step ({{count}})",
     "showStepSources_other": "Show the sources for this step ({{count}})",
     "hideStepSources": "Hide the sources for this step",
@@ -1273,7 +1357,7 @@
       "booster_due": "Booster due",
       "catch_up": "Catch-up vaccination required",
       "info_missing": "Information missing",
-      "doctor_needed": "Medical assessment required",
+      "doctor_needed": "Doctor required",
       "due_later": "Not yet due",
       "not_recommended": "Not indicated",
       "on_request": "On request"
@@ -1288,18 +1372,19 @@
     "pharmacy": {
       "allowed": "Permitted in the pharmacy",
       "followup_doses_only": "Only follow-up doses permitted",
-      "doctor_needed": "Medical assessment required",
-      "needs_info": "Information missing"
+      "doctor_needed": "Doctor required",
+      "needs_info": "Information missing",
+      "due_later": "Later, not today"
     },
     "coverage": {
       "covered_pharmacy": "Covered by OKP (also in the pharmacy)",
-      "covered_with_medical_order": "Covered by OKP only with a medical prescription",
+      "covered_with_medical_order": "Covered by OKP only with a medical order",
       "not_covered": "Not covered by OKP",
       "needs_info": "Information missing"
     },
     "medicalOrder": {
-      "medical_order_required": "Medical prescription required",
-      "doctor_assessment_required": "Medical assessment required"
+      "medical_order_required": "Medical order required",
+      "doctor_assessment_required": "Doctor required"
     },
     "coadministration": {
       "same_visit_ok": "Possible at the same visit",
@@ -1326,5 +1411,244 @@
       "T01": "Cantonal pharmacy vaccination permissions (26 cantons × 8 vaccine categories)"
     },
     "approvedLinksOnly": "Links are shown only to official pages listed in the source catalogue."
+  },
+  "evidenceLens": {
+    "title": "Original evidence",
+    "showInBooklet": "Show in booklet",
+    "showInBookletLabel": "Show in booklet: {{record}}",
+    "showAll": "Show all regions on this page",
+    "page": "Booklet page {{page}}",
+    "manualRecord": "Typed by the pharmacist: there is no booklet evidence for this entry.",
+    "close": "Close",
+    "viewerEmpty": "Choose “Show in booklet” on an entry to see where it was read.",
+    "field": {
+      "vaccine_name": "Vaccine name",
+      "administration_date": "Administration date",
+      "dose": "Dose",
+      "antigen": "Antigens",
+      "allergy": "Allergy",
+      "medical_note": "Medical note"
+    },
+    "value": "Value",
+    "location": "Location",
+    "originalText": "Original extracted text",
+    "correction": "Pharmacist correction",
+    "notRead": "not read",
+    "confirmValue": "Confirm value",
+    "correctValue": "Correct value",
+    "unreadable": "Unreadable",
+    "unknown": "Unknown",
+    "resetReview": "Undo",
+    "locate": "Locate manually",
+    "replaceMark": "Mark again",
+    "removeMark": "Remove mark",
+    "confirmEntry": "Confirm entry",
+    "review": {
+      "unreviewed": "Needs review",
+      "confirmed": "Confirmed by pharmacist",
+      "corrected": "Corrected by pharmacist",
+      "unreadable": "Unreadable",
+      "unknown": "Unknown"
+    },
+    "precision": {
+      "field": "Exact location of this value",
+      "record": "Only the whole entry is located",
+      "page": "Page known, location unavailable",
+      "multiple": "Several possible locations: check which one is meant",
+      "unavailable": "Location unavailable",
+      "manual": "Marked by pharmacist",
+      "half": "Read from this half of the photo"
+    },
+    "origin": {
+      "reader": "region estimated by the booklet reader, not checked",
+      "ocr": "text region from text recognition",
+      "deterministic_match": "matched exactly to the recognised text",
+      "manual": "Marked by pharmacist"
+    },
+    "candidate": "possible location, not confirmed",
+    "unusable": {
+      "none_supplied": "The booklet reader gave no location for this entry.",
+      "invalid": "The location from the booklet reader lies outside the image and is not used.",
+      "orientation_unknown": "This photo carries a rotation tag, and the booklet reader does not say which orientation its location refers to, so no box is shown.",
+      "other_revision": "The location refers to another version of this image and is not shown.",
+      "image_missing": "The original image is no longer available (removed or replaced), so the evidence cannot be shown."
+    },
+    "manualHint": "A mark shows where you found the value. It does not confirm the value.",
+    "halfHint": "The reader gives the half of the photo it read this entry from, not the row itself.",
+    "locatingHint": "Draw a rectangle around the {{target}} on the image, then confirm the region.",
+    "target": {
+      "record": "entry"
+    },
+    "evidenceKinds": "Booklet evidence shows what was written in the booklet. It does not prove that a vaccination recommendation is correct: the guideline, cantonal and insurance sources are listed with each result.",
+    "staleNote": "Values changed: the last assessment no longer applies. Run the assessment again.",
+    "notes": "Notes on this page",
+    "noteKind": {
+      "allergy": "Allergy note, needs clarification",
+      "other": "Note"
+    },
+    "announce": {
+      "selected": "{{record}} is shown in the booklet image.",
+      "marked": "Region marked by pharmacist."
+    },
+    "demo": {
+      "badge": "Demo",
+      "title": "Synthetic demonstration page",
+      "body": "Adds a generated booklet page with six labelled demo entries and one allergy note, to show every evidence situation. It contains no real data and nothing is sent anywhere.",
+      "load": "Load synthetic demo page",
+      "loaded": "Synthetic demo page added as page {{page}}.",
+      "failed": "The demo page could not be created in this browser.",
+      "field": "Demo: every value is located",
+      "record": "Demo: only the entry’s row is located",
+      "page": "Demo: page known, no location",
+      "missing": "Demo: the reader returned an empty location",
+      "multiple": "Demo: the same date appears twice",
+      "manual": "Demo: no location, mark it by hand"
+    }
+  },
+  "incomingCalls": {
+    "wantsPerson": "Asked for a person: please call back",
+    "checkFirst": "Check first",
+    "vaccinesField": "Vaccinations",
+    "title": "Incoming calls",
+    "description": "Phone pre-checks waiting for callback. No names or phone numbers stored.",
+    "allVaccines": "All 8 vaccines",
+    "allAnswered": "All questions answered",
+    "endedEarly": "Call ended early",
+    "statusLabel": "Status",
+    "noFactsYet": "No facts collected yet",
+    "open": "Open",
+    "calledBack": "Called back",
+    "caller": "Caller · {{time}}",
+    "named": "{{name}} · {{time}}",
+    "cleared": "Called back: {{caller}}",
+    "replace": {
+      "title": "Replace the current case?",
+      "body": "The call replaces the case at the counter and the input in the form. What is there now is lost.",
+      "cancel": "Cancel",
+      "confirm": "Open call"
+    }
+  },
+  "voiceAgent": {
+    "title": "Voice agent",
+    "intro": "The phone agent on this laptop: follow a call as it happens, check the facts before the engine is asked, and call people back.",
+    "privacy": "Shown on this laptop only, in memory. Nothing is written to disk; with callbacks on, the answers stay under “Incoming calls” until you tick them off or the voice loop stops.",
+    "statusLabel": "Status",
+    "status": {
+      "off": "Agent off",
+      "idle": "No call",
+      "standby": "Standby",
+      "ringing": "Incoming call",
+      "call": "Call running"
+    },
+    "offTitle": "The voice agent is off",
+    "offText": "Start the voice loop on this laptop (see voice/README.md). This view connects by itself.",
+    "idleTitle": "No call",
+    "idleText": "The voice loop runs without standby: a call starts from its console.",
+    "standbyTitle": "Waiting for a call",
+    "standbyText": "Accept the call on this laptop and the agent takes it. If it does not start by itself, press the button.",
+    "ringingTitle": "Incoming call",
+    "ringingText": "There is sound on the call line. Accept the call in the phone app, then let the agent take it.",
+    "answer": "Let the AI agent answer",
+    "answering": "Starting the agent …",
+    "hangup": "Hang up",
+    "hangupHint": "Ends the call at the next turn. End the phone call itself in the phone app.",
+    "callLine": "{{lang}} · canton {{canton}} · {{brain}} · {{mode}}",
+    "brain": {
+      "llm": "LLM brain",
+      "rules": "fixed questions"
+    },
+    "mode": {
+      "audio": "audio",
+      "text": "text"
+    },
+    "notTaken": "The voice loop did not take this. Is it running with --standby?",
+    "conversation": "Conversation",
+    "noCall": "No call yet.",
+    "waitingGreeting": "Waiting for the greeting …",
+    "ended": "Call ended.",
+    "endedQueued": "Call ended. The answers are under “Incoming calls”, in memory only.",
+    "who": {
+      "agent": "Agent",
+      "caller": "Caller"
+    },
+    "silence": "(silence)",
+    "removed": "A name or number was removed before anything read this.",
+    "note": {
+      "language": "Call language: {{lang}}.",
+      "auto": "Confirmed automatically: reader and LLM agree.",
+      "confirmed": "Operator confirmed the fields.",
+      "corrected": "Operator corrected: {{fields}}.",
+      "hung_up": "Operator hung up.",
+      "guard": "An LLM sentence was replaced by a fixed question ({{reason}})."
+    },
+    "facts": {
+      "title": "Collected facts",
+      "caption": "Facts sent to the engine and who said each one",
+      "field": "Field",
+      "value": "Value",
+      "source": "From",
+      "none": "No facts sent yet.",
+      "unknown": "Unknown, sent as null: {{fields}}.",
+      "heard": "Heard this turn: {{parts}}",
+      "nothingNew": "nothing new",
+      "changed": "changed this turn"
+    },
+    "fields": {
+      "vaccines": "Vaccines",
+      "canton": "Canton",
+      "age_years": "Age (years)",
+      "pregnant": "Pregnant",
+      "immunodeficiency": "Immunodeficiency",
+      "immunodeficiency_present": "Immunodeficiency present",
+      "conditions": "Conditions",
+      "vaccination_record_available": "Vaccination record available"
+    },
+    "source": {
+      "reader": "reader",
+      "llm": "LLM",
+      "reader_llm": "reader + LLM",
+      "operator": "Operator",
+      "answer": "caller's answer",
+      "loop": "loop",
+      "pharmacy": "pharmacy setting"
+    },
+    "operator": {
+      "title": "Operator: check before the engine is asked",
+      "label": "Corrections",
+      "hint": "Enter alone confirms as shown. To correct, type field=value, for example immunodeficiency=moderate age_years=55.",
+      "proposed": "Proposed: {{fields}}",
+      "confirm": "Confirm"
+    },
+    "question": {
+      "title": "The engine asks",
+      "options": "Answers"
+    },
+    "verdicts": {
+      "title": "Engine verdicts",
+      "none": "No verdict yet.",
+      "changed": "Verdict changed",
+      "was": "before: {{value}}"
+    },
+    "cells": {
+      "recommended": "Recommended",
+      "pharmacy": "In the pharmacy",
+      "coverage_today": "Coverage today",
+      "coverage_2027": "Coverage from 2027"
+    },
+    "timings": {
+      "title": "Timings per turn",
+      "turn": "Turn",
+      "stt_ms": "Speech to text",
+      "reader_ms": "Reader",
+      "llm_ms": "LLM",
+      "engine_ms": "Engine",
+      "operator_ms": "Operator",
+      "tts_ms": "Text to speech",
+      "first_sound_ms": "End of speech to first sound"
+    },
+    "badge": {
+      "ringing": "call ringing",
+      "waiting": "callbacks waiting: {{count}}"
+    }
   }
 }

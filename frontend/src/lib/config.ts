@@ -39,6 +39,15 @@ export const API_TIMEOUTS = { slowNoticeMs: 30_000, timeoutMs: 60_000 } as const
 /** Base path for the backend. Vite proxies /api to FastAPI in dev and preview (vite.config.ts). */
 export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 
+/**
+ * Where the booklet photos are read, for what the screen says about it. By default the university's private GPU
+ * cluster (DACHS, reached by the engine through an SSH tunnel, team decision on #19); with VITE_BOOKLET_READER=local an
+ * Ollama model on this device, the fallback. These i18next options then pick the "_local" wording of the booklet and
+ * privacy strings. It changes only the wording; the engine's reader address is BOOKLET_BASE_URL on the backend.
+ */
+export const READER_CONTEXT =
+  (import.meta.env.VITE_BOOKLET_READER as string | undefined) === 'local' ? { context: 'local' } : {};
+
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 /**
@@ -51,5 +60,12 @@ export function isRemoteApiBase(base: string = API_BASE): boolean {
     return !LOCAL_HOSTS.has(new URL(base).hostname.toLowerCase());
   } catch {
     return true; // an absolute base that does not parse is not known to be local
+  }
+}
+
+/** Hard guard called before every fetch so patient data never leaves this device even if misconfigured. */
+export function assertLocalApiBase(base: string = API_BASE): void {
+  if (isRemoteApiBase(base)) {
+    throw new Error(`Refusing non-local API base "${base}": patient data may not leave this device.`);
   }
 }

@@ -24,6 +24,7 @@ import {
   step,
   submit,
   tr,
+  openForm,
 } from './support';
 
 test.skip(process.env.LIVE_API !== '1', 'live engine checks run only with LIVE_API=1');
@@ -38,7 +39,7 @@ test.describe('live engine (LIVE_API=1)', () => {
   });
 
   test('shingles, ZH, 66, one documented dose: the page shows exactly what the engine answered', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await fillMinimal(page, 'de-CH', { canton: 'ZH', ageYears: '66' });
     await pickVaccine(page, 'de-CH', 'herpes_zoster');
     await historyMode(page, 'de-CH', 'manual');
@@ -88,7 +89,7 @@ test.describe('live engine (LIVE_API=1)', () => {
   });
 
   test('assessment date 1 Jan 2027: the engine answers 422 and the page shows the unsupported-date state', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await fillMinimal(page, 'de-CH', { canton: 'ZH', ageYears: '66' });
     await pickVaccine(page, 'de-CH', 'herpes_zoster');
     await step(page, 3)

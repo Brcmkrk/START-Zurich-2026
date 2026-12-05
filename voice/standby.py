@@ -1,0 +1,193 @@
+"""Standby for the live monitor (`phone_loop --standby`): the loop waits, the page shows when a call seems to come
+in, and a person starts the agent, confirms fields and hangs up from the page instead of the console.
+
+"A call seems to come in" is sound on the input the loop listens to (the ring tone on the laptop speaker). It is a
+hint for the person at the laptop, nothing more: the agent starts only when someone presses the button, and the call
+itself is still accepted in the phone app by a person.
+
+Standard library only; the audio device comes from phone_loop's AudioIO. Nothing is stored: the only state is whether
+the button was pressed and the Operator's last typed line.
+"""
+from __future__ import annotations
+
+import queue
+import threading
+import time
+import warnings
+
+from voice.events import safe, safe_note
+
+RING_LEVEL = 0.006   # RMS above this is sound (the level audio.record_turn starts a turn at)
+BLOCK_S = 0.1
+# The page's hang-up button appears where the answer button was: a second click within this many seconds of the
+# answer is a double click on 'answer', not a hang-up (5 Dec: such a click ended a call right after the first question)
+HANGUP_GRACE = 3.0
+# Apps whose use of this laptop's microphone means "a call was accepted on this laptop" (part of the name Windows
+# lists them under). A call answered on the phone itself never uses the laptop's microphone.
+CALL_APPS = ("whatsapp", "yourphone", "phonelink", "phoneexperiencehost")
+MIC_KEY = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
+
+
+def mic_users() -> set:
+    """Names of the apps using the microphone right now, as Windows records them for its privacy settings
+    (LastUsedTimeStop = 0 while in use). Empty on other systems. Reads names only, never audio."""
+    try:
+        import winreg
+    except ImportError:
+        return set()
+    found = set()
+
+    def scan(path):
+        try:
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, path)
+        except OSError:
+            return
+        with key:
+            i = 0
+            while True:
+                try:
+                    name = winreg.EnumKey(key, i)
+                except OSError:
+                    break
+                i += 1
+                if name == "NonPackaged":
+                    scan(path + "\\" + name)
+                    continue
+                try:
+                    with winreg.OpenKey(key, name) as app:
+                        if winreg.QueryValueEx(app, "LastUsedTimeStop")[0] == 0:
+                            found.add(name.split("#")[-1])
+                except OSError:
+                    pass
+    scan(MIC_KEY)
+    return found
+
+
+class Desk:
+    """monitor: voice.monitor.Monitor. parse(line) -> (fixes, words not understood), phone_loop.parse_fixes."""
+
+    def __init__(self, monitor, parse, log=print, mic_users=None, call_apps=CALL_APPS, poll=0.2, clock=time.monotonic):
+        self.publish, self.parse, self.log = monitor.publish, parse, log
+        self.answer, self.hang = threading.Event(), threading.Event()
+        self.waiting = False
+        self.clock = clock
+        self.answered_at = None  # clock() when the call was answered (button or call app): the greeting counts from it
+        if mic_users is not None:  # auto-answer: the agent takes a call accepted on this laptop
+            threading.Thread(target=self.watch_calls, args=(mic_users, call_apps, poll), name="call-watch",
+                             daemon=True).start()
+        self.lines = queue.Queue()
+        monitor.actions.update(answer=lambda body: self.answered("the answer button on the page"),
+                               hangup=lambda body: self.page_hangup(),
+                               confirm=lambda body: self.lines.put(str(body.get("line", ""))[:200]))
+
+    def page_hangup(self):
+        """The page's hang-up button; ignored within HANGUP_GRACE s of the answer (a double click on 'answer')."""
+        if self.answered_at is not None and self.clock() - self.answered_at < HANGUP_GRACE:
+            self.log(f"hang-up button ignored: pressed {self.clock() - self.answered_at:.1f} s after the answer "
+                     "(a double click on 'answer')")
+            return
+        self.hangup("the hang-up button on the page")
+
+    def hangup(self, how: str = "the Operator"):
+        self.log(f"hang-up: {how}")
+        self.hang.set()
+        self.lines.put("q")
+
+    def answered(self, how: str):
+        if self.answer.is_set():
+            return
+        self.answered_at = self.clock()
+        self.log(f"t={self.answered_at:.2f}: call answered ({how})")
+        self.answer.set()
+
+    def watch_calls(self, mic_users, call_apps, poll, rounds=None):
+        """A call app starts to use the microphone while we wait: answer. It stops during a call: hang up.
+        Edge-triggered, so a call the Operator hung up on is not answered again."""
+        seen, on_call = set(), False
+        while rounds is None or rounds > 0:
+            rounds = None if rounds is None else rounds - 1
+            try:
+                now = set(mic_users())
+            except OSError:
+                now = seen
+            if now != seen:
+                seen = now
+                self.log("microphone in use by: " + (", ".join(sorted(now)) or "nobody"))
+            call = any(app in name.lower() for name in now for app in call_apps)
+            if call and not on_call and self.waiting:
+                self.answered("a call was accepted on this laptop")
+            elif not call and on_call and not self.waiting:
+                self.hangup("the call app released the microphone")
+            on_call = call
+            time.sleep(poll)
+
+    def attach(self, io):
+        """The io of the call: hang-up from the page ends it at the next turn; fields are confirmed on the page."""
+        listen = io.listen
+
+        def listen_or_hang():
+            text = None if self.hang.is_set() else listen()
+            return None if self.hang.is_set() else text
+        io.listen, io.confirm = listen_or_hang, self.confirm
+        return io
+
+    # ---- waiting for a call -------------------------------------------------------------------------------------
+    def wait(self, io):
+        """Blocks until someone presses 'answer' on the page. Meanwhile the page shows standby, or ringing while
+        there is sound on the call input."""
+        self.answer.clear()
+        self.hang.clear()
+        self.answered_at = None
+        while not self.lines.empty():
+            self.lines.get_nowait()
+        self.publish({"type": "standby", "ringing": False})
+        self.waiting = True
+        stop = threading.Event()
+        mic = getattr(io, "mic", None)
+        if mic is not None:
+            threading.Thread(target=self.watch, args=(mic, stop), name="ring-watch", daemon=True).start()
+        try:
+            while not self.answer.wait(0.2):  # short waits, so Ctrl+C works on Windows
+                pass
+        finally:
+            self.waiting = False
+            stop.set()
+
+    def watch(self, mic, stop, rate=16000):
+        """Publish ringing on/off from the level on the call input. Ends when stop is set."""
+        blocks, recent, ringing = int(rate * BLOCK_S), [], False
+        # a silent speaker delivers no loopback data, and soundcard warns about every gap: not news while we wait
+        warnings.filterwarnings("ignore", message="data discontinuity")
+        try:
+            with mic.recorder(samplerate=rate, channels=1, blocksize=blocks) as rec:
+                while not stop.is_set():
+                    block = rec.record(numframes=blocks)
+                    recent = (recent + [float((block ** 2).mean()) ** 0.5 > RING_LEVEL])[-30:]
+                    now = any(recent) if ringing else sum(recent[-10:]) >= 5  # on: 0.5 s of sound; off: 3 s quiet
+                    if now != ringing and not stop.is_set():
+                        ringing = now
+                        self.publish({"type": "standby", "ringing": ringing})
+        except Exception as e:  # no device, device busy: the button still works
+            self.log(f"ring watch stopped ({e})")
+
+    # ---- the pharmacist-confirms step, on the page --------------------------------------------------------------
+    def confirm(self, state: dict, notes) -> dict | None:
+        notes = [str(n)[:200] for n in notes]
+        for n in notes:
+            self.log(f"! {n}")
+        error = None
+        while True:
+            self.publish({"type": "operator_needed", "notes": [safe_note(n) for n in notes], "error": error,
+                          "fields": {k: safe(v) for k, v in state.items()}})
+            line = None
+            while line is None:
+                try:
+                    line = self.lines.get(timeout=0.2).strip()
+                except queue.Empty:
+                    pass
+            if self.hang.is_set() or line.lower() == "q":
+                return None
+            fixes, bad = self.parse(line)
+            if not bad:
+                return fixes
+            error = "Not understood: " + " ".join(bad)[:100]

@@ -52,6 +52,7 @@ import {
   switchLanguage,
   tr,
   uploadImages,
+  openForm,
 } from './support';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -60,7 +61,7 @@ import {
 
 test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
   test('opens on the assessment in German: five numbered sections, nothing preselected', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await expect(h1(page, 'de-CH', 'assessment.title')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de-CH');
     await expect(page.getByRole('button', { name: LANGUAGE_BUTTON['de-CH'] })).toHaveAttribute('aria-pressed', 'true');
@@ -82,7 +83,7 @@ test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
   });
 
   test('sections collapse and reopen without losing entries', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await pickCanton(page, 'de-CH', 'BE');
     const toggle = step(page, 3).getByRole('heading', { level: 2 }).getByRole('button');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -95,7 +96,7 @@ test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
 
   test('Sources → About → back keeps the entered values', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/');
+    await openForm(page);
     await pickCanton(page, 'de-CH', 'BE');
     await birthDate(page, 'de-CH').fill('1971-03-14');
     await historyMode(page, 'de-CH', 'manual');
@@ -115,7 +116,7 @@ test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
 
   test('validation errors appear on submit, follow the language, and nothing is sent', async ({ page }) => {
     const api = await mockApi(page);
-    await page.goto('/');
+    await openForm(page);
     await submit(page, 'de-CH');
 
     for (const key of ['validation.cantonRequired', 'validation.ageOrBirthDate', 'validation.historyStatusRequired']) {
@@ -139,7 +140,7 @@ test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
     page,
   }) => {
     const api = await mockApi(page);
-    await page.goto('/');
+    await openForm(page);
     await fillMinimal(page, 'de-CH');
 
     const firstDecide = page.waitForRequest((r) => r.url().endsWith('/api/decide') && r.method() === 'POST');
@@ -216,7 +217,7 @@ test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
 
   test('without a backend: says so honestly, keeps the entries and offers the recorded demo, labelled', async ({ page }) => {
     await noBackend(page);
-    await page.goto('/');
+    await openForm(page);
     await fillMinimal(page, 'de-CH', { ageYears: '55' });
     await submit(page, 'de-CH');
 
@@ -232,7 +233,7 @@ test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
   });
 
   test('Clear assessment asks first: Cancel and Esc keep everything, Delete empties the form', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await pickCanton(page, 'de-CH', 'ZH');
     await age(page, 'de-CH').fill('55');
 
@@ -256,7 +257,9 @@ test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
   });
 
   test('keyboard: Tab reaches the skip link first, it is visible and moves focus to the content', async ({ page }) => {
+    // a fresh load, before anything is clicked: the skip link is the first stop on whichever view is the landing
     await page.goto('/');
+    await expect(page.getByRole('navigation').first()).toBeVisible();
     await page.keyboard.press('Tab');
     const skip = page.getByRole('link', { name: tr('de-CH', 'app.skipToContent') });
     await expect(skip).toBeFocused();
@@ -276,7 +279,7 @@ test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
   });
 
   test('canton picker: search by French name or code with the keyboard, no preselection', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await switchLanguage(page, 'fr-CH');
     const input = cantonInput(page, 'fr-CH');
     await input.fill('Genè');
@@ -295,7 +298,7 @@ test.describe('VaxGuide CH: shell and STEP 1 flows', () => {
 
 test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
   test('manual record entry: empty state, add, shown as entered manually and verified', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await historyMode(page, 'de-CH', 'manual');
     await expect(step(page, 1).getByText(tr('de-CH', 'records.empty'))).toBeVisible();
 
@@ -311,7 +314,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
 
   test('year-only date: "1977" stays 1977 in the table and the review, and is never sent as a full date', async ({ page }) => {
     const api = await mockApi(page);
-    await page.goto('/');
+    await openForm(page);
     await fillMinimal(page, 'de-CH');
     await historyMode(page, 'de-CH', 'manual');
     await addManualRecord(page, 'de-CH', { category: 'dtap_booster', precision: 'year', date: '1977', name: 'Tetanus' });
@@ -335,7 +338,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
   });
 
   test('multiple images and duplicate detection: same bytes under two names are flagged, not removed', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await historyMode(page, 'de-CH', 'upload');
     await uploadImages(page, 'de-CH', [image('seite-1.png', RED), image('seite-2.png', BLUE), image('kopie.png', RED)]);
 
@@ -351,7 +354,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
 
   test('upload failure: the reader answers 503, nothing synthetic appears until the demo is chosen explicitly', async ({ page }) => {
     await mockApi(page); // /api/booklet/read -> 503
-    await page.goto('/');
+    await openForm(page);
     await historyMode(page, 'de-CH', 'upload');
     await uploadImages(page, 'de-CH', [image('seite-1.png', RED)]);
     await step(page, 1).getByRole('button', { name: tr('de-CH', 'extraction.read'), exact: true }).click();
@@ -367,7 +370,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
   });
 
   test('combination vaccine: one record keeps the original wording and several antigens (scenario A)', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await loadDemo(page, 'de-CH', 'A');
     const row = recordRow(page, 2, '14.03.1972');
     await expect(row).toContainText('DiTePer + Polio');
@@ -379,7 +382,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
   });
 
   test('editable records: confirm one, correct another; the automatic marker turns into pharmacist-confirmed', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await loadDemo(page, 'de-CH', 'A');
     const s2 = step(page, 2);
     await expect(s2.getByText(tr('de-CH', 'records.summary', { total: 4, verified: 0, open: 4 }))).toBeVisible();
@@ -402,7 +405,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
 
   test('unknown safety answers: unanswered differs from Unknown, and Unknown may be submitted', async ({ page }) => {
     const api = await mockApi(page);
-    await page.goto('/');
+    await openForm(page);
     await historyMode(page, 'de-CH', 'unavailable');
     await completeness(page, 'de-CH', 'unknown');
     await pickCanton(page, 'de-CH', 'ZH');
@@ -429,7 +432,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
   });
 
   test('language switch DE → FR → EN keeps records, answers, verification states and images', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await loadDemo(page, 'de-CH', 'A');
     await uploadImages(page, 'de-CH', [image('seite-1.png', RED), image('seite-2.png', BLUE)]);
     await step(page, 2)
@@ -462,7 +465,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
 
   test('clearing: everything is gone and a late answer to an aborted request never appears', async ({ page }) => {
     await mockApi(page, { decideDelayMs: 1500 });
-    await page.goto('/');
+    await openForm(page);
     await fillMinimal(page, 'de-CH');
     await historyMode(page, 'de-CH', 'upload');
     await uploadImages(page, 'de-CH', [image('seite-1.png', RED)]);
@@ -485,7 +488,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
   });
 
   test('uncertain allergy note (scenario C) is shown verbatim and never answers the question', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await loadDemo(page, 'de-CH', 'C');
     const s4 = step(page, 4);
     await expect(s4.getByText('Penicillin?', { exact: false }).first()).toBeVisible();
@@ -495,7 +498,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
 
   test('responsive: no horizontal scrolling with records, editor, results and every language', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/');
+    await openForm(page);
     await noHorizontalScroll(page, 'assessment (empty)');
     await loadDemo(page, 'de-CH', 'E');
     await noHorizontalScroll(page, 'records (scenario E)');
@@ -524,7 +527,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
   });
 
   test('touch targets: every visible control on the assessment page is at least 44 px high', async ({ page }) => {
-    await page.goto('/');
+    await openForm(page);
     await loadDemo(page, 'de-CH', 'A');
     const small = await page.evaluate(() => {
       const offenders: string[] = [];
@@ -546,7 +549,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
 
   for (const locale of LOCALES) {
     test(`accessibility (axe, WCAG 2.1 AA): assessment page with records in ${locale}`, async ({ page }) => {
-      await page.goto('/');
+      await openForm(page);
       if (locale !== 'de-CH') await switchLanguage(page, locale);
       await loadDemo(page, locale, 'A');
       await step(page, 2).getByRole('button', { name: labelRe(locale, 'records.actions.detailsLabel', { record: '' }) }).first().click();
@@ -564,7 +567,7 @@ test.describe('VaxGuide CH: STEP 2 assessment workflow', () => {
     await page.context().clearCookies();
     await mockApi(page);
 
-    await page.goto('/');
+    await openForm(page);
     const historyAtStart = await page.evaluate(() => window.history.length);
     await fillMinimal(page, 'de-CH');
     await historyMode(page, 'de-CH', 'upload');

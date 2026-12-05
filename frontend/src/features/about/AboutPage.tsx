@@ -2,6 +2,7 @@ import type { JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Panel } from '../../components/ui';
 import { viewHeadingId } from '../../app/views';
+import { READER_CONTEXT } from '../../lib/config';
 
 const SECTIONS = [
   { title: 'about.prototypeTitle', body: 'about.prototype' },
@@ -27,7 +28,7 @@ export function AboutPage(): JSX.Element {
       </header>
       {SECTIONS.map((s) => (
         <Panel key={s.title} as="section" title={t(s.title)}>
-          <p className="text-ink">{t(s.body)}</p>
+          <p className="text-ink">{t(s.body, READER_CONTEXT)}</p>
         </Panel>
       ))}
     </div>

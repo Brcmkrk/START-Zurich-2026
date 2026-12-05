@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: ClaroTech Vaccine Navigator API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     One decision per request. The engine applies coded rules (Swiss vaccination plan 2026, KLV Art. 12a reference
-    document of 1 Jan 2027, cantonal table frozen 2 Dec 2026). The language only changes the text fields; every
-    `value`, `rule_id` and citation is identical across languages (tested).
+    document of 1 Jan 2027, cantonal table frozen 2 Dec 2026). In a decision, the language changes text and
+    can add French plan passages. Verdict values, rule IDs and original citations stay the same.
     Three separate verdicts per vaccine, because they come from three different legal sources:
       recommended  -> who should get it (BAG/EKIF plan 2026)
       pharmacy     -> may a pharmacist give it in this canton without a doctor (cantonal law, HMG Art. 24 para 3)
@@ -67,13 +67,30 @@ paths:
           multipart/form-data:
             schema:
               type: object
+              required: [image]
               properties:
                 image: {type: string, format: binary}
-                language: {type: string, enum: [de, fr, en]}
+                language: {$ref: "#/components/schemas/Lang"}
+                birth_date: {type: string, format: date, description: "Known birth date to help resolve ambiguous dates"}
+          application/json:
+            schema:
+              type: object
+              required: [image_base64]
+              properties:
+                image_base64: {type: string, contentEncoding: base64}
+                media_type: {type: string, description: "Inferred from the image if omitted"}
+                language: {$ref: "#/components/schemas/Lang"}
+                birth_date: {type: string, format: date}
       responses:
         "200":
           description: Entries (examples/booklet.success.json)
           content: {application/json: {schema: {$ref: "#/components/schemas/BookletRead"}}}
+        "422":
+          description: Invalid image request
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "502":
+          description: Reader unavailable
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
 components:
   schemas:
     VaccineId:
@@ -95,7 +112,7 @@ components:
         product_has_ipv: {type: [boolean, "null"], default: false, description: "dT booster product contains polio (dTpa-IPV); some cantons do not allow IPV in pharmacies"}
     Patient:
       type: object
-      description: Every field except canton may be null = unknown. The engine asks only for unknowns that change a verdict. Unknown keys return 422 (a misspelt fact would otherwise be dropped).
+      description: Canton is required. Optional facts may be null to indicate an unknown value. The engine asks only for unknowns that change a verdict. Unknown keys return 422.
       required: [canton]
       additionalProperties: false
       properties:
@@ -114,7 +131,7 @@ components:
         vaccination_record_available: {type: [boolean, "null"], description: "false = unknown vaccination status (doctor's order needed for OKP)"}
         injury: {type: [string, "null"], enum: [none, clean_minor, other_wound, null], description: "Wound today: tetanus per D01 Table 10"}
         contact_with_risk_persons: {type: [boolean, "null"], description: "Regular contact with risk persons or infants under 6 months (influenza)"}
-        stays_in_tbe_area: {type: [boolean, "null"], description: "Only asked for Ticino, the one canton outside the TBE risk area"}
+        stays_in_tbe_area: {type: [boolean, "null"], description: "Asked when the home canton, or the pharmacy canton when no home canton was supplied, is Ticino"}
         dt_basic_complete: {type: [boolean, "null"], description: "Tetanus basic series complete (D01 Table 4); the history can establish it"}
         heart_failure_covid_criterion: {type: [boolean, "null"], description: "Only with heart failure: NT-proBNP above 125 pg/ml or a cardiomyopathy (COVID-19 criterion, D01 p29). Null = unknown; the engine asks it when it changes a verdict. The condition code heart_failure_covid counts as true"}
         birth_month: {type: [integer, "null"], minimum: 1, maximum: 12, description: "Month of the last birthday when only the age is known ('64 seit Juni'); narrows the birth date"}
@@ -122,9 +139,49 @@ components:
         covid19_infection: {type: [string, "null"], description: "Confirmed COVID-19 infection: none_recent, YYYY-MM or YYYY-MM-DD, not after the case date; null = unknown. An infection in the last six months moves the COVID-19 dose (D01 p29)"}
         immunodeficiency_present: {type: [boolean, "null"], description: "An immunodeficiency or immunosuppressive therapy is stated without its severity; the engine asks for the severity only when it changes a verdict"}
         pertussis_this_pregnancy: {type: [boolean, "null"], description: "A pertussis-containing dose (dTpa) was given in this pregnancy without a date; one dose per pregnancy (D01 p26)"}
+        delivery_date:
+          type: [string, "null"]
+          format: date
+          description: Date of delivery, on or before the case date. Used for the postpartum influenza rule.
+        home_canton:
+          type: [string, "null"]
+          description: Home canton code from /api/meta. Sets the TBE risk area when supplied. canton is the pharmacy canton.
+        rsv_previous_dose:
+          type: [boolean, "null"]
+          description: A previous RSV vaccine dose was reported, even without a date.
+        infant_rsv_antibody:
+          type: [boolean, "null"]
+          description: The infant received or is scheduled to receive RSV monoclonal antibodies. Used for the maternal RSV decision.
+        tbe_last_only:
+          type: [boolean, "null"]
+          description: The single dated TBE dose in history is known to be the latest dose. The engine can ask how many doses were given.
+        tbe_dose_count:
+          type: [integer, "null"]
+          minimum: 1
+          description: Reported total TBE doses. Used with dated TBE history to place the patient in the series.
+        zoster_dose_count:
+          type: [integer, "null"]
+          minimum: 1
+          description: Reported total doses in the shingles series. Two or more count as complete even without both dates.
+        severe_vaccine_reaction:
+          type: [boolean, "null"]
+          description: "Anaphylaxis after an earlier vaccination or to a vaccine component (D01 p43, 5 c): every vaccine goes to the doctor (pharmacy rule contra.anaphylaxis)"
+        acute_illness:
+          type: [boolean, "null"]
+          description: "A severe acute illness today (D01 p43, 5 c): a due dose is postponed (recommended rule contra.acute_illness, status due_later)"
+        egg_allergy:
+          type: [boolean, "null"]
+          description: "A named egg allergy: the pharmacy reason adds that only anaphylaxis to a vaccine or a component is a contraindication"
         history:
-          type: array
+          type: [array, "null"]
           items: {$ref: "#/components/schemas/Dose"}
+      patternProperties:
+        "^last_dose\\.(influenza|covid19|tbe|herpes_zoster|dtp_booster|pneumococcal|meningococcal_acwy|rsv)$":
+          oneOf:
+            - {type: string, format: date}
+            - {const: unknown}
+            - {type: "null"}
+          description: "Optional. The answer to the question last_dose.<VaccineId> sent back as a patient fact, the way every other question is answered: a date (YYYY-MM-DD) is read as {vaccine, date, source: patient, confirmed: true} in history, 'unknown' as vaccination_record_available false. A counter that maps the answer into history itself does not send it."
     Dose:
       type: object
       required: [vaccine, date]
@@ -146,6 +203,22 @@ components:
         section: {type: [string, "null"]}
         quote: {type: string, description: Verbatim from the source, checked by a test}
         url: {type: string, description: "The original document, from the pack's source metadata (04_Sources_metadata.xlsx, Source URL) or the source registry; PDF links end in #page=N, the cited page"}
+        quote_local:
+          type: string
+          description: >-
+            Additive, only in a French answer and only for a plan (D01) citation: the same passage verbatim from the
+            French edition of the plan (D01_FR), where the registry has a corresponding passage and the source
+            check has not flagged it. The original doc_id, page and quote remain the same.
+        page_local: {type: integer, description: "Page of quote_local in the French edition"}
+        doc_local:
+          type: object
+          description: The edition quote_local comes from
+          properties:
+            doc_id: {type: string, description: "D01_FR"}
+            title: {type: string}
+            version: {type: string}
+            publisher: {type: string}
+            url: {type: string}
     Verdict:
       type: object
       required: [value, rule_id, reason, citations]
@@ -164,12 +237,19 @@ components:
           type: string
           enum: [due_now, booster_due, catch_up, up_to_date, due_later, not_recommended, info_missing, doctor_needed, on_request]
           description: The one line the pharmacist reads first
+        status_text:
+          type: string
+          description: "The status line in the requested language, with the date a catch-up or a booster fell due ('Nachholen, fällig seit 15.11.2026') and the clause a doctor case adds, e.g. 'Jetzt fällig, ärztliche Anordnung nötig für die OKP (Schwangerschaft)' or 'Über den Arzt, Kontraindikation (Anaphylaxie)'. The headline uses the same clause."
+        status_note:
+          type: [string, "null"]
+          enum: [order_pregnancy, order_unknown_status, order_catchup, order_post_exposure, contra_anaphylaxis, contra_acute, null]
+          description: "Which clause status_text adds, for the tone of the status chip: order_* = due, the canton allows the pharmacy, but OKP pays from 2027 only on a doctor's order (KLV Art. 4a para 1bis); contra_anaphylaxis = contraindication (D01 p43); contra_acute = severe acute illness, not today (D01 p43). null = no clause."
         recommended:
           allOf: [{$ref: "#/components/schemas/Verdict"}]
           description: "value: recommended | optional_on_request | not_recommended | due_later | needs_info"
         pharmacy:
           allOf: [{$ref: "#/components/schemas/Verdict"}]
-          description: "value: allowed | doctor_needed | followup_doses_only | needs_info"
+          description: "value: allowed | doctor_needed | followup_doses_only | needs_info | due_later (rule contra.acute_illness: the canton allows it, but not today because of a severe acute illness; the reason keeps the canton's rule)"
         coverage:
           type: object
           properties:
@@ -177,6 +257,10 @@ components:
             from_2027_01_01: {$ref: "#/components/schemas/Verdict"}
           description: "value: covered_pharmacy | covered_with_medical_order | not_covered | needs_info. today = 5 Dec 2026; from_2027_01_01 = the same rules run on 1 Jan 2027 (age and pregnancy week on that day)"
         next_due: {type: [string, "null"], format: date}
+        next_if_given_today:
+          type: [string, "null"]
+          format: date
+          description: "The next dose date if the dose that is due is given today; its calculation step (step 'Falls heute geimpft: nächste Dosis') carries the rule and the citation. Null when today's dose ends the series, when nothing is due today, or when the date depends on an open fact or on the product."
         calculation:
           type: array
           description: "Show calculation: each step with the fact, the rule and the result"
@@ -186,6 +270,7 @@ components:
               step: {type: string}
               value: {type: string}
               rule_id: {type: [string, "null"]}
+              citations: {type: array, items: {$ref: "#/components/schemas/Citation"}, description: "The passage the step applies, where it has one"}
         conflicts:
           type: array
           description: Two sources disagree; the engine states which wins and why, and shows both passages
@@ -199,8 +284,12 @@ components:
       type: object
       description: The single most decisive missing fact. Present only if an unknown fact would change a verdict.
       properties:
-        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete, pregnant, heart_failure_covid_criterion; birth_date and due_date come with no options (free input; due_date fixes the gestational day for the RSV window and the first trimester). history[i].confirmed asks about one unconfirmed booklet entry (i indexes patient.history as sent): option true sets confirmed true, false means remove the entry; the text names the vaccine by its label. From /api/ask also: history[i].date (free date input, i indexes read.patient.history), injury (options clean_minor and other_wound, D01 Table 10), and conditions for a condition named without its grade, whose options are the grades that change a verdict plus value none (the condition is present without a listed grade: send read.patient.conditions unchanged as patient.conditions; any other option: add its code)"}
+        field: {type: string, description: "Patient field, e.g. immunodeficiency, conditions, dt_basic_complete, pregnant, heart_failure_covid_criterion; birth_date and due_date come with no options (free input; due_date fixes the gestational day for the RSV window and the first trimester). history[i].confirmed asks about one unconfirmed booklet entry (i indexes patient.history as sent): option true sets confirmed true, false means remove the entry; the text names the vaccine by its label. From /api/ask also: history[i].date (free date input, i indexes read.patient.history), injury (options clean_minor and other_wound, D01 Table 10), and conditions for a condition named without its grade, whose options are the grades that change a verdict plus value none (the condition is present without a listed grade: send read.patient.conditions unchanged as patient.conditions; any other option: add its code). last_dose.<VaccineId> asks for the date of the last dose (see input)"}
         text: {type: string}
+        input:
+          type: string
+          enum: [date]
+          description: "Optional. date: the answer is a date (YYYY-MM-DD) besides the options. For last_dose.<vaccine> the counter adds {vaccine, date, source: patient, confirmed: true} to patient.history; the option unknown sets patient.vaccination_record_available to false."
         options: {type: array, items: {type: object, properties: {value: {}, label: {type: string}}}}
         changes: {type: array, items: {type: string}, description: "Which verdicts flip, e.g. herpes_zoster.recommended"}
     Decision:
@@ -210,7 +299,12 @@ components:
         decision_id: {type: string}
         today: {type: string, format: date}
         language: {$ref: "#/components/schemas/Lang"}
-        rules_version: {type: string}
+        rules_version:
+          type: string
+          description: >-
+            "datapack-<freeze date>+<8 hex of a hash over the pack's source files> / engine <version>"; changes when a
+            source file changes
+        dataset_date: {type: [string, "null"], format: date, description: "The pack's freeze date; null without a pack"}
         headline: {type: string}
         question: {oneOf: [{$ref: "#/components/schemas/Question"}, {type: "null"}]}
         vaccines: {type: array, items: {$ref: "#/components/schemas/VaccineDecision"}}
@@ -235,7 +329,16 @@ components:
         out_of_scope:
           type: array
           description: "Vaccines named that are not among the eight (yellow fever, hepatitis A/B, HPV, MMR, varicella, rabies, typhoid, cholera, Japanese encephalitis, meningococcal B, dengue, mpox, chikungunya). The answer says the tool does not cover them"
-          items: {type: object, properties: {vaccine: {type: string}, words: {type: string}}}
+          items:
+            type: object
+            properties:
+              vaccine: {type: string}
+              words: {type: string}
+              pointer:
+                type: object
+                properties:
+                  kind: {type: string, enum: [plan, travel, doctor]}
+                  citations: {type: array, items: {$ref: "#/components/schemas/Citation"}}
         patient: {type: object, description: "Patient facts read (keys of Patient). Absent key = not stated"}
         evidence:
           type: object
@@ -247,9 +350,12 @@ components:
           items:
             type: object
             properties:
-              item: {type: string, description: "diabetes, asthma, copd, heart_failure, ckd, cancer or injury"}
-              field: {type: string, description: "injury for a wound; absent for a condition"}
-              words: {type: string}
+              item: {type: string, description: "Condition, injury, conflicting fact or history issue"}
+              field: {type: string, description: "Field involved, when the item names one"}
+              words:
+                oneOf:
+                  - {type: string}
+                  - {type: array, items: {type: string}}
               candidates: {type: array, items: {type: string}, description: "Condition codes from /api/meta, or clean_minor and other_wound"}
         dates:
           type: array
@@ -260,6 +366,21 @@ components:
           description: "A birth year read without its day: [first day, last day]. patient.birth_date holds the first day; the question is birth_date when the two ends differ"
           items: {type: string, format: date}
         recognised: {type: boolean}
+        undated_covid_infection: {type: boolean}
+        off_topic:
+          type: [object, "null"]
+          properties:
+            kind: {type: string, enum: [aftercare, not_vaccination]}
+            words: {type: string}
+            only: {type: boolean}
+        outside_switzerland: {type: [string, "null"], description: "Words that identify a location outside Switzerland"}
+        home_canton:
+          type: [object, "null"]
+          properties:
+            canton: {type: string}
+            words: {type: string}
+        permission_question: {type: [string, "null"], description: "Words asking about cantonal pharmacy permission in general"}
+        italian: {type: boolean, description: "The reader detected Italian input and adds a supported-language notice"}
     AskResponse:
       type: object
       required: [language, read, recognised, missing, decision, answer]
@@ -268,8 +389,20 @@ components:
         read: {$ref: "#/components/schemas/AskRead"}
         recognised: {type: boolean, description: "false = no vaccine, no patient fact and no vaccination question in the text; decision is null and answer says so"}
         missing: {type: array, items: {type: string, enum: [canton, age]}, description: "Facts needed before any decision; decision is null until they are sent in patient"}
-        decision: {oneOf: [{$ref: "#/components/schemas/Decision"}, {type: "null"}], description: "Same shape as /api/decide. Null when nothing was recognised, when canton or age is missing, or when only vaccines outside the eight were named"}
-        answer: {type: string, description: "Short counter answer in the requested language, built only from the verdict reasons, ending with the open question and its options"}
+        decision: {oneOf: [{$ref: "#/components/schemas/Decision"}, {type: "null"}], description: "Same shape as /api/decide. Null when there is no individual vaccine decision"}
+        answer: {type: string, description: "Counter answer in the requested language, with any open question or notes"}
+        notes: {type: array, items: {type: string}, description: "Additional answer lines for the counter to display beside the verdicts"}
+        permission:
+          type: array
+          description: "General cantonal pharmacy permissions when the request gives no patient age"
+          items:
+            type: object
+            properties:
+              vaccine: {$ref: "#/components/schemas/VaccineId"}
+              canton: {type: string}
+              value: {type: string, enum: [allowed, followup_doses_only, doctor_needed, needs_info]}
+              min_age: {type: [integer, "null"]}
+              citations: {type: array, items: {$ref: "#/components/schemas/Citation"}}
     BookletEntry:
       type: object
       properties:
@@ -288,6 +421,16 @@ components:
         counts_for: {type: [string, "null"], description: "VaccineId this entry counts for (the product decides over the table heading), other for a vaccine outside the eight, null when unknown"}
         note: {type: [string, "null"], description: "What the pharmacist should know about this entry, e.g. written in another vaccine's table"}
         crop: {type: object, properties: {x: {type: number}, y: {type: number}, w: {type: number}, h: {type: number}}}
+        photo_half:
+          description: >-
+            Optional. The half of the photo the entry was read from, as fractions {x, y, w, h} of the photo the reader
+            got (EXIF rotation applied, the frame the browser shows): {x: 0, y: 0, w: 0.52, h: 1} or
+            {x: 0.48, y: 0, w: 0.52, h: 1} (each cut runs 2% past the middle). Set only when the reader itself cut a
+            landscape photo into its two pages, so the half is fixed by the cut it sent, not chosen by a model. Null when
+            the photo was read whole or the side came from a model. A page region, never a row box: crop stays the row box.
+          oneOf:
+            - {type: object, required: [x, y, w, h], properties: {x: {type: number}, y: {type: number}, w: {type: number}, h: {type: number}}}
+            - {type: "null"}
     BookletRead:
       type: object
       properties:
@@ -305,6 +448,26 @@ components:
       type: object
       properties:
         today: {type: string}
+        rules_version: {type: string, description: "Same value as Decision.rules_version"}
+        dataset_date: {type: [string, "null"], format: date}
+        source_check:
+          type: object
+          description: Source passage checks cached for the loaded pack and extractor
+          properties:
+            status: {type: string, enum: [ok, partial, changed, unchecked]}
+            extractor: {type: [string, "null"], description: "pdftotext or pypdf; null when neither is installed"}
+            checked: {type: integer}
+            unchecked: {type: integer}
+            changed:
+              type: array
+              items:
+                type: object
+                properties:
+                  citation: {type: string}
+                  doc_id: {type: string}
+                  page: {type: [integer, "null"]}
+                  language: {type: [string, "null"], description: "Null for the original edition"}
+                  detail: {type: string}
         cantons: {type: array, items: {type: object}}
         vaccines: {type: array, items: {type: object}}
         conditions: {type: array, items: {type: object}}

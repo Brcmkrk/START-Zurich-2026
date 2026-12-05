@@ -207,7 +207,6 @@ main:has(> div:not([hidden]) > .cx) {
   grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
   gap: 48px;
   align-items: stretch;
-  margin-top: 5vh;
 }
 .cx-compose {
   max-width: 900px;
@@ -854,6 +853,18 @@ main:has(> div:not([hidden]) > .cx) {
   cursor: pointer;
   color: var(--ink);
 }
+/* the verdict word is sized by its column, not the window: a column may be narrow on a wide screen */
+.cx-cell {
+  container-type: inline-size;
+}
+@supports (font-size: 1cqi) {
+  .cx-answer {
+    font-size: clamp(26px, 11cqi, 44px);
+  }
+}
+.cx-answer-word {
+  overflow-wrap: break-word;
+}
 .cx-answer .cx-glyph {
   width: 0.62em;
   height: 0.62em;
@@ -950,7 +961,7 @@ main:has(> div:not([hidden]) > .cx) {
 @keyframes cx-rail-in {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: var(--rail-from, translateX(24px));
   }
 }
 
@@ -1110,6 +1121,25 @@ main:has(> div:not([hidden]) > .cx) {
   background: #fff;
   color: var(--accent-ink);
 }
+.cx-q[data-tone='open'] .cx-link {
+  color: #fff;
+  text-decoration-color: rgb(255 255 255 / 0.6);
+}
+.cx-home {
+  gap: 8px 16px;
+}
+.cx-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.cx-remember input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #fff;
+}
 .cx-opts {
   list-style: none;
   margin: 8px -22px 0;
@@ -1163,7 +1193,11 @@ main:has(> div:not([hidden]) > .cx) {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1 1 auto;
   min-width: 0;
+  /* "Immunsuppression", "immunodéficience": one word can be wider than the room beside the badge */
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 .cx-opt-main {
   font-size: 22px;
@@ -1198,8 +1232,99 @@ main:has(> div:not([hidden]) > .cx) {
 }
 .cx-preview-note {
   margin: 0;
+  /* room for the hint on two lines, whether or not it shows */
+  min-block-size: calc(2 * 1.45 * 13px);
   font-size: 13px;
+  line-height: 1.45;
   color: var(--ink-3);
+}
+
+/* ---------- booklet scans: the case's doses, each to check until confirmed ---------- */
+.cx-compose-row {
+  flex-wrap: wrap;
+}
+.cx-attached {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.cx-booklet {
+  margin-top: 28px;
+  border-top: 1px solid var(--ink);
+  padding-top: 12px;
+}
+.cx-booklet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cx-booklet-h {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.cx-booklet-note {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.cx-doses {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.cx-dose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15px;
+}
+.cx-dose-product {
+  color: var(--ink-3);
+}
+.cx-dose-date {
+  font-variant-numeric: tabular-nums;
+}
+.cx-dose-act {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.cx-dose-flag {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.cx-dose-flag--ok {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.cx-unread {
+  margin-top: 10px;
+}
+.cx-unread ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+@media (max-width: 720px) {
+  .cx-dose {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cx-dose-act,
+  .cx-dose-flag--ok {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ---------- notes, errors, footer ---------- */
@@ -1240,7 +1365,8 @@ main:has(> div:not([hidden]) > .cx) {
   margin: 0 0 0 auto;
   height: 100dvh;
   max-height: 100dvh;
-  width: min(580px, 100vw);
+  width: min(580px, var(--sheet-room, 100vw));
+  max-width: 100vw;
   border: 0;
   border-left: 2px solid var(--ink);
   padding: 0;
@@ -1256,9 +1382,29 @@ main:has(> div:not([hidden]) > .cx) {
 }
 @keyframes cx-slide {
   from {
-    transform: translateX(24px);
+    transform: var(--slide, translateX(24px));
     opacity: 0;
   }
+}
+/* Docked away from the answer it explains (EvidenceSheet place()). */
+.cx-sheet-dialog[data-dock='left'] {
+  margin: 0 auto 0 0;
+  border-left: 0;
+  border-right: 2px solid var(--ink);
+  --slide: translateX(-24px);
+}
+.cx-sheet-dialog[data-dock='bottom'] {
+  margin: auto 0 0;
+  width: 100vw;
+  max-width: 100vw;
+  height: auto;
+  max-height: 60dvh;
+  border-left: 0;
+  border-top: 2px solid var(--ink);
+  --slide: translateY(24px);
+}
+html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
+  padding-bottom: 60dvh;
 }
 @media (prefers-reduced-motion: reduce) {
   .cx-sheet-dialog[open] {
@@ -1342,18 +1488,6 @@ main:has(> div:not([hidden]) > .cx) {
   font-size: 17px;
   line-height: 1.5;
 }
-.cx-ev-rule {
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink-3);
-}
-.cx-rule {
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--accent-wash);
-  padding: 1px 6px;
-  color: var(--ink-2);
-}
 .cx-ev-sub {
   margin: 16px 0 0;
   font-size: 15px;
@@ -1388,6 +1522,19 @@ main:has(> div:not([hidden]) > .cx) {
   font-size: 13px;
   color: var(--ink-3);
 }
+.cx-cite-orig > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cx-cite-orig[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .cx-quote {
   margin: 0;
   padding: 2px 0 2px 14px;
@@ -1413,7 +1560,7 @@ main:has(> div:not([hidden]) > .cx) {
 }
 .cx-calc li::before {
   content: counter(step, decimal-leading-zero);
-  grid-row: span 3;
+  grid-row: span 2;
   font-size: 13px;
   font-weight: 650;
   color: var(--ink-3);
@@ -1427,22 +1574,159 @@ main:has(> div:not([hidden]) > .cx) {
   font-size: 17px;
   font-weight: 650;
 }
-.cx-calc .cx-rule {
-  justify-self: start;
+/* the engine's rule id: a technical reference for audits and support, folded after the explanation and the sources */
+.cx-tech {
+  margin-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+.cx-tech-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+}
+.cx-tech-sum::-webkit-details-marker {
+  display: none;
+}
+.cx-tech-sum::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 120ms var(--ease);
+}
+.cx-tech[open] > .cx-tech-sum::before {
+  transform: translateY(1px) rotate(-135deg);
+}
+.cx-tech-sum:hover {
+  color: var(--ink);
+}
+.cx-tech-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 0 4px 14px;
+  border-left: 1px solid var(--rule);
+}
+.cx-tech-label,
+.cx-tech-hint {
+  margin: 0;
+}
+.cx-tech-label {
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.cx-tech-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cx-tech-list > div {
+  display: flex;
+  gap: 12px;
+}
+.cx-tech-list dt {
+  flex: none;
+}
+.cx-tech-list dd {
+  margin: 0;
+}
+.cx-rule {
+  margin: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* Columns are sized so whole columns fill the visible width: the sheet never ends in a half column. When more
+   vaccines are asked than fit, it scrolls column by column and the vaccine row above it names them all. */
+@media (min-width: 721px) {
+  .cx-sheet-wrap {
+    container-type: inline-size;
+    scroll-snap-type: x mandatory;
+  }
+  .cx-sheet {
+    --fit: 1;
+    grid-template-columns: 13rem repeat(var(--n), calc((100cqi - 13rem) / min(var(--n), var(--fit))));
+    width: max-content;
+  }
+  @container (min-width: 46rem) {
+    .cx-sheet {
+      --fit: 2;
+    }
+  }
+  /* a third column only when each keeps 20rem, so the verdict word stays large */
+  @container (min-width: 73rem) {
+    .cx-sheet {
+      --fit: 3;
+    }
+  }
+  @container (min-width: 93rem) {
+    .cx-sheet {
+      --fit: 4;
+    }
+  }
+}
+.cx-vnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.cx-vnav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  cursor: pointer;
+}
+.cx-vnav-item[aria-current] {
+  border-color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+.cx-vnav-item .cx-glyph {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 720px) {
+  .cx-vnav {
+    display: none;
+  }
 }
 
 /* ---------- narrow screens: the question first, one block per vaccine ---------- */
-@media (max-width: 960px) {
-  .cx-compose-grid {
-    grid-template-columns: 1fr;
-    gap: 28px;
-  }
+/* The open question moves above the answers before the answer grid would scroll sideways: two vaccine columns and
+   their labels need 736 px, beside a rail of 400 px, a 32 px gap and 48 px page padding (1216 px). */
+@media (max-width: 1215px) {
   .cx-body {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): a wide child (the booklet lens's page, a long option word beside its badge) shrinks to the
+       screen instead of widening the column */
+    grid-template-columns: minmax(0, 1fr);
   }
   .cx-rail {
     position: static;
     order: -1;
+    /* Above the answers it slides in from below: a sideways start would widen a phone's page while it moves. */
+    --rail-from: translateY(12px);
+  }
+}
+@media (max-width: 960px) {
+  .cx-compose-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
   }
   .cx-views {
     margin-left: 0;
@@ -1493,9 +1777,6 @@ main:has(> div:not([hidden]) > .cx) {
     font-weight: 700;
     color: var(--ink-2);
   }
-  .cx-compose {
-    margin-top: 4vh;
-  }
   .cx-compose-input {
     font-size: 19px;
   }
@@ -1514,6 +1795,11 @@ main:has(> div:not([hidden]) > .cx) {
 @media (min-width: 1700px) {
   .cx-answer {
     font-size: 48px;
+  }
+  @supports (font-size: 1cqi) {
+    .cx-answer {
+      font-size: clamp(26px, 11cqi, 48px);
+    }
   }
   .cx-q-text {
     font-size: 30px;
@@ -1576,3 +1862,695 @@ main:has(> div:not([hidden]) > .cx) {
   color: #fff;
 }
 
+
+/* ---------- one shell header and footer: as wide as the Impfberatung when it is the visible view ---------- */
+:has(> main > div:not([hidden]) > .cx) > :is(header, footer) {
+  max-width: 1480px;
+}
+.cx-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- case bar: the reference date and, in a case, "Neuer Fall" ---------- */
+.cx-casebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  min-height: 44px;
+}
+
+/* ---------- compose in two steps: 1 the booklet, 2 the question ---------- */
+.cx-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cx-step-h {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-size: clamp(26px, 2.6vw, 36px);
+  line-height: 1.05;
+  font-weight: 800;
+  font-stretch: 110%;
+  letter-spacing: -0.03em;
+}
+.cx-step-h.cx-compose-h {
+  font-size: clamp(30px, 3.4vw, 52px);
+}
+.cx-step-n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  border: 2px solid var(--ink);
+  font-size: 0.55em;
+  font-weight: 800;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  transform: translateY(-0.12em);
+}
+.cx-step-hint,
+.cx-step-line {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.cx-step + .cx-step {
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+.cx-step .cx-booklet-note {
+  margin: 0;
+}
+
+/* ---------- unsure booklet entries, asked in the question rail ---------- */
+.cx-check-product {
+  font-weight: 500;
+  opacity: 0.85;
+}
+.cx-check-why {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.cx-check-why p {
+  margin: 0;
+}
+.cx-check-ask {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.cx-check .cx-link {
+  color: #fff;
+  text-decoration-color: rgb(255 255 255 / 0.55);
+  padding: 14px 22px;
+}
+.cx-check .cx-link:hover {
+  text-decoration-color: #fff;
+}
+.cx-check-other {
+  padding: 12px 22px;
+}
+.cx-provisional {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-wash);
+  font-size: 15px;
+  font-weight: 600;
+}
+.cx-dose-note {
+  grid-column: 1 / -1;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+/* ---------- scrollbars ---------- */
+/* Both scrolling areas draw their scrollbar in the screen's own colours. The option list's track takes the blue of
+   the question panel, so a long list leaves no grey notch at its right edge; the sheet's thin bar sits on a hairline
+   track that shows how far the vaccine columns reach. Thumbs keep at least 3:1 against what they sit on. */
+.cx-opts {
+  --sb-thumb: rgb(255 255 255 / 0.75);
+  --sb-track: transparent;
+}
+.cx-sheet-wrap {
+  --sb-thumb: var(--ink-3);
+  --sb-track: var(--rule);
+}
+.cx-opts,
+.cx-sheet-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sb-thumb) var(--sb-track);
+}
+@supports not (scrollbar-color: auto) {
+  .cx-opts,
+  .cx-sheet-wrap {
+    scrollbar-width: auto;
+  }
+  .cx-opts::-webkit-scrollbar,
+  .cx-sheet-wrap::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .cx-opts::-webkit-scrollbar-thumb,
+  .cx-sheet-wrap::-webkit-scrollbar-thumb {
+    background: var(--sb-thumb);
+  }
+  .cx-opts::-webkit-scrollbar-track,
+  .cx-sheet-wrap::-webkit-scrollbar-track {
+    background: var(--sb-track);
+  }
+}
+
+/* A soft shade at the top or bottom of the option list while more options lie beyond that edge. */
+.cx-opts::before,
+.cx-opts::after {
+  content: '';
+  display: block;
+  flex: none;
+  position: sticky;
+  z-index: 1;
+  block-size: 14px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
+}
+.cx-opts::before {
+  top: 0;
+  margin-block-end: -14px;
+  background: radial-gradient(
+    farthest-side at 50% 0,
+    rgb(4 22 56 / 0.45),
+    transparent
+  );
+}
+.cx-opts::after {
+  bottom: 0;
+  margin-block-start: -14px;
+  background: radial-gradient(
+    farthest-side at 50% 100%,
+    rgb(4 22 56 / 0.45),
+    transparent
+  );
+}
+@supports (container-type: scroll-state) {
+  .cx-opts {
+    container-type: scroll-state;
+  }
+  @container scroll-state(scrollable: block-start) {
+    .cx-opts::before {
+      opacity: 1;
+    }
+  }
+  @container scroll-state(scrollable: block-end) {
+    .cx-opts::after {
+      opacity: 1;
+    }
+  }
+}
+@supports (animation-timeline: scroll()) and
+  (not (container-type: scroll-state)) {
+  .cx-opts::before,
+  .cx-opts::after {
+    animation: cx-shade linear both;
+    animation-timeline: scroll();
+  }
+  .cx-opts::before {
+    animation-range: 0 2rem;
+  }
+  .cx-opts::after {
+    animation-direction: reverse;
+    animation-range: calc(100% - 2rem) 100%;
+  }
+}
+@keyframes cx-shade {
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- evidence lens in the booklet step (#102) ---------- */
+.cx-dose-lens {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+.cx-lens {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cx-lens--compact {
+  margin-top: 4px;
+  padding-top: 8px;
+}
+.cx-lens-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.cx-lens-h {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.cx-lens-page {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.cx-lens-status {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.cx-lens-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 14px;
+}
+.cx-lens-viewer--compact [data-testid='evidence-viewport'] {
+  min-height: 220px;
+}
+/* in the question rail (light text on dark) the lens takes the rail's colours */
+.cx-check .cx-lens {
+  border-top-color: rgb(255 255 255 / 0.25);
+}
+.cx-check .cx-lens-page,
+.cx-check .cx-lens-status {
+  color: inherit;
+  opacity: 0.85;
+}
+.cx-check .cx-lens .cx-link {
+  padding: 0;
+}
+/* the viewer is drawn for light paper: in the rail it keeps its own light panel */
+.cx-check .cx-lens-viewer {
+  padding: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+
+/* ---------- the reading card: the photo being read, a scan line over it (#102) ---------- */
+.cx-reading {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 14px 20px;
+  align-items: start;
+}
+.cx-reading-scan {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: #f4f4f1;
+}
+.cx-reading-scan img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 280px;
+  object-fit: contain;
+}
+.cx-reading-beam {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--accent) 22%, transparent) 75%,
+    color-mix(in srgb, var(--accent) 85%, transparent) 97%,
+    transparent
+  );
+  animation: cx-reading-scan 2.4s linear infinite;
+  pointer-events: none;
+}
+@keyframes cx-reading-scan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(420%);
+  }
+}
+.cx-reading-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.cx-reading-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cx-reading-strip li {
+  border: 2px solid transparent;
+  line-height: 0;
+}
+.cx-reading-strip img {
+  height: 44px;
+  width: auto;
+}
+.cx-reading-strip [data-state='now'] {
+  border-color: var(--accent);
+}
+.cx-reading-strip [data-state='done'] {
+  opacity: 0.6;
+}
+.cx-reading-strip [data-state='next'] {
+  opacity: 0.35;
+}
+.cx-reading-time {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.cx-reading-what {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+@media (max-width: 560px) {
+  .cx-reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-reading-beam {
+    animation: none;
+    top: 45%;
+    height: 10%;
+  }
+}
+
+/* ---------- booklet entries read but not assessed (vaccines outside the eight) ---------- */
+.cx-other {
+  margin-top: 6px;
+}
+.cx-dose[data-other='true'] .cx-dose-what,
+.cx-dose[data-other='true'] .cx-dose-date {
+  color: var(--ink-2);
+}
+/* not an action: the flag stays neutral */
+.cx-dose[data-other='true'] .cx-dose-flag {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+/* ---------- booklet rows crossed out (listed, not counted) and year-only entries waiting for an assessable case ---------- */
+.cx-crossed,
+.cx-years {
+  margin-top: 6px;
+}
+.cx-dose[data-crossed='true'] .cx-dose-what,
+.cx-dose[data-crossed='true'] .cx-dose-date {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+.cx-dose[data-crossed='true'] .cx-dose-flag,
+.cx-dose[data-waiting='true'] .cx-dose-flag {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.cx-check-depends {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+
+/* ---------- a case opened from a phone call (#95): when, language, how it ended, the optional booklet ---------- */
+.cx-fromcall {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-wash);
+}
+.cx-fromcall-h {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.cx-fromcall-line {
+  margin: 0;
+  font-size: 15px;
+}
+
+/* ---------- while the booklet is read: a banner above the answers, the answers dimmed (rank 16) ---------- */
+.cx-readbanner {
+  margin: 0;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-wash);
+  font-size: 15px;
+  font-weight: 700;
+}
+.cx-readbanner-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: cx-readbanner-pulse 1.2s var(--ease) infinite alternate;
+}
+@keyframes cx-readbanner-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-readbanner-dot {
+    animation: none;
+  }
+}
+.cx-sheetwrap {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  transition: opacity 200ms var(--ease);
+}
+.cx-sheetwrap[data-reading] {
+  opacity: 0.5;
+}
+
+/* ---------- the engine's own answer when it gives no decision (rank 1) ---------- */
+.cx-engine-answer {
+  padding: 18px 20px;
+  border-top: 2px solid var(--ink);
+  background: var(--later-wash);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cx-engine-answer-h {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 750;
+  font-stretch: 104%;
+  overflow-wrap: anywhere;
+}
+.cx-engine-answer-text,
+.cx-engine-answer-where {
+  margin: 0;
+  font-size: 16px;
+  max-width: 70ch;
+}
+.cx-engine-answer-where {
+  font-weight: 600;
+}
+.cx-q[data-tone='none'] {
+  background: var(--later-wash);
+}
+
+/* ---------- booklet corrections: crop, vaccine choice, dose form (ranks 2 and 20) ---------- */
+.cx-crop {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: 220px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--rule);
+}
+.cx-crop-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.cx-crop-dialog {
+  max-width: min(96vw, 1400px);
+  max-height: 94vh;
+  padding: 12px;
+  border: 0;
+  color: var(--ink);
+  background: #fff;
+}
+.cx-crop-dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+.cx-crop-full {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.cx-crop-full img {
+  display: block;
+  max-width: 100%;
+  max-height: 82vh;
+  width: auto;
+  height: auto;
+}
+.cx-crop-box {
+  position: absolute;
+  border: 3px solid #e8a400;
+  pointer-events: none;
+}
+.cx-crop-dialog .cx-btn {
+  margin-top: 10px;
+}
+.cx-check-vaccine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cx-check-vaccine .cx-select {
+  min-width: 0;
+  max-width: 100%;
+}
+.cx-doseform {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+  margin: 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cx-doseform .cx-select,
+.cx-doseform .cx-input {
+  min-width: 0;
+  width: 100%;
+}
+.cx-doseform-acts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.cx-unread-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0;
+}
+.cx-unread-row .cx-dose-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.cx-dose-add {
+  margin-top: 10px;
+  align-self: flex-start;
+}
+.cx-q-date {
+  flex-wrap: wrap;
+}
+
+/* ---------- patient sheet: reminders and the QR host note, outside the printed sheet (rank 17) ---------- */
+.cx-ps-ics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.cx-ps-ics-h {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cx-ps-ics .cx-btn {
+  white-space: normal;
+  text-align: left;
+}
+
+/* ---------- the product as written (pneumococcal type), a date before birth, a refused date (repair round) ---------- */
+.cx-doseform-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.cx-doseform-hint[data-tone='stop'],
+.cx-q-date-err {
+  color: var(--stop);
+  font-weight: 600;
+}
+.cx-q-date-err {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  font-size: 13.5px;
+}
+.cx-check-vaccine .cx-doseform-hint {
+  flex-basis: 100%;
+}
+.cx-unread-second {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.cx-error-lead {
+  font-weight: 600;
+}
+/* on the blue question card the hint and the date message stay white (red or grey on blue cannot be read) */
+.cx-q[data-tone=open] .cx-doseform-hint,
+.cx-q[data-tone=open] .cx-q-date-err {
+  color: inherit;
+}
+.cx-check-vaccine .cx-input {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+/* a grid item sizes to its widest content by default: the longest vaccine name in a select pushed the rail, and the
+   page, 55 px past a 375 px screen */
+.cx-rail {
+  min-width: 0;
+}
+
+/* ---------- the engine's lines beside its verdicts: after-care, travel, a vaccine outside the eight ---------- */
+.cx-ask-notes {
+  padding: 12px 16px;
+  border-left: 4px solid var(--ink-3);
+  background: var(--later-wash);
+}
+.cx-ask-notes-h {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.cx-ask-notes ul {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 15px;
+  max-width: 80ch;
+}

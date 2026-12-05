@@ -11,8 +11,8 @@ export interface AppHeaderProps {
 }
 
 /**
- * The counter screen's flat header, used by every other view: mark and name, the views as underlined links (the
- * current one in blue with a heavy rule), language. One 2px black rule closes it, as on the counter.
+ * The one header of every view: mark and name (back to the Impfberatung), the views as underlined links (the current
+ * one in blue with a heavy rule), install, language. One 2px black rule closes it.
  */
 export function AppHeader({ view, onNavigate }: AppHeaderProps) {
   const { t } = useTranslation();

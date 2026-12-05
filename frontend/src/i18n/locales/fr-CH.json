@@ -12,10 +12,11 @@
   },
   "nav": {
     "label": "Navigation principale",
-    "counter": "Comptoir",
-    "assessment": "Nouvelle évaluation",
+    "counter": "Conseil en vaccination",
+    "assessment": "Anamnèse détaillée",
     "sources": "Sources de référence",
-    "about": "À propos"
+    "about": "À propos de VaxGuide CH",
+    "voice": "Agent vocal"
   },
   "language": {
     "label": "Langue",
@@ -25,8 +26,16 @@
     "current": "Langue actuelle : {{language}}"
   },
   "footer": {
-    "disclaimer": "Prototype de hackathon d’aide à la décision, avec des données de patients fictives. Ce n’est pas un service officiel de la Confédération ou des cantons.",
-    "privacy": "Les données restent uniquement dans cette fenêtre du navigateur et ne sont pas enregistrées."
+    "disclaimer": "Prototype de hackathon, pas un service officiel de la Confédération ou des cantons. Information générale tirée de sources officielles : le pharmacien ou la pharmacienne décide.",
+    "privacy": "Données fictives. Rien n’est enregistré. Seules les photos du carnet sont lues sur un GPU NVIDIA L40S dédié, jamais dans un cloud commercial.",
+    "privacy_local": "Données fictives. Rien n’est enregistré, rien ne quitte l’appareil.",
+    "rulesVersion": "Version des règles : {{version}}",
+    "sourcesOk_one": "Sources vérifiées au démarrage : {{count}} passage trouvé",
+    "sourcesOk_other": "Sources vérifiées au démarrage : les {{count}} passages trouvés",
+    "sourcesPartial": "Sources vérifiées en partie au démarrage : {{checked}} passages sur {{total}}",
+    "sourcesUnchecked": "Sources non vérifiées au démarrage",
+    "sourcesChanged_one": "Source modifiée : {{count}} passage introuvable, les réponses concernées sont retenues",
+    "sourcesChanged_other": "Source modifiée : {{count}} passages introuvables, les réponses concernées sont retenues"
   },
   "common": {
     "optional": "facultatif",
@@ -42,17 +51,17 @@
     "hide": "Masquer"
   },
   "assessment": {
-    "title": "Nouvelle évaluation",
+    "title": "Anamnèse détaillée",
     "intro": "Cinq sections courtes : historique vaccinal, vérification, personne, sécurité, évaluation.",
-    "clear": "Effacer l’évaluation",
+    "clear": "Effacer l’anamnèse",
     "submit": "Évaluer",
     "submitting": "Évaluation en cours …",
-    "cleared": "L’évaluation a été effacée. Vous pouvez recommencer.",
+    "cleared": "L’anamnèse a été effacée. Vous pouvez recommencer.",
     "errorSummary_one": "Veuillez vérifier 1 donnée signalée.",
     "errorSummary_other": "Veuillez vérifier {{count}} données signalées.",
     "clearDialog": {
-      "title": "Effacer l’évaluation ?",
-      "body": "Toutes les données et tous les résultats de cette évaluation seront supprimés de cette fenêtre du navigateur. Cette action est irréversible.",
+      "title": "Effacer l’anamnèse ?",
+      "body": "Toutes les données et tous les résultats de cette anamnèse seront supprimés de cette fenêtre du navigateur. Cette action est irréversible.",
       "confirm": "Effacer",
       "cancel": "Annuler"
     },
@@ -189,7 +198,6 @@
     "historyCount_other": "{{count}} vaccinations saisies",
     "answeredFacts": "Réponses aux questions",
     "engineTexts": "Les justifications et les sources proviennent telles quelles du service d’évaluation.",
-    "calculationRule": "Règle {{rule}}",
     "statusLabel": "Statut",
     "notSupplied": "Non fourni par le service d’évaluation",
     "open": "Impossible de se prononcer sur la base des informations disponibles.",
@@ -197,7 +205,11 @@
     "notEvaluatedBody": "Le service d’évaluation n’a fourni aucune réponse pour cette vaccination. Cela ne signifie pas que le statut vaccinal est à jour.",
     "notAuthoritative": "Non déterminant : aucun passage de source n’a été fourni pour cette conclusion.",
     "reasonLabel": "Justification du service d’évaluation",
-    "rule": "Règle {{rule}}",
+    "ruleReference": {
+      "details": "Détails techniques",
+      "label": "Référence technique du service d’évaluation",
+      "hint": "Identifie la règle pour l’audit et le support. Le contenu est l’explication ci-dessus."
+    },
     "sourcesButton": "Afficher les sources ({{n}})",
     "sourcesButtonFor": "Afficher les sources ({{n}}) : {{conclusion}}",
     "drawerTitle": "Sources : {{vaccine}}",
@@ -251,10 +263,28 @@
     },
     "actions": {
       "edit": "Modifier l’évaluation",
-      "new": "Nouvelle évaluation",
+      "new": "Nouvelle anamnèse",
       "reassess": "Évaluer à nouveau",
       "expandAll": "Tout déplier",
       "collapseAll": "Tout replier"
+    },
+    "flip": {
+      "title": "Démo en direct : modifier un fait",
+      "hint": "Modifiez un fait fictif et réévaluez. Les résultats modifiés par le service sont signalés ci-dessous.",
+      "age": "Âge prédéfini",
+      "canton": "Canton de la pharmacie",
+      "pregnancy": "Grossesse",
+      "immunodeficiency": "Immunodéficience",
+      "language": "Langue de l’évaluation",
+      "changed": "Modifié après le changement",
+      "values": {
+        "pregnant": "Enceinte",
+        "notPregnant": "Pas enceinte",
+        "unknown": "Inconnu",
+        "none": "Pas d’immunodéficience",
+        "moderate": "Modérée",
+        "severe": "Sévère"
+      }
     },
     "summary": {
       "title": "Vue d’ensemble",
@@ -545,7 +575,8 @@
       "followup_doses_only": "En pharmacie, seules les doses de suivi sont autorisées.",
       "doctor_needed": "Sans évaluation médicale, la vaccination en pharmacie n’est pas possible.",
       "needs_info": "La possibilité de se faire vacciner en pharmacie n’est pas encore claire.",
-      "unknown": "Aucune indication transmise."
+      "unknown": "Aucune indication transmise.",
+      "due_later": "Pas de vaccination en pharmacie aujourd’hui : maladie aiguë sévère, vacciner plus tard."
     },
     "coverage": {
       "covered_pharmacy": "L’assurance obligatoire des soins (AOS) peut prendre en charge les coûts si les conditions sont remplies.",
@@ -583,6 +614,14 @@
       "pdf": "Exporter en PDF",
       "qr": "Afficher le code QR",
       "pending": "L’export PDF et le code QR suivront dans une étape ultérieure."
+    }
+  },
+  "patientSheet": {
+    "open": "Pour la personne ({{language}})",
+    "language": {
+      "de": "allemand",
+      "fr": "français",
+      "en": "anglais"
     }
   },
   "voice": {
@@ -688,7 +727,8 @@
     "prototypeTitle": "Prototype",
     "prototype": "Prototype développé lors du START Hack League Zurich 2026. Données de patients fictives uniquement. Ce n’est pas un service officiel. La décision revient toujours au professionnel de santé.",
     "privacyTitle": "Protection des données",
-    "privacy": "Les données restent uniquement dans la mémoire de cette fenêtre du navigateur. Seule la langue choisie est enregistrée. Aucun service d’analyse ou de suivi.",
+    "privacy": "Les données restent uniquement dans la mémoire de cette fenêtre du navigateur ; les photos du carnet sont lues sur un GPU NVIDIA L40S dédié, jamais dans un cloud commercial. Seule la langue choisie est enregistrée. Aucun service d’analyse ou de suivi.",
+    "privacy_local": "Les données restent uniquement dans la mémoire de cette fenêtre du navigateur. Seule la langue choisie est enregistrée. Aucun service d’analyse ou de suivi.",
     "translationsTitle": "Traductions",
     "translations": "Les traductions de l’interface n’ont pas été validées sur le plan clinique.",
     "rulesTitle": "Règles et sources",
@@ -779,7 +819,8 @@
     "choose": "Choisir des images",
     "camera": "Prendre une photo",
     "limits": "JPG ou PNG, jusqu'à {{size}} Mo par image, {{pages}} pages au maximum.",
-    "privacy": "Les images restent dans la mémoire de cette fenêtre du navigateur. Elles ne sont envoyées que lorsque vous choisissez « Lire le carnet », et uniquement au lecteur de carnets de cette application.",
+    "privacy": "Les images restent dans la mémoire de cette fenêtre du navigateur. Elles ne sont envoyées que lorsque vous choisissez « Lire le carnet », et uniquement au lecteur de carnets de cette application, qui les lit sur un GPU NVIDIA L40S dédié.",
+    "privacy_local": "Les images restent dans la mémoire de cette fenêtre du navigateur. Elles ne sont envoyées que lorsque vous choisissez « Lire le carnet », et uniquement au lecteur de carnets de cette application.",
     "empty": "Aucune page ajoutée pour l'instant.",
     "pagesList": "Pages du carnet ({{count}})",
     "pageLabel": "Page {{page}}",
@@ -957,6 +998,49 @@
     "noMatch": "Aucun canton ne correspond.",
     "resultCount_one": "1 canton",
     "resultCount_other": "{{count}} cantons"
+  },
+  "evidenceViewer": {
+    "viewerLabel": "Image de la page",
+    "keyboardHint": "Plus et moins pour agrandir ou réduire, flèches pour déplacer l’image, 0 pour réinitialiser la vue, touches Page haut et Page bas pour changer de page.",
+    "tools": "Outils d’image",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "pageOf": "Page {{page}} sur {{total}}",
+    "zoomIn": "Agrandir",
+    "zoomOut": "Réduire",
+    "resetView": "Réinitialiser la vue",
+    "rotate": "Faire pivoter de 90°",
+    "expand": "Vue agrandie",
+    "leaveExpanded": "Quitter la vue agrandie",
+    "loading": "Chargement de l’image de la page …",
+    "imageError": "Impossible d’afficher l’image de cette page. Les inscriptions lues restent inchangées ; vérifiez-les dans le carnet papier.",
+    "missing": "L’image de cette page n’est plus disponible.",
+    "legend": "Zones marquées",
+    "candidate": "emplacement possible",
+    "tone": {
+      "selected": "Sélectionnée",
+      "confirmed": "Confirmée",
+      "unclear": "Peu claire",
+      "safety": "Importante pour la sécurité",
+      "neutral": "Autre zone"
+    },
+    "origin": {
+      "manual": "Repéré par le pharmacien ou la pharmacienne"
+    },
+    "locate": {
+      "start": "Repérer manuellement",
+      "instructions": "Tracez un rectangle autour de l’inscription sur l’image.",
+      "keyboard": "Clavier : Entrée place un rectangle, les flèches le déplacent (avec Maj : plus vite), Alt et les flèches modifient sa taille, Entrée confirme, Échap annule.",
+      "confirm": "Confirmer la zone",
+      "redraw": "Retracer",
+      "cancel": "Annuler",
+      "draft": "Rectangle que vous avez tracé",
+      "tooSmall": "Le rectangle est trop petit. Tracez-le autour de toute l’inscription.",
+      "active": "Repérage manuel activé. Tracez un rectangle autour de l’inscription.",
+      "placed": "Rectangle placé. Confirmez-le ou tracez-le à nouveau.",
+      "confirmed": "Zone confirmée.",
+      "ended": "Repérage manuel terminé."
+    }
   },
   "records": {
     "summary": "{{total}} inscriptions : {{verified}} vérifiées, {{open}} encore ouvertes.",
@@ -1190,7 +1274,6 @@
       "section": "Section",
       "table": "Tableau",
       "rowKey": "Ligne",
-      "ruleId": "ID de règle",
       "supports": "Étaye"
     },
     "dimension": {
@@ -1206,7 +1289,9 @@
       "body": "Le service d’évaluation n’a fourni aucun passage pour cette conclusion. Elle n’est donc pas considérée comme étayée.",
       "bodyFor": "Le service d’évaluation n’a fourni aucun passage pour « {{conclusion}} ». Cette conclusion n’est donc pas considérée comme étayée.",
       "verify": "Vérifiez la source officielle sous « Sources de référence » avant de vous y fier."
-    }
+    },
+    "otherEdition": "Même passage dans l’édition allemande",
+    "openOtherEdition": "Ouvrir l’édition allemande"
   },
   "calculation": {
     "show": "Afficher le calcul",
@@ -1215,7 +1300,6 @@
     "intro": "Les étapes sont reprises telles que le service d’évaluation les a fournies. L’application ne calcule rien elle-même.",
     "stepsLabel": "Étapes du calcul",
     "step": "Étape {{index}}",
-    "ruleId": "ID de règle : {{id}}",
     "showStepSources_one": "Afficher la source de cette étape ({{count}})",
     "showStepSources_other": "Afficher les sources de cette étape ({{count}})",
     "hideStepSources": "Masquer les sources de cette étape",
@@ -1289,7 +1373,8 @@
       "allowed": "Autorisé en pharmacie",
       "followup_doses_only": "Seules les doses de suivi sont autorisées",
       "doctor_needed": "Évaluation médicale nécessaire",
-      "needs_info": "Informations manquantes"
+      "needs_info": "Informations manquantes",
+      "due_later": "Plus tard, pas aujourd’hui"
     },
     "coverage": {
       "covered_pharmacy": "Prise en charge par l’AOS (aussi en pharmacie)",
@@ -1326,5 +1411,244 @@
       "T01": "Compétences cantonales de vaccination en pharmacie (26 cantons × 8 catégories de vaccins)"
     },
     "approvedLinksOnly": "Les liens ne sont affichés que vers des pages officielles du catalogue des sources."
+  },
+  "evidenceLens": {
+    "title": "Justificatif original",
+    "showInBooklet": "Afficher dans le carnet",
+    "showInBookletLabel": "Afficher dans le carnet : {{record}}",
+    "showAll": "Afficher toutes les zones de cette page",
+    "page": "Carnet, page {{page}}",
+    "manualRecord": "Saisi par la pharmacie : aucun justificatif du carnet pour cette inscription.",
+    "close": "Fermer",
+    "viewerEmpty": "Choisissez « Afficher dans le carnet » sur une inscription pour voir où elle a été lue.",
+    "field": {
+      "vaccine_name": "Nom du vaccin",
+      "administration_date": "Date d’administration",
+      "dose": "Dose",
+      "antigen": "Antigènes",
+      "allergy": "Allergie",
+      "medical_note": "Remarque médicale"
+    },
+    "value": "Donnée",
+    "location": "Emplacement",
+    "originalText": "Texte initialement reconnu",
+    "correction": "Correction par le pharmacien ou la pharmacienne",
+    "notRead": "non reconnu",
+    "confirmValue": "Confirmer la donnée",
+    "correctValue": "Corriger la donnée",
+    "unreadable": "Illisible",
+    "unknown": "Inconnu",
+    "resetReview": "Annuler",
+    "locate": "Repérer manuellement",
+    "replaceMark": "Repérer à nouveau",
+    "removeMark": "Supprimer le repère",
+    "confirmEntry": "Confirmer l’inscription",
+    "review": {
+      "unreviewed": "Vérification nécessaire",
+      "confirmed": "Confirmé par le pharmacien ou la pharmacienne",
+      "corrected": "Corrigé par le pharmacien ou la pharmacienne",
+      "unreadable": "Illisible",
+      "unknown": "Inconnu"
+    },
+    "precision": {
+      "field": "Emplacement exact de cette donnée",
+      "record": "Seule l’inscription entière est localisée",
+      "page": "Page connue, emplacement indisponible",
+      "multiple": "Plusieurs emplacements possibles : vérifiez lequel est concerné",
+      "unavailable": "Emplacement indisponible",
+      "manual": "Repéré par le pharmacien ou la pharmacienne",
+      "half": "Lu dans cette moitié de la photo"
+    },
+    "origin": {
+      "reader": "zone estimée par le lecteur du carnet, non vérifiée",
+      "ocr": "zone de texte issue de la reconnaissance",
+      "deterministic_match": "associée exactement au texte reconnu",
+      "manual": "Repéré par le pharmacien ou la pharmacienne"
+    },
+    "candidate": "emplacement possible, non confirmé",
+    "unusable": {
+      "none_supplied": "Le lecteur du carnet n’a fourni aucun emplacement pour cette inscription.",
+      "invalid": "L’emplacement fourni par le lecteur du carnet se trouve hors de l’image et n’est pas utilisé.",
+      "orientation_unknown": "Cette photo contient une indication de rotation et le lecteur du carnet n’indique pas à quelle orientation son emplacement se rapporte : aucun cadre n’est donc affiché.",
+      "other_revision": "L’emplacement se rapporte à une autre version de cette image et n’est pas affiché.",
+      "image_missing": "L’image originale n’est plus disponible (supprimée ou remplacée) : le justificatif ne peut pas être affiché."
+    },
+    "manualHint": "Un repère indique où vous avez trouvé la donnée. Il ne la confirme pas.",
+    "halfHint": "Le lecteur indique dans quelle moitié de la photo il a lu cette inscription, pas la ligne elle-même.",
+    "locatingHint": "Tracez un rectangle autour de l’élément « {{target}} » sur l’image, puis confirmez la zone.",
+    "target": {
+      "record": "inscription"
+    },
+    "evidenceKinds": "Le justificatif du carnet montre ce qui y est inscrit. Il ne prouve pas qu’une recommandation de vaccination est correcte : les sources des directives, du canton et de l’assurance figurent avec chaque résultat.",
+    "staleNote": "Données modifiées : la dernière évaluation ne s’applique plus. Relancez l’évaluation.",
+    "notes": "Remarques sur cette page",
+    "noteKind": {
+      "allergy": "Remarque d’allergie, à clarifier",
+      "other": "Remarque"
+    },
+    "announce": {
+      "selected": "{{record}} est affiché dans l’image du carnet.",
+      "marked": "Zone repérée par le pharmacien ou la pharmacienne."
+    },
+    "demo": {
+      "badge": "Démo",
+      "title": "Page de démonstration synthétique",
+      "body": "Ajoute une page de carnet générée avec six inscriptions de démonstration signalées et une remarque d’allergie, pour montrer chaque situation de justificatif. Elle ne contient aucune donnée réelle et rien n’est envoyé.",
+      "load": "Charger la page de démonstration",
+      "loaded": "Page de démonstration ajoutée comme page {{page}}.",
+      "failed": "La page de démonstration n’a pas pu être créée dans ce navigateur.",
+      "field": "Démo : chaque donnée est localisée",
+      "record": "Démo : seule la ligne de l’inscription est localisée",
+      "page": "Démo : page connue, aucun emplacement",
+      "missing": "Démo : le lecteur a renvoyé un emplacement vide",
+      "multiple": "Démo : la même date figure deux fois",
+      "manual": "Démo : aucun emplacement, à repérer à la main"
+    }
+  },
+  "incomingCalls": {
+    "wantsPerson": "Souhaite parler à une personne : rappeler",
+    "checkFirst": "À vérifier d’abord",
+    "vaccinesField": "Vaccins",
+    "title": "Appels entrants",
+    "description": "Pré-vérifications téléphoniques pour le rappel. Aucun nom ni numéro enregistré.",
+    "allVaccines": "Tous les 8 vaccins",
+    "allAnswered": "Toutes les questions répondues",
+    "endedEarly": "Appel terminé prématurément",
+    "statusLabel": "Statut",
+    "noFactsYet": "Aucune donnée saisie",
+    "open": "Ouvrir",
+    "calledBack": "Rappelé",
+    "caller": "Personne appelante · {{time}}",
+    "named": "{{name}} · {{time}}",
+    "cleared": "Rappel effectué : {{caller}}",
+    "replace": {
+      "title": "Remplacer le cas en cours ?",
+      "body": "L’appel remplace le cas du conseil en vaccination et les saisies du formulaire. Ce qui s’y trouve sera perdu.",
+      "cancel": "Annuler",
+      "confirm": "Ouvrir l’appel"
+    }
+  },
+  "voiceAgent": {
+    "title": "Agent vocal",
+    "intro": "L'agent téléphonique de cet ordinateur : suivre un appel en direct, vérifier les données avant d'interroger le moteur, et rappeler.",
+    "privacy": "Affiché sur cet ordinateur seulement, en mémoire uniquement. Rien n'est écrit sur le disque ; avec les rappels, les réponses restent sous « Appels entrants » jusqu'à ce que vous les cochiez ou que la boucle vocale s'arrête.",
+    "statusLabel": "Statut",
+    "status": {
+      "off": "Agent arrêté",
+      "idle": "Pas d'appel",
+      "standby": "En attente",
+      "ringing": "Appel entrant",
+      "call": "Appel en cours"
+    },
+    "offTitle": "L'agent vocal est arrêté",
+    "offText": "Démarrez la boucle vocale sur cet ordinateur (voir voice/README.md). Cette vue se connecte toute seule.",
+    "idleTitle": "Pas d'appel",
+    "idleText": "La boucle vocale tourne sans attente : un appel démarre depuis sa console.",
+    "standbyTitle": "En attente d'un appel",
+    "standbyText": "Acceptez l'appel sur cet ordinateur et l'agent le prend. S'il ne démarre pas tout seul, appuyez sur le bouton.",
+    "ringingTitle": "Appel entrant",
+    "ringingText": "Il y a du son sur la ligne. Acceptez l'appel dans l'application téléphone, puis laissez l'agent le prendre.",
+    "answer": "Laisser l'agent IA répondre",
+    "answering": "Démarrage de l'agent …",
+    "hangup": "Raccrocher",
+    "hangupHint": "Termine l'appel au prochain tour. Terminez l'appel lui-même dans l'application téléphone.",
+    "callLine": "{{lang}} · canton {{canton}} · {{brain}} · {{mode}}",
+    "brain": {
+      "llm": "LLM",
+      "rules": "questions fixes"
+    },
+    "mode": {
+      "audio": "audio",
+      "text": "texte"
+    },
+    "notTaken": "La boucle vocale n'a pas pris la demande. Tourne-t-elle avec --standby ?",
+    "conversation": "Conversation",
+    "noCall": "Pas encore d'appel.",
+    "waitingGreeting": "En attente de la salutation …",
+    "ended": "Appel terminé.",
+    "endedQueued": "Appel terminé. Les réponses sont sous « Appels entrants », en mémoire uniquement.",
+    "who": {
+      "agent": "Agent",
+      "caller": "Personne appelante"
+    },
+    "silence": "(silence)",
+    "removed": "Un nom ou un numéro a été retiré avant toute lecture.",
+    "note": {
+      "language": "Langue de l'appel : {{lang}}.",
+      "auto": "Confirmé automatiquement : le lecteur et le LLM concordent.",
+      "confirmed": "L'opérateur a confirmé les données.",
+      "corrected": "L'opérateur a corrigé : {{fields}}.",
+      "hung_up": "L'opérateur a raccroché.",
+      "guard": "Une phrase du LLM a été remplacée par une question fixe ({{reason}})."
+    },
+    "facts": {
+      "title": "Données recueillies",
+      "caption": "Données envoyées au moteur et qui les a dites",
+      "field": "Champ",
+      "value": "Valeur",
+      "source": "Source",
+      "none": "Aucune donnée envoyée.",
+      "unknown": "Inconnu, envoyé comme null : {{fields}}.",
+      "heard": "Entendu à ce tour : {{parts}}",
+      "nothingNew": "rien de nouveau",
+      "changed": "modifié à ce tour"
+    },
+    "fields": {
+      "vaccines": "Vaccins",
+      "canton": "Canton",
+      "age_years": "Âge (ans)",
+      "pregnant": "Enceinte",
+      "immunodeficiency": "Immunodéficience",
+      "immunodeficiency_present": "Immunodéficience présente",
+      "conditions": "Maladies",
+      "vaccination_record_available": "Carnet de vaccination disponible"
+    },
+    "source": {
+      "reader": "lecteur",
+      "llm": "LLM",
+      "reader_llm": "lecteur + LLM",
+      "operator": "opérateur",
+      "answer": "réponse de la personne",
+      "loop": "boucle",
+      "pharmacy": "réglage de la pharmacie"
+    },
+    "operator": {
+      "title": "Opérateur : vérifier avant d'interroger le moteur",
+      "label": "Corrections",
+      "hint": "Entrée seule confirme tel quel. Pour corriger, tapez champ=valeur, par exemple immunodeficiency=moderate age_years=55.",
+      "proposed": "Proposé : {{fields}}",
+      "confirm": "Confirmer"
+    },
+    "question": {
+      "title": "Le moteur demande",
+      "options": "Réponses"
+    },
+    "verdicts": {
+      "title": "Résultats du moteur",
+      "none": "Pas encore de résultat.",
+      "changed": "Résultat modifié",
+      "was": "avant : {{value}}"
+    },
+    "cells": {
+      "recommended": "Recommandé",
+      "pharmacy": "En pharmacie",
+      "coverage_today": "Prise en charge aujourd'hui",
+      "coverage_2027": "Prise en charge dès 2027"
+    },
+    "timings": {
+      "title": "Temps par tour",
+      "turn": "Tour",
+      "stt_ms": "Parole en texte",
+      "reader_ms": "Lecteur",
+      "llm_ms": "LLM",
+      "engine_ms": "Moteur",
+      "operator_ms": "Opérateur",
+      "tts_ms": "Texte en parole",
+      "first_sound_ms": "Fin de parole au premier son"
+    },
+    "badge": {
+      "ringing": "appel qui sonne",
+      "waiting": "rappels en attente : {{count}}"
+    }
   }
 }

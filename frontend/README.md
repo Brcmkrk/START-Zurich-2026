@@ -42,8 +42,10 @@ $env:VITE_API_PROXY_TARGET='http://127.0.0.1:8001'; npm run dev   # PowerShell
 ```
 
 `VITE_API_BASE` (default `/api`) changes the path prefix the app calls, for a deployment where the API sits elsewhere
-behind the same origin. No API keys or other secrets belong in the frontend: everything under `src/` ships to the
-browser.
+behind the same origin. Both `VITE_API_PROXY_TARGET` and any absolute `VITE_API_BASE` refuse non-loopback hosts at
+build/start time and before `fetch` (`index.html` also enforces `connect-src 'self'`). Leave `VITE_PATIENT_PAGE_URL`
+unset for the local demo (static host only, so the patient QR resolves to `/p/index.html`). No API keys or other secrets
+belong in the frontend: everything under `src/` ships to the browser.
 
 When the backend cannot be reached, the app says so, keeps every entered value and offers an **offline replay**: one
 recorded engine answer for a fixed fictional person (ZH, born 1971, influenza and shingles), always shown with a
@@ -68,10 +70,12 @@ frontend/
       history/             section 1: upload / manual / unavailable + completeness of the history
       booklet/             booklet images in memory (imageStore), upload, extraction, mobile inbox, demo fixtures
       records/             section 2: records table, record editor (date precision), image viewer
+      evidence-lens/       evidence lens (#80): booklet image with the entry's region, review panel, demo page
       safety/              section 4: Yes / No / Unknown questions, dynamic questions asked by the backend
       results/             STEP 3 results: lifecycle (useAssessment), summary, one row per vaccine, evidence
                            drawer, calculation, conflicts, follow-up question, recorded engine fixtures
-      counter/             the counter screen (nav item "Schalter"): question in, answers per vaccine
+      counter/             the landing view "Impfberatung": booklet photos first, then the question; unsure
+                           booklet entries are asked before they count; answers per vaccine
       replay/              offline replay of a recorded engine answer
       voice/               voice input: transcription request + local field extraction
       patient-export/      patient information from fixed templates, with its own language
@@ -118,7 +122,7 @@ One page, five numbered sections that can be collapsed and revisited, each with 
 demonstration date 1 Jan 2027, which is then labelled as such. The frontend sends the date as `today`; the backend
 decides which rules apply (it already reports coverage for today and from 1 Jan 2027).
 
-**Clearing.** "Beurteilung löschen" remounts the page: form, records, images (object URLs revoked) and the
+**Clearing.** "Anamnese löschen" (and "Neue Anamnese" under the results) remounts the form view: form, records, images (object URLs revoked) and the
 in-flight request (aborted) are gone, and a late answer is dropped (`session.isCurrentSession`).
 
 **Live flip control (#39).** `useAssessmentControls()` from `features/assessment/controls.ts` gives
@@ -311,6 +315,52 @@ npm run build
 LIVE_API=1 VITE_API_PROXY_TARGET=http://127.0.0.1:8000 npx playwright test e2e/live.spec.ts --project=desktop
 ```
 
+## Evidence lens (#80): from an entry to its place in the booklet image
+
+In section 2, "Show in booklet" on an entry opens its page image with the entry's region highlighted (above the
+table, sticky on wide screens), and a panel with each value, what the reader originally read, the pharmacist's review
+of it (confirm, correct, unreadable, unknown), how precisely its location is known, and "Locate manually". Everything
+runs in the browser, in memory, without any new AI or OCR service.
+
+What is shown, and why it can be trusted:
+
+| Location state | When | Shown as |
+|---|---|---|
+| exact field location | OCR tokens matched the value exactly and unambiguously (labelled demo data only, today) | box on the value |
+| whole entry only | the reader returned a `crop` row box (today's reader: a vision model's estimate) | box on the row, labelled "estimated by the booklet reader, not checked" |
+| several possible places | the same text appears more than once | every place dashed, none chosen |
+| page known, location unavailable | no box, an all-zero box, a box outside the image, or a photo with an EXIF rotation | the page without a box, with the reason |
+| location unavailable | the page image was removed or replaced | an honest "image no longer available" |
+| marked by pharmacist | the pharmacist drew a rectangle | box labelled as such; a mark never confirms a value |
+
+- **No invented coordinates.** A box is a region the reader supplied, an existing OCR token box (or the union of
+  tokens that matched exactly), or a rectangle the pharmacist drew. No fuzzy matching; duplicates are never resolved
+  by picking the first.
+- **Image and overlay share one transform.** The page is an `<img>` (the browser applies EXIF orientation) with an SVG
+  on top whose `viewBox` is the image's own pixel size, inside one element with one CSS transform for fit, zoom, pan,
+  rotation and the expanded view (`viewer/viewTransform.ts`; alignment is checked in Vitest and in Playwright at
+  several window sizes and zoom levels).
+- **Rotated photos.** The reader does not say which pixel frame its box refers to, and the backend does not apply
+  EXIF orientation. A photo whose EXIF orientation is not 1 therefore shows no reader box (`lib/orientation.ts` reads
+  the tag locally). Mapping helpers for all 8 orientations and for affine/projective transforms exist for a reader that
+  sends its frame.
+- **Corrections.** Booklet readers freeze what they read in `meta.reading`; a correction is shown next to the
+  original reading. A correction goes through the form, so the last result turns stale and must be assessed again;
+  marks and per-field confirmations do not touch the form. OCR confidence, location precision and verification are
+  shown separately.
+- **Privacy.** Images stay object URLs of the in-memory image store; lens state (selection, marks with the image hash
+  they belong to, review state, demo evidence) lives in a provider inside the assessment page and goes with "Clear
+  assessment". Nothing is stored, logged, sent or put into the patient export.
+- **Demo.** "Load synthetic demo page" (section 2) draws a labelled synthetic booklet page in the browser and adds six
+  demo entries (one per location state) and an allergy note. Its token boxes are the true boxes of the drawn text by
+  construction (`fixtures/syntheticBooklet.ts`). Real reader output is never replaced by demo data.
+
+What the reader would need to send for more precise evidence (no contract change has been made): field boxes (date,
+product, dose) per entry; the size of the image it read and the EXIF orientation it applied (or that the box refers to
+the displayed frame); for double pages read one half at a time, which half a box refers to. Until then the lens shows
+the row box or no box. How often today's reader returns a usable box is measured by `eval/booklet_boxes.py` (#82), not
+claimed here.
+
 ## Contract mapping (frontend model -> API contract)
 
 Provisional frontend models (`features/assessment/model.ts`): `AssessmentInput`, `VaccinationRecord`,
@@ -393,7 +443,7 @@ and both sides.
 | `GET /api/meta` | Reference sources view, source catalogue for evidence links, safety conditions | in the contract; recorded answer in `src/features/results/fixtures/recorded/meta.json` (its `sources` lack `page` and `quote`, see STEP 3) |
 | `POST /api/decide` | Assessment results, evidence, conflicts, the follow-up question | in the contract v0.5 (`decide.request.json`, `decide.success.json`, `error.json`); tested live on 2026-12-05 (STEP 3) |
 | `POST /api/booklet/read` | Booklet reader, one call per page image (JPG, PNG; no PDF in the contract) | in the contract (`booklet.success.json`) |
-| `POST /api/voice/transcribe` | Voice input | **not in the contract yet**: shape assumed from the voice PR, see `src/lib/api/voice.ts` |
+| `POST /api/voice/transcribe` | Voice input | **not in the contract yet**: shape assumed from the voice PR, see `src/lib/api/voice.ts`; the optional voice panel probes this route once and stays hidden on 404/501 |
 
 Error handling: a JSON body `{ "error": { "code", "message", "field" } }` becomes an `ApiError` and, when `field`
 names a form field, an inline error. A network failure, a proxy HTML page (502) or an empty body becomes "service not

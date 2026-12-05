@@ -5,6 +5,7 @@ import { Alert, Button, Field, Panel, cx, fieldDescribedBy } from '../../compone
 import { controlClass } from '../../components/ui/TextInput';
 import { ServiceUnavailableError } from '../../lib/api/client';
 import { transcribeAudio } from '../../lib/api/voice';
+import { API_BASE, assertLocalApiBase } from '../../lib/config';
 import { formatIsoDate } from '../../lib/date';
 import { DEFAULT_LOCALE, LOCALE_TO_API, isLocale } from '../../i18n';
 import type { VoiceFieldValues } from '../assessment/voiceBridge';
@@ -12,6 +13,7 @@ import { extractFields, hasFields, type VoiceExtraction } from './extractFields'
 
 type Phase = 'idle' | 'recording' | 'transcribing';
 type Problem = 'permission' | 'unavailable' | 'failed' | null;
+type VoiceAvailability = 'checking' | 'available' | 'missing';
 
 function canRecord(): boolean {
   return (
@@ -35,10 +37,11 @@ function isPermissionError(err: unknown): boolean {
  * chunks live in a ref and are dropped after the request. The text can also be typed, so the panel works without a
  * microphone or without the transcription service.
  */
-export function VoicePanel({ onFields }: { onFields: (values: VoiceFieldValues) => void }): JSX.Element {
+export function VoicePanel({ onFields }: { onFields: (values: VoiceFieldValues) => void }): JSX.Element | null {
   const { t, i18n } = useTranslation();
   const transcriptId = useId();
   const recordingSupported = canRecord();
+  const [availability, setAvailability] = useState<VoiceAvailability>('checking');
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [problem, setProblem] = useState<Problem>(null);
@@ -51,6 +54,42 @@ export function VoicePanel({ onFields }: { onFields: (values: VoiceFieldValues) 
   const chunksRef = useRef<Blob[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
+
+  // Probe GET /api/voice/status (added with backend/navigator/voice.py); fall back to HEAD /api/voice/transcribe.
+  useEffect(() => {
+    assertLocalApiBase();
+    const controller = new AbortController();
+    fetch(`${API_BASE}/voice/status`, {
+      method: 'GET',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (response.ok) {
+          const body = (await response.json().catch(() => null)) as { available?: unknown } | null;
+          setAvailability(body?.available === true ? 'available' : 'missing');
+          return;
+        }
+        if (response.status === 404 || response.status === 501) {
+          const head = await fetch(`${API_BASE}/voice/transcribe`, {
+            method: 'HEAD',
+            cache: 'no-store',
+            credentials: 'same-origin',
+            signal: controller.signal,
+          });
+          setAvailability(head.status === 404 || head.status === 501 ? 'missing' : 'available');
+          return;
+        }
+        setAvailability('available');
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        // A network failure is not proof that the route is missing; keep the typing fallback available.
+        setAvailability('available');
+      });
+    return () => controller.abort();
+  }, []);
 
   const language = LOCALE_TO_API[isLocale(i18n.language) ? i18n.language : DEFAULT_LOCALE];
 
@@ -175,6 +214,8 @@ export function VoicePanel({ onFields }: { onFields: (values: VoiceFieldValues) 
   const busy = phase === 'transcribing';
   const values = proposal?.values;
   const recognised = proposal !== null && hasFields(proposal);
+
+  if (availability !== 'available') return null;
 
   return (
     <Panel as="section" title={t('voice.title')}>

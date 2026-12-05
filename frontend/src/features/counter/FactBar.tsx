@@ -18,6 +18,8 @@ interface Props {
   meta: MetaLists | undefined;
   onSet: (field: string, value: unknown) => void;
   onEditQuestion: () => void;
+  /** Shown in place of "all eight" when the question named only vaccines this tool does not assess. */
+  vaccinesNote?: string | null;
 }
 
 /** Facts the pharmacist can change from the bar (the dose list comes from the booklet reader). */
@@ -103,14 +105,33 @@ function Sentence({
  * The case: the question as asked with the words the engine read marked, and every fact
  * as a chip that opens its editor. An open fact is shown as open, never filled in.
  */
-export function FactBar({ askText, evidence, facts, vaccines, openField, lang, meta, onSet, onEditQuestion }: Props) {
+export function FactBar({
+  askText,
+  evidence,
+  facts,
+  vaccines,
+  openField,
+  lang,
+  meta,
+  onSet,
+  onEditQuestion,
+  vaccinesNote = null,
+}: Props) {
   const { t } = useTranslation(COUNTER_NS);
   const [editing, setEditing] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const openFact = openField ? factOfField(openField) : null;
 
-  const value = (k: string): unknown =>
-    k === 'vaccines' ? vaccines : (facts as unknown as Record<string, unknown>)[k];
+  // an age known only as a birth date (from the booklet) is shown as that date in the age chip's place
+  const byBirth = facts.age_years == null && !!facts.birth_date;
+  const field = (k: string) => (k === 'age_years' && byBirth ? 'birth_date' : k);
+  const value = (k: string): unknown => {
+    if (k === 'vaccines') return vaccines;
+    // "weakened immune system: yes" without a severity shows as yes, not as open
+    if (k === 'immunodeficiency' && facts.immunodeficiency == null && facts.immunodeficiency_present != null)
+      return facts.immunodeficiency_present ? true : 'none';
+    return (facts as unknown as Record<string, unknown>)[field(k)];
+  };
   const known = (k: string) => {
     const v = value(k);
     return k === 'vaccines' ? true : Array.isArray(v) ? k === 'conditions' : v !== null && v !== undefined;
@@ -119,7 +140,11 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
   const hidden = EDITABLE.filter((k) => !shown.includes(k));
 
   const who = [
-    facts.age_years != null ? t('ageYears', { n: facts.age_years }) : null,
+    facts.age_years != null
+      ? t('ageYears', { n: facts.age_years })
+      : byBirth
+        ? factText('birth_date', facts.birth_date, t, lang, meta)
+        : null,
     facts.canton ? (meta?.cantonName(facts.canton) ?? facts.canton) : null,
   ]
     .filter(Boolean)
@@ -166,8 +191,12 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
                   setMore(false);
                 }}
               >
-                <span className="cx-chip-k">{k === 'vaccines' ? t('vaccines') : t(`fact.${k}`)}</span>
-                <span className="cx-chip-v">{factText(k, v, t, lang, meta)}</span>
+                <span className="cx-chip-k">
+                  {k === 'vaccines' ? t('vaccines') : t(`fact.${field(k)}`)}
+                </span>
+                <span className="cx-chip-v">
+                  {k === 'vaccines' && vaccinesNote && !vaccines.length ? vaccinesNote : factText(field(k), v, t, lang, meta)}
+                </span>
               </button>
             </li>
           );

@@ -1,13 +1,16 @@
 """parse -> decide -> reply logic of the phone loop, with a fake reader and a fake engine (stdlib unittest)."""
 import unittest
 
-from voice.dialogue import Call, ages, answer, numbers, readback, redact, volunteered
+from voice.dialogue import TEXT, Call, ages, answer, first_sentence, numbers, readback, redact, volunteered
 
 IMMUNO_Q = {"field": "immunodeficiency", "text": "Hat die Person eine Immunschwäche ...?",
             "options": [{"value": "none", "label": "Nein"}, {"value": "moderate", "label": "Ja (z. B. Methotrexat)"},
                         {"value": "severe", "label": "Ja, schwer"}]}
 RECORD_Q = {"field": "vaccination_record_available", "text": "Liegt ein Impfausweis vor?",
             "options": [{"value": True, "label": "Ja"}, {"value": False, "label": "Nein (Status unbekannt)"}]}
+CONDITIONS_Q = {"field": "conditions", "text": "Hat die Person eine dieser chronischen Erkrankungen?",
+                "options": [{"value": "copd_severe", "label": "Schwere COPD"},
+                            {"value": "diabetes_type1_uncontrolled", "label": "Nicht ausreichend eingestellter Typ-1-Diabetes"}]}
 
 
 def cell(value, rule, reason=""):
@@ -47,6 +50,8 @@ class FakeReader:
             patient["immunodeficiency"] = "moderate"
         if "55 jahre" in low:
             patient["age_years"] = 55
+        if "ich habe eine schwere copd und schlecht eingestellten typ-1-diabetes" in low:
+            patient["conditions"] = ["copd_severe", "diabetes_type1_uncontrolled"]
         return {"patient": patient, "vaccines": vaccines}
 
 
@@ -66,16 +71,20 @@ class ScriptIO:
 
 
 class FakeEngine:
-    def __init__(self):
+    def __init__(self, ask_conditions=False):
         self.requests = []
+        self.ask_conditions = ask_conditions
 
     def __call__(self, req):
         self.requests.append(req)
-        return hz_result(req["patient"]["immunodeficiency"])
+        patient = req["patient"]
+        if self.ask_conditions and patient["immunodeficiency"] == "none" and patient["conditions"] is None:
+            return {"question": CONDITIONS_Q, "vaccines": []}
+        return hz_result(patient["immunodeficiency"])
 
 
-def call(lines, fixes=None):
-    io, engine, reader = ScriptIO(lines, fixes), FakeEngine(), FakeReader()
+def call(lines, fixes=None, ask_conditions=False):
+    io, engine, reader = ScriptIO(lines, fixes), FakeEngine(ask_conditions), FakeReader()
     c = Call("de", "ZH", reader, engine, io, log=lambda s: None)
     c.run()
     return c, io, engine, reader
@@ -106,6 +115,45 @@ class Parsing(unittest.TestCase):
         self.assertNotIn("756", clean)
         self.assertEqual(ages(clean), [55])
 
+    def test_names_birth_dates_and_addresses_are_redacted(self):
+        for said, lang, secrets in (
+                ("Hi, this is Hans Mueller, born 1956, insurance number 756.123.456.78, I want the flu shot.", "en",
+                 ("Hans", "Mueller", "1956", "756")),
+                ("Grüezi, hier ist Hans Müller, geboren am 3. März 1956, ich möchte die Grippeimpfung.", "de",
+                 ("Hans", "Müller", "März", "1956")),
+                ("I am Hans Mueller from Bahnhofstrasse 12, Zurich.", "en", ("Hans", "Mueller", "Bahnhofstrasse")),
+                ("Hallo, hier spricht Anna Meier, ich möchte die Grippeimpfung, ich bin 70", "de", ("Anna", "Meier")),
+                ("Hi, this is John Smith, I am 70, flu shot", "en", ("John", "Smith")),
+                ("Bonjour, ici Marie Dupont, j'ai 70 ans", "fr", ("Marie", "Dupont")),
+                ("Ich bin Anna Meier und 70", "de", ("Anna", "Meier")),
+                ("my date of birth is March 3rd 1955", "en", ("March", "1955")),
+                ("I live at Bahnhofstrasse 12 in Zurich", "en", ("Bahnhofstrasse",)),
+                ("Please call me Mr. Mueller.", "en", ("Mueller",)),
+                ("J'habite rue de Lausanne 5.", "fr", ("Lausanne",))):
+            clean, removed = redact(numbers(said, lang))
+            self.assertTrue(removed, said)
+            for secret in secrets:
+                self.assertNotIn(secret, clean, said)
+        clean, _ = redact("Hallo, hier spricht Anna Meier, ich bin 70")
+        self.assertEqual(ages(clean), [70])
+
+    def test_vaccines_and_ages_survive_redaction(self):
+        for said in ("Ich bin 67 Jahre alt.", "Es geht um die Gürtelrose. Ich bin 55 Jahre alt.",
+                     "Ich bin Diabetiker, 60 Jahre.", "It's Covid, I am 70.", "Ich bin Rentnerin und 70 Jahre alt.",
+                     "Bonjour. Euh, c'est pour le vaccin contre le zona. J'ai 55 ans.", "Hello, I'm 72."):
+            self.assertEqual(redact(said), (said, False))
+
+    def test_english_and_french_cut_off_tens(self):
+        self.assertEqual(ages(numbers("I am fifty... no, wait: I am fifty-five.", "en")), [55])
+        self.assertEqual(ages(numbers("J'ai cinquante... non, cinquante-cinq ans.", "fr")), [55])
+        self.assertEqual(ages(numbers("I am fifty-five", "en")), [55])
+
+    def test_first_sentence_keeps_abbreviations(self):
+        self.assertEqual(first_sentence("Keine OKP-Indikation nach Art. 12a KLV: Selbstzahler. Zweiter Satz."),
+                         "Keine OKP-Indikation nach Art. 12a KLV: Selbstzahler.")
+        self.assertEqual(first_sentence("Vor dem 1.1.2027 zahlt die OKP nur. Ab 2027 anders."),
+                         "Vor dem 1.1.2027 zahlt die OKP nur.")
+
     def test_plain_text_is_not_redacted(self):
         self.assertEqual(redact("Ich bin 67 Jahre alt."), ("Ich bin 67 Jahre alt.", False))
 
@@ -132,6 +180,30 @@ class Parsing(unittest.TestCase):
 
 
 class Dialogue(unittest.TestCase):
+    def test_explicit_no_to_conditions_sends_empty_list(self):
+        for reply in ("Keine davon", "Nein.", "Aucune de ces précisions", "Non, rien.", "None of these", "No."):
+            with self.subTest(reply=reply):
+                _, _, engine, _ = call(["Gürtelrose. Ich bin 55.", "Nein.", reply], ask_conditions=True)
+                self.assertEqual([r["patient"]["conditions"] for r in engine.requests], [None, None, []])
+
+    def test_conditions_send_named_codes_as_a_list(self):
+        for reply, codes in (("Schwere COPD.", ["copd_severe"]),
+                             ("diabetes_type1_uncontrolled", ["diabetes_type1_uncontrolled"]),
+                             ("Ich habe eine schwere COPD und schlecht eingestellten Typ-1-Diabetes.",
+                              ["copd_severe", "diabetes_type1_uncontrolled"])):
+            with self.subTest(reply=reply):
+                _, io, engine, _ = call(["Gürtelrose. Ich bin 55.", "Nein.", reply], ask_conditions=True)
+                self.assertEqual(io.confirmed[-1]["conditions"], codes)
+                self.assertEqual([r["patient"]["conditions"] for r in engine.requests], [None, None, codes])
+
+    def test_bare_yes_to_conditions_asks_which_condition(self):
+        for reply in ("Ja.", "Oui.", "Yes."):
+            with self.subTest(reply=reply):
+                c, io, engine, _ = call(["Gürtelrose. Ich bin 55.", "Nein.", reply], ask_conditions=True)
+                self.assertEqual([r["patient"]["conditions"] for r in engine.requests], [None, None, None])
+                self.assertEqual(c.pending, CONDITIONS_Q)
+                self.assertIn("Welche Vorerkrankungen", io.said[-2])
+
     def test_scene_b_then_c_flip(self):
         c, io, engine, _ = call(["Es geht um die Gürtelrose. Ich bin 55.", "Nein. Nein, nichts.",
                                  "Ah, warten Sie. Ich nehme Methotrexat.", ""])
@@ -151,7 +223,9 @@ class Dialogue(unittest.TestCase):
         _, io, engine, _ = call(["Gürtelrose, ich bin 55.", "Ich nehme ein Rheumamittel.", ""],
                                 fixes=[{}, {"immunodeficiency": "moderate"}])
         self.assertEqual(engine.requests[-1]["patient"]["immunodeficiency"], "moderate")
-        self.assertIn("über den Arzt", io.said[-2])
+        self.assertIn("über den Arzt", io.said[-3])
+        # one empty turn after the answer no longer ends the call: "anything else?" first, then the goodbye
+        self.assertEqual(io.said[-2], TEXT["de"]["anything_else"])
 
     def test_nothing_reaches_engine_without_confirm(self):
         _, io, engine, _ = call(["Gürtelrose, ich bin 55."], fixes=[None])  # Operator hangs up at confirm

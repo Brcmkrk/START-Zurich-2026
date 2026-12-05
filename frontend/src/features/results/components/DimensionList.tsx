@@ -8,6 +8,7 @@ import type { ApiLang } from '../../../types/api';
 import type { Dimension, DimensionResult, EvidenceRef, NextDue, VaccineResult } from '../types';
 import { DimensionBadge } from './DimensionBadge';
 import { MissingEvidenceNotice } from './MissingEvidenceNotice';
+import { TechnicalReference } from './TechnicalReference';
 
 /** The first day of the reimbursement framework the engine's `from_2027_01_01` cell is run on. */
 const FRAMEWORK_2027 = '2027-01-01';
@@ -120,13 +121,16 @@ function DimensionItem({ letter, label, sublabel, result, emptyLabel, onShowSour
         </div>
       )}
 
+      {result?.evidenceMissing && (
+        <>
+          <p className="text-[15px] font-semibold text-ink-muted">{t('results.notAuthoritative')}</p>
+          <MissingEvidenceNotice conclusion={conclusion} />
+        </>
+      )}
+
+      {/* The sources first, then the rule id as a folded technical reference (it opens onto its own line). */}
       {result && (result.rule_id || result.evidence.length > 0) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {result.rule_id && (
-            <span className="text-[15px] text-ink-muted [overflow-wrap:anywhere]">
-              {t('results.rule', { rule: result.rule_id })}
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {result.evidence.length > 0 && (
             <Button
               variant="ghost"
@@ -137,14 +141,8 @@ function DimensionItem({ letter, label, sublabel, result, emptyLabel, onShowSour
               {t('results.sourcesButton', { n: result.evidence.length })}
             </Button>
           )}
+          {result.rule_id && <TechnicalReference refs={[{ id: result.rule_id }]} className="open:basis-full" />}
         </div>
-      )}
-
-      {result?.evidenceMissing && (
-        <>
-          <p className="text-[15px] font-semibold text-ink-muted">{t('results.notAuthoritative')}</p>
-          <MissingEvidenceNotice conclusion={conclusion} />
-        </>
       )}
     </li>
   );
@@ -158,7 +156,7 @@ export interface DimensionListProps {
 }
 
 /**
- * The independent dimensions of one vaccine, each with its own value, engine reason, rule and sources:
+ * The independent dimensions of one vaccine, each with its own value, engine reason, sources and rule reference:
  * A status, B recommendation, C pharmacy, D reimbursement on the assessment date and from 1 January 2027, then the
  * medical order line and the next vaccination. Nothing is combined or derived here.
  */

@@ -1,10 +1,11 @@
-import { useState, type JSX, type ReactNode } from 'react';
+import { useMemo, useState, type JSX, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AnsweredFact } from '../../../app/session';
 import { Panel, VisuallyHidden } from '../../../components/ui';
 import { formatIsoDate } from '../../../lib/date';
 import type { Question } from '../../../types/api';
 import type { AssessmentFormValues } from '../../assessment/schema';
+import type { AssessmentControls } from '../../assessment/controls';
 import { PatientExplainer } from '../../patient-export/PatientExplainer';
 import type { AssessmentResult, EvidenceRef } from '../types';
 import { DimensionBadge } from './DimensionBadge';
@@ -12,10 +13,11 @@ import { EngineText } from './DimensionList';
 import { EvidenceDrawer } from './EvidenceDrawer';
 import { FollowUpPanel } from './FollowUpPanel';
 import { LifecycleStatus, type LifecycleView } from './LifecycleStatus';
+import { LiveFlipControl } from './LiveFlipControl';
 import { ResultsHeader, resultValidity } from './ResultsHeader';
 import { ResultsSummary } from './ResultsSummary';
 import { SafetyBanner } from './SafetyBanner';
-import { VaccineAccordion } from './VaccineAccordion';
+import { changedVaccineIds, VaccineAccordion } from './VaccineAccordion';
 
 /** States in which the result on screen belongs to the facts last submitted. */
 const RESULT_STATES = new Set<LifecycleView['state']>(['completed', 'incomplete', 'follow_up_required', 'stale']);
@@ -41,6 +43,8 @@ export interface ResultsPanelProps {
   onNew: () => void;
   onShowReplay: () => void;
   onChangeDate: () => void;
+  /** Supplied by AssessmentPage; optional so the presentational test can render in isolation. */
+  controls?: AssessmentControls;
   onAnswer: (question: Question, value: unknown, label: string) => void;
 }
 
@@ -60,10 +64,15 @@ function listFormat(locale: string, items: string[]): string {
 export function ResultsPanel(props: ResultsPanelProps): JSX.Element {
   const { lifecycle, result, stale, replay, replayNotice, submitted, extraAnswers, onAnswer } = props;
   const { t } = useTranslation();
+  const [flipBaseline, setFlipBaseline] = useState<AssessmentResult | null>(null);
   const showResult = result !== null && (replay || RESULT_STATES.has(lifecycle.state));
   const isStale = !replay && (stale || lifecycle.state === 'stale');
   const demo = replay || (result?.demo ?? false);
   const busy = !replay && (lifecycle.state === 'validating' || lifecycle.state === 'submitting');
+  const changed = useMemo(
+    () => (result ? changedVaccineIds(flipBaseline, result) : new Set<string>()),
+    [flipBaseline, result],
+  );
 
   return (
     <div className="space-y-4" aria-busy={busy || undefined}>
@@ -91,6 +100,10 @@ export function ResultsPanel(props: ResultsPanelProps): JSX.Element {
           replay={replay}
           submitted={submitted}
           extraAnswers={extraAnswers}
+          controls={props.controls}
+          changed={changed}
+          onBeforeFlip={setFlipBaseline}
+          disabled={busy}
           onEdit={props.onEdit}
           onNew={props.onNew}
           onAnswer={onAnswer}
@@ -111,12 +124,30 @@ interface ResultBodyProps {
   replay: boolean;
   submitted: AssessmentFormValues | null;
   extraAnswers: Record<string, AnsweredFact>;
+  controls?: AssessmentControls;
+  changed: ReadonlySet<string>;
+  onBeforeFlip: (result: AssessmentResult) => void;
+  disabled: boolean;
   onEdit: () => void;
   onNew: () => void;
   onAnswer: (question: Question, value: unknown, label: string) => void;
 }
 
-function ResultBody({ result, stale, demo, replay, submitted, extraAnswers, onEdit, onNew, onAnswer }: ResultBodyProps) {
+function ResultBody({
+  result,
+  stale,
+  demo,
+  replay,
+  submitted,
+  extraAnswers,
+  controls,
+  changed,
+  onBeforeFlip,
+  disabled,
+  onEdit,
+  onNew,
+  onAnswer,
+}: ResultBodyProps) {
   const { t } = useTranslation();
   const [coadminSources, setCoadminSources] = useState<EvidenceRef[] | null>(null);
   const coadmin = result.coadministration;
@@ -128,12 +159,16 @@ function ResultBody({ result, stale, demo, replay, submitted, extraAnswers, onEd
       </VisuallyHidden>
       <ResultsHeader result={result} validity={resultValidity(result, stale, demo)} onEdit={onEdit} onNew={onNew} />
 
+      {!replay && !stale && controls && (
+        <LiveFlipControl result={result} controls={controls} disabled={disabled} onBeforeFlip={onBeforeFlip} />
+      )}
+
       {/* A stale result stays readable, visibly set back, until it is assessed again. */}
       <div className={stale ? 'space-y-5 opacity-70' : 'space-y-5'}>
         <ResultsSummary counts={result.counts} />
         <SafetyBanner vaccines={result.vaccines} />
         <FollowUpPanel result={result} replay={replay || stale} onAnswer={onAnswer} />
-        <VaccineAccordion vaccines={result.vaccines} assessmentDate={result.assessment_date} />
+        <VaccineAccordion vaccines={result.vaccines} assessmentDate={result.assessment_date} changed={changed} />
 
         {coadmin && (
           <Panel>

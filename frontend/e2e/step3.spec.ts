@@ -38,6 +38,7 @@ import {
   type Locale,
   type RecordedDecision,
   type RecordedVaccine,
+  openForm,
 } from './support';
 
 const LANG_TO_LOCALE = { de: 'de-CH', fr: 'fr-CH', en: 'en-CH' } as const;
@@ -112,7 +113,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     const decision = recorded('tbe-2008.de.decision.json');
     const tbe = decision.vaccines[0]!;
     const api = await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'BE', birth: '1979-08-23', vaccines: ['tbe'] });
     await submitAndWait(page, decision);
     expect(api.decide[0]!.vaccines).toEqual(['tbe']);
@@ -137,8 +138,20 @@ test.describe('STEP 3: results from recorded engine answers', () => {
       const item = steps.getByRole('listitem').filter({ hasText: s.step });
       await expect(item).toBeVisible();
       if (s.value) await expect(item).toContainText(s.value);
-      if (s.rule_id) await expect(item).toContainText(tr('de-CH', 'calculation.ruleId', { id: s.rule_id }));
+      // The rule id is no part of the step: it is a technical reference, folded after the calculation.
+      if (s.rule_id) await expect(item).not.toContainText(s.rule_id);
     }
+    const ruleIds = tbe.calculation.flatMap((s) => (s.rule_id ? [s.rule_id] : []));
+    expect(ruleIds.length).toBeGreaterThan(0);
+    const calcPanel = card.getByRole('region', { name: tr('de-CH', 'calculation.heading') });
+    const fold = calcPanel.locator('details', { hasText: tr('de-CH', 'results.ruleReference.label') });
+    for (const id of ruleIds) await expect(fold.getByText(id, { exact: true })).toBeHidden();
+    // A native fold: it opens from the keyboard and then shows every step's id, verbatim, with its label.
+    await fold.getByText(tr('de-CH', 'results.ruleReference.details'), { exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(fold).toHaveAttribute('open', '');
+    for (const id of ruleIds) await expect(fold.getByText(id, { exact: true })).toBeVisible();
+    await expect(fold.getByText(tr('de-CH', 'results.ruleReference.hint'))).toBeVisible();
 
     // Sources of the recommendation: drawer, verbatim passages, page numbers; Esc closes and focus returns.
     const button = sourcesButton(card, tr('de-CH', 'results.dimension.recommendation'));
@@ -159,7 +172,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     const decision = recorded('tbe-two-doses.de.decision.json');
     const tbe = decision.vaccines[0]!;
     const api = await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'BE', birth: '1979-08-23', vaccines: ['tbe'] });
     await historyMode(page, 'de-CH', 'manual');
     await choose(step(page, 1), tr('de-CH', 'history.completenessLegend'), tr('de-CH', 'history.completeness.partial'));
@@ -183,7 +196,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     const decision = recorded('zoster-first-dose.de.decision.json');
     const hz = decision.vaccines[0]!;
     await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'ZH', ageYears: '66', vaccines: ['herpes_zoster'] });
     await submitAndWait(page, decision);
 
@@ -205,7 +218,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     const decision = recorded('dt-2004.de.decision.json');
     const dt = decision.vaccines[0]!;
     const api = await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'SG', birth: '1974-11-02', vaccines: ['dtp_booster'] });
     await historyMode(page, 'de-CH', 'manual');
     await addManualRecord(page, 'de-CH', { category: 'dtap_booster', precision: 'exact', date: '2004-09-07', name: 'dT' });
@@ -234,7 +247,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
   test('5 · "Penicillin?" stays visible and uncertain: never sent, never turned into an answer', async ({ page }) => {
     const decision = recorded('allergy-note.de.decision.json');
     const api = await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'AG', birth: '1968-05-01', vaccines: ['influenza', 'tbe'] });
     await loadDemo(page, 'de-CH', 'C');
     await submitAndWait(page, decision);
@@ -255,7 +268,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     const pcv = decision.vaccines[0]!;
     expect(pcv.conflicts ?? []).toEqual([]);
     await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'NE', ageYears: '70', vaccines: ['pneumococcal'] });
     await submitAndWait(page, decision);
 
@@ -278,7 +291,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     const flu = decision.vaccines.find((v) => (v.conflicts ?? []).length > 0)!;
     const conflict = flu.conflicts![0]!;
     await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'TI', ageYears: '70', vaccines: ['influenza', 'pneumococcal'] });
     await submitAndWait(page, decision);
 
@@ -297,7 +310,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
   test('7 · unknown status: missing information and medical-order outcomes, the follow-up question inline', async ({ page }) => {
     const decision = recorded('unknown-status.de.decision.json');
     await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'BE', ageYears: '55' }); // no selection: all eight
     await submitAndWait(page, decision);
 
@@ -336,7 +349,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     test(`8 · ${scenario.file}: every restriction is listed prominently above the details`, async ({ page }) => {
       const decision = recorded(`${scenario.file}.de.decision.json`);
       await routeEngine(page, () => ({ json: decision }));
-      await page.goto('/');
+      await openForm(page);
       await fill(page, { canton: scenario.canton, ageYears: scenario.ageYears });
       await scenario.set(page);
       await submitAndWait(page, decision);
@@ -360,7 +373,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
   }) => {
     const error = recorded<unknown>('date-2027.de.error.json');
     const api = await routeEngine(page, () => ({ status: 422, json: error }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'ZH', ageYears: '66', vaccines: ['herpes_zoster'] });
     await step(page, 3)
       .getByRole('button', { name: tr('de-CH', 'patient.assessmentDate.demoDate', { date: formatDate('de-CH', '2027-01-01') }) })
@@ -385,7 +398,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
       en: recorded('zoster-first-dose.en.decision.json'),
     };
     const api = await routeEngine(page, (body) => ({ json: byLang[body.language as 'de' | 'fr' | 'en'] }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'ZH', ageYears: '66', vaccines: ['herpes_zoster'] });
     await submitAndWait(page, byLang.de);
 
@@ -416,7 +429,10 @@ test.describe('STEP 3: results from recorded engine answers', () => {
       const calcNumbers = calcFacts(await steps.innerText());
       const dates = await card.locator('time[datetime]').evaluateAll((els) => els.map((e) => e.getAttribute('datetime')));
       const rules = [v.recommended, v.pharmacy, v.coverage.today, v.coverage.from_2027_01_01].map((x) => x.rule_id);
-      for (const rule of rules) await expect(card.getByText(tr(locale, 'results.rule', { rule })).first()).toBeVisible();
+      // The rule ids sit in "Technical details" folds after each reason and its sources: open them, then read them.
+      const closed = card.locator('details:not([open]) > summary', { hasText: tr(locale, 'results.ruleReference.details') });
+      while ((await closed.count()) > 0) await closed.first().click();
+      for (const rule of rules) await expect(card.getByText(rule, { exact: true }).first()).toBeVisible();
 
       await sourcesButton(card, tr(locale, 'results.dimension.recommendation')).click();
       const drawer = drawerFor(page, locale, nameOf(locale, v));
@@ -424,7 +440,19 @@ test.describe('STEP 3: results from recorded engine answers', () => {
       const sourceIds = await drawer
         .getByRole('article')
         .evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? '').split(':')[0]));
-      const quotes = await drawer.locator('blockquote').allInnerTexts();
+      // The cited (original) passages are the same in every language. A French answer also shows the same passage from
+      // the French edition of the plan first (Citation.quote_local, D01_FR), with the original folded beneath it, so a
+      // French-speaking pharmacist reads the source in French; the German and English answers have no such edition.
+      const quotes = await drawer
+        .locator('blockquote[lang="de"]')
+        .evaluateAll((els) => els.map((e) => e.textContent ?? ''));
+      const local = await drawer.locator('blockquote[lang="fr"]').allInnerTexts();
+      const expectedLocal = v.recommended.citations.flatMap((c) => {
+        const q = (c as { quote_local?: string }).quote_local;
+        return q ? [q] : [];
+      });
+      expect(local).toEqual(expectedLocal);
+      if (lang === 'fr') expect(local.length).toBeGreaterThan(0);
       await page.keyboard.press('Escape');
       await expect(drawer).toBeHidden();
       snapshots.push({ values: [v.status, v.recommended.value, v.pharmacy.value], dates, calcNumbers, rules, sourceIds, quotes });
@@ -436,7 +464,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
   test('11a · no answer: a notice after 30 s, abort and a timeout state after 60 s, no result', async ({ page }) => {
     await page.clock.install();
     await routeEngine(page, () => 'hang');
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'ZH', ageYears: '66' });
     await submit(page, 'de-CH');
     const area = resultsArea(page);
@@ -458,7 +486,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
       { status: 200, body: '{"decision_id": "x", "vaccines": [' },
     ];
     await routeEngine(page, (_body, i) => replies[i] ?? replies[0]!);
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'ZH', ageYears: '66' });
     const area = resultsArea(page);
 
@@ -482,7 +510,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     const decision = recorded('tbe-2008.de.decision.json');
     decision.vaccines[0]!.recommended.citations = [];
     await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'BE', birth: '1979-08-23', vaccines: ['tbe'] });
     await submitAndWait(page, decision);
     const card = resultCard(page, decision.vaccines[0]!.label!);
@@ -495,7 +523,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     const first = recorded('tbe-2008.de.decision.json');
     const second = recorded('zoster-first-dose.de.decision.json');
     const api = await routeEngine(page, (_body, i) => (i === 0 ? { json: first, delayMs: 2500 } : { json: second }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'ZH', ageYears: '66' });
     await submit(page, 'de-CH');
     await expect.poll(() => api.decide.length).toBe(1);
@@ -519,7 +547,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     const fr = recorded('zoster-first-dose.fr.decision.json');
     de.decision_id = 'd_late_german_answer'; // the engine's id is the same for the same facts in every language
     const api = await routeEngine(page, (body) => (body.language === 'de' ? { json: de, delayMs: 2500 } : { json: fr }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'ZH', ageYears: '66' });
     await submit(page, 'de-CH');
     await expect.poll(() => api.decide.length).toBe(1);
@@ -538,7 +566,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
   }) => {
     const decision = recorded('zoster-first-dose.de.decision.json');
     await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'ZH', ageYears: '66', vaccines: ['herpes_zoster'] });
     await submitAndWait(page, decision);
 
@@ -575,7 +603,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     const decision = recorded('zoster-first-dose.de.decision.json');
     const hz = decision.vaccines[0]!;
     const api = await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     await fill(page, { canton: 'ZH', ageYears: '66', vaccines: ['herpes_zoster'] });
     await submitAndWait(page, decision);
 
@@ -617,7 +645,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
       const decision = recorded('conflict-ti.de.decision.json');
       decision.language = lang;
       await routeEngine(page, () => ({ json: decision }));
-      await page.goto('/');
+      await openForm(page);
       if (locale !== 'de-CH') await switchLanguage(page, locale);
       await fill(page, { canton: 'TI', ageYears: '70', vaccines: ['influenza', 'pneumococcal'], locale });
       await submitAndWait(page, decision, locale);
@@ -642,7 +670,7 @@ test.describe('STEP 3: results from recorded engine answers', () => {
     page.on('console', (m) => messages.push(m.text()));
     const decision = recorded('zoster-first-dose.de.decision.json');
     await routeEngine(page, () => ({ json: decision }));
-    await page.goto('/');
+    await openForm(page);
     const historyAtStart = await page.evaluate(() => window.history.length);
     await fill(page, { canton: 'ZH', ageYears: '66', vaccines: ['herpes_zoster'] });
     await submitAndWait(page, decision);

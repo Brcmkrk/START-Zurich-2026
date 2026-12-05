@@ -117,19 +117,30 @@ Patient facts, uploads and decisions live in browser memory during the current f
 preference that may be persisted is the selected language. Clear the session after the pharmacist finishes; never put
 real patient data in the replay fixtures.
 
-The engine on `task/2-engine` serves four routes: `GET /api/meta`, `POST /api/decide`, `POST /api/ask` and
-`POST /api/booklet/read` (multipart field `image`). There is no `/api/voice/transcribe` route; the phone voice loop is
-a separate local process in `voice/` (see `voice/README.md`).
+The engine serves six routes: `GET /api/meta`, `POST /api/decide`, `POST /api/ask`, `POST /api/booklet/read`
+(multipart field `image`), `GET /api/voice/status` and `POST /api/voice/transcribe`. The voice routes transcribe on
+this machine with faster-whisper (`pip install -e ".[voice]"`). `VOICE_MODEL_DIR` names a folder that holds the model,
+and with `HF_HUB_OFFLINE=1` nothing is downloaded. Without faster-whisper or the model, both voice routes answer 503,
+and the frontend keeps working without voice. The phone voice loop is a separate local process in `voice/` (see
+`voice/README.md`).
 
-The booklet reader (`backend/navigator/booklet.py`) runs on this machine by default (team decision: no cloud model, recorded in
-the engine docstring; see CASE.md open question 2). Its settings, all read from the process environment:
+The booklet reader (`backend/navigator/booklet.py`) talks to an Ollama server at a loopback address only (no cloud model,
+recorded in the engine docstring; see CASE.md open question 2). In the demo that address is an SSH tunnel to DACHS, our
+university's private GPU cluster (team decision on #19; details and fallback in docs/NO_CLOUD.md). It needs Pillow (`pip install -e ".[booklet]"`): Pillow splits a
+spread into its two pages, and without it the whole photo is read at once and every entry is marked unclear. Each page
+is read twice, at 1024 px and again at 1400 px, and an entry the two reads disagree on is unclear. Its settings, all
+read from the process environment:
 
 - `BOOKLET_PROVIDER`: default `ollama`, a local Ollama server at `BOOKLET_BASE_URL` (default
   `http://127.0.0.1:11434`).
-- `BOOKLET_MODELS`: comma-separated, one model per read; default `qwen3-vl:4b-instruct`.
-- `BOOKLET_NUM_CTX`: context size passed to Ollama, default `16384`.
-- `BOOKLET_ALLOW_CLOUD`: a provider or base URL that leaves this machine is refused unless this is `1`. Leave it
-  unset on a pharmacy or demo machine; it exists only for development comparisons.
+- `BOOKLET_MODELS`: comma-separated, one model per read; default `gemma4:e4b`.
+- `BOOKLET_NUM_PREDICT`: the output cap per call. The default holds a full page: 30 rows of 60 tokens plus 400, so 2,200
+  tokens for one page and twice that for a whole spread. A read cut off at the cap fails.
+- `BOOKLET_NUM_CTX`: the context size passed to Ollama; default `BOOKLET_NUM_PREDICT` plus 3,072.
+- `BOOKLET_SECOND_READ`: `0` keeps the first read only, which takes about half the time.
+- `BOOKLET_TIMEOUT`: seconds for one model call, default 300.
+- There is no cloud switch: a base URL that leaves this machine, or a model name containing `cloud`, is refused.
+  See `docs/NO_CLOUD.md` for Ollama hardening.
 
 If the reader model is unreachable or answers nonsense, the route answers 502 `reader_unavailable`.
 
