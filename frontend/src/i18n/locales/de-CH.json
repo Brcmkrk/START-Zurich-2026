@@ -189,7 +189,6 @@
     "historyCount_other": "{{count}} Impfungen erfasst",
     "answeredFacts": "Antworten auf Rückfragen",
     "engineTexts": "Begründungen und Quellen stammen unverändert vom Beurteilungsdienst.",
-    "calculationRule": "Regel {{rule}}",
     "statusLabel": "Status",
     "notSupplied": "Vom Beurteilungsdienst nicht geliefert",
     "open": "Mit den vorliegenden Angaben nicht beurteilbar.",
@@ -197,7 +196,11 @@
     "notEvaluatedBody": "Der Beurteilungsdienst hat zu dieser Impfung keine Antwort geliefert. Das bedeutet nicht, dass der Impfstatus aktuell ist.",
     "notAuthoritative": "Nicht massgebend: Für diese Schlussfolgerung wurde keine Quellenstelle geliefert.",
     "reasonLabel": "Begründung des Beurteilungsdienstes",
-    "rule": "Regel {{rule}}",
+    "ruleReference": {
+      "details": "Technische Details",
+      "label": "Technische Referenz des Beurteilungsdienstes",
+      "hint": "Bezeichnet die Regel für Audit und Support. Der Inhalt ist die Erklärung oben."
+    },
     "sourcesButton": "Quellen anzeigen ({{n}})",
     "sourcesButtonFor": "Quellen anzeigen ({{n}}): {{conclusion}}",
     "drawerTitle": "Quellen: {{vaccine}}",
@@ -1208,7 +1211,6 @@
       "section": "Abschnitt",
       "table": "Tabelle",
       "rowKey": "Zeile",
-      "ruleId": "Regel-ID",
       "supports": "Stützt"
     },
     "dimension": {
@@ -1233,7 +1235,6 @@
     "intro": "Die Schritte stehen genau so da, wie der Beurteilungsdienst sie geliefert hat. Die Anwendung rechnet nichts selbst.",
     "stepsLabel": "Berechnungsschritte",
     "step": "Schritt {{index}}",
-    "ruleId": "Regel-ID: {{id}}",
     "showStepSources_one": "Quelle zu diesem Schritt anzeigen ({{count}})",
     "showStepSources_other": "Quellen zu diesem Schritt anzeigen ({{count}})",
     "hideStepSources": "Quellen zu diesem Schritt ausblenden",

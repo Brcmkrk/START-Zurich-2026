@@ -189,7 +189,6 @@
     "historyCount_other": "{{count}} vaccinations entered",
     "answeredFacts": "Answers to follow-up questions",
     "engineTexts": "Reasons and sources come unchanged from the assessment service.",
-    "calculationRule": "Rule {{rule}}",
     "statusLabel": "Status",
     "notSupplied": "Not supplied by the assessment service",
     "open": "Cannot determine with the available information.",
@@ -197,7 +196,11 @@
     "notEvaluatedBody": "The assessment service supplied no answer for this vaccine. This does not mean the vaccination status is up to date.",
     "notAuthoritative": "Not authoritative: no source passage was supplied for this conclusion.",
     "reasonLabel": "Reason given by the assessment service",
-    "rule": "Rule {{rule}}",
+    "ruleReference": {
+      "details": "Technical details",
+      "label": "Technical reference of the assessment service",
+      "hint": "Identifies the rule for audits and support. The content is the explanation above."
+    },
     "sourcesButton": "Show sources ({{n}})",
     "sourcesButtonFor": "Show sources ({{n}}): {{conclusion}}",
     "drawerTitle": "Sources: {{vaccine}}",
@@ -1208,7 +1211,6 @@
       "section": "Section",
       "table": "Table",
       "rowKey": "Row",
-      "ruleId": "Rule ID",
       "supports": "Supports"
     },
     "dimension": {
@@ -1233,7 +1235,6 @@
     "intro": "The steps appear exactly as the assessment service supplied them. The app calculates nothing itself.",
     "stepsLabel": "Calculation steps",
     "step": "Step {{index}}",
-    "ruleId": "Rule ID: {{id}}",
     "showStepSources_one": "Show the source for this step ({{count}})",
     "showStepSources_other": "Show the sources for this step ({{count}})",
     "hideStepSources": "Hide the sources for this step",

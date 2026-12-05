@@ -123,6 +123,17 @@ test.describe('counter screen', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('blockquote').first()).not.toBeEmpty();
+    // The engine's rule id is no part of the answer or the reason: it follows the sources, folded as a technical
+    // reference that opens from the keyboard and shows the id verbatim with its label.
+    const ruleId: string = DECIDE.vaccines.find((v: any) => v.vaccine === 'influenza').pharmacy.rule_id;
+    await expect(dialog.locator('.cx-ev-answer')).not.toContainText(ruleId);
+    await expect(dialog.locator('.cx-ev-reason')).not.toContainText(ruleId);
+    const tech = dialog.locator('.cx-ev-cites ~ details.cx-tech');
+    await expect(tech.getByText(ruleId, { exact: true })).toBeHidden();
+    await tech.getByText('Technische Details', { exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(tech.getByText(ruleId, { exact: true })).toBeVisible();
+    await expect(tech.getByText('Technische Referenz des Beurteilungsdienstes')).toBeVisible();
     // Measure the sheet as it rests, not halfway through its fade-in.
     await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
     await noSevereA11y(page, 'source sheet');
