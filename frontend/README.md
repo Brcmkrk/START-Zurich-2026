@@ -61,10 +61,14 @@ frontend/
       ui/                  UI kit: Button, Field, TextInput, Select, ChoiceGroup, CheckboxGroup, Dialog,
                            Disclosure, Alert, Panel, StatusBadge, DemoBadge, CitationList, LoadingState, ...
     features/
-      assessment/          the form (patient facts, vaccination history), Zod schema, error mapping
+      assessment/          page with the five numbered sections, provisional models (model.ts), form schema,
+                           patient section, canton combobox, review-and-assess, controls for #39, voice bridge
+      history/             section 1: upload / manual / unavailable + completeness of the history
+      booklet/             booklet images in memory (imageStore), upload, extraction, mobile inbox, demo fixtures
+      records/             section 2: records table, record editor (date precision), image viewer
+      safety/              section 4: Yes / No / Unknown questions, dynamic questions asked by the backend
       results/             verdict cards, calculation, the decisive question, decision runner
       replay/              offline replay of a recorded engine answer
-      booklet/             vaccination booklet photo -> candidate entries for the pharmacist to confirm
       voice/               voice input: transcription request + local field extraction
       patient-export/      plain-language explanation for the person
       sources/             reference sources view (from /api/meta)
@@ -73,16 +77,80 @@ frontend/
     lib/
       api/                 fetch client and one module per endpoint
       security/            preferences.ts: the only code allowed to touch localStorage
-      config.ts            reference date (2026-12-05), canton codes, API base
+      config.ts            reference date (2026-12-05), canton codes, upload limits, demo date, API base
       date.ts              ISO date checks and timezone-safe formatting
+      datePrecision.ts     exact / month / year / unknown dates, never padded
+      age.ts, cantons.ts   completed years from calendar parts; 26 cantons with localised names and search
     styles/index.css       Tailwind 4 theme tokens (colours, type, focus ring)
     types/api.ts           TypeScript types for the contract
     tests/                 unit, component and privacy tests (+ setup.ts)
   e2e/
     app.spec.ts            end-to-end flows (this team)
     visual.spec.ts         visual checks and screenshots (owned separately)
-  legacy-src/              earlier screens kept only for porting; not built or tested
 ```
+
+## STEP 2: assessment workflow
+
+One page, five numbered sections that can be collapsed and revisited, each with a discreet status (icon + text):
+
+1. **Vaccination history**: upload the booklet, enter records manually, or note that no record is available; plus
+   how complete the history is (complete / partial / none documented / unknown). Nothing here is mandatory except the
+   completeness answer, and "Unknown completeness" is a valid answer.
+2. **Review extracted information**: editable table of records with explicit verification states (verified, needs
+   review, unreadable, information missing, excluded). Automatic values stay visibly unconfirmed until the
+   pharmacist confirms or corrects them.
+3. **Patient information**: date of birth or age in completed years (checked against each other on the assessment
+   date), the pharmacy canton (searchable, never preselected, never taken from an address) and the assessment date.
+4. **Health and safety**: Yes / No / Unknown, nothing preselected; unanswered, Unknown and No are different states.
+   The engine's follow-up question appears here too when it is one of these questions.
+5. **Review and assess**: what will be sent, what is missing (Required / Conditionally required), what needs review,
+   and what the contract cannot carry yet. The button is "Impfstatus beurteilen" / "Évaluer le statut vaccinal" /
+   "Assess vaccination status". Incomplete histories and Unknown answers never block it.
+
+**Assessment date.** Visible and editable. The default is the contract's "today" (5 Dec 2026). One click sets the
+demonstration date 1 Jan 2027, which is then labelled as such. The frontend sends the date as `today`; the backend
+decides which rules apply (it already reports coverage for today and from 1 Jan 2027).
+
+**Clearing.** "Beurteilung löschen" remounts the page: form, records, images (object URLs revoked) and the
+in-flight request (aborted) are gone, and a late answer is dropped (`session.isCurrentSession`).
+
+**Live flip control (#39).** `useAssessmentControls()` from `features/assessment/controls.ts` gives
+`getValues()`, `patch({ birthDate | ageYears | canton | assessmentDate | immunodeficiencySeverity | safety })` and
+`resubmit()`; values go through the same validation and mapping as typed input.
+
+**Mobile image inbox.** `useBookletImageInbox()` from `features/booklet/mobileInbox.ts` is the seam for the mobile
+team: `addImages([{ file, name }])` takes images through the same path as a local upload (type, size and page
+limits, duplicate detection). There is no pairing protocol and no public upload URL in the frontend.
+
+**Demo booklet fixtures (A to G).** `features/booklet/fixtures/scenarios.ts` holds synthetic structured records for
+the scenarios in the spec (combination vaccines, year-only dates, uncertain allergy note, incomplete TBE series,
+French notes, wrong page heading, duplicate page). They are used only through the demo adapter, only after the
+pharmacist chooses them, and always carry a demo badge. They contain no assessments.
+
+## Contract mapping (frontend model -> FastAPI contract)
+
+Provisional frontend models (`features/assessment/model.ts`): `AssessmentInput`, `VaccinationRecord`,
+`SafetyAnswer`, `DynamicQuestion`, all validated with Zod. `lib/api/assessmentAdapter.ts` maps the form to the
+contract's `DecideRequest` and reports what it cannot send (`previewUnsent`), shown in section 5.
+
+| Frontend | Contract | Notes |
+|---|---|---|
+| `assessmentDate` | `today` | the backend decides the ruleset |
+| `canton` | `patient.canton` | |
+| `birthDate` / `ageYears` | `patient.birth_date` / `patient.age_years` | age only when there is no birth date |
+| `historyStatus` | `patient.vaccination_record_available` | complete, partial -> true; none documented -> false; unknown -> null |
+| records (verified or needs review, exact date, core category) | `patient.history[]` | `vaccine` via `CORE_TO_CONTRACT`, `product` = name as written, `source` booklet or pharmacist, `confirmed` = verified |
+| records with month, year or unknown date | **not sent** | `Dose.date` needs a full date: question to the backend on #2 |
+| antigen components, dose annotation | **not sent** | no field in `Dose` yet |
+| historical categories (MMR, hepatitis, HPV, polio, Hib, other) | **not sent** | no contract id |
+| `safety.pregnancy` | `patient.pregnant` | unanswered or Unknown -> null |
+| `safety.immunodeficiency` + degree | `patient.immunodeficiency` | No -> none; Yes + moderate or severe -> that; else null |
+| `safety.wound_tetanus` | `patient.injury` | |
+| `safety.exposure_risk` | `patient.contact_with_risk_persons` | |
+| `safety.chronic_conditions` + codes | `patient.conditions` | codes from `/api/meta` |
+| immunosuppressive treatment, severe vaccine reaction, allergies, recent infection, occupational/travel, post-exposure, medical order | **not sent** | no contract field yet; shown in section 5 |
+| booklet notes (e.g. allergy "Penicillin?"), booklet birth date | not in `BookletRead` | the demo adapter provides them; asked on #2 |
+| `vaccines` | `vaccines` | [] = all 8 |
 
 ## Privacy architecture
 
@@ -140,7 +208,7 @@ and both sides.
 |---|---|---|
 | `GET /api/meta` | Reference sources view (cantons, vaccines, conditions, sources) | in the contract; no example file yet |
 | `POST /api/decide` | Assessment results, the decisive question | in the contract (`decide.request.json`, `decide.success.json`, `error.json`) |
-| `POST /api/booklet/read` | Booklet photo reader | in the contract (`booklet.success.json`) |
+| `POST /api/booklet/read` | Booklet reader, one call per page image (JPG, PNG; no PDF in the contract) | in the contract (`booklet.success.json`) |
 | `POST /api/voice/transcribe` | Voice input | **not in the contract yet**: shape assumed from the voice PR, see `src/lib/api/voice.ts` |
 
 Error handling: a JSON body `{ "error": { "code", "message", "field" } }` becomes an `ApiError` and, when `field`

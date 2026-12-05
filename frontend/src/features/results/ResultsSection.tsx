@@ -44,7 +44,7 @@ export function ResultsSection({ runner, stale, onAnswer }: ResultsSectionProps)
   const replay = decisionSource === 'replay';
 
   return (
-    <FormSection id={RESULTS_SECTION_ID} step={3} title={t('results.title')}>
+    <FormSection id={RESULTS_SECTION_ID} title={t('results.title')}>
       <div className="space-y-4">
         {replayMode && <ReplayNotice t={t} locale={i18n.language} onExit={runner.exitReplay} />}
 
@@ -216,18 +216,27 @@ function DecisionView({ decision, replay, stale, submitted, extraAnswers, onAnsw
 /** What this result is based on, as entered (in memory only). */
 function EnteredFacts({ values, extraAnswers }: { values: AssessmentFormValues; extraAnswers: Record<string, AnsweredFact> }) {
   const { t, i18n } = useTranslation();
-  const tri = (v: string) => t(`common.${v}`);
+  const answer = (v: string | undefined) => (v ? t(`common.${v}`) : t('review.notAnswered'));
+  const immuno = values.safety.immunodeficiency;
   const rows: [string, string][] = [
     [t('patient.canton.label'), values.canton ? `${t(`cantons.${values.canton}`)} (${values.canton})` : '–'],
     values.birthDate.trim()
       ? [t('patient.birthDate.label'), formatIsoDate(values.birthDate.trim(), i18n.language)]
       : [t('patient.ageYears.label'), values.ageYears.trim()],
-    [t('patient.pregnant.legend'), tri(values.pregnant)],
+    [t('patient.assessmentDate.label'), formatIsoDate(values.assessmentDate, i18n.language)],
+    [t('patient.pregnant.legend'), answer(values.safety.pregnancy)],
     [
       t('patient.immunodeficiency.legend'),
-      values.immunodeficiency === 'unknown' ? tri('unknown') : t(`patient.immunodeficiency.${values.immunodeficiency}`),
+      immuno === 'no'
+        ? t('patient.immunodeficiency.none')
+        : immuno === 'yes' && (values.immunodeficiencySeverity === 'moderate' || values.immunodeficiencySeverity === 'severe')
+          ? t(`patient.immunodeficiency.${values.immunodeficiencySeverity}`)
+          : answer(immuno),
     ],
-    [t('patient.recordAvailable.legend'), tri(values.recordAvailable)],
+    [
+      t('review.label.historyStatus'),
+      values.historyStatus ? t(`review.historyStatus.${values.historyStatus}`) : t('review.notAnswered'),
+    ],
     [
       t('patient.vaccines.legend'),
       values.vaccines.length > 0
@@ -237,7 +246,7 @@ function EnteredFacts({ values, extraAnswers }: { values: AssessmentFormValues; 
           )
         : t('results.allVaccines'),
     ],
-    [t('history.title'), t('results.historyCount', { count: values.history.length })],
+    [t('review.label.records'), t('results.historyCount', { count: values.records.length })],
   ];
   const answers = Object.entries(extraAnswers);
 

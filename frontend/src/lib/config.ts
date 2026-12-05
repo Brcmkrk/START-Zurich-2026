@@ -12,5 +12,38 @@ export const CANTON_CODES = [
 ] as const;
 export type CantonCode = (typeof CANTON_CODES)[number];
 
+/** Booklet upload limits (configurable here). Checked before anything is read or sent. */
+export const UPLOAD_LIMITS = { maxFileBytes: 10 * 1024 * 1024, maxPages: 12 } as const;
+
+/** Image types the booklet upload accepts. */
+export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png'] as const;
+
+/** The contract's /api/booklet/read takes one image per call and no PDF, so PDF upload stays off. */
+export const PDF_SUPPORTED = false;
+
+/**
+ * Demonstration assessment date for the 2027 reimbursement framework (in force from 1 January 2027). Offered as a
+ * clearly labelled preset only: which rules apply on a given date is decided by the backend, never here.
+ */
+export const DEMO_ASSESSMENT_DATE = '2027-01-01';
+
+/** The data the case is built on is frozen on this date (GSK data pack). */
+export const DATASET_DATE = '2026-12-02';
+
 /** Base path for the backend. Vite proxies /api to FastAPI in dev and preview (vite.config.ts). */
 export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+/**
+ * True when the API base is an absolute URL on another machine. Patient data would then leave this device, so the
+ * shell shows a visible warning (relative paths such as "/api" stay on the same origin and are fine).
+ */
+export function isRemoteApiBase(base: string = API_BASE): boolean {
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(base)) return false;
+  try {
+    return !LOCAL_HOSTS.has(new URL(base).hostname.toLowerCase());
+  } catch {
+    return true; // an absolute base that does not parse is not known to be local
+  }
+}

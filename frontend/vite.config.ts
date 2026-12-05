@@ -8,6 +8,16 @@ import tailwindcss from '@tailwindcss/vite';
 const apiTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:8000';
 const proxy = { '/api': { target: apiTarget, changeOrigin: true } };
 
+// Tooling notice only (no patient data): a non-local proxy target sends every entry to another machine.
+try {
+  const host = new URL(apiTarget).hostname.toLowerCase();
+  if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) {
+    console.warn(`[vaxguide] VITE_API_PROXY_TARGET points to ${host}, not this device: entries will leave the laptop.`);
+  }
+} catch {
+  console.warn('[vaxguide] VITE_API_PROXY_TARGET is not a valid URL.');
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { port: 5173, proxy },

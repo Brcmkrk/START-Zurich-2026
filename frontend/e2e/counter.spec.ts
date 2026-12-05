@@ -67,8 +67,14 @@ async function mockApi(page: Page, evidence: Record<string, unknown> = { age_yea
   return decideBodies;
 }
 
-async function askExample(page: Page, question = QUESTION) {
+/** The app lands on the five-section assessment; the counter screen is the navigation item "Schalter". */
+async function openCounter(page: Page) {
   await page.goto('/');
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Schalter', exact: true }).click();
+}
+
+async function askExample(page: Page, question = QUESTION) {
+  await openCounter(page);
   await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(question);
   await page.getByRole('button', { name: 'Beurteilen' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
@@ -161,7 +167,7 @@ test.describe('counter screen', () => {
 
   test('accessibility and layout: compose and case, desktop and phone', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/');
+    await openCounter(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Was fragt die Person?' })).toBeVisible();
     await noSevereA11y(page, 'compose');
     await noHorizontalScroll(page, 'compose');
@@ -191,7 +197,7 @@ test.describe('counter screen', () => {
 
   test('engine unreachable: says so and offers a retry', async ({ page }) => {
     await page.route('**/api/**', (r) => r.abort());
-    await page.goto('/');
+    await openCounter(page);
     await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
     await page.getByRole('button', { name: 'Beurteilen' }).click();
     await expect(page.getByRole('alert')).toBeVisible();

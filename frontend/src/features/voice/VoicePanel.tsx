@@ -7,7 +7,7 @@ import { ServiceUnavailableError } from '../../lib/api/client';
 import { transcribeAudio } from '../../lib/api/voice';
 import { formatIsoDate } from '../../lib/date';
 import { DEFAULT_LOCALE, LOCALE_TO_API, isLocale } from '../../i18n';
-import type { AssessmentFormValues } from '../assessment/schema';
+import type { VoiceFieldValues } from '../assessment/voiceBridge';
 import { extractFields, hasFields, type VoiceExtraction } from './extractFields';
 
 type Phase = 'idle' | 'recording' | 'transcribing';
@@ -35,7 +35,7 @@ function isPermissionError(err: unknown): boolean {
  * chunks live in a ref and are dropped after the request. The text can also be typed, so the panel works without a
  * microphone or without the transcription service.
  */
-export function VoicePanel({ onFields }: { onFields: (values: Partial<AssessmentFormValues>) => void }): JSX.Element {
+export function VoicePanel({ onFields }: { onFields: (values: VoiceFieldValues) => void }): JSX.Element {
   const { t, i18n } = useTranslation();
   const transcriptId = useId();
   const recordingSupported = canRecord();
