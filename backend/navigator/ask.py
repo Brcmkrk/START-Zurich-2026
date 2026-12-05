@@ -16,7 +16,7 @@ from .conditions import CONDITIONS
 from .engine import InputError, decide
 from .facts import VACCINES, TODAY, add_months, resolve_dose_name
 from .places import MUNICIPALITIES
-from .i18n import LANG_IX, text
+from .i18n import LANG_IX, QUESTIONS, fmt_date, text
 from .sources import Cite
 
 CANTON_NAMES = {
@@ -1151,6 +1151,63 @@ def _upcoming_age(t: str):
     return None, None, None
 
 
+_BIRTH_NUMERIC = (r"(?:born|geb\.?|geboren|née?|né le|née le|date de naissance|d\.?o\.?b\.?|date of birth|geburtsdatum)\s*:?\s*"
+                  r"(?:am|on|le)?\s*(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})")
+_BIRTH_AFTER = r"\b(?:am|le|on)\s+(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})\s+(?:geboren|née?|born)\b"
+_BIRTH_NAMED = (r"(?:born|geb\.?|geboren|née?|date de naissance|d\.?o\.?b\.?|date of birth|geburtsdatum)\s*:?\s*(?:am|on|le)?\s*"
+                r"(\d{1,2})\s*(?:\.|er|st|nd|rd|th)?\s*(" + MONTH_RX + r")\s*,?\s*((?:19|20)\d{2})\b")
+# a pregnancy word that states the person's state now (a wish, a plan or a question states nothing)
+_PREG_STATE = r"pregnan\w*|schwanger\w*|enceinte|incinta"
+_PREG_NOT_STATED = (r"(?:werden|become|get|tomber|ob|whether|si|wish|wunsch|souhaite)\s*$", r"\s*(?:werden|zu\s+werden|\?|geplant|planned|prévue?|wish)")
+_PREG_DENIED_AFTER = r"\s*(?:[:,]\s*)?(?:nein|non|no|ausgeschlossen|exclue?|excluded|ruled\s+out)\b"
+# subject words without the pregnancy words, to tell a woman from a man
+FEMALE_SUBJECT = FEMALE.replace(r"|schwanger\w*|enceinte|pregnan\w*", "")
+
+
+def _age_on(bd: date, on: date = TODAY) -> int:
+    return on.year - bd.year - ((on.month, on.day) < (bd.month, bd.day))
+
+
+def _birth_candidates(t: str, t_rel: str) -> list:
+    """Every birth date the text states for the person (a relative's birth date excluded), in order, without repeats."""
+    found = []
+    for rx in (_BIRTH_NUMERIC, _BIRTH_AFTER, _BIRTH_NAMED):
+        for bm in re.finditer(rx, t_rel):
+            if re.search(r"(?:" + RELATIVE + "|" + CHILD + r")[^.;!?]{0,25}$", t[max(0, bm.start() - 40):bm.start()]):
+                continue
+            if bm.lastindex == 3:
+                try:
+                    d = date(int(bm.group(3)), _month(bm.group(2)), int(bm.group(1))) if _month(bm.group(2)) else None
+                except ValueError:
+                    d = None
+            else:
+                d = _date_from(bm.group(1))
+            if d and d <= TODAY and d not in [x for x, _ in found]:
+                found.append((d, bm))
+    return sorted(found, key=lambda x: x[1].start())
+
+
+def _earliest_birth(patient: dict) -> date | None:
+    """The earliest day the person can have been born: the birth date, else the first day the stated age allows."""
+    if patient.get("birth_date"):
+        try:
+            return date.fromisoformat(patient["birth_date"])
+        except ValueError:
+            return None
+    if patient.get("age_years") is not None:
+        return _years_before(TODAY, patient["age_years"] + 1) + timedelta(days=1)
+    return None
+
+
+def _vaccine_id(kind: str) -> str:
+    """A history entry's vaccine ('dT', 'PCV20', 'ppv23') as the vaccine id of /api/meta."""
+    if kind == "dT":
+        return "dtp_booster"
+    if kind.lower().startswith(("pcv", "ppv")):
+        return "pneumococcal"
+    return kind
+
+
 def extract(question: str) -> dict:
     """Return {"language", "vaccines", "out_of_scope", "patient", "evidence": {fact: words}, "open": [...],
     "dates": [(history index, first day, last day)]}."""
@@ -1166,6 +1223,11 @@ def extract(question: str) -> dict:
             b += 1
         return (question if same else t)[a:b].strip()
 
+    def _due_word(dm) -> bool:
+        """'ET 12.03.2027' is the German due date; the French 'et' ('le 01.10.2026 et le 01.11.2026') is 'and'."""
+        w = re.match(r"\w+", t[dm.start():])
+        return not (w and w.group() == "et") or (same and question[dm.start():dm.start() + 2] == "ET") or _detect_lang(t) == "de"
+
     ev = {}
     patient: dict = {}
     other_people = _other_people(t) + [entry.span() for entry in _RELATIVE_ENTRY.finditer(t)]
@@ -1173,6 +1235,18 @@ def extract(question: str) -> dict:
     if proxy:
         other_people.append((0, proxy.end()))
     t_rel = _mask(_relative_sentences(t), other_people)
+    fact_conflicts = []
+    # two different birth dates of the person ('geboren 12.03.1980 ... geboren am 4.5.1990'): a stated age that fits only
+    # one of them decides; otherwise neither is read and the pharmacist is asked which is right
+    births = _birth_candidates(t, t_rel)
+    birth_conflict = False
+    if len(births) > 1:
+        stated = {a for a, _ in _ages(t_rel)}
+        fit = [(d, bm) for d, bm in births if len(stated) == 1 and next(iter(stated)) == _age_on(d)]
+        if len(fit) != 1:
+            birth_conflict = True
+            fact_conflicts.append({"field": "birth_date", "item": "conflict", "words": [span(bm) for _, bm in births],
+                                   "options": [d.isoformat() for d, _ in births]})
     # birth date or age
     m = re.search(r"(?:born|geb\.?|geboren|née?|né le|née le|date de naissance|d\.?o\.?b\.?|date of birth|geburtsdatum)\s*:?\s*(?:am|on|le)?\s*(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t_rel) or \
         re.search(r"\b(?:am|le|on)\s+(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})\s+(?:geboren|née?|born)\b", t_rel)
@@ -1193,6 +1267,10 @@ def extract(question: str) -> dict:
         bd, m = _short_birth_date(t_rel)
     if not bd:
         bd, m = _turns(t_rel)
+    if birth_conflict:
+        bd = m = None
+    elif len(births) > 1:
+        bd, m = next((d, bm) for d, bm in births if _age_on(d) in {a for a, _ in _ages(t_rel)})
     if m and bd:
         patient["birth_date"] = bd.isoformat()
         ev["birth_date"] = span(m)
@@ -1234,7 +1312,7 @@ def extract(question: str) -> dict:
     # a birth year alone ("Jahrgang 1961", "née en 1961", "born in 1961") is a period: the first day is evaluated and
     # the overlay in ask() evaluates the last day, so a verdict that turns inside the year is asked, never guessed
     birth_year = None
-    if "birth_date" not in patient and "age_years" not in patient:
+    if "birth_date" not in patient and "age_years" not in patient and not birth_conflict:
         m = re.search(r"(?:\bjahrgang|\bjg\.|(?<!\w)\*|\bgeboren(?:\s+im\s+jahr?)?|\bgeb\.|\bn[ée]e?\s+en|\bborn\s+in|"
                       r"\byear\s+of\s+birth|\bann[ée]e\s+de\s+naissance)\s*:?\s*((?:19|20)\d{2})\b", t)
         if m and 1900 <= int(m.group(1)) <= TODAY.year:
@@ -1361,8 +1439,23 @@ def extract(question: str) -> dict:
     if not m and (re.search(FEMALE, t) or re.search(FEMALE_PRONOUN, t)):
         m = re.search(r"(?<![\d.,/])\d{1,2}\s*\+\s*[0-6](?![\d%]|[.,/]\d)", gestation)  # a woman at '22+6': the gestational age
     due_span = None
+    preg_conflict = None
     if m:
         neg = _negated(t, m.start(), m.end())
+        stated = {}
+        for pm in re.finditer(_PREG_STATE, gestation):
+            before, after = gestation[max(0, pm.start() - 30):pm.start()], gestation[pm.end():pm.end() + 30]
+            if re.search(_PREG_NOT_STATED[0], before) or re.match(_PREG_NOT_STATED[1], after):
+                continue
+            denied = _negated(gestation, pm.start(), pm.end()) or bool(re.match(_PREG_DENIED_AFTER, after))
+            # the statement's own words: from the clause start ('nicht schwanger', 'en fait enceinte')
+            a = max(max(gestation.rfind(c, 0, pm.start()) for c in ",;.:!?") + 1, pm.start() - 40)
+            stated.setdefault(not denied, (question if same else t)[a:pm.end()].strip())
+        if len(stated) == 2:
+            # 'nicht schwanger. Korrektur: doch schwanger, 20. Woche': read neither; the week and due date are kept for
+            # the 'pregnant' reading the question evaluates
+            preg_conflict = {"field": "pregnant", "item": "conflict", "words": [stated[False], stated[True]]}
+            neg = False
         patient["pregnant"] = not neg
         ev["pregnant"] = span(m)
         gestation = NUMBER_WORD_RX.sub(lambda x: str(NUMBER_WORDS[x.group(1)]).ljust(len(x.group(1))), gestation)
@@ -1379,16 +1472,19 @@ def extract(question: str) -> dict:
                 if day is not None:
                     patient["pregnancy_day"] = day
                     ev["pregnancy_day"] = span(w)
-        d = re.search(r"\b(?:due|termin|terme|et|geburtstermin|accouchement|dpa)\D{0,15}?(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t)
+        d = next((x for x in re.finditer(r"\b(?:due|termin|terme|et|geburtstermin|accouchement|dpa)\D{0,15}?"
+                                         r"(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t) if _due_word(x)), None) \
+            if patient["pregnant"] else None
         dd = _date_from(d.group(1)) if d else None
         if d and dd:
             patient["due_date"] = dd.isoformat()
             ev["due_date"] = span(d)
             due_span = d.span()
-        else:
-            d = re.search(r"\b(?:due|termin|terme|et|geburtstermin|accouchement)\D{0,15}?(\d{1,2})\.\s?(\d{1,2})\.?(?![\d.])", t)
-            mo = None if d else re.search(r"\b(?:due|termin|terme|et|geburt\w*|accouchement)\D{0,20}?(?:(\d{1,2})\.?\s*(?:er\s+)?)?" + "(" + MONTH_RX + r")"
-                                          r"(?:\s+(\d{1,2})(?:st|nd|rd|th)?\b,?)?(?:\s+((?:19|20)\d{2})\b)?", t)
+        elif patient["pregnant"]:
+            d = next((x for x in re.finditer(r"\b(?:due|termin|terme|et|geburtstermin|accouchement)\D{0,15}?(\d{1,2})\.\s?(\d{1,2})\.?(?![\d.])",
+                                             t) if _due_word(x)), None)
+            mo = None if d else next((x for x in re.finditer(r"\b(?:due|termin|terme|et|geburt\w*|accouchement)\D{0,20}?(?:(\d{1,2})\.?\s*(?:er\s+)?)?" + "(" + MONTH_RX + r")"
+                                          r"(?:\s+(\d{1,2})(?:st|nd|rd|th)?\b,?)?(?:\s+((?:19|20)\d{2})\b)?", t) if _due_word(x)), None)
             day = month = given_year = None
             if d:
                 day, month = int(d.group(1)), int(d.group(2))
@@ -1404,6 +1500,11 @@ def extract(question: str) -> dict:
                     due_span = (d or mo).span()
                 except ValueError:
                     pass
+        if preg_conflict:
+            preg_conflict["if_true"] = {k: patient.pop(k) for k in ("pregnancy_week", "pregnancy_day", "due_date") if k in patient}
+            for k in ("pregnant", "pregnancy_week", "pregnancy_day", "due_date"):
+                ev.pop(k, None)
+            patient.pop("pregnant")
     delivery_pattern = re.compile(r"\b(?:entbunden|accouché[e]?|gave birth|geboren|"
                                   r"(?:gestern|heute|yesterday|hier)\s+(?:einen?\s+)?kaiserschnitt)\b")
     delivery = next(((start, words, d) for start, words in _fact_clauses(t)
@@ -1414,6 +1515,7 @@ def extract(question: str) -> dict:
         start, words, mention = delivery
         d = delivery_pattern.search(t, start + mention.start(), start + mention.end())
         patient["pregnant"] = False
+        preg_conflict = None  # a delivery settles it
         for field in ("pregnancy_week", "pregnancy_day", "due_date"):
             patient.pop(field, None)
             ev.pop(field, None)
@@ -1430,7 +1532,7 @@ def extract(question: str) -> dict:
             if days <= 28:
                 patient["delivery_date"] = (TODAY - timedelta(days=days)).isoformat()
                 ev["delivery_date"] = span(d)
-    if "pregnant" not in patient:
+    if "pregnant" not in patient and not preg_conflict:
         # French 'son' is the possessive ('son carnet'), not the English noun
         male_rx = (MALE.replace("|son|", "|") if _detect_lang(t) == "fr" else MALE) + r"|\b\d{1,3}[- ]jähriger\b"
         male = next((x for x in re.finditer(male_rx, t) if not re.search(RELATIVE + r"$", t[max(0, x.start() - 12):x.end()])), None) \
@@ -1445,6 +1547,19 @@ def extract(question: str) -> dict:
         if male and not female:
             patient["pregnant"] = False
             ev["pregnant"] = span(male)
+    elif patient.get("pregnant"):
+        # 'Mann 45, schwanger': a pregnancy stated for a person the text names only as a man is not read; the pharmacist
+        # is asked
+        male_rx = (MALE.replace("|son|", "|") if _detect_lang(t) == "fr" else MALE) + r"|\b\d{1,3}[- ]jähriger\b"
+        male = next((x for x in re.finditer(male_rx, t) if not re.search(RELATIVE + r"$", t[max(0, x.start() - 12):x.end()])), None)
+        if male and not re.search(FEMALE_SUBJECT, t) and not re.search(FEMALE_PRONOUN, t):
+            preg_conflict = {"field": "pregnant", "item": "conflict", "kind": "male", "words": [span(male), ev.get("pregnant", "")],
+                             "if_true": {k: patient.pop(k) for k in ("pregnancy_week", "pregnancy_day", "due_date") if k in patient}}
+            for k in ("pregnant", "pregnancy_week", "pregnancy_day", "due_date"):
+                ev.pop(k, None)
+            patient.pop("pregnant")
+    if preg_conflict:
+        fact_conflicts.append(preg_conflict)
     t = t_clause
     # nursing home ('I schaffe im Altersheim', 'works at a care home': staff, not a resident)
     m = next((x for x in re.finditer(r"pflegeheim|altersheim|nursing home|care home|\bems\b|établissement médico-social|home médicalisé|"
@@ -1631,6 +1746,7 @@ def extract(question: str) -> dict:
             ev["conditions"] = [span(m)]
     if negated:
         ev["not_present"] = negated
+    open_items.extend(fact_conflicts)
     t = t_clause
     # record: "kein Impfausweis", and a record that is lost or not at hand, or a status the person does not know, is
     # no record (Table 4 note 3 then needs serology or a doctor, D01 p21)
@@ -2262,6 +2378,29 @@ def extract(question: str) -> dict:
         if not any(free(v) for v in vaccines):
             vaccines, found = [], []
             ev.pop("vaccines", None)
+    born = _earliest_birth(patient)
+    if born and hist:
+        ranges = {i: (lo, hi) for i, lo, hi in dates}
+        words = ev.get("history", [])
+        kept, kept_words, kept_dates = [], [], []
+        for i, h in enumerate(hist):
+            lo, hi = ranges.get(i, (date.fromisoformat(h["date"]),) * 2)
+            said = words[i] if i < len(words) else h["date"]
+            if hi < born:
+                open_items.append({"field": "history", "item": "dose_before_birth", "vaccine": _vaccine_id(h["vaccine"]),
+                                   "words": said})
+                continue
+            if lo < born:  # a year or month that starts before the birth: the dose is after the birth
+                lo, h = born, {**h, "date": born.isoformat()}
+            if lo != hi:
+                kept_dates.append((len(kept), lo, hi))
+            kept.append(h)
+            kept_words.append(said)
+        hist, dates = kept, kept_dates
+        if kept_words:
+            ev["history"] = kept_words
+        else:
+            ev.pop("history", None)
     if hist:
         patient["history"] = hist
     # a pertussis product dated after this pregnancy began ('24+3 ... Gestern Boostrix erhalten'): conception is taken two
@@ -2395,6 +2534,17 @@ def ask(req: dict, table=None) -> dict:
     li = LANG_IX.get(lang, 0)
     given = {k: v for k, v in (req.get("patient") or {}).items() if v is not None}
     patient = {**x["patient"], **given}
+    # contradictory statements the text makes: evaluated both ways below, never one reading's guess
+    conflicts = {o["field"]: o for o in x["open"] if o.get("item") == "conflict" and o["field"] not in given}
+    if "age_years" in given:
+        conflicts.pop("birth_date", None)
+    if "birth_date" in conflicts and not patient.get("birth_date") and patient.get("age_years") is None:
+        patient = {**patient, "birth_date": conflicts["birth_date"]["options"][0]}
+    # a dose dated before the birth (also a birth date the pharmacist gives later) is not used
+    born = _earliest_birth(patient)
+    if born and "history" not in given and patient.get("history"):
+        patient = {**patient, "history": [h for h in patient["history"] if h["date"] >= born.isoformat()]}
+    before_birth = [o for o in x["open"] if o.get("item") == "dose_before_birth"]
     oos_line = _oos_answer(x["out_of_scope"], lang) or None
     off = x.get("off_topic")
     if not x["recognised"] and not req.get("vaccines"):
@@ -2472,8 +2622,27 @@ def ask(req: dict, table=None) -> dict:
             and not patient.get("covid19_infection")):
         clarify("covid19_infection", "need_infection_date", ["covid19"], "ask_infection_date")
     if "history" not in given:
-        invalid_dates = {item["vaccine"] for item in x["open"] if item.get("item") == "future_dose"}
+        invalid_dates = {item["vaccine"] for item in x["open"] if item.get("item") in ("future_dose", "dose_before_birth")}
         clarify("history", "need_history_date", invalid_dates, "ask_history_date")
+    notes = [text("ask_dose_before_birth", lang, {"words": o["words"]}) for o in before_birth]
+    for field, item in conflicts.items():
+        if field == "birth_date":
+            variants = [{**patient, "birth_date": v} for v in item["options"]]
+            opts = [{"value": v, "label": fmt_date(date.fromisoformat(v), lang)} for v in item["options"]]
+            key = "ask_birth_conflict"
+        else:
+            variants = [{**patient, "pregnant": True, **item.get("if_true", {})}, {**patient, "pregnant": False}]
+            opts = [{"value": v, "label": QUESTIONS["pregnant"][1][v][li]} for v in (True, False)]
+            key = "ask_pregnant_male" if item.get("kind") == "male" else "ask_pregnant_conflict"
+        sigs = [_sig(decide({**base, "patient": p}, table)) for p in variants]
+        changed = sorted({k for s in sigs for k in _diff(sig, s)} | {k for s in sigs[1:] for k in _diff(sigs[0], s)})
+        words = " / ".join(item["words"])
+        # a birth-date conflict is always asked: the read facts carry no birth date for the counter to send on
+        if changed or field == "birth_date":
+            asks.append(({"field": field, "text": text(key, lang, {"words": words}), "options": opts, "changes": changed},
+                         "ask_fact_conflict_reason"))
+        else:
+            notes.append(text("ask_conflict_same", lang, {"words": words}))
 
     # a dose date known only to its year or month: evaluate the period's first and last day
     if "history" not in given:
@@ -2530,9 +2699,13 @@ def ask(req: dict, table=None) -> dict:
             out = _blank_changed(out, qn["changes"], key, lang)
         # an unresolved condition comes first: the counter answers later questions through /decide with the read facts,
         # which carry the known conditions as a complete list, so a detail asked later would be lost
-        top = max(asks, key=lambda a: (a[0]["field"] == "conditions", len(a[0]["changes"])))[0]
+        # a birth-date conflict comes first: the read facts carry no birth date, so /decide could not run without it;
+        # a pregnancy conflict comes after the conditions (the read facts leave pregnancy open, so the engine asks it)
+        top = max(asks, key=lambda a: (a[0]["field"] == "birth_date" and a[1] == "ask_fact_conflict_reason",
+                                       a[0]["field"] == "conditions", a[1] == "ask_fact_conflict_reason",
+                                       len(a[0]["changes"])))[0]
         out["question"] = top
-    answer = compose(out, lang) + ("\n" + oos_line if oos_line else "")
+    answer = "\n".join(s for s in [compose(out, lang)] + notes + [oos_line] if s)
     return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": out, "answer": answer}
 
 
@@ -2578,7 +2751,8 @@ def _diff(a: dict, b: dict) -> list:
 BLANK_RULE = {"need_exact_date": "unknown.history_date", "need_condition_detail": "unknown.condition_grade",
               "need_injury_kind": "unknown.injury_kind", "need_birth_date": "unknown.birth_date",
               "need_gestation_conflict": "unknown.gestation_conflict", "need_infection_date": "unknown.infection_date",
-              "need_history_date": "unknown.history_date", "need_pregnancy_week": "unknown.pregnancy_week"}
+              "need_history_date": "unknown.history_date", "need_pregnancy_week": "unknown.pregnancy_week",
+              "ask_fact_conflict_reason": "unknown.fact_conflict"}
 
 
 def _blank_changed(o: dict, keys, reason_key: str, lang: str) -> dict:
