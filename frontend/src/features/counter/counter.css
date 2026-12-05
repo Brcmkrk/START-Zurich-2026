@@ -207,7 +207,6 @@ main:has(> div:not([hidden]) > .cx) {
   grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
   gap: 48px;
   align-items: stretch;
-  margin-top: 5vh;
 }
 .cx-compose {
   max-width: 900px;
@@ -1664,9 +1663,6 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
     font-weight: 700;
     color: var(--ink-2);
   }
-  .cx-compose {
-    margin-top: 4vh;
-  }
   .cx-compose-input {
     font-size: 19px;
   }
@@ -1747,3 +1743,118 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   color: #fff;
 }
 
+
+/* ---------- one shell header and footer: as wide as the Impfberatung when it is the visible view ---------- */
+:has(> main > div:not([hidden]) > .cx) > :is(header, footer) {
+  max-width: 1480px;
+}
+.cx-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- case bar: the reference date and, in a case, "Neuer Fall" ---------- */
+.cx-casebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  min-height: 44px;
+}
+
+/* ---------- compose in two steps: 1 the booklet, 2 the question ---------- */
+.cx-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cx-step-h {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-size: clamp(26px, 2.6vw, 36px);
+  line-height: 1.05;
+  font-weight: 800;
+  font-stretch: 110%;
+  letter-spacing: -0.03em;
+}
+.cx-step-h.cx-compose-h {
+  font-size: clamp(30px, 3.4vw, 52px);
+}
+.cx-step-n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  border: 2px solid var(--ink);
+  font-size: 0.55em;
+  font-weight: 800;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  transform: translateY(-0.12em);
+}
+.cx-step-hint,
+.cx-step-line {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.cx-step + .cx-step {
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+.cx-step .cx-booklet-note {
+  margin: 0;
+}
+
+/* ---------- unsure booklet entries, asked in the question rail ---------- */
+.cx-check-product {
+  font-weight: 500;
+  opacity: 0.85;
+}
+.cx-check-why {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.cx-check-why p {
+  margin: 0;
+}
+.cx-check-ask {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.cx-check .cx-link {
+  color: #fff;
+  text-decoration-color: rgb(255 255 255 / 0.55);
+  padding: 14px 22px;
+}
+.cx-check .cx-link:hover {
+  text-decoration-color: #fff;
+}
+.cx-check-other {
+  padding: 12px 22px;
+}
+.cx-provisional {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-wash);
+  font-size: 15px;
+  font-weight: 600;
+}
+.cx-dose-note {
+  grid-column: 1 / -1;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}

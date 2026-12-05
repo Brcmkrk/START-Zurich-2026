@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { BookletEntry } from '../types/api';
-import { blankFacts, bookletDoses, mergeDoses, noBooklet, stillMissing, withBooklet } from '../features/counter/model';
+import { blankFacts, bookletDoses, doubtsOf, mergeDoses, noBooklet, stillMissing, withBooklet } from '../features/counter/model';
 
 const entry = (over: Partial<BookletEntry>): BookletEntry => ({
   id: 'e',
@@ -24,12 +24,46 @@ const entry = (over: Partial<BookletEntry>): BookletEntry => ({
 });
 
 describe('bookletDoses', () => {
-  it('a dated entry becomes an unconfirmed dose for what it counts for', () => {
-    const { doses, unread } = bookletDoses([entry({ vaccine: 'tbe', counts_for: 'herpes_zoster' })], 1);
+  it('an entry the reader is sure of counts at once as a documented dose for what it counts for', () => {
+    const { doses, toCheck, unread } = bookletDoses([entry({ vaccine: 'tbe', counts_for: 'herpes_zoster' })], 1);
     expect(doses).toEqual([
-      { vaccine: 'herpes_zoster', date: '2016-05-02', product: 'Encepur', source: 'booklet', confirmed: false },
+      { vaccine: 'herpes_zoster', date: '2016-05-02', product: 'Encepur', source: 'booklet', confirmed: true },
     ]);
+    expect(toCheck).toEqual([]);
     expect(unread).toEqual([]);
+  });
+
+  it('an unclear entry with a dated reading waits on the check list and is never sent as a dose', () => {
+    const { doses, toCheck } = bookletDoses(
+      [
+        entry({
+          id: 'e7',
+          unclear: true,
+          unclear_reason: "the row may be crossed out or entered by mistake ('falsch' is written next to it)",
+          note: 'falscher Patient',
+        }),
+      ],
+      3,
+    );
+    expect(doses).toEqual([]);
+    expect(toCheck).toEqual([
+      {
+        id: 'p3-e7',
+        page: 3,
+        vaccine: 'tbe',
+        product: 'Encepur',
+        dates: ['2016-05-02'],
+        dateRaw: '2.5.16',
+        doubts: ['crossed'],
+        reason: "the row may be crossed out or entered by mistake ('falsch' is written next to it)",
+        note: 'falscher Patient',
+      },
+    ]);
+  });
+
+  it("a sure dose keeps the reader's note under its key", () => {
+    const { notes } = bookletDoses([entry({ note: 'recopié' })], 1);
+    expect(notes).toEqual({ 'tbe|2016-05-02': 'recopié' });
   });
 
   it('a date that does not exist is listed, never sent', () => {
@@ -38,17 +72,35 @@ describe('bookletDoses', () => {
     expect(unread).toEqual([{ page: 2, text: 'Encepur · 30.2.26' }]);
   });
 
-  it('an unclear date with other readings is listed with them', () => {
-    const { doses, unread } = bookletDoses(
-      [entry({ unclear: true, date: '2019-06-14', date_raw: '14.6.19?', alternatives: ['2019-06-11'] })],
+  it('an unclear date offers every reading, the reader\'s own first', () => {
+    const { doses, toCheck, unread } = bookletDoses(
+      [
+        entry({
+          unclear: true,
+          unclear_reason: 'another reading of the date is 11.6.19; a second read did not find this entry',
+          date: '2019-06-14',
+          date_raw: '14.6.19?',
+          alternatives: ['2019-06-11', '2019-06-14'],
+        }),
+      ],
       1,
     );
     expect(doses).toEqual([]);
-    expect(unread[0]!.text).toBe('Encepur · 14.6.19? · (2019-06-14 / 2019-06-11)');
+    expect(unread).toEqual([]);
+    expect(toCheck[0]).toMatchObject({ dates: ['2019-06-14', '2019-06-11'], doubts: ['date', 'reads'] });
+  });
+
+  it('an unclear entry with no vaccine or no exact reading is listed for a look, never guessed', () => {
+    const { doses, toCheck, unread } = bookletDoses(
+      [entry({ unclear: true, counts_for: null, vaccine: null, product: 'Pocken', date: null, date_raw: '1977' })],
+      2,
+    );
+    expect([doses, toCheck]).toEqual([[], []]);
+    expect(unread).toEqual([{ page: 2, text: 'Pocken · 1977' }]);
   });
 
   it('"other" is not sent; counts_for null means nothing the engine assesses', () => {
-    expect(bookletDoses([entry({ counts_for: 'other' })], 1)).toEqual({ doses: [], unread: [] });
+    expect(bookletDoses([entry({ counts_for: 'other' })], 1)).toEqual({ doses: [], toCheck: [], unread: [], notes: {} });
     expect(bookletDoses([entry({ counts_for: null })], 1).doses).toEqual([]);
   });
 
@@ -79,5 +131,18 @@ describe('withBooklet and stillMissing', () => {
     expect(stillMissing(['canton', 'age'], blankFacts())).toEqual(['canton', 'age']);
     expect(stillMissing(['canton', 'age'], { ...blankFacts(), birth_date: '1958-03-02' })).toEqual(['canton']);
     expect(stillMissing(['canton', 'age'], { ...blankFacts(), canton: 'ZH', age_years: 0 })).toEqual([]);
+  });
+});
+
+describe('doubtsOf', () => {
+  it("names each kind of doubt in the reader's reason once, in the reader's order", () => {
+    expect(
+      doubtsOf(
+        'the date is written with slashes in a US context: day and month order are not certain; the handwriting is ' +
+          'not certain; a second read gives the vaccine as Boostrix; the date lies after today',
+      ),
+    ).toEqual(['order', 'handwriting', 'reads', 'implausible']);
+    expect(doubtsOf('the date is the birth date: it may be the birth date copied into the table')).toEqual(['implausible']);
+    expect(doubtsOf(null)).toEqual([]);
   });
 });

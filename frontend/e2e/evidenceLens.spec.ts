@@ -26,6 +26,7 @@ import {
   tr,
   uploadImages,
   type Locale,
+  openForm,
 } from './support';
 
 const L: Locale = 'en-CH';
@@ -93,7 +94,7 @@ async function expectAligned(page: Page, overlay: Locator) {
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page);
-  await page.goto('/');
+  await openForm(page);
   await switchLanguage(page, L); // the app opens in German; these checks read the English strings
 });
 

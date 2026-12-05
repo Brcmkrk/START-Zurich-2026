@@ -20,6 +20,7 @@ import {
   bookletDoses,
   mergeDoses,
   type BookletState,
+  doseKey,
   noBooklet,
   stillMissing,
   withBooklet,
@@ -311,18 +312,24 @@ export function useCounter(lang: Lang) {
   );
 
   /**
-   * Reads booklet scans (one call per page, in order) and adds their doses to the case unconfirmed: the engine weighs
-   * each with and without it and asks the pharmacist about the one that changes an answer. Entries without a vaccine
-   * or an exact date are listed for a look at the booklet, never guessed.
+   * Reads booklet scans (one call per page, in order). Entries the reader is sure of count at once as documented
+   * doses; unsure ones wait on the check list and are not sent until the pharmacist answers them (resolveCheck).
+   * Entries without a vaccine or an exact date are listed for a look at the booklet, never guessed.
    */
   const addBooklet = useCallback(
     async (files: File[]) => {
       if (!files.length) return;
       const { signal } = reads.current;
-      setS((x) => ({ ...x, booklet: { ...x.booklet, reading: true }, error: null }));
+      setS((x) => ({
+        ...x,
+        booklet: { ...x.booklet, reading: true, progress: { done: 0, total: files.length } },
+        error: null,
+      }));
       const doses = [] as Facts['history'];
+      const toCheck = [] as BookletState['toCheck'];
       const unread = [] as BookletState['unread'];
       const persons = [] as BookletState['persons'];
+      const notes: BookletState['notes'] = {};
       let failed = 0;
       for (const [i, f] of files.entries()) {
         try {
@@ -330,19 +337,36 @@ export function useCounter(lang: Lang) {
           if (signal.aborted) return;
           const got = bookletDoses(r.entries, ref.current.booklet.pages + i + 1);
           doses.push(...got.doses);
+          toCheck.push(...got.toCheck);
           unread.push(...got.unread);
+          Object.assign(notes, got.notes);
           if (r.person) persons.push(r.person);
         } catch (e) {
           if (signal.aborted) return;
           failed += 1;
         }
+        setS((x) => ({ ...x, booklet: { ...x.booklet, progress: { done: i + 1, total: files.length } } }));
       }
       const x = ref.current;
+      // a page read twice (or two photos of one page) asks about an unsure entry once, and never about a dose the
+      // case already holds
+      const held = new Set([...x.facts.history, ...doses].map(doseKey));
+      const asked = new Set(x.booklet.toCheck.map((c) => `${c.vaccine}|${c.dates.join(',')}`));
+      const fresh = toCheck.filter((c) => {
+        const k = `${c.vaccine}|${c.dates.join(',')}`;
+        if (asked.has(k) || c.dates.some((d) => held.has(doseKey({ vaccine: c.vaccine, date: d })))) return false;
+        asked.add(k);
+        return true;
+      });
       const booklet: BookletState = {
+        ...x.booklet,
         pages: x.booklet.pages + files.length,
         failed: x.booklet.failed + failed,
         unread: [...x.booklet.unread, ...unread],
+        toCheck: [...x.booklet.toCheck, ...fresh],
+        notes: { ...x.booklet.notes, ...notes },
         reading: false,
+        progress: null,
         persons: [...x.booklet.persons, ...persons],
       };
       const facts = withBooklet({ ...x.facts, history: mergeDoses(x.facts.history, doses) }, booklet);
@@ -351,6 +375,55 @@ export function useCounter(lang: Lang) {
       // a page the reader could not read is counted in the panel; the case goes on with what was read
       setS((y) => ({ ...y, booklet, missing }));
       await refresh(facts, x.vaccines, { field: '_booklet', from: null, to: facts.history.length - x.facts.history.length });
+    },
+    [refresh],
+  );
+
+  /**
+   * The pharmacist's answer to one unsure booklet entry: the date that stands in the booklet (one of the readings or
+   * typed), which adds the dose as documented, or null, which strikes the entry. Either way it leaves the check list.
+   */
+  const resolveCheck = useCallback(
+    (id: string, date: string | null) => {
+      const x = ref.current;
+      const entry = x.booklet.toCheck.find((c) => c.id === id);
+      if (!entry) return;
+      const toCheck = x.booklet.toCheck.filter((c) => c.id !== id);
+      if (date == null) {
+        setS((y) => ({
+          ...y,
+          booklet: { ...y.booklet, toCheck },
+          receipt: { field: '_check', from: entry.vaccine, to: null, changed: 0, added: 0 },
+          changed: new Set(),
+        }));
+        return;
+      }
+      const dose = { vaccine: entry.vaccine, date, product: entry.product, source: 'booklet' as const, confirmed: true };
+      const notes = entry.note ? { ...x.booklet.notes, [doseKey(dose)]: entry.note } : x.booklet.notes;
+      setS((y) => ({
+        ...y,
+        booklet: { ...y.booklet, toCheck, notes, checked: [...y.booklet.checked, doseKey(dose)] },
+      }));
+      void refresh({ ...x.facts, history: mergeDoses(x.facts.history, [dose]) }, x.vaccines, {
+        field: '_check',
+        from: entry.vaccine,
+        to: date,
+      });
+    },
+    [refresh],
+  );
+
+  /** Strikes a dose read from the booklet (the reader was sure, the pharmacist is not). */
+  const dropDose = useCallback(
+    (key: string) => {
+      const x = ref.current;
+      const dose = x.facts.history.find((h) => doseKey(h) === key);
+      if (!dose) return;
+      void refresh({ ...x.facts, history: x.facts.history.filter((h) => h !== dose) }, x.vaccines, {
+        field: '_drop',
+        from: dose.vaccine,
+        to: dose.date,
+      });
     },
     [refresh],
   );
@@ -380,5 +453,5 @@ export function useCounter(lang: Lang) {
     if (x.decision) void refresh(x.facts, x.vaccines, null, true);
   }, [lang, refresh]);
 
-  return { s, ask, setFact, answer, reset, retry, addBooklet };
+  return { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose };
 }
