@@ -378,7 +378,9 @@ def test_held_reason_names_each_changed_location_once():
     c = {"doc_id": "D05", "title": "RSV-Bulletin", "page": 4, "quote": "x"}
     assert quotes._where_all([c, dict(c, quote="y"), dict(c, quote="z")], "de") == "RSV-Bulletin, S. 4"
     other = dict(c, page=5)
-    assert quotes._where_all([c, other, c], "fr") == "RSV-Bulletin, p. 4; RSV-Bulletin, p. 5"
+    assert quotes._where_all([c, other, c], "fr") == "RSV-Bulletin, p. 4, 5"
+    table = {"doc_id": "T01", "title": "Kantonale Tabelle", "page": None, "quote": "x"}
+    assert quotes._where_all([other, table, c], "de") == "RSV-Bulletin, S. 5, 4; Kantonale Tabelle"
     nopage = dict(c, page=None)
     assert quotes._where_all([nopage, nopage, nopage], "en") == "RSV-Bulletin"
 

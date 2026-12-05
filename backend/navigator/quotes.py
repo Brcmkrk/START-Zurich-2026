@@ -69,7 +69,9 @@ def _pages(path: str, size: int, mtime: int, ex: str) -> list[str]:
         out = subprocess.run(["pdftotext", path, "-"], capture_output=True, text=True, check=True).stdout
         raw = out.split("\f")
     else:
+        import logging
         from pypdf import PdfReader
+        logging.getLogger("pypdf").setLevel(logging.ERROR)  # a replaced file is reported as "changed", not as log noise
         raw = [p.extract_text() or "" for p in PdfReader(path).pages]
     return [norm(p) for p in raw]
 
@@ -346,8 +348,15 @@ def finish(out: dict, lang: str) -> dict:
 
 
 def _where_all(cites: list, lang: str) -> str:
-    """Each changed document and page once, in the order the verdict cites them."""
-    return "; ".join(dict.fromkeys(_where(c, lang) for c in cites))
+    """Each changed document once, with each of its changed pages once, in the order the verdict cites them:
+    "RSV-Bulletin, S. 4, 6; Kantonale Tabelle"."""
+    pages: dict[str, list] = {}
+    for c in cites:
+        got = pages.setdefault(c.get("title") or c.get("doc_id"), [])
+        if c.get("page") and c["page"] not in got:
+            got.append(c["page"])
+    word = "S." if lang == "de" else "p."
+    return "; ".join(f"{t}, {word} {', '.join(map(str, ps))}" if ps else t for t, ps in pages.items())
 
 
 def _where(c: dict, lang: str) -> str:

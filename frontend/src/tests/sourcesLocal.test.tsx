@@ -167,7 +167,7 @@ describe('footer: rules version and the start-up source check', () => {
   });
 });
 
-describe('no product name in any passage the app can show', () => {
+describe('no product name in any recorded answer the app can show', () => {
   // Product names on the Swiss market (backend tests/test_sources_version.py BRANDS). Requests may name the product
   // the patient got (a booklet entry); a passage or answer text never does.
   const BRAND =
@@ -186,11 +186,13 @@ describe('no product name in any passage the app can show', () => {
   });
 
   it.each(files)('%s', (file) => {
-    const quotes: string[] = [];
-    JSON.parse(readFileSync(file, 'utf8'), (k, v) => {
-      if ((k === 'quote' || k === 'quote_local' || k === 'reason' || k === 'headline') && typeof v === 'string') quotes.push(v);
+    // every string of the answer: passages, reasons, labels, calculation steps and the question
+    const texts: string[] = [];
+    JSON.parse(readFileSync(file, 'utf8'), (_k, v) => {
+      if (typeof v === 'string') texts.push(v);
       return v;
     });
-    expect(quotes.filter((q) => BRAND.test(q))).toEqual([]);
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts.filter((q) => BRAND.test(q))).toEqual([]);
   });
 });

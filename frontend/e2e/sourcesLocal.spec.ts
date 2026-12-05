@@ -7,6 +7,7 @@
  *
  * Build first (playwright.config.ts serves the production build):   npm run build && npx playwright test
  */
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import {
   ERROR,
@@ -115,7 +116,22 @@ test.describe('sources in the answer language, data date and rules version', () 
     await expect(fold.locator('blockquote[lang="de"]')).toBeHidden();
     await fold.getByText('Même passage dans l’édition allemande', { exact: true }).click();
     await expect(fold.locator('blockquote[lang="de"]')).toHaveText(FLU_FR.quote);
+    // accessibility of the sheet with the fold open and of the footer line (WCAG 2.2 AA, serious or critical)
+    await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
     await page.keyboard.press('Escape');
+
+    // the patient sheet in French names the French plan, its version and page
+    await page.getByRole('button', { name: 'Pour la personne (allemand)', exact: true }).click();
+    await page.locator('dialog.cx-ps-dialog').getByRole('button', { name: 'FR', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Votre résumé de vaccination' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('.ps-src').first()).toContainText(
+      `${FLU_FR.doc_local!.title}, ${FLU_FR.doc_local!.version}, p. ${FLU_FR.page_local}`,
+    );
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
 
     // footer: the rules version the engine reports, and that every cited passage was found at start
     await expect(page.getByTestId('rules-version')).toHaveText(
