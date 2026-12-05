@@ -96,11 +96,11 @@ def _route(method: str, path: str, body: bytes | None, content_type: str | None 
     if method == "POST" and path == "/api/booklet/read":
         from . import booklet
         try:
-            image, media_type, _lang, birth = booklet.parse_request(body or b"", content_type)
+            image, media_type, lang, birth = booklet.parse_request(body or b"", content_type)
         except ValueError as e:
             return 422, {"error": {"code": "invalid_input", "message": str(e), "field": "image"}}
         try:
-            return 200, booklet.read(image, media_type, birth)
+            return 200, booklet.read(image, media_type, birth, lang)
         except Exception as e:  # noqa: BLE001 - the reader model is unreachable or answered nonsense
             return 502, {"error": {"code": "reader_unavailable", "message": f"Booklet reader failed: {e}", "field": None}}
     if method == "GET" and path == "/api/voice/status":
