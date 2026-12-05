@@ -859,6 +859,9 @@ test.describe('a question outside the eight vaccines (I3)', () => {
     await openCounter(page);
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
     await expect(page.getByText(SUMMARY)).toBeVisible();
+    // the read decides once, then previews every option of the open question; those previews can still be on their
+    // way when the summary shows (CI on DACHS: expected 1, received 4), so all of them are counted before the question
+    await expect.poll(() => bodies.length).toBe(1 + (DECIDE.question?.options?.length ?? 0));
     const afterScan = bodies.length;
     await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('Frau 25, wohne in Zürich, HPV?');
     await page.getByRole('button', { name: 'Beurteilen' }).click();
@@ -1306,6 +1309,8 @@ test.describe('a last-dose date the engine refuses (I1)', () => {
     const rail = page.getByRole('complementary');
     const date = rail.locator('input[type="date"]');
     await expect(date).toHaveAttribute('min', '1985-12-06');
+    // the preview of the option "unknown" is the one request the question sends by itself; counted once it is in
+    await expect.poll(() => bodies.some((b) => b.patient?.vaccination_record_available === false)).toBe(true);
     const sent = bodies.length;
     await date.fill('1975-01-01');
     await expect(rail.getByText('Das Datum liegt vor der Geburt; frühestens 06.12.1985.')).toBeVisible();
