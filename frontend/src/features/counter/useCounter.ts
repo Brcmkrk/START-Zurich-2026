@@ -18,6 +18,7 @@ import {
   type Facts,
   type Evidence,
   bookletDoses,
+  bookletSources,
   mergeDoses,
   type BookletState,
   doseKey,
@@ -343,16 +344,24 @@ export function useCounter(lang: Lang) {
       const unread = [] as BookletState['unread'];
       const persons = [] as BookletState['persons'];
       const notes: BookletState['notes'] = {};
+      const sources: BookletState['sources'] = {};
+      const images: BookletState['images'] = [];
       let failed = 0;
       for (const [i, f] of files.entries()) {
+        const page = ref.current.booklet.pages + i + 1;
         try {
-          const r = await readBooklet(await uprightScan(f), langRef.current, signal);
+          // the evidence lens shows the scan exactly as the reader got it, so a row box and the picture match
+          const upright = await uprightScan(f);
           if (signal.aborted) return;
-          const got = bookletDoses(r.entries, ref.current.booklet.pages + i + 1);
+          images.push({ page, name: f.name, file: upright });
+          const r = await readBooklet(upright, langRef.current, signal);
+          if (signal.aborted) return;
+          const got = bookletDoses(r.entries, page);
           doses.push(...got.doses);
           toCheck.push(...got.toCheck);
           unread.push(...got.unread);
           Object.assign(notes, got.notes);
+          Object.assign(sources, bookletSources(r.entries, page));
           if (r.person) persons.push(r.person);
         } catch (e) {
           if (signal.aborted) return;
@@ -381,6 +390,8 @@ export function useCounter(lang: Lang) {
         reading: false,
         progress: null,
         persons: [...x.booklet.persons, ...persons],
+        images: [...x.booklet.images, ...images],
+        sources: { ...x.booklet.sources, ...sources },
       };
       const facts = withBooklet({ ...x.facts, history: mergeDoses(x.facts.history, doses) }, booklet);
       if (asking.current) {
@@ -420,9 +431,17 @@ export function useCounter(lang: Lang) {
       }
       const dose = { vaccine: entry.vaccine, date, product: entry.product, source: 'booklet' as const, confirmed: true };
       const notes = entry.note ? { ...x.booklet.notes, [doseKey(dose)]: entry.note } : x.booklet.notes;
+      // the kept dose still opens the page it was read from in the evidence lens
+      const source = { page: entry.page, crop: entry.crop ?? null, dateRaw: entry.dateRaw, product: entry.product };
       setS((y) => ({
         ...y,
-        booklet: { ...y.booklet, toCheck, notes, checked: [...y.booklet.checked, doseKey(dose)] },
+        booklet: {
+          ...y.booklet,
+          toCheck,
+          notes,
+          checked: [...y.booklet.checked, doseKey(dose)],
+          sources: { ...y.booklet.sources, [doseKey(dose)]: source },
+        },
       }));
       void refresh({ ...x.facts, history: mergeDoses(x.facts.history, [dose]) }, x.vaccines, {
         field: '_check',

@@ -1,4 +1,4 @@
-import type { BookletEntry, BookletPerson, Citation, Decision, Dose, Verdict, VaccineDecision, VaccineId } from '../../types/api';
+import type { BookletCrop, BookletEntry, BookletPerson, Citation, Decision, Dose, Verdict, VaccineDecision, VaccineId } from '../../types/api';
 import { isIsoDate } from '../../lib/date';
 
 /** The words the engine read for each fact: one string ("a + b") or a list of strings. */
@@ -239,6 +239,26 @@ export function groupCitations(cites: Citation[] | undefined): CiteGroup[] {
 export interface UnreadEntry {
   page: number;
   text: string;
+  /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
+  crop?: BookletCrop | null;
+}
+
+/**
+ * Where a booklet entry stands: the page it was read from, the reader's row box as sent and what it read. Kept per
+ * dose (BookletState.sources) so the evidence lens can open the page an entry came from; never sent to the engine.
+ */
+export interface EntrySource {
+  page: number;
+  crop: BookletCrop | null;
+  dateRaw: string;
+  product: string | null;
+}
+
+/** A scan of this case as it was sent to the reader (upright), for the evidence lens. Memory only. */
+export interface BookletImage {
+  page: number;
+  name: string;
+  file: File;
 }
 
 /** Why the reader is not sure of an entry, as kinds the screen names in the pharmacist's language. */
@@ -260,6 +280,8 @@ export interface CheckEntry {
   /** The reader's reason as written, for anything the kinds do not cover. */
   reason: string | null;
   note: string | null;
+  /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
+  crop?: BookletCrop | null;
 }
 
 export interface BookletState {
@@ -277,6 +299,10 @@ export interface BookletState {
   progress: { done: number; total: number } | null;
   /** The owner as printed on each page read: fills only what the question left open (see withBooklet). */
   persons: BookletPerson[];
+  /** The scans of this case, upright as sent to the reader, by page: the evidence lens shows them. Memory only. */
+  images: BookletImage[];
+  /** Where each dose read from the booklet stands (`doseKey`): page and the reader's row box. */
+  sources: Record<string, EntrySource>;
 }
 
 export const noBooklet = (): BookletState => ({
@@ -289,6 +315,8 @@ export const noBooklet = (): BookletState => ({
   reading: false,
   progress: null,
   persons: [],
+  images: [],
+  sources: {},
 });
 
 /** One value every page agrees on, or null (pages that disagree give no prefill, as in the form's reader). */
@@ -370,13 +398,27 @@ export function bookletDoses(
         doubts: doubtsOf(e.unclear_reason),
         reason: e.unclear_reason,
         note,
+        ...(e.crop ? { crop: e.crop } : {}),
       });
     } else {
       const text = [e.product, e.date_raw, note].filter((x) => x && x.trim()).join(' · ');
-      if (text) unread.push({ page, text });
+      if (text) unread.push({ page, text, ...(e.crop ? { crop: e.crop } : {}) });
     }
   }
   return { doses, toCheck, unread, notes };
+}
+
+/**
+ * Where each dose bookletDoses counts stands in the booklet (`doseKey`): the page and the reader's row box as sent,
+ * so the evidence lens can open it. Never sent to the engine.
+ */
+export function bookletSources(entries: BookletEntry[], page: number): Record<string, EntrySource> {
+  const out: Record<string, EntrySource> = {};
+  for (const d of bookletDoses(entries, page).doses) {
+    const e = entries.find((x) => x.date === d.date && (x.counts_for !== undefined ? x.counts_for : x.vaccine) === d.vaccine);
+    if (e) out[doseKey(d)] = { page, crop: e.crop ?? null, dateRaw: e.date_raw, product: e.product ?? null };
+  }
+  return out;
 }
 
 /** Adds doses the list does not hold yet (same vaccine and day); a dose already confirmed stays confirmed. */

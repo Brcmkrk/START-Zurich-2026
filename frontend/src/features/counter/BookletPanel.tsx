@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Dose } from '../../types/api';
 import { ACCEPTED_IMAGE_TYPES } from '../../lib/config';
@@ -6,6 +6,7 @@ import { fmtDate, type Lang } from './format';
 import { doseKey, type BookletState } from './model';
 import type { MetaLists } from './useMeta';
 import { COUNTER_NS } from './strings';
+import { CounterLensViewer, ShowInBookletButton, type LensTarget } from '../evidence-lens/counter/CounterLens';
 
 /** The file control for booklet scans: one button, several images, read when chosen. */
 export function BookletPick({
@@ -103,6 +104,14 @@ export function BookletPanel({
   const doses = history.map((d, i) => ({ d, i })).filter(({ d }) => d.source === 'booklet');
   const checked = new Set(booklet.checked);
   const headingId = useId();
+  // the entry whose booklet page the evidence lens shows under the list (one at a time)
+  const [shown, setShown] = useState<LensTarget | null>(null);
+  const doseTarget = (d: Dose, key: string): LensTarget | null => {
+    const src = booklet.sources[key];
+    if (!src) return null;
+    const label = `${meta?.vaccineLabel(d.vaccine, lang) ?? d.vaccine} · ${fmtDate(d.date, lang)}`;
+    return { key: `dose:${key}`, page: src.page, crop: src.crop, label };
+  };
   return (
     <section className="cx-booklet" aria-labelledby={headingId}>
       <div className="cx-booklet-head">
@@ -121,6 +130,7 @@ export function BookletPanel({
           {doses.map(({ d, i }) => {
             const key = doseKey(d);
             const note = booklet.notes[key];
+            const target = doseTarget(d, key);
             return (
               <li key={key} className="cx-dose" data-confirmed={d.confirmed !== false}>
                 <span className="cx-dose-what">
@@ -149,6 +159,11 @@ export function BookletPanel({
                   </span>
                 )}
                 {note ? <span className="cx-dose-note">{t('bookletNote', { note })}</span> : null}
+                {target ? (
+                  <span className="cx-dose-lens">
+                    <ShowInBookletButton target={target} onShow={setShown} />
+                  </span>
+                ) : null}
               </li>
             );
           })}
@@ -160,12 +175,17 @@ export function BookletPanel({
           <ul>
             {booklet.unread.map((u, k) => (
               <li key={k}>
-                {t('bookletPage', { page: u.page })}: {u.text}
+                {t('bookletPage', { page: u.page })}: {u.text}{' '}
+                <ShowInBookletButton
+                  target={{ key: `unread:${k}`, page: u.page, crop: u.crop, label: u.text }}
+                  onShow={setShown}
+                />
               </li>
             ))}
           </ul>
         </div>
       ) : null}
+      {shown ? <CounterLensViewer target={shown} onClose={() => setShown(null)} scrollIntoView /> : null}
     </section>
   );
 }
