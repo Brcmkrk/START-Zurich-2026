@@ -16,10 +16,13 @@ from .conditions import CONDITIONS
 from .engine import InputError, decide
 from .facts import VACCINES, TODAY, add_months, resolve_dose_name
 from .places import MUNICIPALITIES
-from .i18n import LANG_IX, text
+from . import sources as S
+from .i18n import LABELS, LANG_IX, QUESTIONS, fmt_date, text
+from .rules import cantonal_cite
+from .sources import Cite
 
 CANTON_NAMES = {
-    "ZH": ["zürich", "zurich", "zuerich", "winterthur", "uster", "dübendorf", "duebendorf", "dietikon", "wetzikon", "kloten", "bülach", "buelach", "horgen", "wädenswil", "waedenswil", "thalwil", "adliswil", "regensdorf", "schlieren", "opfikon", "wallisellen", "volketswil", "meilen", "küsnacht", "illnau-effretikon", "effretikon", "oerlikon", "affoltern am albis", "stäfa", "richterswil"], "BE": ["bern", "berne", "biel", "bienne", "thun", "köniz", "koeniz", "burgdorf", "langenthal", "ostermundigen", "spiez", "steffisburg", "münsingen", "interlaken", "lyss", "worb", "saint-imier", "tramelan", "biel/bienne", "ittigen", "zollikofen", "belp"],
+    "ZH": ["zürich", "zurich", "zuerich", "winterthur", "winterthour", "uster", "dübendorf", "duebendorf", "dietikon", "wetzikon", "kloten", "bülach", "buelach", "horgen", "wädenswil", "waedenswil", "thalwil", "adliswil", "regensdorf", "schlieren", "opfikon", "wallisellen", "volketswil", "meilen", "küsnacht", "illnau-effretikon", "effretikon", "oerlikon", "affoltern am albis", "stäfa", "richterswil"], "BE": ["bern", "berne", "biel", "bienne", "thun", "köniz", "koeniz", "burgdorf", "langenthal", "ostermundigen", "spiez", "steffisburg", "münsingen", "interlaken", "lyss", "worb", "saint-imier", "tramelan", "biel/bienne", "ittigen", "zollikofen", "belp"],
     "LU": ["luzern", "lozärn", "lucerne", "emmen", "kriens", "horw", "ebikon", "sursee", "hochdorf", "willisau", "entlebuch"], "UR": ["uri", "altdorf", "andermatt", "erstfeld"], "SZ": ["schwyz", "einsiedeln", "freienbach", "küssnacht", "lachen", "arth", "goldau"], "OW": ["obwalden", "sarnen", "engelberg", "kerns", "alpnach"], "NW": ["nidwalden", "stans", "hergiswil", "buochs"],
     "GL": ["glarus", "glaris", "näfels", "glarus nord", "glarus süd"], "ZG": ["zug", "zoug", "baar", "cham", "steinhausen", "risch", "rotkreuz", "unterägeri", "oberägeri"], "FR": ["fribourg", "freiburg", "bulle", "villars-sur-glâne", "marly", "murten", "morat", "düdingen", "estavayer", "estavayer-le-lac", "romont", "châtel-saint-denis"], "SO": ["solothurn", "soleure", "olten", "grenchen", "zuchwil", "dornach", "balsthal"],
     "BS": ["basel-stadt", "bâle-ville", "basel stadt", "basel", "bâle", "basle", "riehen", "bettingen"], "BL": ["basel-landschaft", "basel-land", "baselland", "bâle-campagne", "liestal", "allschwil", "muttenz", "pratteln", "binningen", "münchenstein", "sissach", "arlesheim", "birsfelden", "laufen"],
@@ -110,6 +113,112 @@ OUT_OF_SCOPE = {
     "mpox": (r"\bmpox\b|affenpocken|variole du singe|monkeypox", ("Mpox", "Mpox", "Mpox")),
     "chikungunya": (r"chikungunya", ("Chikungunya", "Chikungunya", "Chikungunya")),
 }
+# Where to look for a vaccine outside the eight (/api/ask, read.out_of_scope[].pointer). A vaccine the Swiss plan covers
+# points to its chapter of the Schweizerischer Impfplan 2026 (D01; the DE and FR editions share their page numbers);
+# travel vaccines point to a travel-medicine consultation, because D01 3.3 a says the travel recommendations are
+# published by the EKRM and are not in the plan; the rest point to a doctor. Every quote is verbatim on its page
+# (tests/test_ask_scope.py runs the quote checker on them).
+_D01_TRAVEL = [
+    Cite("D01", 38, "3.3 a", "Für Auslandreisende bestehen internationale Impfvorschriften und Empfehlungen des Expertenkomitees "
+                            "für Reisemedizin (EKRM), welche regelmässig aktualisiert und auf www.healthytravel.ch publiziert werden."),
+    Cite("D01", 38, "3.3 a", "Diese Impfempfehlungen sind im Impfplan nicht aufgeführt.")]
+OOS_POINTER = {
+    "hpv": ("plan", [Cite("D01", 14, "1.4 b", "Impfung gegen humane Papillomviren (HPV) bei 20- bis 26-jährigen jungen Erwachsenen")]),
+    "mmr": ("plan", [Cite("D01", 16, "2", "gegen Masern, Mumps und Röteln (für alle nach 1963 geborenen Personen)")]),
+    "varicella": ("plan", [Cite("D01", 16, "2", "gegen Varizellen (für nicht-immune ungeimpfte oder unvollständig geimpfte Personen "
+                                                "jünger als 40 Jahre)"),
+                           Cite("D01", 31, "3.1 n", "Varizellen: Impfung für Personen ≥ 40 Jahre mit einem erhöhten Komplikations- "
+                                                    "oder Übertragungsrisiko")]),
+    "hepatitis": ("plan", [Cite("D01", 22, "3.1 b", "Hepatitis-A: Impfung für Personen mit einem erhöhten Expositions- oder "
+                                                    "Komplikationsrisiko"),
+                           Cite("D01", 23, "3.1 c", "Hepatitis-B: Impfung für Personen mit einem erhöhten Komplikations-, "
+                                                    "Expositions- oder Übertragungsrisiko")]),
+    "meningococcal_b": ("plan", [Cite("D01", 16, "2", "ggf. fehlende Impfung gegen Meningokokken B und ACWY (bis zum 5. bzw. bis "
+                                                      "zum 20. Geburtstag)")]),
+    "rabies": ("plan", [Cite("D01", 30, "3.1 l", "Tollwut: Impfung für Personen mit einem erhöhten Expositionsrisiko oder nach "
+                                                 "Exposition")]),
+    "yellow_fever": ("travel", _D01_TRAVEL), "typhoid": ("travel", _D01_TRAVEL), "cholera": ("travel", _D01_TRAVEL),
+    "japanese_encephalitis": ("travel", _D01_TRAVEL), "dengue": ("travel", _D01_TRAVEL),
+    "chikungunya": ("travel", _D01_TRAVEL), "travel_vaccines": ("travel", _D01_TRAVEL),
+    "mpox": ("doctor", []),
+}
+# a trip abroad named without a vaccine ('fliegt nächste Woche nach Peru'): one travel item, never the eight
+TRAVEL = (r"\b(?:reise\w*|auslandreise\w*|voyage\w*|voyager|travel\w*|trips?|ferien|vacances|urlaub|holidays?|vacation|"
+          r"flieg\w*|fliegt|reist|(?<!à )(?<!de ma )(?<!de sa )(?<!de ta )(?<!d'une )(?<!pour )part|partir|flying|flies|fly)\b")
+ABROAD = r"\b(?:ausland\w*|(?:à|a) l'étranger|abroad|overseas|tropen\w*|tropiques|tropics|fernreise\w*)\b"
+TRAVEL_TO = (r"\s+(?:[\w'-]+\s+){0,3}?(?:nach|in|im|ins|en|au|aux|to|vers|à)\s+(?:die\s+|den\s+|der\s+|the\s+|la\s+|le\s+|les\s+|l')?"
+             r"([a-zà-ÿ][a-zà-ÿ'-]+)")
+TRAVEL_TO_ONE = (r"(?<![\w'-])(?:nach|in|im|ins|en|au|aux|to|vers|à)\s+(?:die\s+|den\s+|der\s+|the\s+|la\s+|le\s+|les\s+|l')?"
+                 r"([a-zà-ÿ][a-zà-ÿ'-]+)")
+_NOT_A_PLACE = {"hause", "haus", "home", "maison", "der", "die", "das", "ein", "eine", "the", "a", "une", "un"}
+# a question about something other than vaccination: medicines and their dosing
+OTHER_TOPIC = (r"\b(?:dosierung\w*|dosage|posologie|paracetamol|paracétamol|ibuprofen|ibuprofène|aspirin\w*|antibiotik\w*|"
+               r"antibiotique\w*|antibiotics?|schmerzmittel\w*|painkillers?|antidouleur\w*|tablette\w*|comprimés?|pills?)\b")
+# after-care ('Sauna am Abend nach der Impfung?', 'effets secondaires'): not in the data of this tool
+_SHOT = r"(?:[\w-]*(?:impfung|spritze)|(?:\w+\s+)?(?:shot|jab|vaccin\w*|vaccination))"
+_CARE = r"(?:sport\w*|alkohol|alcool|alcohol|duschen|douche|shower|sauna|baden|joggen|jogging|exercise|training|trinken|boire|drink\w*)"
+AFTERCARE = (r"\b(?:nebenwirkung\w*|impfreaktion\w*|effets?\s+(?:secondaires?|indésirables?)|side[- ]effects?|"
+             r"(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r"\b[^.?!]{0,40}?\b" + _CARE + r"|"
+             + _CARE + r"\b[^.?!]{0,40}?\b(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r")\b")
+# 'darf er danach duschen', 'boire de l'alcool ensuite': the vaccination is named elsewhere in the question
+_THEN = r"(?:danach|nachher|anschliessend|anschließend|ensuite|afterwards|after\s+that|après\s+(?:ça|cela))"
+AFTERCARE_THEN = r"\b" + _THEN + r"\b[^.?!]{0,30}?\b" + _CARE + r"\b|\b" + _CARE + r"\b[^.?!]{0,30}?\b" + _THEN + r"(?![\w'])"
+_SIDE_EFFECT = re.compile(r"nebenwirkung|impfreaktion|effets?\s|side[- ]effect")
+# a stated absence of side effects ('Nebenwirkungen bisher keine', 'no side effects so far') is a fact, not a question
+_NONE_AFTER = r"\s*(?::\s*)?(?:\w+\s+){0,2}?(?:keine|keiner|nie|aucun\w*|jamais|none|never)\b"
+# a question that asks for a medicine: 'was soll sie nehmen', 'welches Medikament', 'que prendre', 'which medicine'
+MEDICINE_QUESTION = (r"\bwas\s+(?:\w+\s+){0,4}?(?:nehmen|einnehmen|geben)\b|"
+                     r"\bwelche[smnr]?\s+(?:\w+\s+)?(?:medikament|mittel|tablette|arznei|salbe|tropfen|sirup)\w*|"
+                     r"\bque\s+(?:\w+\s+){0,3}?(?:prendre|donner)\b|"
+                     r"\bquel(?:le)?s?\s+(?:\w+\s+)?(?:médicament|traitement|remède|comprimé|pommade|sirop)s?\b|"
+                     r"\bwhat\s+(?:\w+\s+){0,4}?(?:take|give)\b|"
+                     r"\bwhich\s+(?:\w+\s+)?(?:medicines?|medications?|drugs?|tablets?|pills?|treatments?)\b")
+# 'was tun', 'que faire', 'what to do' asked about a symptom or a disorder
+DO_QUESTION = (r"\bwas\s+(?:\w+\s+){0,3}?(?:tun|machen|hilft|helfen)\b|\bque\s+(?:\w+\s+){0,3}?faire\b|"
+               r"\bqu'est-ce\s+qu[ei']\s*(?:\w+\s+){0,3}?faire\b|\bwhat\s+(?:\w+\s+){0,3}?(?:do|helps?)\b")
+# acute complaints only: a chronic condition ('Bluthochdruck, was tun?') is a fact the eight-vaccine screen uses
+_SYMPTOM_WORDS = (r"kopfschmerz\w*|kopfweh|fieber\w*|schmerz\w*|husten|schnupfen|halsweh|halsschmerz\w*|durchfall|übelkeit|"
+           r"erbrechen|ausschlag|juckreiz|verstopfung|sodbrennen|migräne|schlaflos\w*|"
+           r"fièvre|douleur\w*|mal\s+(?:de|à|au|aux)\s+\w+|maux\s+de\s+\w+|toux|rhume|diarrhée|nausée\w*|vomissement\w*|"
+           r"éruption|démangeaison\w*|insomnie|constipation|migraine|brûlures?\s+d'estomac|"
+           r"headache|fever|pain|cough|cold|sore\s+throat|diarrh\w*|nausea|vomiting|rash|itch\w*|"
+           r"insomnia|heartburn")
+SYMPTOM = r"\b(?:" + _SYMPTOM_WORDS + r")\b"
+# a symptom after a vaccination ('Schmerzen im Arm nach der Grippeimpfung, was tun?'): an after-care question, but it can
+# also tell a past reaction beside a new request, so it never replaces the verdict
+AFTER_SYMPTOM = (r"\b(?:" + _SYMPTOM_WORDS + r")\b[^.?!]{0,30}?\b(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r"\b|"
+                 r"\b(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r"\b[^.?!]{0,30}?\b(?:" + _SYMPTOM_WORDS + r")\b")
+CONTRACEPTION = (r"\b(?:pille\s+danach|notfallverhütung|notfallkontrazepti\w*|verhütung\w*|pilule\s+du\s+lendemain|"
+                 r"contracepti\w*|morning[- ]after\s+pill)\b")
+# words that ask for the vaccination verdict itself, beside an after-care question
+ELIGIBILITY = (r"\b(?:fällig|empfohlen|empfiehlt|bezahlt|zahlt|kasse|krankenkasse|heute|today|due|recommended|covered|pays?|"
+               r"insurance|rembours\w*|recommandé\w*|aujourd'hui|assurance|caisse|braucht|needs?|besoin|soll\w*|should|"
+               r"impfen\s+lassen|se\s+faire\s+vacciner|get\s+(?:the|a|her|his)\s+\w+\s+(?:shot|jab|vaccine))\b")
+# Liechtenstein: the cantonal table covers the 26 cantons only
+LIECHTENSTEIN = r"\b(?:liechtenstein\w*|vaduz|schaan|triesen\w*|balzers|ruggell)\b"
+
+
+def _medicine_for_illness(t: str, med: re.Match) -> bool:
+    """'welches Medikament gegen Grippe?', 'was soll er gegen Grippe nehmen?', 'que prendre contre la grippe ?': a medicine
+    asked against the illness a vaccine is named after. True only when the illness stands in the medicine question's own
+    sentence after gegen/contre/for/against and no vaccine is named anywhere else, so a vaccine asked beside a medicine
+    question ('Grippe? Welches Medikament gegen Kopfschmerzen?') keeps its verdict."""
+    if med.re.pattern != MEDICINE_QUESTION:
+        return False
+    a = max(t.rfind(c, 0, med.start()) for c in ".;!?") + 1
+    ends = [i for i in (t.find(c, med.start()) for c in ".;!?") if i >= 0]
+    b = min(ends) if ends else len(t)
+    named = lambda s: any(re.search(r"(?<![\w-])" + re.escape(w) + GERMAN_SUFFIX + r"(?![\w])", s)
+                          for ws in VACCINE_WORDS.values() for w in ws)
+    against = re.search(r"\b(?:gegen|contre|for|against)\b(.*)", t[a:b])
+    return bool(against and named(against.group(1)) and not named(_mask(t, [(a, b)])))
+
+
+def _pointer(name: str) -> dict:
+    kind, cites = OOS_POINTER.get(name, ("doctor", []))
+    return {"kind": kind, "citations": [c.to_json() for c in cites]}
+
+
 # a word that only asks about vaccination in general ("Welche Impfungen braucht sie?"): all eight are answered
 GENERAL_VACCINE = r"impf\w*|vaccin\w*|vaccine\w*|immuni[sz]\w*|spritze\w*|piq[uû]re\w*|rappel\w*|booster\w*|\bshots?\b|\bjabs?\b|auffrisch\w*"
 
@@ -124,10 +233,26 @@ PERTUSSIS_DOSE = r"(?:boostrix(?:[- ]polio)?|dtpa(?:-ipv)?|tdap(?:-ipv)?|adacel(
 PERTUSSIS_ANY = (r"(?:" + PERTUSSIS_DOSE[3:-1] + r"|(?:vaccin|rappel|dose)\w*\s+(?:contre\s+la\s+|de\s+|anti-?)?coqueluche|"
                  r"keuchhusten\w*(?:impf\w*|booster|auffrisch\w*|spritze)|keuchhusten\b(?=(?:[^.;!?]|(?<=\d)\.(?=\d)){0,60}\b(?:geimpft|verabreicht|erhalten|bekommen)\b)|"
                  r"vaccin\w*\s+(?:contre\s+la\s+)?coqueluche|(?:pertussis|whooping\s+cough)\s+(?:vaccin\w*|jab|shot|booster|dose))")
+# immunosuppressants named by their active substance. D01 p24 (3.1 d, herpes zoster) puts JAK inhibitors among the
+# severely immunosuppressed and "Personen unter Biologika, Azathioprin, niedrig dosiertem Methotrexat" in the lower
+# group; the footnote on D01 p30 (to 3.1 k, Covid-19) names "B-Zell-depletierende Therapien" (anti-CD20) and a
+# "Kombinationstherapie verschiedener immunsupprimierender Medikamente" among the treatments causing severe
+# immunosuppression.
+# active substances and their Swiss brand names ('nimmt Humira'): a brand is read as its substance, never recommended
+JAK_INHIBITORS = r"tofacitinib\w*|baricitinib\w*|upadacitinib\w*|filgotinib\w*|ruxolitinib\w*|xeljanz|olumiant|rinvoq|jyseleca|jakavi"
+B_CELL_DEPLETING = r"rituximab\w*|ocrelizumab\w*|ofatumumab\w*|obinutuzumab\w*|mabthera|rixathon|truxima|ocrevus|kesimpta|gazyvaro"
+IMMUNOSUPPRESSANT_DRUGS = (r"adalimumab\w*|infliximab\w*|etanercept\w*|étanercept\w*|certolizumab\w*|golimumab\w*|"
+                           r"tocilizumab\w*|sarilumab\w*|abatacept\w*|ustekinumab\w*|secukinumab\w*|vedolizumab\w*|"
+                           r"mycoph[eé]nol\w*|ciclosporin\w*|cyclosporin\w*|tacrolimus|sirolimus|everolimus|"
+                           r"évérolimus|cyclophosphamid\w*|leflunomid\w*|léflunomide|fingolimod\w*|"
+                           r"humira|hyrimoz|amgevita|imraldi|idacio|yuflyma|hulio|remicade|inflectra|remsima|enbrel|benepali|"
+                           r"erelzi|cimzia|simponi|actemra|roactemra|kevzara|orencia|stelara|cosentyx|entyvio|cellcept|"
+                           r"myfortic|sandimmun\w*|prograf|advagraf|envarsus|rapamune|certican|endoxan|arava|gilenya|"
+                           + JAK_INHIBITORS + "|" + B_CELL_DEPLETING)
 # definite codes: the words name one code of /api/meta
 CONDITION_WORDS = [
     ("autoimmune_immunosuppressed", r"rheumato\w*|polyarthrite\w*|arthrite rhumato\w*|morbus crohn|crohn\w*|colitis|lupus|psoria\w*"),
-    ("immunosuppressive_therapy", r"methotrex\w*|méthotrex\w*|\bmtx\b|\bbiologi(?:ka|kum|cs?)\b|biothérap\w*|immunosuppress\w*|immunsuppress\w*|kortison\w*|cortison\w*|prednis\w*|azathioprin\w*"),
+    ("immunosuppressive_therapy", r"methotrex\w*|méthotrex\w*|\bmtx\b|\bbiologi(?:ka|kum|cs?)\b|biothérap\w*|immunosuppress\w*|immunsuppress\w*|kortison\w*|cortison\w*|prednis\w*|azathioprin\w*|" + IMMUNOSUPPRESSANT_DRUGS),
     ("cancer_treatment", r"chemo\w*|chimio\w*"),
     ("hematologic_cancer", r"leuk\w*|leucém\w*|lymphom\w*|lymphome\w*|myelom\w*|myélome\w*"),
     ("transplant", r"\w*transplant\w*|greff\w*|spenderniere|spenderorgan\w*|(?:reçu|received|got|bekommen|erhalten|übercho)\s+(?:\w+\s+){0,2}?"
@@ -331,9 +456,11 @@ CLEAN = re.compile(r"\b(?:sauber\w*|oberflächlich\w*|geringfügig\w*|bagatell\w
                    r"kratzer\w*|clean|minor|superficial|small cut|propres?|superficielle?s?|petite?s?\s+(?:coupure|plaie)s?|"
                    r"égratignures?)\b")
 HEALTHY = (r"(?<!wieder )(?<!again )\b(?:healthy|gsund\w*|gesund(?:e[rsnm]?)?|en bonne santé|bonne santé|no (?:chronic )?(?:diseases?|conditions?|illness\w*)|"
-           r"keine (?:chronischen? |anderen? |weiteren? )?(?:vorerkrankung|krankheit|erkrankung)\w*|"
-           r"(?:aucune|pas de) (?:autre )?maladie(?:s)?(?: chroniques?)?)\b")
-MALE = r"\b(?:mann|herr|vater|sohn|bruder|grossvater|grossvater|opa|ehemann|homme|monsieur|père|fils|frère|grand-père|mari|man|male|father|son|brother|grandfather|husband|gentleman)\b"
+           r"(?:keine|ohne) (?:chronischen? |anderen? |weiteren? |bekannten? )?(?:vorerkrankung|krankheit|erkrankung)\w*|"
+           r"(?:aucune|pas de|sans) (?:autre )?maladie(?:s)?(?: chroniques?)?|"
+           r"sans antécédents?(?: (?:médicaux|particuliers|notables|pathologiques))?(?!\s+(?:de\s+|d')?vacc)|"
+           r"no (?:relevant |significant )?(?:past )?medical history|no pre-?existing conditions?)\b")
+MALE = r"\b(?:mann|herr|vater|sohn|bruder|grossvater|grossvater|opa|ehemann|homme|monsieur|père|fils|frère|grand-père|mari|(?<!kann )(?<!darf )(?<!muss )(?<!soll )(?<!sollte )(?<!wann )(?<!wie )(?<!wo )(?<!ob )(?<!was )(?<!wenn )(?<!dass )man(?!\s+(?:sich|das|die|den|dem|es|noch|auch|nicht|im|bei|ab|eine?[nmrs]?|mit|nach|vor|hier|jetzt|heute|schon|gegen|bereits)\b)|male|father|son|brother|grandfather|husband|gentleman)\b"
 FEMALE = (r"\b(?:frau|patientin|mutter|tochter|schwester|grossmutter|oma|ehefrau|femme|madame|patiente|mère|fille|sœur|"
           r"soeur|grand-mère|woman|female|mother|daughter|sister|grandmother|wife|lady|schwanger\w*|enceinte|pregnan\w*)\b")
 # pronouns: German "er/ihn/ihm", French "il" (not the impersonal "il y a", "il faut", "il est possible"), English
@@ -662,6 +789,8 @@ def _illness_at(t: str, start: int, end: int) -> bool:
     if re.fullmatch(PRODUCTS + r"[\w-]*", t[start:end]):
         return False
     after = t[end:end + 16]
+    if re.match(r"[\s-]{0,2}(?:\w*impf|vakzin|vacc|shot|jab|booster|spritze)", after):
+        return False  # 'after the flu shot', 'nach der Grippe-Impfung': the vaccine, not the illness
     if re.match(r"[- ]?(?:infekt\w*|infektion\w*|erkrank\w*|infection\w*|infected|infizier\w*|positiv\w*|"
                 r"krank\w*|durchgemacht|gehabt|getestet|tested|test\w*|disease|illness|maladie|confirm\w*|bestätigt\w*)", after):
         return True
@@ -673,7 +802,9 @@ def _illness_at(t: str, start: int, end: int) -> bool:
                  t[max(0, start - 70):start]):
         return True
     return bool(re.search(r"(?:bestätigt\w*|confirmed|confirmée?s?|hatte|had|a eu|ai eu|(?:a|ai|avait|as)\s+fait|durchgemacht|überstanden|"
-                          r"nach einer?|nach einem|après (?:une?|le|la)|after (?:an?|the))\s+(?:\w+\s+)?(?:le |la |l')?$", before))
+                          r"nach einer?|nach einem|après (?:une?|le|la)|after (?:an?|the))\s+"
+                          # 'après le vaccin grippe', 'after the shot flu': the word between names the vaccine, not the illness
+                          r"(?:(?!vaccin|impf|shot|jab|rappel|booster|spritze|piq)\w+\s+)?(?:le |la |l')?$", before))
 
 
 # A confirmed COVID-19 infection with its date (D01 p16 and p30: the next dose comes at least six months after it). Read
@@ -792,6 +923,45 @@ _SUBJ_OK = re.compile(
 _TITLE = r"(?:herr|frau|mr|mrs|ms|mme|monsieur|madame|m)"
 _PATIENT_PRONOUN = r"\b(?:ich|i|je|j'ai|j'|sie|er|she|he|il|elle|moi|me|myself|herself|himself)(?![\w'])"
 _PLACES = {n.lower() for ns in CANTON_NAMES.values() for n in ns}
+# the pharmacy's place, when the text names it ('Apotheke in Zürich', 'pharmacie à Lausanne', 'in einer Zürcher Apotheke',
+# 'pharmacie genevoise', 'Apotheke im Kanton Thurgau'): the canton of the pharmacy decides what the pharmacy may do
+_PHARMACY_NAMES = {**_PLACE_NAMES, **{n: c for c, ns in CANTON_NAMES.items() for n in ns}}
+_PHARMACY = r"(?:apotheke|pharmacie|pharmacy|drugstore)"
+PHARMACY_PLACE = re.compile(
+    r"\b" + _PHARMACY + r"\s+(?:in|im|à|a|en|au|aux|at|de|du|bei|z|ze)\s+(?:der\s+|dem\s+|la\s+|le\s+|les\s+|the\s+|l')?"
+    r"(?:(?:kanton|canton)\s+(?:de\s+|du\s+|of\s+|d')?)?("
+    + "|".join(re.escape(n) for n in sorted(_PHARMACY_NAMES, key=len, reverse=True)) + r")(?![\w-])")
+PHARMACY_CODE = re.compile(r"(?i:\b" + _PHARMACY + r")\s+(?i:in|im|à|en|at|de|du)\s+(?i:(?:kanton|canton)\s+)?([A-Z]{2})\b")
+PHARMACY_DEMONYM = re.compile(r"\b(?:(" + "|".join(f"(?:{rx})" for rx in DEMONYMS.values()) + r")\s+" + _PHARMACY + r"\w*|"
+                              + _PHARMACY + r"\s+(" + "|".join(f"(?:{rx})" for rx in DEMONYMS.values()) + r"))\b")
+# a question about what pharmacies in a canton may do, with no person in it ('Ab welchem Alter darf eine Apotheke im
+# Kanton Thurgau gegen Gürtelrose impfen?'): the cantonal table answers it without the person's age
+PERMISSION_QUESTION = (
+    r"\bab welchem alter\b|\bab wie vielen? jahren\b|\bmindestalter\b|\balterslimite\b|"
+    r"\b(?:à partir de|dès) quel âge\b|\bâge (?:minimum|minimal)\b|\blimite d'âge\b|"
+    r"\b(?:from|at) what age\b|\bminimum age\b|\bage limit\b|"
+    r"\b(?:darf|dürfen|kann|können)\s+(?:eine|die)\s+apotheke\w*\s+(?:im\s+kanton\s+[\w-]+\s+|in\s+[\w-]+\s+)?(?:gegen\s+[\w-]+\s+)?impfen\b|"
+    r"\b(?:darf|dürfen|kann|können)\s+apotheken\b|"
+    r"\b(?:une|la|les)\s+pharmacies?\s+(?:\w+\s+){0,3}?(?:peu[vt]\w*|a-t-elle le droit|ont-elles le droit|"
+    r"(?:est|sont)-elles? autorisées?)\b|"
+    r"\b(?:can|may)\s+(?:a\s+|the\s+)?pharmac(?:y|ies|ists?)\b")
+
+
+def _pharmacy_canton(t: str, question: str):
+    """(canton code, match) of the pharmacy the text names, or (None, None)."""
+    m = PHARMACY_PLACE.search(t)
+    if m:
+        return _PHARMACY_NAMES[m.group(1)], m
+    m = PHARMACY_CODE.search(question)
+    if m and m.group(1) in CODES:
+        return m.group(1), m
+    m = PHARMACY_DEMONYM.search(t)
+    if m:
+        word = m.group(1) or m.group(2)
+        code = next((c for c, rx in DEMONYMS.items() if re.fullmatch(rx, word)), None)
+        if code:
+            return code, m
+    return None, None
 
 
 def _subject_ok(w: str, prev: str = "") -> bool:
@@ -1038,6 +1208,45 @@ def _turns(t: str):
     return None, None
 
 
+# Italian: the tool answers in German, French or English only. An Italian question is read through a word list into the
+# French reader (the closest one: same word order for age, pregnancy and dates), and the answer says so in Italian.
+ITALIAN_HINTS = (r"\b(?:anni|donna|uomo|signora|signore|vaccino|vaccinazione|vaccinarsi|incinta|settimane|gravidanza|contro|"
+                 r"della|dello|degli|antinfluenzale|zecche|richiamo|pertosse|tetano|sano|sana|ultima|oggi|può|vorrebbe|"
+                 r"nel|farmacia|fuoco|malattia|malattie|anche|sono|nessuna|dose\s+nel|pneumococco|meningococco)\b")
+_IT_MONTHS = {"gennaio": "janvier", "febbraio": "février", "marzo": "mars", "aprile": "avril", "maggio": "mai",
+              "giugno": "juin", "luglio": "juillet", "agosto": "août", "settembre": "septembre", "ottobre": "octobre",
+              "dicembre": "décembre"}
+ITALIAN_WORDS = [
+    (r"(\d{1,3})\s*anni\s+fa\b", r"il y a \1 ans"), (r"(\d{1,3})\s*-?enne\b", r"\1 ans"), (r"\banni\b", "ans"),
+    (r"\banno\b", "an"), (r"\bdonna\b", "femme"), (r"\bsignora\b", "madame"), (r"\buomo\b", "homme"),
+    (r"\bsignore\b", "monsieur"), (r"\bpaziente\b", "patient"), (r"\bnon\s+(?:è\s+)?incinta\b", "pas enceinte"),
+    (r"\bincinta\b", "enceinte"), (r"\bsettiman[ae]\b", "semaines"), (r"\bgravidanza\b", "grossesse"),
+    (r"\bvaccino\s+antinfluenzale\b", "vaccin contre la grippe"), (r"\bantinfluenzale\b", "contre la grippe"),
+    (r"\bvaccin(?:o|azione|azioni|arsi|are)\b", "vaccin"), (r"\bzecch[ea]\b", "tiques"), (r"\bencefalite\b", "encéphalite"),
+    (r"\bfuoco\s+di\s+sant'?\s*antonio\b", "zona"), (r"\btetano\b", "tétanos"), (r"\bpertosse\b", "coqueluche"),
+    (r"\bdifterite\b", "diphtérie"), (r"\brichiamo\b", "rappel"), (r"\bpneumococc(?:o|hi|ico)\b", "pneumocoque"),
+    (r"\bmeningococc(?:o|hi|ico)\b", "méningocoque"), (r"\bvirus\s+respiratorio\s+sinciziale\b", "vrs"),
+    (r"\bin\s+buona\s+salute\b", "en bonne santé"), (r"\bsan[oa]\b", "en bonne santé"),
+    (r"\b(?:nessuna|senza)\s+malatti[ae](?:\s+cronich?[ea])?\b", "aucune maladie"),
+    (r"\bnessuna\s+immunodeficienza\b", "pas d'immunodéficience"), (r"\bimmunodepress\w*|immunosoppress\w*", "immunosupprimé"),
+    (r"\bdiabete\b", "diabète"), (r"\basma\b", "asthme"), (r"\bultim[ao]\b", "dernière"), (r"\bprima\s+dose\b", "première dose"),
+    (r"\bseconda\s+dose\b", "deuxième dose"), (r"\bnel\s+((?:19|20)\d{2})\b", r"en \1"), (r"\boggi\b", "aujourd'hui"),
+    (r"\bcontro\b", "contre"), (r"\bfarmacia\b", "pharmacie"), (r"\bcassa\s+malati\b", "caisse maladie"),
+    (r"\bnon\b", "pas"), (r"\b(" + "|".join(_IT_MONTHS) + r")\b", lambda m: _IT_MONTHS[m.group(1)]),
+]
+
+
+def _italian(t: str) -> bool:
+    """Two distinct Italian words that are neither German nor French."""
+    return len(set(re.findall(ITALIAN_HINTS, t))) >= 2
+
+
+def _from_italian(t: str) -> str:
+    for rx, rpl in ITALIAN_WORDS:
+        t = re.sub(rx, rpl, t)
+    return t
+
+
 def _repair_vaccine_typo(t: str) -> str:
     if not re.search(GENERAL_VACCINE, t):
         return t
@@ -1093,10 +1302,86 @@ def _upcoming_age(t: str):
     return None, None, None
 
 
+_BIRTH_NUMERIC = (r"(?:born|geb\.?|geboren|née?|né le|née le|date de naissance|d\.?o\.?b\.?|date of birth|geburtsdatum)\s*:?\s*"
+                  r"(?:am|on|le)?\s*(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})")
+_BIRTH_AFTER = r"\b(?:am|le|on)\s+(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})\s+(?:geboren|née?|born)\b"
+_BIRTH_NAMED = (r"(?:born|geb\.?|geboren|née?|date de naissance|d\.?o\.?b\.?|date of birth|geburtsdatum)\s*:?\s*(?:am|on|le)?\s*"
+                r"(\d{1,2})\s*(?:\.|er|st|nd|rd|th)?\s*(" + MONTH_RX + r")\s*,?\s*((?:19|20)\d{2})\b")
+# a pregnancy word that states the person's state now (a wish, a plan or a question states nothing)
+_PREG_STATE = r"pregnan\w*|schwanger\w*|enceinte|incinta"
+_PREG_NOT_STATED = (r"(?:werden|become|get|tomber|ob|whether|si|wish|wunsch|souhaite)\s*$", r"\s*(?:werden|zu\s+werden|\?|geplant|planned|prévue?|wish)")
+_PREG_DENIED_AFTER = r"\s*(?:[:,?]\s*)?(?:nein|non|no|ausgeschlossen|exclue?|excluded|ruled\s+out)\b"
+# 'schwanger? ja', 'enceinte ? oui': a question answered in the text is a statement
+_PREG_CONFIRMED_AFTER = r"\s*[:?]\s*(?:ja|oui|yes)\b"
+
+
+def _preg_wishes(gestation: str) -> list[tuple[int, int]]:
+    """Pregnancy words that state no pregnancy: a wish or plan ('möchte schwanger werden', 'souhaite tomber enceinte',
+    'wants to get pregnant') or an unanswered question ('schwanger?'). An answered question ('schwanger? nein') states."""
+    out = []
+    for pm in re.finditer(_PREG_STATE, gestation):
+        before, after = gestation[max(0, pm.start() - 30):pm.start()], gestation[pm.end():pm.end() + 30]
+        if re.match(_PREG_DENIED_AFTER, after) or re.match(_PREG_CONFIRMED_AFTER, after):
+            continue
+        if re.search(_PREG_NOT_STATED[0], before) or re.match(_PREG_NOT_STATED[1], after):
+            out.append(pm.span())
+    return out
+# subject words without the pregnancy words, to tell a woman from a man
+FEMALE_SUBJECT = FEMALE.replace(r"|schwanger\w*|enceinte|pregnan\w*", "")
+
+
+def _age_on(bd: date, on: date = TODAY) -> int:
+    return on.year - bd.year - ((on.month, on.day) < (bd.month, bd.day))
+
+
+def _birth_candidates(t: str, t_rel: str) -> list:
+    """Every birth date the text states for the person (a relative's birth date excluded), in order, without repeats."""
+    found = []
+    for rx in (_BIRTH_NUMERIC, _BIRTH_AFTER, _BIRTH_NAMED):
+        for bm in re.finditer(rx, t_rel):
+            if re.search(r"(?:" + RELATIVE + "|" + CHILD + r")[^.;!?]{0,25}$", t[max(0, bm.start() - 40):bm.start()]):
+                continue
+            if bm.lastindex == 3:
+                try:
+                    d = date(int(bm.group(3)), _month(bm.group(2)), int(bm.group(1))) if _month(bm.group(2)) else None
+                except ValueError:
+                    d = None
+            else:
+                d = _date_from(bm.group(1))
+            if d and d <= TODAY and d not in [x for x, _ in found]:
+                found.append((d, bm))
+    return sorted(found, key=lambda x: x[1].start())
+
+
+def _earliest_birth(patient: dict) -> date | None:
+    """The earliest day the person can have been born: the birth date, else the first day the stated age allows."""
+    if patient.get("birth_date"):
+        try:
+            return date.fromisoformat(patient["birth_date"])
+        except ValueError:
+            return None
+    if patient.get("age_years") is not None:
+        return _years_before(TODAY, patient["age_years"] + 1) + timedelta(days=1)
+    return None
+
+
+def _vaccine_id(kind: str) -> str:
+    """A history entry's vaccine ('dT', 'PCV20', 'ppv23') as the vaccine id of /api/meta."""
+    if kind == "dT":
+        return "dtp_booster"
+    if kind.lower().startswith(("pcv", "ppv")):
+        return "pneumococcal"
+    return kind
+
+
 def extract(question: str) -> dict:
     """Return {"language", "vaccines", "out_of_scope", "patient", "evidence": {fact: words}, "open": [...],
     "dates": [(history index, first day, last day)]}."""
-    t = _repair_vaccine_typo(question.lower().replace("’", "'"))  # offsets still index the original question
+    t = question.lower().replace("’", "'")
+    italian = _italian(t)
+    if italian:
+        t = _from_italian(t)
+    t = _repair_vaccine_typo(t)  # offsets still index the original question
     same = len(t) == len(question)
 
     def span(m, g=0) -> str:
@@ -1108,6 +1393,11 @@ def extract(question: str) -> dict:
             b += 1
         return (question if same else t)[a:b].strip()
 
+    def _due_word(dm) -> bool:
+        """'ET 12.03.2027' is the German due date; the French 'et' ('le 01.10.2026 et le 01.11.2026') is 'and'."""
+        w = re.match(r"\w+", t[dm.start():])
+        return not (w and w.group() == "et") or (same and question[dm.start():dm.start() + 2] == "ET") or _detect_lang(t) == "de"
+
     ev = {}
     patient: dict = {}
     other_people = _other_people(t) + [entry.span() for entry in _RELATIVE_ENTRY.finditer(t)]
@@ -1115,6 +1405,18 @@ def extract(question: str) -> dict:
     if proxy:
         other_people.append((0, proxy.end()))
     t_rel = _mask(_relative_sentences(t), other_people)
+    fact_conflicts = []
+    # two different birth dates of the person ('geb. 02.02.1971 ... laut Karte geboren am 03.02.1975'): a stated age that fits only
+    # one of them decides; otherwise neither is read and the pharmacist is asked which is right
+    births = _birth_candidates(t, t_rel)
+    birth_conflict = False
+    if len(births) > 1:
+        stated = {a for a, _ in _ages(t_rel)}
+        fit = [(d, bm) for d, bm in births if len(stated) == 1 and next(iter(stated)) == _age_on(d)]
+        if len(fit) != 1:
+            birth_conflict = True
+            fact_conflicts.append({"field": "birth_date", "item": "conflict", "words": [span(bm) for _, bm in births],
+                                   "options": [d.isoformat() for d, _ in births]})
     # birth date or age
     m = re.search(r"(?:born|geb\.?|geboren|née?|né le|née le|date de naissance|d\.?o\.?b\.?|date of birth|geburtsdatum)\s*:?\s*(?:am|on|le)?\s*(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t_rel) or \
         re.search(r"\b(?:am|le|on)\s+(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})\s+(?:geboren|née?|born)\b", t_rel)
@@ -1135,6 +1437,10 @@ def extract(question: str) -> dict:
         bd, m = _short_birth_date(t_rel)
     if not bd:
         bd, m = _turns(t_rel)
+    if birth_conflict:
+        bd = m = None
+    elif len(births) > 1:
+        bd, m = next((d, bm) for d, bm in births if _age_on(d) in {a for a, _ in _ages(t_rel)})
     if m and bd:
         patient["birth_date"] = bd.isoformat()
         ev["birth_date"] = span(m)
@@ -1176,7 +1482,7 @@ def extract(question: str) -> dict:
     # a birth year alone ("Jahrgang 1961", "née en 1961", "born in 1961") is a period: the first day is evaluated and
     # the overlay in ask() evaluates the last day, so a verdict that turns inside the year is asked, never guessed
     birth_year = None
-    if "birth_date" not in patient and "age_years" not in patient:
+    if "birth_date" not in patient and "age_years" not in patient and not birth_conflict:
         m = re.search(r"(?:\bjahrgang|\bjg\.|(?<!\w)\*|\bgeboren(?:\s+im\s+jahr?)?|\bgeb\.|\bn[ée]e?\s+en|\bborn\s+in|"
                       r"\byear\s+of\s+birth|\bann[ée]e\s+de\s+naissance)\s*:?\s*((?:19|20)\d{2})\b", t)
         if m and 1900 <= int(m.group(1)) <= TODAY.year:
@@ -1184,8 +1490,12 @@ def extract(question: str) -> dict:
             birth_year = [date(y, 1, 1).isoformat(), min(date(y, 12, 31), TODAY).isoformat()]
             patient["birth_date"] = birth_year[0]
             ev["birth_date"] = span(m)
+    pharmacy_canton, pharmacy_m = _pharmacy_canton(t, question)
+    t_home = t if not pharmacy_m else t[:pharmacy_m.start()] + " " * (pharmacy_m.end() - pharmacy_m.start()) + t[pharmacy_m.end():]
     # canton: two-letter code in the original case, else a name
     for m in re.finditer(r"\b([A-Z]{2})\b", question):
+        if pharmacy_m and pharmacy_m.start() <= m.start() < pharmacy_m.end():
+            continue
         if m.group(1) in CODES:
             patient["canton"] = m.group(1)
             ev["canton"] = m.group(0)
@@ -1196,7 +1506,7 @@ def extract(question: str) -> dict:
         # the relative is the patient and the place stands
         self_ask = re.search(r"\b(?:i|i'm|ich|je|me|mich|mir|moi|myself|selbst)\b|\bj'", t)
         # (an unpunctuated 'min vater ... wohnt z herisau ich wohne z teufe' ends the relative's part at the first person)
-        t_place = re.sub(RELATIVE + r"(?:(?!" + FIRST_PERSON + r")[^.;!?,])*", lambda x: " " * len(x.group()), t) if self_ask else t
+        t_place = re.sub(RELATIVE + r"(?:(?!" + FIRST_PERSON + r")[^.;!?,])*", lambda x: " " * len(x.group()), t_home) if self_ask else t_home
         # a stay, a holiday or a trip elsewhere ('séjour prévu à Davos', 'Ferien in Zermatt', 'on holiday in Lugano')
         t_place = re.sub(r"\b(?:séjour\w*|vacances|ferien|urlaub|holidays?|vacation|trip|reise\w*|voyage\w*|travel\w*|"
                          r"spending\s+the\s+(?:winter|summer|holidays?)|passe\s+l'hiver|verbringt\s+den\s+winter)\b"
@@ -1219,12 +1529,24 @@ def extract(question: str) -> dict:
             patient["canton"] = best[0]
             ev["canton"] = span(best[2])
         else:
-            hits = [(mm.start(), code, mm) for code, rx in DEMONYMS.items() for mm in [re.search(r"\b(?:" + rx + r")\b", t)] if mm]
+            hits = [(mm.start(), code, mm) for code, rx in DEMONYMS.items() for mm in [re.search(r"\b(?:" + rx + r")\b", t_home)] if mm]
             if len({c for _, c, _ in hits}) == 1:
                 patient["canton"] = hits[0][1]
                 ev["canton"] = span(hits[0][2])
+    # the pharmacy's canton decides what the pharmacy may do (its cantonal rules, T01); a different home canton is kept
+    home_canton = None
+    if pharmacy_canton:
+        if patient.get("canton") and patient["canton"] != pharmacy_canton:
+            home_canton = {"canton": patient["canton"], "words": ev["canton"]}
+        patient["canton"] = pharmacy_canton
+        ev["canton"] = span(pharmacy_m)
+        # D01 p22: the whole of Switzerland except Ticino is a TBE risk area, and the vaccination is recommended for
+        # people 'die in einem Risikogebiet wohnen': a person living outside Ticino at a Ticino pharmacy lives in one
+        if pharmacy_canton == "TI" and home_canton and home_canton["canton"] != "TI":
+            patient["stays_in_tbe_area"] = True
+            ev["stays_in_tbe_area"] = home_canton["words"]
     # D01 p22: a Ticino resident can still be exposed during time spent in a risk area.
-    if patient.get("canton") == "TI":
+    if patient.get("canton") == "TI" and "stays_in_tbe_area" not in patient:
         m = re.search(r"\b(?:wandert?|randonne\w*|hikes?)\b[^.!?;]{0,80}?\b(?:urner\s+wald|canton\s+d'uri)\b", t)
         if m and not _negated(t, m.start(), m.end()) and not re.search(r"\b(?:nicht|pas|never|nie|jamais)\b", m.group()):
             patient["stays_in_tbe_area"] = True
@@ -1238,8 +1560,35 @@ def extract(question: str) -> dict:
     for name, (pat, _labels) in OUT_OF_SCOPE.items():
         mm = re.search(pat, t)
         if mm:
-            oos.append({"vaccine": name, "words": span(mm)})
+            oos.append({"vaccine": name, "words": span(mm), "pointer": _pointer(name)})
             oos_spans.append((mm.start(), mm.end()))
+    # a trip abroad: one travel item, unless a travel vaccine already points to the travel-medicine consultation
+    trip = None
+    if not any(o["pointer"]["kind"] == "travel" for o in oos):
+        for tm in list(re.finditer(ABROAD, t)) + list(re.finditer(TRAVEL, t)):
+            if _negated(t, tm.start(), tm.end()):
+                continue
+            if re.fullmatch(ABROAD, tm.group()):
+                trip = (tm.start(), tm.end())
+                break
+            # the first place word after the travel word, skipping a month ('fliegt im März nach Vietnam')
+            tail = re.split(r"[.;!?]", t[tm.end():tm.end() + 70])[0]
+            for dest in re.finditer(TRAVEL_TO_ONE, tail):
+                if len(tail[:dest.start()].split()) > 4:
+                    break
+                a, b = tm.end() + dest.start(1), tm.end() + dest.end(1)
+                word = dest.group(1)
+                if re.fullmatch(MONTH_RX, word):
+                    continue
+                upper = (question if same else t)[a:a + 1].isupper()
+                if upper and word not in _HOME_NAMES and word not in _NOT_A_PLACE:
+                    trip = (tm.start(), b)
+                break
+            if trip:
+                break
+        if trip:
+            words = (question if same else t)[trip[0]:trip[1]].strip()
+            oos.append({"vaccine": "travel_vaccines", "words": words, "pointer": _pointer("travel_vaccines")})
     # a confirmed COVID-19 infection and its date (the latest one counts); its words are blanked for every scanner below
     t_read = t
     infs = _infections(t)
@@ -1277,14 +1626,35 @@ def extract(question: str) -> dict:
     pertussis_statements = list(_pertussis_statements(t))
     dose_weeks = [(start + w.start(), start + w.end()) for start, _, weeks, _ in pertussis_statements for w in weeks]
     gestation = _mask(_OTHER_PREGNANCY.sub(blank, t), dose_weeks)
+    wishes = _preg_wishes(gestation)
     m = re.search(r"pregnan\w*|schwanger\w*|enceinte|grossesse|\bssw\b|"  # 'SSW' is the pregnancy week
                   r"(?<=\d)\s*sa\b|\b\d{1,2}\s+sa\s*\+|\b\d{1,2}(?:e|ème|eme)\s+semaine\b|"  # '24 SA' (semaines d'aménorrhée)
-                  r"(?:terme|accouchement)\s+prévu|geburtstermin|\bet\s+(?:am|ist|ca\.?)\s+\d|\bdue\s+(?:date|on|in)\b", gestation)
+                  r"(?:terme|accouchement)\s+prévu|geburtstermin|\bet\s+(?:am|ist|ca\.?)\s+\d|\bdue\s+(?:date|on|in)\b",
+                  _mask(gestation, wishes))  # 'möchte schwanger werden' states no pregnancy
     if not m and (re.search(FEMALE, t) or re.search(FEMALE_PRONOUN, t)):
         m = re.search(r"(?<![\d.,/])\d{1,2}\s*\+\s*[0-6](?![\d%]|[.,/]\d)", gestation)  # a woman at '22+6': the gestational age
     due_span = None
+    preg_conflict = None
     if m:
         neg = _negated(t, m.start(), m.end())
+        stated = {}
+        for pm in re.finditer(_PREG_STATE, gestation):
+            before, after = gestation[max(0, pm.start() - 30):pm.start()], gestation[pm.end():pm.end() + 30]
+            if pm.span() in wishes:
+                continue
+            denied = _negated(gestation, pm.start(), pm.end()) or bool(re.match(_PREG_DENIED_AFTER, after))
+            # the statement's own words: from the clause start ('nicht schwanger', 'en fait enceinte')
+            a = max(max(gestation.rfind(c, 0, pm.start()) for c in ",;.:!?") + 1, pm.start() - 40)
+            stated.setdefault(not denied, (question if same else t)[a:pm.end()].strip())
+        if len(stated) == 2:
+            # 'zuerst nicht schwanger, dann doch schwanger in Woche 15': read neither; the week and due date are kept for
+            # the 'pregnant' reading the question evaluates
+            preg_conflict = {"field": "pregnant", "item": "conflict", "words": [stated[False], stated[True]]}
+            neg = False
+        elif stated:
+            # one polarity stated ('möchte schwanger werden, nicht schwanger', 'schwanger? nein'): that statement decides,
+            # not the first pregnancy word
+            neg = not next(iter(stated))
         patient["pregnant"] = not neg
         ev["pregnant"] = span(m)
         gestation = NUMBER_WORD_RX.sub(lambda x: str(NUMBER_WORDS[x.group(1)]).ljust(len(x.group(1))), gestation)
@@ -1301,16 +1671,19 @@ def extract(question: str) -> dict:
                 if day is not None:
                     patient["pregnancy_day"] = day
                     ev["pregnancy_day"] = span(w)
-        d = re.search(r"\b(?:due|termin|terme|et|geburtstermin|accouchement|dpa)\D{0,15}?(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t)
+        d = next((x for x in re.finditer(r"\b(?:due|termin|terme|et|geburtstermin|accouchement|dpa)\D{0,15}?"
+                                         r"(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})", t) if _due_word(x)), None) \
+            if patient["pregnant"] else None
         dd = _date_from(d.group(1)) if d else None
         if d and dd:
             patient["due_date"] = dd.isoformat()
             ev["due_date"] = span(d)
             due_span = d.span()
-        else:
-            d = re.search(r"\b(?:due|termin|terme|et|geburtstermin|accouchement)\D{0,15}?(\d{1,2})\.\s?(\d{1,2})\.?(?![\d.])", t)
-            mo = None if d else re.search(r"\b(?:due|termin|terme|et|geburt\w*|accouchement)\D{0,20}?(?:(\d{1,2})\.?\s*(?:er\s+)?)?" + "(" + MONTH_RX + r")"
-                                          r"(?:\s+(\d{1,2})(?:st|nd|rd|th)?\b,?)?(?:\s+((?:19|20)\d{2})\b)?", t)
+        elif patient["pregnant"]:
+            d = next((x for x in re.finditer(r"\b(?:due|termin|terme|et|geburtstermin|accouchement)\D{0,15}?(\d{1,2})\.\s?(\d{1,2})\.?(?![\d.])",
+                                             t) if _due_word(x)), None)
+            mo = None if d else next((x for x in re.finditer(r"\b(?:due|termin|terme|et|geburt\w*|accouchement)\D{0,20}?(?:(\d{1,2})\.?\s*(?:er\s+)?)?" + "(" + MONTH_RX + r")"
+                                          r"(?:\s+(\d{1,2})(?:st|nd|rd|th)?\b,?)?(?:\s+((?:19|20)\d{2})\b)?", t) if _due_word(x)), None)
             day = month = given_year = None
             if d:
                 day, month = int(d.group(1)), int(d.group(2))
@@ -1326,6 +1699,11 @@ def extract(question: str) -> dict:
                     due_span = (d or mo).span()
                 except ValueError:
                     pass
+        if preg_conflict:
+            preg_conflict["if_true"] = {k: patient.pop(k) for k in ("pregnancy_week", "pregnancy_day", "due_date") if k in patient}
+            for k in ("pregnant", "pregnancy_week", "pregnancy_day", "due_date"):
+                ev.pop(k, None)
+            patient.pop("pregnant")
     delivery_pattern = re.compile(r"\b(?:entbunden|accouché[e]?|gave birth|geboren|"
                                   r"(?:gestern|heute|yesterday|hier)\s+(?:einen?\s+)?kaiserschnitt)\b")
     delivery = next(((start, words, d) for start, words in _fact_clauses(t)
@@ -1336,6 +1714,7 @@ def extract(question: str) -> dict:
         start, words, mention = delivery
         d = delivery_pattern.search(t, start + mention.start(), start + mention.end())
         patient["pregnant"] = False
+        preg_conflict = None  # a delivery settles it
         for field in ("pregnancy_week", "pregnancy_day", "due_date"):
             patient.pop(field, None)
             ev.pop(field, None)
@@ -1352,7 +1731,7 @@ def extract(question: str) -> dict:
             if days <= 28:
                 patient["delivery_date"] = (TODAY - timedelta(days=days)).isoformat()
                 ev["delivery_date"] = span(d)
-    if "pregnant" not in patient:
+    if "pregnant" not in patient and not preg_conflict:
         # French 'son' is the possessive ('son carnet'), not the English noun
         male_rx = (MALE.replace("|son|", "|") if _detect_lang(t) == "fr" else MALE) + r"|\b\d{1,3}[- ]jähriger\b"
         male = next((x for x in re.finditer(male_rx, t) if not re.search(RELATIVE + r"$", t[max(0, x.start() - 12):x.end()])), None) \
@@ -1367,6 +1746,19 @@ def extract(question: str) -> dict:
         if male and not female:
             patient["pregnant"] = False
             ev["pregnant"] = span(male)
+    elif patient.get("pregnant"):
+        # 'Mann 45, schwanger': a pregnancy stated for a person the text names only as a man is not read; the pharmacist
+        # is asked
+        male_rx = (MALE.replace("|son|", "|") if _detect_lang(t) == "fr" else MALE) + r"|\b\d{1,3}[- ]jähriger\b"
+        male = next((x for x in re.finditer(male_rx, t) if not re.search(RELATIVE + r"$", t[max(0, x.start() - 12):x.end()])), None)
+        if male and not re.search(FEMALE_SUBJECT, t) and not re.search(FEMALE_PRONOUN, t):
+            preg_conflict = {"field": "pregnant", "item": "conflict", "kind": "male", "words": [span(male), ev.get("pregnant", "")],
+                             "if_true": {k: patient.pop(k) for k in ("pregnancy_week", "pregnancy_day", "due_date") if k in patient}}
+            for k in ("pregnant", "pregnancy_week", "pregnancy_day", "due_date"):
+                ev.pop(k, None)
+            patient.pop("pregnant")
+    if preg_conflict:
+        fact_conflicts.append(preg_conflict)
     t = t_clause
     # nursing home ('I schaffe im Altersheim', 'works at a care home': staff, not a resident)
     m = next((x for x in re.finditer(r"pflegeheim|altersheim|nursing home|care home|\bems\b|établissement médico-social|home médicalisé|"
@@ -1423,7 +1815,8 @@ def extract(question: str) -> dict:
                     conds.append(code)
             # Drug names alone do not turn inhaled asthma treatment into systemic immunosuppression.
             if inhaled and "immunosuppressive_therapy" in conds and not re.search(
-                    r"methotrex\w*|\bmtx\b|biologi\w*|prednis\w*|azathioprin\w*|\b(?:immunosuppress|immunsuppress)\w*", t):
+                    r"methotrex\w*|\bmtx\b|biologi\w*|prednis\w*|azathioprin\w*|\b(?:immunosuppress|immunsuppress)\w*|"
+                    + IMMUNOSUPPRESSANT_DRUGS, t):
                 conds.remove("immunosuppressive_therapy")
         if item == "diabetes" and graded is None:
             for window in windows:
@@ -1512,7 +1905,8 @@ def extract(question: str) -> dict:
             ev["immunodeficiency"] = span(cd4)
     # a stated intensity of immunosuppression fixes the level (D01 p24: low-dose methotrexate from 50, strong from 18)
     low = re.search(r"niedrig\s*dosiert\w*|low[- ]dose|faible dose|petite dose|basse dose", t)
-    high = re.search(r"hoch\s*dosiert\w*|high[- ]dose|forte dose|haute dose|jak[- ]?inhib\w*|stark immunsupp\w*|intensive?\w* immun\w*", t)
+    high = re.search(r"hoch\s*dosiert\w*|high[- ]dose|forte dose|haute dose|jak[- ]?inhib\w*|stark immunsupp\w*|intensive?\w* immun\w*|"
+                     + JAK_INHIBITORS + "|" + B_CELL_DEPLETING, t)
     sustained_prednisone = re.search(
         r"\bpredniso[nl]\w*\s+(\d+(?:[.,]\d+)?)\s*mg\s+(?:täglich|daily|par jour)\s+"
         r"(?:seit|for|depuis)\s+(\d+)\s+(monat\w*|months?|mois|wochen?|weeks?|semaines?|tag\w*|days?|jours?)\b", t)
@@ -1521,6 +1915,16 @@ def extract(question: str) -> dict:
         days = int(duration) * (28 if unit.startswith("m") else 7 if unit.startswith(("w", "s")) else 1)
         if float(amount.replace(",", ".")) > 20 and days > 14:
             high = sustained_prednisone
+    # two different immunosuppressants together are a combination therapy (D01 p30 footnote): severe
+    if not high:
+        named = {}
+        for dm in re.finditer(r"\b(?:" + IMMUNOSUPPRESSANT_DRUGS + r"|methotrex\w*|méthotrex\w*|\bmtx\b|azathioprin\w*)", t):
+            if not _negated(t, dm.start(), dm.end()):
+                g = dm.group().replace("é", "e")
+                named.setdefault("methotr" if g == "mtx" else g[:7].replace("ciclosp", "cyclosp"), dm)
+        if len(named) >= 2:
+            first, last = min(m.start() for m in named.values()), max(m.end() for m in named.values())
+            high = re.compile(re.escape(t[first:last])).search(t, first)
     if high and any(c in conds for c in ("immunosuppressive_therapy", "autoimmune_immunosuppressed")):
         patient["immunodeficiency"] = "severe"
         ev["immunodeficiency"] = span(high)
@@ -1553,6 +1957,7 @@ def extract(question: str) -> dict:
             ev["conditions"] = [span(m)]
     if negated:
         ev["not_present"] = negated
+    open_items.extend(fact_conflicts)
     t = t_clause
     # record: "kein Impfausweis", and a record that is lost or not at hand, or a status the person does not know, is
     # no record (Table 4 note 3 then needs serology or a doctor, D01 p21)
@@ -1805,7 +2210,7 @@ def extract(question: str) -> dict:
              r"(?P<d1>\d{1,2})\.?\s*(?:er\s+)?(?P<m1>" + MONTH_RX + r")\s+(?P<y1>(?:19|20)\d{2})|"
              r"(?P<m2>" + MONTH_RX + r")\s+(?P<d2>\d{1,2})(?:st|nd|rd|th)?,?\s+(?P<y2>(?:19|20)\d{2})")
     given = (r"\b(?:erhalten|bekommen|bekam|erhielt|verabreicht|geimpft|impfte|gespritzt|gegeben|gemacht|eingetragen|"
-             r"dokumentiert|vermerkt|steht|laut|gem\.|dosis|reçu\w*|eu|fait\w*|administr\w*|injecté\w*|vaccinée?s?|"
+             r"dokumentiert|vermerkt|steht|laut|gem\.|dosis|dosen|doses|reçu\w*|eu|fait\w*|administr\w*|injecté\w*|vaccinée?s?|"
              r"indique|mentionne|inscrit\w*|noté\w*|figure|selon|dose|received|got|had|given|gave|administered|lists?|"
              r"listed|shows?|showed|recorded|documented|remembers?|remembered|recalls?|recalled|according|shot|jab|"
              r"vaccinated|injected|getting|hx|anamnese|anamnèse|history|antécédents|hatte|hat|habe|bestätigt|confirms?|confirmed|"
@@ -1843,6 +2248,9 @@ def extract(question: str) -> dict:
     dose_gap = (r"\s*(?:" + dose_ordinal + r"\s*)?(?:(?:doses?|dosen|dosis)\s+[1-9]\s*)?"
                 r"(?:(?:[1-9]\s*(?:x|mal|fois|dosen|doses?))\s*)?"
                 r"(?:(?:zuletzt|zletscht|im|in|en|am|on|le|vom|du|erhalten|bekommen|reçu\w*|received)\s+)*")
+    bare_ordinal = (r"\s*(?:(?:und|and|et|puis|dann|then)\s+)?(?:die\s+|the\s+|la\s+|le\s+)?(?:zweite\w*|dritte\w*|vierte\w*|"
+                    r"deuxième|seconde?|troisième|quatrième|second|third|fourth|[2-4]\.|[2-4](?:e|ème|nd|rd|th))\s+"
+                    r"(?:(?:dosis|dose|shot|jab|injection|impfung|spritze)\s+)?(?:(?:am|le|on|im|en|in|vom|du)\b|\d)")
     same_day = re.compile(r"\b(?:am selben tag|am gleichen tag|le même jour|on the same day|that same day)\b")
     dose_sentence = re.compile(r"(?:[^.;!?]|(?<=\d)\.(?=\d|\s*(?:" + MONTH_RX +
                                r"|dosis\b|dose\b|impfung\b|spritze\b|teilimpfung\b)))+")
@@ -1880,7 +2288,8 @@ def extract(question: str) -> dict:
         preceding_days = set()
         for lo, hi, ds, vs in windows:
             inherited = False
-            if ds and not vs and len(named_vaccines) == 1 and re.search(dose_ordinal, t[lo:hi]):
+            if ds and not vs and len(named_vaccines) == 1 and (re.search(dose_ordinal, t[lo:hi]) or (
+                    re.match(bare_ordinal, t[lo:hi]) and re.search(dose_ordinal, sent.group()))):
                 vs = [min(sentence_vaccines, key=lambda vx: abs(vx[1].start() - lo))]
             # 'Shingrix on 17 September 2024 and 19 November 2024': a date-only part after 'and' repeats the vaccine before
             # (the segment split stops at the conjunction's first letter, so the part starts inside 'and')
@@ -2184,6 +2593,29 @@ def extract(question: str) -> dict:
         if not any(free(v) for v in vaccines):
             vaccines, found = [], []
             ev.pop("vaccines", None)
+    born = _earliest_birth(patient)
+    if born and hist:
+        ranges = {i: (lo, hi) for i, lo, hi in dates}
+        words = ev.get("history", [])
+        kept, kept_words, kept_dates = [], [], []
+        for i, h in enumerate(hist):
+            lo, hi = ranges.get(i, (date.fromisoformat(h["date"]),) * 2)
+            said = words[i] if i < len(words) else h["date"]
+            if hi < born:
+                open_items.append({"field": "history", "item": "dose_before_birth", "vaccine": _vaccine_id(h["vaccine"]),
+                                   "words": said})
+                continue
+            if lo < born:  # a year or month that starts before the birth: the dose is after the birth
+                lo, h = born, {**h, "date": born.isoformat()}
+            if lo != hi:
+                kept_dates.append((len(kept), lo, hi))
+            kept.append(h)
+            kept_words.append(said)
+        hist, dates = kept, kept_dates
+        if kept_words:
+            ev["history"] = kept_words
+        else:
+            ev.pop("history", None)
     if hist:
         patient["history"] = hist
     # a pertussis product dated after this pregnancy began ('24+3 ... Gestern Boostrix erhalten'): conception is taken two
@@ -2202,13 +2634,16 @@ def extract(question: str) -> dict:
             ev["pertussis_this_pregnancy"] = ev["history"][dose] if dose < len(ev.get("history", [])) else hist[dose]["product"]
     basic = r"(?:grundimmunisierung|grundserie|basic (?:series|immuni[sz]ation|vaccination)|primary series|primovaccination|vaccination de base|série de base)"
     full = r"(vollständig\w*|complete|complète|komplett\w*|full|entière)"
-    m = re.search(basic + r"[\s:=-]*(?:\w+[\s:]+){0,2}?(un|in|not |nicht |pas )?" + full, t) or \
+    # 'vaccination de base contre le tétanos complète': three words between
+    m = re.search(basic + r"[\s:=-]*(?:\w+[\s:]+){0,3}?(un|in|not |nicht |pas )?" + full, t) or \
         re.search(r"(un|in|not |nicht |pas )?" + full + r"\s+(?:\w+\s+){0,1}?" + basic, t) or \
         re.search(r"(nicht |not |pas |un)?(?:vollständig\s+)?grundimmunisiert", t)
     other_vacc = "|".join(rx for rx, _ in OUT_OF_SCOPE.values()) + "|" + "|".join(
         re.escape(w) for v2, ws in VACCINE_WORDS.items() if v2 != "dtp_booster" for w in ws)
     if m and re.search(r"(?:" + other_vacc + r")[\w-]*[\s:-]*$", t[max(0, m.start() - 30):m.start()]):
         m = None  # the basic series of another vaccine
+    if m and re.search(r"(?:" + other_vacc + r")", m.group()):
+        m = None  # 'Grundimmunisierung FSME vollständig', 'vaccination de base FSME complète'
     if m:
         patient["dt_basic_complete"] = not (m.group(1) or "").strip()
         ev["dt_basic_complete"] = span(m)
@@ -2262,11 +2697,48 @@ def extract(question: str) -> dict:
     # 'no vaccine and no fact read' is reported as such, unless the question asks about vaccination in general
     general = re.search(GENERAL_VACCINE, t)
     recognised = bool(vaccines or oos or patient or general or not t.strip())
+    # a question about something else than the eight vaccines: a medicine, or what to do after a vaccination
+    off_topic = None
+    cares = list(re.finditer(AFTERCARE, t_all))
+    if vaccines or general:
+        cares += list(re.finditer(AFTERCARE_THEN, t_all))
+    symptoms = list(re.finditer(AFTER_SYMPTOM, t_all))
+    cares += symptoms
+    care = next((c for c in sorted(cares, key=lambda c: c.start())
+                 if not (_SIDE_EFFECT.match(c.group()) and (_negated(t_all, c.start(), c.end())
+                                                            or re.match(_NONE_AFTER, t_all[c.end():c.end() + 30])))), None)
+    other = (re.search(OTHER_TOPIC, t_all) or re.search(MEDICINE_QUESTION, t_all) or re.search(CONTRACEPTION, t_all)
+             or (re.search(DO_QUESTION, t_all) and re.search(SYMPTOM, t_all)))
+    if care:
+        # the after-care answer alone only when nothing outside the after-care words asks about a vaccine: a vaccine
+        # named elsewhere keeps its verdict and gets the after-care line beside it
+        end = care.end()
+        if re.search(r"(?:impfung|spritze|shot|jab|vaccin\w*|vaccination)$", care.group()):
+            # 'après le vaccin grippe', 'after the shot against flu': the vaccine named right after the shot is its name
+            end += len(re.match(r"(?:\s+(?:contre|gegen|against|for)?\s*(?:la\s+|le\s+|l'|die\s+|the\s+)?[\w-]+)?",
+                                t_all[end:]).group())
+        rest = _mask(t_all, [(care.start(), end)])
+        asks_vaccine = re.search(ELIGIBILITY, rest) or re.search(GENERAL_VACCINE, rest) or any(
+            re.search(r"(?<![\w-])" + re.escape(w) + GERMAN_SUFFIX + r"(?![\w])", rest)
+            for ws in VACCINE_WORDS.values() for w in ws)
+        off_topic = {"kind": "aftercare", "words": span(care), "only": not asks_vaccine and care not in symptoms}
+    elif other and not oos and not general and not hist and (not vaccines or _medicine_for_illness(t_all, other)):
+        off_topic = {"kind": "not_vaccination", "words": span(other), "only": True}
+    permission = re.search(PERMISSION_QUESTION, t_all)
+    if permission and (re.search(MALE, t_all) or re.search(FEMALE, t_all) or re.search(FIRST_PERSON, t_all)):
+        permission = None  # a question about a person, not about what pharmacies may do
+    outside = None
+    if "canton" not in patient:
+        li = re.search(LIECHTENSTEIN, t_all) or re.search(r"(?<![\w-])FL(?![\w-])", question)
+        if li:
+            outside = span(li)
     return {"language": _detect_lang(t_read), "vaccines": vaccines, "out_of_scope": oos, "patient": patient, "evidence": ev,
             "open": open_items, "dates": [(i, lo.isoformat(), hi.isoformat()) for i, lo, hi in dates],
             "birth_year": birth_year,
             "undated_covid_infection": any(v == "" for v, _, _ in infs),
-            "recognised": recognised}
+            "recognised": recognised, "off_topic": off_topic, "outside_switzerland": outside,
+            "home_canton": home_canton, "permission_question": span(permission) if permission else None,
+            "italian": italian}
 
 
 def _years_before(d: date, n: int) -> date:
@@ -2289,7 +2761,16 @@ def _age_at(age: int, at: int):
 
 def ask(req: dict, table=None) -> dict:
     """req: {"question": str, "language"?: de|fr|en, "patient"?: facts from earlier turns, "vaccines"?: [...]}.
-    Facts in req["patient"] (the pharmacist's answers and confirmations) win over facts read from the text."""
+    Facts in req["patient"] (the pharmacist's answers and confirmations) win over facts read from the text.
+    An Italian question gets its answer in the request's language (else the language the reader detects) with a first
+    line, in that language and in Italian, saying the tool answers in German, French or English only."""
+    out = _ask(req, table)
+    if out["read"].get("italian"):
+        out["answer"] = "\n".join(s for s in (text("ask_italian", out["language"]), out["answer"]) if s)
+    return out
+
+
+def _ask(req: dict, table=None) -> dict:
     if not isinstance(req, dict) or not isinstance(req.get("question", ""), str):
         raise InputError('Send {"question": "..."}.', "question")
     for k in req:
@@ -2303,13 +2784,48 @@ def ask(req: dict, table=None) -> dict:
     li = LANG_IX.get(lang, 0)
     given = {k: v for k, v in (req.get("patient") or {}).items() if v is not None}
     patient = {**x["patient"], **given}
-    oos_line = text("ask_out_of_scope", lang, {"names": ", ".join(OUT_OF_SCOPE[o["vaccine"]][1][li] for o in x["out_of_scope"])}) \
-        if x["out_of_scope"] else None
+    # contradictory statements the text makes: evaluated both ways below, never one reading's guess
+    conflicts = {o["field"]: o for o in x["open"] if o.get("item") == "conflict" and o["field"] not in given}
+    if "age_years" in given:
+        conflicts.pop("birth_date", None)
+    if "birth_date" in conflicts and not patient.get("birth_date") and patient.get("age_years") is None:
+        patient = {**patient, "birth_date": conflicts["birth_date"]["options"][0]}
+    # a dose dated before the birth (also a birth date the pharmacist gives later) is not used
+    born = _earliest_birth(patient)
+    if born and "history" not in given and patient.get("history"):
+        patient = {**patient, "history": [h for h in patient["history"] if h["date"] >= born.isoformat()]}
+    before_birth = [o for o in x["open"] if o.get("item") == "dose_before_birth"]
+    oos_line = _oos_answer(x["out_of_scope"], lang) or None
+    off = x.get("off_topic")
     if not x["recognised"] and not req.get("vaccines"):
         return {"language": lang, "read": x, "recognised": False, "missing": [], "decision": None,
                 "answer": text("ask_nothing", lang)}
+    if off and off["only"] and not req.get("vaccines"):
+        key = "ask_aftercare" if off["kind"] == "aftercare" else "ask_not_vaccination"
+        return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": None,
+                "answer": "\n".join(s for s in (text(key, lang), oos_line) if s)}
     if x["out_of_scope"] and not x["vaccines"] and not req.get("vaccines"):
         return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": None, "answer": oos_line}
+    if x.get("outside_switzerland") and not patient.get("canton"):
+        # no 'missing': the counter shows a canton request in place of the answer, and the answer already says to give
+        # the pharmacy's Swiss canton
+        return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": None,
+                "answer": "\n".join(s for s in (text("ask_liechtenstein", lang), oos_line) if s)}
+    if off and off["kind"] == "aftercare":
+        oos_line = "\n".join(s for s in (oos_line, text("ask_aftercare", lang)) if s)
+    if x.get("permission_question") and not patient.get("birth_date") and patient.get("age_years") is None:
+        if not patient.get("canton"):
+            return {"language": lang, "read": x, "recognised": True, "missing": ["canton"], "decision": None,
+                    "answer": text("ask_missing", lang, {"fields": ("Kanton", "canton", "canton")[li]})}
+        perm, lines = _permission_answer(patient["canton"], req.get("vaccines") or x["vaccines"] or VACCINES, table, lang)
+        return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": None, "permission": perm,
+                "answer": "\n".join(s for s in lines + [oos_line] if s)}
+    home = x.get("home_canton")
+    if home and "canton" not in given:
+        line = text("ask_pharmacy_canton", lang, {"home": home["canton"], "pharmacy": patient["canton"]})
+        if home["canton"] == "TI" and "tbe" in (req.get("vaccines") or x["vaccines"] or VACCINES):
+            line += "\n" + text("ask_home_ticino", lang)
+        oos_line = "\n".join(s for s in (line, oos_line) if s)
     vaccines = req.get("vaccines") or x["vaccines"] or VACCINES
     base = {"patient": patient, "vaccines": vaccines, "language": lang}
     for k in ("product_has_ipv",):
@@ -2371,8 +2887,27 @@ def ask(req: dict, table=None) -> dict:
             and not patient.get("covid19_infection")):
         clarify("covid19_infection", "need_infection_date", ["covid19"], "ask_infection_date")
     if "history" not in given:
-        invalid_dates = {item["vaccine"] for item in x["open"] if item.get("item") == "future_dose"}
+        invalid_dates = {item["vaccine"] for item in x["open"] if item.get("item") in ("future_dose", "dose_before_birth")}
         clarify("history", "need_history_date", invalid_dates, "ask_history_date")
+    notes = [text("ask_dose_before_birth", lang, {"words": o["words"]}) for o in before_birth]
+    for field, item in conflicts.items():
+        if field == "birth_date":
+            variants = [{**patient, "birth_date": v} for v in item["options"]]
+            opts = [{"value": v, "label": fmt_date(date.fromisoformat(v), lang)} for v in item["options"]]
+            key = "ask_birth_conflict"
+        else:
+            variants = [{**patient, "pregnant": True, **item.get("if_true", {})}, {**patient, "pregnant": False}]
+            opts = [{"value": v, "label": QUESTIONS["pregnant"][1][v][li]} for v in (True, False)]
+            key = "ask_pregnant_male" if item.get("kind") == "male" else "ask_pregnant_conflict"
+        sigs = [_sig(decide({**base, "patient": p}, table)) for p in variants]
+        changed = sorted({k for s in sigs for k in _diff(sig, s)} | {k for s in sigs[1:] for k in _diff(sigs[0], s)})
+        words = " / ".join(item["words"])
+        # a birth-date conflict is always asked: the read facts carry no birth date for the counter to send on
+        if changed or field == "birth_date":
+            asks.append(({"field": field, "text": text(key, lang, {"words": words}), "options": opts, "changes": changed},
+                         "ask_fact_conflict_reason"))
+        else:
+            notes.append(text("ask_conflict_same", lang, {"words": words}))
 
     # a dose date known only to its year or month: evaluate the period's first and last day
     if "history" not in given:
@@ -2384,7 +2919,11 @@ def ask(req: dict, table=None) -> dict:
                 changed = _diff(sig, _sig(alternate))
                 for current, other in zip(out["vaccines"], alternate["vaccines"]):
                     a, b = current["status"], other["status"]
-                    date_changes_window = (a == b == "due_later" and lo[:7] == hi[:7]
+                    periodic_booster = (current["vaccine"] == "dtp_booster"
+                                        and current["recommended"]["rule_id"] == other["recommended"]["rule_id"]
+                                        and current["recommended"]["rule_id"].startswith("dtp.rec.")
+                                        and "wound" not in current["recommended"]["rule_id"])
+                    date_changes_window = (a == b == "due_later" and lo[:7] == hi[:7] and not periodic_booster
                                            and current["next_due"] != other["next_due"])
                     if (a != b and {a, b} & {"due_later", "up_to_date"}) or date_changes_window:
                         changed = sorted(set(changed) | {f"{current['vaccine']}.recommended"})
@@ -2429,10 +2968,77 @@ def ask(req: dict, table=None) -> dict:
             out = _blank_changed(out, qn["changes"], key, lang)
         # an unresolved condition comes first: the counter answers later questions through /decide with the read facts,
         # which carry the known conditions as a complete list, so a detail asked later would be lost
-        top = max(asks, key=lambda a: (a[0]["field"] == "conditions", len(a[0]["changes"])))[0]
+        # a birth-date conflict comes first: the read facts carry no birth date, so /decide could not run without it;
+        # a pregnancy conflict comes after the conditions (the read facts leave pregnancy open, so the engine asks it)
+        top = max(asks, key=lambda a: (a[0]["field"] == "birth_date" and a[1] == "ask_fact_conflict_reason",
+                                       a[0]["field"] == "conditions", a[1] == "ask_fact_conflict_reason",
+                                       len(a[0]["changes"])))[0]
         out["question"] = top
-    answer = compose(out, lang) + ("\n" + oos_line if oos_line else "")
+    answer = "\n".join(s for s in [compose(out, lang)] + notes + [oos_line] if s)
     return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": out, "answer": answer}
+
+
+def _permission_answer(canton: str, vaccines: list, table, lang: str) -> tuple[list, list]:
+    """What pharmacies in the canton may do for each vaccine, from the cantonal table (T01): allowed from the row's
+    minimum age (16 where the row gives none, as in rules.pharmacy), follow-up doses only, or not on the list. The
+    person's own verdicts need the person's age, which the question does not give."""
+    li = LANG_IX.get(lang, 0)
+    perm, lines = [], []
+    for v in vaccines:
+        rule = table.rule(canton, v) if table else None
+        gen = table.general.get(canton) if table else None
+        name = LABELS[v][li]
+        if rule is None:
+            value, key, min_age = "needs_info", "ask_permission_unknown", None
+        elif rule.permission == "doctor_needed":
+            value, key, min_age = "doctor_needed", "ask_permission_doctor", None
+        else:
+            min_age = rule.min_age or 16
+            value, key = (("followup_doses_only", "ask_permission_followup") if rule.permission == "followup_doses_only"
+                          else ("allowed", "ask_permission_allowed"))
+        cites = [c.to_json() for c in cantonal_cite(rule, gen)] + [S.D03_CANTON.to_json()]
+        perm.append({"vaccine": v, "canton": canton, "value": value, "min_age": min_age, "citations": cites})
+        lines.append(text(key, lang, {"vaccine": name, "canton": canton, "min_age": str(min_age)}))
+    gen = table.general.get(canton) if table else None
+    if gen:
+        conds = [text(k, lang) for flag, k in ((gen.healthy_only, "ask_permission_cond_healthy"),
+                                               (gen.excludes_pregnancy, "ask_permission_cond_pregnancy"),
+                                               (gen.excludes_immunodeficiency, "ask_permission_cond_immuno"),
+                                               (gen.excludes_autoimmune, "ask_permission_cond_autoimmune")) if flag]
+        if conds:
+            lines.append(text("ask_permission_conditions", lang, {"canton": canton, "conditions": ", ".join(conds)}))
+        if gen.assumed:
+            lines.append(text("ask_permission_assumed", lang, {"canton": canton}))
+    lines.append(text("ask_permission_person", lang))
+    return perm, lines
+
+
+def _oos_answer(items: list, lang: str) -> str:
+    """Each item outside the eight is named with where to check it: its plan chapter and page, a travel-medicine
+    consultation, or a doctor."""
+    li = LANG_IX.get(lang, 0)
+
+    def name(o):
+        return OUT_OF_SCOPE[o["vaccine"]][1][li] if o["vaccine"] in OUT_OF_SCOPE else o["words"]
+
+    def where(cites):
+        return "; ".join(text("ask_oos_where", lang, {"section": c["section"], "page": str(c["page"])}) for c in cites)
+
+    lines = []
+    named = [o for o in items if o["vaccine"] in OUT_OF_SCOPE]
+    if named:
+        lines.append(text("ask_out_of_scope", lang, {"names": ", ".join(name(o) for o in named)}))
+    for o in items:
+        if o["pointer"]["kind"] == "plan":
+            lines.append(text("ask_oos_plan", lang, {"names": name(o), "where": where(o["pointer"]["citations"])}))
+    travel = [o for o in items if o["pointer"]["kind"] == "travel"]
+    if travel:
+        lines.append(text("ask_oos_travel", lang, {"names": ", ".join(name(o) for o in travel),
+                                                   "where": where(travel[0]["pointer"]["citations"][:1])}))
+    doctor = [o for o in items if o["pointer"]["kind"] == "doctor"]
+    if doctor:
+        lines.append(text("ask_oos_doctor", lang, {"names": ", ".join(name(o) for o in doctor)}))
+    return "\n".join(lines)
 
 
 def _sig(o: dict) -> dict:
@@ -2449,7 +3055,8 @@ def _diff(a: dict, b: dict) -> list:
 BLANK_RULE = {"need_exact_date": "unknown.history_date", "need_condition_detail": "unknown.condition_grade",
               "need_injury_kind": "unknown.injury_kind", "need_birth_date": "unknown.birth_date",
               "need_gestation_conflict": "unknown.gestation_conflict", "need_infection_date": "unknown.infection_date",
-              "need_history_date": "unknown.history_date", "need_pregnancy_week": "unknown.pregnancy_week"}
+              "need_history_date": "unknown.history_date", "need_pregnancy_week": "unknown.pregnancy_week",
+              "ask_fact_conflict_reason": "unknown.fact_conflict"}
 
 
 def _blank_changed(o: dict, keys, reason_key: str, lang: str) -> dict:
