@@ -2039,3 +2039,23 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   color: var(--ink-2);
   font-weight: 500;
 }
+
+/* ---------- a case opened from a phone call (#95): when, language, how it ended, the optional booklet ---------- */
+.cx-fromcall {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-wash);
+}
+.cx-fromcall-h {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.cx-fromcall-line {
+  margin: 0;
+  font-size: 15px;
+}

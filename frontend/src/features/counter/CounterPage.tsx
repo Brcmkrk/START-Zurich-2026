@@ -1,3 +1,6 @@
+import { IncomingCallsPanel } from '../calls/IncomingCallsPanel';
+import { counterFactsOfCall, formatCallTime } from '../calls/callBridge';
+import { useOnCallOpened, useOpenCallGuard } from '../voice-agent/VoiceDeskProvider';
 import { viewHeadingId } from '../../app/views';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -18,7 +21,7 @@ import { CounterLensProvider, CounterLensViewer } from '../evidence-lens/counter
 import { factName, factText, fmtDate, type Lang, keepPunct } from './format';
 import { groupCitations, ROWS, toneOf, verdictOf, type RowKey } from './model';
 import { COUNTER_NS, EXAMPLES } from './strings';
-import { useCounter } from './useCounter';
+import { useCounter, type CallOrigin } from './useCounter';
 import { useMeta } from './useMeta';
 import '@fontsource-variable/archivo/wdth.css';
 import './counter.css';
@@ -41,7 +44,7 @@ export function CounterPage() {
   const { t: tApp } = useTranslation();
   const lang = LOCALE_TO_API[currentLocale()] as Lang;
   const meta = useMeta();
-  const { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose } = useCounter(lang);
+  const { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose, openCall } = useCounter(lang);
   const [composing, setComposing] = useState(true);
   const [draft, setDraft] = useState('');
   /** The pharmacist said there is no booklet: the booklet step folds to one line and the question takes focus. */
@@ -55,7 +58,9 @@ export function CounterPage() {
   const draftRef = useRef<HTMLTextAreaElement>(null);
   void i18n.language; // re-render on language change
 
-  const started = !!s.askText || s.booklet.pages > 0 || s.booklet.reading;
+  /** A case opened from a phone call: the pharmacist chose to go on without the booklet for now. */
+  const [callBookletSkipped, setCallBookletSkipped] = useState(false);
+  const started = !!s.askText || s.booklet.pages > 0 || s.booklet.reading || !!s.call;
   const hasCase = started && !composing;
   const q = s.decision?.question ?? null;
   const openCount = s.decision
@@ -109,8 +114,39 @@ export function CounterPage() {
     reset();
     setDraft('');
     setNoBookletChosen(false);
+    setCallBookletSkipped(false);
     show(true);
   }
+
+  // "Open" on a callback queue (here, on the Voice agent view or the form): the call becomes the counter's case. Its
+  // facts go to /api/decide like typed ones; the answers come from that run, never from what the call had shown.
+  // The facts of the call opened last, as opened: a case still equal to them holds nothing an opened call would lose.
+  const callSnapshot = useRef<string | null>(null);
+  useOpenCallGuard(() => {
+    if (draft.trim() || s.askText || s.booklet.pages > 0 || s.booklet.reading) return true;
+    return !!s.call && JSON.stringify([s.facts, s.vaccines]) !== callSnapshot.current;
+  });
+  useOnCallOpened((entry) => {
+    const { facts, vaccines } = counterFactsOfCall(entry);
+    callSnapshot.current = JSON.stringify([facts, vaccines]);
+    setDraft('');
+    setNoBookletChosen(false);
+    setCallBookletSkipped(false);
+    setPreviewIdx(null);
+    setSelection(null);
+    openCall(
+      {
+        id: entry.id,
+        receivedAt: entry.received_at,
+        language: entry.language,
+        complete: entry.complete,
+        openQuestion: entry.open_question?.text || null,
+      },
+      facts,
+      vaccines,
+    );
+    show(false);
+  });
 
   function open(sel: Selection) {
     opener.current = document.activeElement as HTMLElement | null;
@@ -140,6 +176,12 @@ export function CounterPage() {
           </button>
         ) : null}
       </div>
+      {/* says which phone call was just opened; present from the start so screen readers announce the change */}
+      <p className="cx-visually-hidden" aria-live="polite">
+        {s.call ? t('fromCall', { time: formatCallTime(s.call.receivedAt, API_LOCALE[lang]) }) : ''}
+      </p>
+      {/* the callback queue of the voice agent; hidden when the voice loop is not running */}
+      <IncomingCallsPanel />
       {!hasCase ? (
         <div className="cx-compose-grid">
           <section className="cx-compose" aria-labelledby={viewHeadingId('counter')}>
@@ -301,6 +343,18 @@ export function CounterPage() {
             />
           </div>
 
+          {s.call ? (
+            <FromCall
+              call={s.call}
+              lang={lang}
+              showBooklet={!hasScans}
+              skipped={callBookletSkipped}
+              busy={s.booklet.reading}
+              onFiles={(files) => void addBooklet(files)}
+              onSkip={() => setCallBookletSkipped(true)}
+              onUndoSkip={() => setCallBookletSkipped(false)}
+            />
+          ) : null}
           {!s.recognised ? <p className="cx-note">{t('nothingRead')}</p> : null}
           {s.outOfScope.length ? (
             <p className="cx-note" role="status">
@@ -442,6 +496,72 @@ function ReceiptLine({
         </>
       ) : null}
     </p>
+  );
+}
+
+/**
+ * The case came from a phone call: when, in which language, how the call ended, and the booklet step the call could
+ * not have (optional: add photos, or go on without them). The heading is announced when a call is opened.
+ */
+function FromCall({
+  call,
+  lang,
+  showBooklet,
+  skipped,
+  busy,
+  onFiles,
+  onSkip,
+  onUndoSkip,
+}: {
+  call: CallOrigin;
+  lang: Lang;
+  showBooklet: boolean;
+  skipped: boolean;
+  busy: boolean;
+  onFiles: (files: File[]) => void;
+  onSkip: () => void;
+  onUndoSkip: () => void;
+}) {
+  const { t } = useTranslation(COUNTER_NS);
+  const { t: tApp } = useTranslation();
+  const headingId = useId();
+  const time = formatCallTime(call.receivedAt, API_LOCALE[lang]);
+  return (
+    <section className="cx-fromcall" aria-labelledby={headingId} data-call={call.id}>
+      <h2 id={headingId} className="cx-fromcall-h">
+        {t('fromCall', { time })}
+      </h2>
+      <p className="cx-fromcall-line">
+        {t('fromCallLang', { language: tApp(`patientSheet.language.${call.language}`) })}
+      </p>
+      <p className="cx-fromcall-line">
+        {call.complete
+          ? t('fromCallComplete')
+          : call.openQuestion
+            ? t('fromCallOpen', { question: call.openQuestion })
+            : t('fromCallEnded')}
+      </p>
+      {showBooklet ? (
+        skipped ? (
+          <p className="cx-fromcall-line">
+            {t('fromCallSkipped')}{' '}
+            <button type="button" className="cx-link" onClick={onUndoSkip}>
+              {t('bookletUndoNone')}
+            </button>
+          </p>
+        ) : (
+          <>
+            <p className="cx-fromcall-line">{t('fromCallBooklet')}</p>
+            <div className="cx-inline">
+              <BookletPick busy={busy} label={t('bookletChoose')} onFiles={onFiles} />
+              <button type="button" className="cx-btn cx-btn--quiet" onClick={onSkip}>
+                {t('fromCallSkip')}
+              </button>
+            </div>
+          </>
+        )
+      ) : null}
+    </section>
   );
 }
 

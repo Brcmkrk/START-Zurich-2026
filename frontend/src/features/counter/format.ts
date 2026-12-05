@@ -39,7 +39,7 @@ export function factText(field: string, value: unknown, t: TFunction, lang: Lang
     case 'canton':
       return meta?.cantonName(String(value)) ?? String(value);
     case 'immunodeficiency':
-      return t(`imm.${String(value)}`);
+      return value === true ? t('yes') : t(`imm.${String(value)}`);
     case 'injury':
       return t(`injury.${String(value)}`);
     case 'conditions': {

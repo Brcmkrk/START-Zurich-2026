@@ -42,6 +42,8 @@ export interface Facts {
   pregnancy_week: number | null;
   due_date: string | null;
   immunodeficiency: 'none' | 'moderate' | 'severe' | null;
+  /** "Weakened immune system: yes" without a severity (a phone call, a typed question); the engine refers it. */
+  immunodeficiency_present: boolean | null;
   conditions: string[] | null;
   nursing_home_resident: boolean | null;
   vaccination_record_available: boolean | null;
@@ -63,6 +65,7 @@ export const blankFacts = (): Facts => ({
   pregnancy_week: null,
   due_date: null,
   immunodeficiency: null,
+  immunodeficiency_present: null,
   conditions: null,
   nursing_home_resident: null,
   vaccination_record_available: null,
@@ -177,6 +180,9 @@ export function applyAnswer(facts: Facts, field: string, value: unknown): Facts 
     const next = value === 'none' || value == null ? known : [...new Set([...known, String(value)])];
     return { ...facts, conditions: next };
   }
+  // a severity replaces a bare "yes" / "no" to "weakened immune system"
+  if (field === 'immunodeficiency')
+    return { ...facts, immunodeficiency: value as Facts['immunodeficiency'], immunodeficiency_present: value == null ? null : value !== 'none' };
   const m = DOSE_Q.exec(field);
   if (!m) return { ...facts, [field]: value } as Facts;
   const i = Number(m[1]);

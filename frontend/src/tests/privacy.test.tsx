@@ -6,7 +6,7 @@
  * safety questions) up to a request that fails like an unreachable service.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../app/App';
 import { AppProviders } from '../app/providers';
@@ -105,4 +105,66 @@ describe('privacy: the app keeps patient data in memory only', () => {
     expect(pushState).not.toHaveBeenCalled();
     expect(document.cookie).toBe('');
   }, 20_000); // the whole app, five sections: slower than a unit test under a parallel run
+
+  it('a phone call opened from the callback queue stays in memory too: counter, form, storage, URL', async () => {
+    const user = userEvent.setup();
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const pushState = vi.spyOn(window.history, 'pushState');
+    // jsdom has no IndexedDB: a stub whose every entry point must stay unused (the app may not even look for it)
+    const idb = { open: vi.fn(), deleteDatabase: vi.fn(), databases: vi.fn(async () => []) };
+    vi.stubGlobal('indexedDB', idb);
+    expect(window.indexedDB).toBe(idb);
+    // The voice loop's event stream (fictional call): the callback queue, then nothing else.
+    const entry = {
+      id: 'f00dcafe',
+      received_at: '2026-12-05T10:05:00',
+      language: 'de',
+      vaccines: ['influenza'],
+      patient: { canton: 'BE', age_years: 71, pregnant: false },
+      complete: false,
+      open_question: { id: 'immunodeficiency', text: 'Haben Sie ein geschwächtes Immunsystem?' },
+    };
+    class Stream {
+      readyState = 0;
+      onopen: ((e: Event) => void) | null = null;
+      onmessage: ((e: MessageEvent) => void) | null = null;
+      onerror: ((e: Event) => void) | null = null;
+      constructor() {
+        queueMicrotask(() => {
+          this.readyState = 1;
+          this.onopen?.(new Event('open'));
+          this.onmessage?.(new MessageEvent('message', { data: JSON.stringify({ type: 'inbox', calls: [entry] }) }));
+        });
+      }
+      close() {
+        this.readyState = 2;
+      }
+    }
+    vi.stubGlobal('EventSource', Stream);
+
+    render(
+      <AppProviders>
+        <App />
+      </AppProviders>,
+    );
+    const queue = await screen.findByRole('region', { name: t('incomingCalls.title') });
+    await user.click(within(queue).getByRole('button', { name: t('incomingCalls.open') }));
+    const time = new Intl.DateTimeFormat('de-CH', { hour: '2-digit', minute: '2-digit' }).format(new Date(entry.received_at));
+    expect(await screen.findByRole('region', { name: i18n.t('fromCall', { ns: 'counter', time }) })).toBeInTheDocument();
+    // the engine is unreachable here: the counter says so, the call's facts went nowhere else
+    expect(await screen.findByText(tc('apiDown'))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: t('nav.assessment') }));
+    expect(screen.getByLabelText(label('patient.ageYears.label'))).toHaveValue('71');
+
+    const keysWritten = new Set(setItem.mock.calls.map(([key]) => key));
+    keysWritten.delete('vaxguide.language');
+    expect([...keysWritten]).toEqual([]);
+    expect(window.sessionStorage.length).toBe(0);
+    expect(idb.open).not.toHaveBeenCalled();
+    expect(idb.deleteDatabase).not.toHaveBeenCalled();
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('');
+    expect(pushState).not.toHaveBeenCalled();
+    expect(document.cookie).toBe('');
+  }, 20_000);
 });
