@@ -77,7 +77,7 @@ def test_a_stamped_dose_counts_and_moves_the_booster():
     ("Comimaty", "covid19"),        # 'rn' read as 'm'
     ("RSME-Immun", "tbe"),
     ("Boostix", "dtp_booster"),
-    ("Pevrenar 20", "pneumococcal"),
+    ("Prevenor 20", "pneumococcal"),
 ])
 def test_a_near_spelling_in_a_general_table_is_offered_but_never_sure(product, family):
     """A clean date, a clear hand and a second read that agrees in every character still leave a near spelling
@@ -87,6 +87,7 @@ def test_a_near_spelling_in_a_general_table_is_offered_but_never_sure(product, f
     assert e["counts_for"] == family and e["date"] == "2024-03-12"
     assert e["unclear"] and "product" in e["unclear_reason"] and "reads like" in e["unclear_reason"]
     assert "only the table" not in e["unclear_reason"]  # no table decided it
+    assert e["product"].endswith(f"({product})")  # the known name first, the writing in brackets
 
 
 def test_a_near_spelling_in_the_second_read_is_no_agreement():
@@ -124,11 +125,32 @@ def test_in_a_named_table_the_table_still_decides():
 def test_a_second_read_that_names_the_product_fills_in_an_unknown_one():
     """'Pevamar 20' is too far from any product to be a near spelling; the second read of the same line on the same
     day writes 'Prevenar 20'. The vaccine is offered from that read, and the entry stays unclear."""
-    a = row(product_raw="Pevamar 20", date_raw="21.10.2024")
-    b = row(product_raw="Prevenar 20", date_raw="21.10.2024")
+    a = row(product_raw="Pevamar 20", date_raw="09.11.2023")
+    b = row(product_raw="Prevenar 20", date_raw="09.11.2023")
     (e,) = entries_from([{"rows": [a]}, {"rows": [b]}])["entries"]
     assert e["counts_for"] == "pneumococcal" and e["unclear"] and "second read gives the vaccine" in e["unclear_reason"]
     assert "not one the reader knows; only the table" not in e["unclear_reason"]
+    assert e["product"] == "Prevenar 20 (Pevamar 20)"
+
+
+@pytest.mark.parametrize("first,second,vaccine,want", [
+    ("Prevenor 20", "Prevenor 20", "pneumococcal", "not_recommended"),  # near spelling of Prevenar 20 (PCV20)
+    ("Pevamar 20", "Prevenar 20", "pneumococcal", "not_recommended"),   # vaccine from the second read
+    ("Shingix", "Shingix", "herpes_zoster", "catch_up"),                 # one of two doses counts (no dose: due_now)
+])
+def test_a_confirmed_guess_counts_as_the_product_in_the_engine(first, second, vaccine, want):
+    """The pharmacist confirms the check card; the counter sends {vaccine: counts_for, product, booklet, confirmed}.
+    The dose then counts as the guessed product: a PCV20 dose ends the pneumococcal recommendation at 70."""
+    from navigator.engine import decide
+    (e,) = entries_from([{"rows": [row(product_raw=first, date_raw="09.11.2023")]},
+                         {"rows": [row(product_raw=second, date_raw="09.11.2023")]}])["entries"]
+    assert e["unclear"] and e["counts_for"] == vaccine
+    dose = {"vaccine": e["counts_for"], "date": e["date"], "product": e["product"], "source": "booklet", "confirmed": True}
+    out = decide({"language": "de", "patient": {"age_years": 70, "canton": "GE", "conditions": [],
+                                                 "immunodeficiency": "none", "vaccination_record_available": True,
+                                                 "history": [dose]}})
+    v = {x["vaccine"]: x for x in out["vaccines"]}[vaccine]
+    assert v["status"] == want
 
 
 def dt(d, product="Boostrix"):
@@ -137,13 +159,13 @@ def dt(d, product="Boostrix"):
 
 def test_a_line_skipped_by_one_read_does_not_shift_the_other_dates():
     """Read B skipped the first line of the table. Matched by position, every row of A got the date of the row
-    above as 'another reading' (3.5.95 for 14.04.2014). Aligned by date and product, each row keeps its own date and no
-    alternative from another line."""
-    a = [dt("3.5.95"), dt("14.04.2014"), dt("14.05.2021")]
-    b = [dt("14.04.2014"), dt("14.05.2021")]
+    above as 'another reading' (7.2.98 for 19.03.2012). Aligned by date and product, each row keeps its own date and
+    no alternative from another line."""
+    a = [dt("7.2.98"), dt("19.03.2012"), dt("23.08.2020")]
+    b = [dt("19.03.2012"), dt("23.08.2020")]
     e1, e2, e3 = entries_from([{"rows": a}, {"rows": b}])["entries"]
     assert e1["unclear"] and "did not find" in e1["unclear_reason"]
-    for e, want in ((e2, "2014-04-14"), (e3, "2021-05-14")):
+    for e, want in ((e2, "2012-03-19"), (e3, "2020-08-23")):
         assert e["date"] == want and e["alternatives"] == []
         assert "another reading" not in (e["unclear_reason"] or "")
 
@@ -152,16 +174,16 @@ def test_lines_below_a_lost_line_stay_unclear_even_when_both_reads_agree():
     """A read that lost a line can give the lines below it a neighbour's date, and the other read can make the same
     mistake: a row below a line only one read has is never sure (measured: cached reads where both reads agreed on a
     wrong date there)."""
-    a = [dt("4.2.2002", "Td-pur"), dt("8.03.2019", "Revaxis")]
-    b = [dt("1975", "Tetanus"), dt("4.2.2002", "Td-pur"), dt("8.03.2019", "Revaxis")]
+    a = [dt("6.9.2004", "Td-pur"), dt("17.04.2017", "Revaxis")]
+    b = [dt("1980", "Tetanus"), dt("6.9.2004", "Td-pur"), dt("17.04.2017", "Revaxis")]
     e1, e2 = entries_from([{"rows": a}, {"rows": b}])["entries"]
     assert e1["unclear"] and e2["unclear"] and "shifted" in e1["unclear_reason"]
     assert e1["alternatives"] == [] and e2["alternatives"] == []
 
 
 def test_lines_above_a_lost_line_can_be_sure():
-    a = [dt("14.04.2014"), dt("14.05.2021")]
-    b = [dt("14.04.2014"), dt("14.05.2021"), dt("2.2.2024")]
+    a = [dt("19.03.2012"), dt("23.08.2020")]
+    b = [dt("19.03.2012"), dt("23.08.2020"), dt("2.2.2024")]
     e1, e2 = entries_from([{"rows": a}, {"rows": b}])["entries"]
     assert (e1["unclear"], e2["unclear"]) == (False, False)
 
@@ -175,9 +197,9 @@ def test_a_misread_digit_on_the_same_line_is_still_offered():
 
 
 def test_a_second_read_with_an_unreadable_date_on_the_same_line_is_a_doubt():
-    a, b = [dt("8.03.2019", "Revaxis")], [dt("103.2019", "Revaxis")]
+    a, b = [dt("17.04.2017", "Revaxis")], [dt("174.2017", "Revaxis")]
     (e,) = entries_from([{"rows": a}, {"rows": b}])["entries"]
-    assert e["unclear"] and "second read gives the date as 103.2019" in e["unclear_reason"]
+    assert e["unclear"] and "second read gives the date as 174.2017" in e["unclear_reason"]
 
 
 def test_a_date_from_a_line_with_another_product_is_no_alternative():

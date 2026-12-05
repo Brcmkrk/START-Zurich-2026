@@ -542,7 +542,7 @@ def _fold(word: str) -> str:
 # holds itself), never a generic word, so 'Haemophilus influenzae', a Hib dose, does not become influenza.
 _BRANDS = {_fold(k): k for k in PRODUCTS if len(k) >= 5 and (k not in DOSE_ALIASES or k in ("shingrix", "zostavax"))}
 # How close a written word must be to a brand name (difflib ratio after _fold). Measured on the 814 cached local reads
-# of the organisers' new booklets (B7 to B11, R1, R2; 24 read settings): at 0.82 and above, 126 of the 128 distinct
+# of the organisers' new booklets (B7 to B11, R1, R2; 24 read settings): at 0.82 and above, 112 of the 114 distinct
 # unknown spellings in a general table name a vaccine the two gold transcriptions list in that booklet ('Shingix*'
 # 0.93, 'Comimaty' 1.0, 'RSME-Immun' 0.90, 'Boostix' 0.93); the other two are 'Menvax', read as Mencevax where the
 # booklet has Menveo. At 0.80 'Booster', 'Pneumo' and 'Menvaxo' come in, and below 0.78 the 'Tetra' of 'Typhoid
@@ -898,10 +898,15 @@ def entries_from(reads: list[dict], birth: date | None = None, language: str = "
             # product of its neighbour, and both reads can then agree on it
             why.append("a second read lists a different number of lines above this entry in the table, so the lines "
                        "may be shifted")
+        written = (row.get("product_raw") or "").strip()
+        product = written or None
         guess = _near(row)  # not None exactly when _vaccine took the vaccine from a near spelling
         if guess:
-            why.append(f"the product '{name}' is not one the reader knows; it reads like {guess[0]}, so the vaccine "
+            why.append(f"the product '{written}' is not one the reader knows; it reads like {guess[0]}, so the vaccine "
                        f"{vacc} is a guess")
+            # the known name first, so a confirmed entry counts as that product (PCV20 is not any pneumococcal dose),
+            # and the writing in brackets, so the check card shows both
+            name = product = f"{guess[0][:1].upper()}{guess[0][1:]} ({written})"
         seconds = []
         for o in others:
             if o[i] is None:
@@ -919,6 +924,7 @@ def entries_from(reads: list[dict], birth: date | None = None, language: str = "
             # the first read wrote an unknown product, a second read of the same line on the same day a known one:
             # that vaccine is offered, and the entry stays unclear (the 'second read gives' reason above)
             name, vacc = (seconds[0][0].get("product_raw") or "").strip(), seconds[0][1]
+            product = f"{name} ({written})" if written else name
         if vacc is None:
             why.append("the vaccine is not recognised")
         pd = None if guess or adopted else _product_doubt(row, vacc)
@@ -947,7 +953,7 @@ def entries_from(reads: list[dict], birth: date | None = None, language: str = "
             "section_heading": (row.get("section_heading") or "").strip(),
             "date": first,
             "date_raw": raw,
-            "product": (row.get("product_raw") or "").strip() or None,
+            "product": product,
             "lot": row.get("lot"),
             "expiry_raw": row.get("expiry_raw"),
             "confidence": 0.95 if not why else 0.5,
