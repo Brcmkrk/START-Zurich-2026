@@ -92,13 +92,15 @@ Models live **outside the repository**, in `%USERPROFILE%\voice-models\` (overri
 
 | What | From | Stored in |
 |---|---|---|
-| Whisper small, CTranslate2 (484 MB) | Hugging Face [Systran/faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | `voice-models\faster-whisper-small\` |
+| Whisper large-v3-turbo, CTranslate2 (1.62 GB), used on the GPU | Hugging Face [dropbox-dash/faster-whisper-large-v3-turbo](https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo) (MIT) | `voice-models\faster-whisper-large-v3-turbo\` |
+| Whisper small, CTranslate2 (484 MB), CPU and fallback | Hugging Face [Systran/faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | `voice-models\faster-whisper-small\` |
 | German voice `de_DE-thorsten-medium` (63 MB) | Hugging Face [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) `de/de_DE/thorsten/medium/` | `voice-models\voices\` (`.onnx`, `.onnx.json`, `MODEL_CARD`) |
 | French voice `fr_FR-siwis-medium` (63 MB) | same repo, `fr/fr_FR/siwis/medium/` | `voice-models\voices\` |
 
 ```powershell
 $py = "$env:USERPROFILE\voice-venv\Scripts\python.exe"
 & $py -c "from huggingface_hub import snapshot_download as d; d('Systran/faster-whisper-small', local_dir=r'$env:USERPROFILE\voice-models\faster-whisper-small')"
+& $py -c "from huggingface_hub import snapshot_download as d; d('dropbox-dash/faster-whisper-large-v3-turbo', local_dir=r'$env:USERPROFILE\voice-models\faster-whisper-large-v3-turbo')"
 # voices: download <name>.onnx, <name>.onnx.json and MODEL_CARD from
 #   https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/
 #   https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/
@@ -112,6 +114,30 @@ current voice files (their MODEL_CARD says "Requires Piper 1.5 or higher"; the b
 the loop uses `piper-tts` 1.9 from PyPI (the maintained engine, OHF-Voice/piper1-gpl). It runs as its own process,
 `python -m piper.http_server` bound to `127.0.0.1:5055`; our code never imports it. Its `/download` route is never
 called.
+
+### A second demo laptop, from scratch (checklist)
+
+1. Python 3.11, the venv and the packages above, plus the CUDA libraries (`nvidia-cublas-cu12`,
+   `nvidia-cudnn-cu12`, see "Whisper on the GPU" below) if the laptop has an NVIDIA GPU.
+2. The models above into `%USERPROFILE%\voice-models\`: turbo, small, and the three Piper voices.
+3. [VB-CABLE](https://vb-audio.com/Cable/) (VB-Audio, donationware; installs a driver, needs a reboot). Windows sound
+   settings: default **recording** device = `CABLE Output`, so the call app hears the agent. Leave the default
+   speaker as it is: the agent hears the caller from its loopback. Mute the laptop's own microphone, so the room does
+   not reach the call.
+4. Ollama with no cloud: `OLLAMA_NO_CLOUD=1` set before `ollama serve`, then `ollama pull qwen3-vl:2b-instruct`.
+5. The engine (`backend/`: `python -m navigator.server --port 8000`) and the app (`frontend/`: `npm ci`,
+   `npm run dev`, http://127.0.0.1:5173).
+6. Phone Link (or another call app) with the phone paired.
+7. The agent, from the repository root:
+
+```powershell
+$env:PYTHONIOENCODING = "utf-8"
+& $py -u -m voice.phone_loop --lang en --canton ZH --standby --ask-language --callback --output "CABLE Input" --llm-timeout 60
+```
+
+It prints `Whisper turbo on the GPU (int8_float16)`, then `standby: open http://127.0.0.1:8765 ...` when it is ready
+(about a minute). In the app the voice page shows standby; press **answer** once when the call is on the laptop.
+`--stt-model small` if turbo is not downloaded or the GPU is short of memory.
 
 ## Run
 
@@ -250,6 +276,22 @@ Whisper runs there; otherwise on the CPU as before (`--stt-device cpu` forces th
 Measured on the same laptop (RTX 2050, float16, a synthesized test sentence, 5 Dec 2026): 0.25 s for a short answer
 and 0.6-0.9 s for an 8 s sentence, against 4.3-4.4 s on the CPU.
 
+**Which Whisper (`--stt-model`, default `turbo`):** on the GPU the loop loads large-v3-turbo (int8_float16), and
+falls back to small when the turbo folder is missing or it does not load; on the CPU it is always small. Small mis-heard
+one-word language answers on a real call (5 Dec 2026: "Deutsch" guessed as Polish, another answer written in
+Japanese). Measured on the RTX 2050 laptop (4 GB) with qwen3-vl:2b loaded in Ollama and Piper voices as the caller
+(5 Dec 2026, a local bench script, not in the repo): GPU memory 2.66 GB before, 3.64 GB with turbo loaded; six
+language answers ("English.", "English, please.", "Deutsch.", "Deutsch, bitte.", "Français.", "En français, s'il
+vous plaît.") all chosen right, 1.0-1.5 s each; one long answer per language written correctly in 0.65 s. A GPU with
+less than about 1 GB free next to Ollama should use `--stt-model small`.
+
+**Hearing the language:** Whisper's own language guess is limited to English, German and French: the answer is
+written in the likeliest of the three, then in the others, until one names a language.
+
+**No synthesis during the call:** every fixed sentence is synthesized before the first call; sentences said together
+(the greeting and the one question) are joined from their prepared audio, 0.25 s apart. Before (5 Dec 2026) the joined
+text was synthesized during the call, and the caller waited after answering the language question.
+
 ### Turn-taking (issue #95)
 
 | Flag | Default | What |
@@ -342,6 +384,7 @@ the live LLM scenes also need Ollama with the model (`VOICE_LLM_MODEL` to change
 |---|---|---|
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | MIT | pip, imported |
 | Whisper small weights ([openai/whisper](https://github.com/openai/whisper), [Systran conversion](https://huggingface.co/Systran/faster-whisper-small)) | MIT | downloaded, outside the repo |
+| Whisper large-v3-turbo weights ([openai/whisper](https://github.com/openai/whisper), [CTranslate2 conversion](https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo)) | MIT | downloaded, outside the repo |
 | [soundcard](https://github.com/bastibe/SoundCard) | BSD-3-Clause | pip, imported |
 | [numpy](https://numpy.org) | BSD-3-Clause | pip, imported |
 | [Piper / piper-tts](https://github.com/OHF-Voice/piper1-gpl) | GPL-3.0-or-later | separate process over 127.0.0.1, never imported or copied |
