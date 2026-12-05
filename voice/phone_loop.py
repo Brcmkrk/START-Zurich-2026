@@ -47,11 +47,13 @@ HELP_CONFIRM = ("Enter = confirm | field=value ... to correct (e.g. immunodefici
 # Our Piper servers do not use Piper's usual 5055: a voice server left there by another run would answer our text
 # in its own language (seen on 5 Dec 2026: English text read by a German voice).
 PIPER_PORT = 5061
-# The language question, asked in each of the three languages one after the other, each in its own voice.
+# The language question: one sentence in three parts, each in its own voice and played straight after the other
+# (Efe, 5 Dec evening): English first, then "for German say German" in German, the same in French. Nothing is
+# recorded while it plays; the caller answers after the French part.
 ASK_LANGUAGE = {
-    "en": "Hello. Which language would you like: English, German or French?",
-    "de": "Hallo. Welche Sprache möchten Sie: Englisch, Deutsch oder Französisch?",
-    "fr": "Bonjour. Quelle langue souhaitez-vous : anglais, allemand ou français ?",
+    "en": "Hello. For English, say English.",
+    "de": "Für Deutsch, sagen Sie Deutsch.",
+    "fr": "Pour le français, dites français.",
 }
 LANGUAGE_ORDER = ("en", "de", "fr")
 LANGUAGE_WORDS = (("de", r"german|deutsch|allemand"), ("fr", r"french|fran[cç]ais|franz[oö]s"),
@@ -293,7 +295,7 @@ class AudioIO:
     def timings(self, args):
         """The turn-taking settings from the command line, and the per-call state. Tests call it on fakes."""
         self.greet_delay = args.greet_delay        # s from the answer to the first sound
-        self.language_gap = args.language_gap      # s between the language question's three sentences
+        self.language_gap = args.language_gap      # s between the language question's three parts
         self.silence_end = args.silence_end        # s of quiet that end the caller's turn
         self.max_turn = args.max_turn              # s, longest caller turn
         self.no_answer = args.no_answer or None    # s without speech: the call closes (None: 'repeat' after 20 s)
@@ -353,8 +355,9 @@ class AudioIO:
         return None
 
     def ask_language(self, say, default: str, rounds: int = 2, closing: str = "no_answer") -> tuple:
-        """Ask which language the caller wants, in English, German and French one after the other (language_gap s
-        apart, listening in the gaps), then listen; (language, what was heard). Asked up to `rounds` times; without a
+        """Ask which language the caller wants: one sentence, its English, German and French part one after the other
+        (language_gap s apart), then listen; (language, what was heard). Nothing is recorded while it plays, so the
+        caller is heard only after the French part. Asked up to `rounds` times; without a
         clear answer the call goes on in the default language. No speech for no_answer s after the last sentence: the
         closing (TEXT[lang][closing]) in the three languages, and (None, "") = end the call. Whisper drops the parts
         of the clip without speech first (its built-in voice detection), so noise on the line is not turned into
@@ -362,10 +365,9 @@ class AudioIO:
         order = [lang for lang in LANGUAGE_ORDER if lang in self.voices] or [self.lang]
         text = ""
         for attempt in range(rounds):
-            clip = self.say_each(say, ASK_LANGUAGE, order, listen=True)
-            if clip is None:
-                print("  listening ...")
-                clip = self.record()
+            self.say_each(say, ASK_LANGUAGE, order)
+            print("  listening ...")
+            clip = self.record()
             if clip is None:
                 if attempt < rounds - 1:  # silence once: the question is asked again before the call closes
                     print("  no answer to the language question: asking again")
@@ -460,8 +462,9 @@ def main(argv=None):
                          "Loads all three voices")
     ap.add_argument("--greet-delay", type=float, default=1.0,
                     help="audio: seconds from the answer to the first sentence (default 1.0)")
-    ap.add_argument("--language-gap", type=float, default=1.0,
-                    help="audio, --ask-language: seconds between the English, German and French question (1.0)")
+    ap.add_argument("--language-gap", type=float, default=0.4,
+                    help="audio, --ask-language: seconds between the English, German and French part of the language "
+                         "question; nothing is recorded then (0.4)")
     ap.add_argument("--silence-end", type=float, default=0.8,
                     help="audio: seconds of quiet after which the caller's turn is over (default 0.8)")
     ap.add_argument("--max-turn", type=float, default=12.0,
