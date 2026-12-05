@@ -291,12 +291,15 @@ export function useCounter(lang: Lang) {
     (field: string, value: unknown) => {
       const x = ref.current;
       const before = field === 'vaccines' ? x.vaccines : (x.facts as unknown as Record<string, unknown>)[field];
-      if (JSON.stringify(before ?? null) === JSON.stringify(value ?? null)) return false;
+      const bare = field === 'immunodeficiency' && x.facts.immunodeficiency_present != null && value == null;
+      if (!bare && JSON.stringify(before ?? null) === JSON.stringify(value ?? null)) return false;
       let facts = x.facts;
       let vaccines = x.vaccines;
       if (field === 'vaccines') vaccines = value as VaccineId[];
       else facts = { ...facts, [field]: value } as Facts;
       if (field === 'age_years' && value != null) facts = { ...facts, birth_date: null };
+      // a severity chosen at the bar replaces a bare "yes" / "no"; "unknown" clears both
+      if (field === 'immunodeficiency') facts = { ...facts, immunodeficiency_present: value == null ? null : value !== 'none' };
       const evidence = { ...x.evidence };
       delete evidence[field];
       if (field === 'age_years' || field === 'birth_date') delete evidence.age_years;

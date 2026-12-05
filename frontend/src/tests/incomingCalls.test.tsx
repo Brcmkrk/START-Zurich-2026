@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n';
 import { IncomingCallsPanel } from '../features/calls/IncomingCallsPanel';
-import { applyIncomingCallToForm } from '../features/calls/callBridge';
+import { applyIncomingCallToForm, counterFactsOfCall } from '../features/calls/callBridge';
 import type { IncomingCallEntry } from '../lib/api/voiceDesk';
 
 const SAMPLE_CALL: IncomingCallEntry = {
@@ -85,6 +85,57 @@ describe('IncomingCallsPanel (#88)', () => {
     await waitFor(() => {
       expect(screen.queryByText(/Hat die Person eine Immunschwäche\?/)).not.toBeInTheDocument();
     });
+  });
+
+  it('with two calls, each Open and Called back names its own caller; focus moves on and a status line says so', async () => {
+    const user = userEvent.setup();
+    const second: IncomingCallEntry = { ...SAMPLE_CALL, id: 'call_2', received_at: '2026-12-05T13:25:00+01:00' };
+    let queue = [SAMPLE_CALL, second];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/calls')) return new Response(JSON.stringify({ calls: queue }), { status: 200 });
+      if (url.endsWith('/calls/done')) {
+        const { id } = JSON.parse(String(init?.body)) as { id: string };
+        queue = queue.filter((c) => c.id !== id);
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      return new Response('', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const onOpen = vi.fn();
+    renderPanel(onOpen);
+
+    const time = (iso: string) => new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+    const label1 = i18n.t('incomingCalls.caller', { time: time(SAMPLE_CALL.received_at) });
+    const label2 = i18n.t('incomingCalls.caller', { time: time(second.received_at) });
+    await screen.findByText(label2);
+    // the visible button text stays the accessible name; the caller and time describe which call it acts on
+    const open2 = screen.getByRole('button', { name: i18n.t('incomingCalls.open'), description: label2 });
+    expect(screen.getAllByRole('button', { name: i18n.t('incomingCalls.open') })).toHaveLength(2);
+    await user.click(open2);
+    expect(onOpen).toHaveBeenCalledWith(second);
+
+    const done1 = screen.getByRole('button', { name: i18n.t('incomingCalls.calledBack'), description: label1 });
+    done1.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByText(label1)).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith('/voice-desk/calls/done', expect.objectContaining({ body: JSON.stringify({ id: 'call_1' }) }));
+    // focus went to the row that took its place, not to <body>
+    expect(screen.getByRole('button', { name: i18n.t('incomingCalls.open'), description: label2 })).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent(i18n.t('incomingCalls.cleared', { caller: label1 }));
+  });
+
+  it('counterFactsOfCall keeps "weakened immune system: yes" without a severity', () => {
+    const entry: IncomingCallEntry = {
+      ...SAMPLE_CALL,
+      patient: { canton: 'ZH', age_years: 67, immunodeficiency: null, immunodeficiency_present: true },
+    };
+    const { facts } = counterFactsOfCall(entry);
+    expect(facts.immunodeficiency).toBeNull();
+    expect(facts.immunodeficiency_present).toBe(true);
+    expect(counterFactsOfCall({ ...entry, patient: { canton: 'ZH', age_years: 67, immunodeficiency_present: false } }).facts)
+      .toMatchObject({ immunodeficiency: 'none', immunodeficiency_present: false });
+    expect(counterFactsOfCall(SAMPLE_CALL).facts.immunodeficiency_present).toBeNull();
   });
 
   it('maps incoming call patient fields onto the assessment form via applyIncomingCallToForm', () => {

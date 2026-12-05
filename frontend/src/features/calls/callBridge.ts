@@ -117,6 +117,8 @@ export function counterFactsOfCall(entry: IncomingCallEntry): { facts: Facts; va
       age_years: Number.isFinite(age) ? age : null,
       pregnant: v.pregnant ? BOOL_OF[v.pregnant] : null,
       immunodeficiency: v.immunodeficiency && v.immunodeficiency !== 'unknown' ? v.immunodeficiency : null,
+      // "yes" without a severity is an answer too: kept, so the engine does not ask it again
+      immunodeficiency_present: typeof entry.patient.immunodeficiency_present === 'boolean' ? entry.patient.immunodeficiency_present : null,
       conditions,
       vaccination_record_available: v.recordAvailable ? BOOL_OF[v.recordAvailable] : null,
     },

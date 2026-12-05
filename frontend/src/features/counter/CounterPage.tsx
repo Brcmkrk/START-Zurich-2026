@@ -1,6 +1,6 @@
 import { IncomingCallsPanel } from '../calls/IncomingCallsPanel';
 import { counterFactsOfCall, formatCallTime } from '../calls/callBridge';
-import { useOnCallOpened } from '../voice-agent/VoiceDeskProvider';
+import { useOnCallOpened, useOpenCallGuard } from '../voice-agent/VoiceDeskProvider';
 import { viewHeadingId } from '../../app/views';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -116,8 +116,15 @@ export function CounterPage() {
 
   // "Open" on a callback queue (here, on the Voice agent view or the form): the call becomes the counter's case. Its
   // facts go to /api/decide like typed ones; the answers come from that run, never from what the call had shown.
+  // The facts of the call opened last, as opened: a case still equal to them holds nothing an opened call would lose.
+  const callSnapshot = useRef<string | null>(null);
+  useOpenCallGuard(() => {
+    if (draft.trim() || s.askText || s.booklet.pages > 0 || s.booklet.reading) return true;
+    return !!s.call && JSON.stringify([s.facts, s.vaccines]) !== callSnapshot.current;
+  });
   useOnCallOpened((entry) => {
     const { facts, vaccines } = counterFactsOfCall(entry);
+    callSnapshot.current = JSON.stringify([facts, vaccines]);
     setDraft('');
     setNoBookletChosen(false);
     setCallBookletSkipped(false);

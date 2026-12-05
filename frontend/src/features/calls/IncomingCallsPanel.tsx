@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useEffect, useId, useRef, useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PhoneCall, PhoneOff, ArrowRight } from 'lucide-react';
 import { Button, Panel } from '../../components/ui';
@@ -35,7 +35,11 @@ export interface IncomingCallsPanelProps {
 }
 
 /** "Caller · 13:10"; a name instead of "Caller" if an entry ever carries one (the agent asks none today). */
-function callerLabel(entry: IncomingCallEntry, time: string, t: (k: string, o?: Record<string, unknown>) => string): string {
+function callerLabel(
+  entry: IncomingCallEntry,
+  time: string,
+  t: (k: string, o?: Record<string, unknown>) => string,
+): string {
   const name = typeof entry.name === 'string' ? entry.name.trim() : '';
   return name ? t('incomingCalls.named', { name, time }) : t('incomingCalls.caller', { time });
 }
@@ -54,6 +58,16 @@ export function IncomingCallsPanel({
   const hasDesk = desk !== null;
   const [polled, setCalls] = useState<IncomingCallEntry[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** Said once a call is ticked off, here or in another tab (the row, and maybe the focused button, are gone). */
+  const [announcement, setAnnouncement] = useState('');
+  const listRef = useRef<HTMLUListElement>(null);
+  /** Where focus goes once the ticked-off row has left: the next row, else the view's heading. */
+  const focusNext = useRef<{
+    id: string;
+    index: number;
+    fallback: HTMLElement | null;
+  } | null>(null);
+  const baseId = useId();
   const calls = desk ? (desk.state.connected ? desk.state.calls : null) : polled;
   const open = onOpenCall ?? desk?.openCall;
 
@@ -102,71 +116,123 @@ export function IncomingCallsPanel({
     };
   }, [pollIntervalMs, hasDesk]);
 
-  async function handleDone(id: string) {
-    setBusyId(id);
-    const ok = desk ? await desk.markDone(id) : await markCallDone(id);
+  // After a tick-off the row is gone (here at once; in the app when the stream says so): focus the row that took its
+  // place, or the view's heading when the queue is empty, so a keyboard user keeps their place.
+  useEffect(() => {
+    const next = focusNext.current;
+    if (!next || calls?.some((c) => c.id === next.id)) return;
+    focusNext.current = null;
+    const rows = listRef.current ? [...listRef.current.querySelectorAll<HTMLElement>(':scope > li')] : [];
+    const row = rows[Math.min(next.index, rows.length - 1)];
+    const target = row?.querySelector<HTMLElement>('button:not([disabled])') ?? next.fallback;
+    if (!target) return;
+    if (!target.matches('button, [tabindex]')) target.setAttribute('tabindex', '-1');
+    target.focus();
+  }, [calls]);
+
+  // Every row that leaves the queue while the loop runs was ticked off (here or in another tab): say which.
+  const previous = useRef<IncomingCallEntry[] | null>(null);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = calls;
+    if (!before || !calls) return;
+    const gone = before.filter((b) => !calls.some((c) => c.id === b.id));
+    if (gone.length === 0) return;
+    const labels = gone.map((g) => callerLabel(g, formatCallTime(g.received_at, i18n.language), t));
+    setAnnouncement(t('incomingCalls.cleared', { caller: labels.join(', ') }));
+  }, [calls, t, i18n.language]);
+
+  async function handleDone(entry: IncomingCallEntry) {
+    const index = Math.max(calls?.findIndex((c) => c.id === entry.id) ?? 0, 0);
+    const fallback = listRef.current?.closest('main > div')?.querySelector<HTMLElement>('h1') ?? null;
+    setBusyId(entry.id);
+    focusNext.current = { id: entry.id, index, fallback };
+    const ok = desk ? await desk.markDone(entry.id) : await markCallDone(entry.id);
     setBusyId(null);
-    if (ok && !desk) {
-      setCalls((prev) => (prev ? prev.filter((c) => c.id !== id) : prev));
+    if (!ok) {
+      focusNext.current = null;
+      return;
     }
+    if (!desk) setCalls((prev) => (prev ? prev.filter((c) => c.id !== entry.id) : prev));
   }
 
-  if (!calls || calls.length === 0) return null;
+  // A polite status line, there while the queue has rows and kept once it has said something, so a tick-off is
+  // announced even when the list empties (and an empty queue adds no extra status to the page).
+  const status =
+    (calls !== null && calls.length > 0) || announcement ? (
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+    ) : null;
+
+  // the same tree position with and without rows, so the status line is one live region throughout
+  if (!calls || calls.length === 0)
+    return (
+      <>
+        {status}
+        {null}
+      </>
+    );
 
   return (
-    <Panel as="section" title={t('incomingCalls.title')}>
-      <p className="mb-3 text-sm text-ink-muted">{t('incomingCalls.description')}</p>
-      <ul className="space-y-3" aria-label={t('incomingCalls.title')}>
-        {calls.map((entry) => {
-          const vaccineText =
-            entry.vaccines.length > 0
-              ? entry.vaccines.map((v) => t(`vaccines.${v}`, { defaultValue: v })).join(', ')
-              : t('incomingCalls.allVaccines');
-          const statusText = entry.complete
-            ? t('incomingCalls.allAnswered')
-            : entry.open_question?.text || t('incomingCalls.endedEarly');
-          return (
-            <li
-              key={entry.id}
-              className="flex flex-wrap items-start justify-between gap-3 rounded border border-line bg-surface p-3"
-            >
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
-                  <PhoneCall aria-hidden="true" className="size-4 text-primary" />
-                  <span>{callerLabel(entry, formatCallTime(entry.received_at, i18n.language), t)}</span>
-                  <span className="rounded border border-line px-1.5 py-0.5 text-xs uppercase">
-                    {entry.language}
-                  </span>
-                  <span>{vaccineText}</span>
+    <>
+      {status}
+      <Panel as="section" title={t('incomingCalls.title')}>
+        <p className="mb-3 text-sm text-ink-muted">{t('incomingCalls.description')}</p>
+        <ul ref={listRef} className="space-y-3" aria-label={t('incomingCalls.title')}>
+          {calls.map((entry) => {
+            const label = callerLabel(entry, formatCallTime(entry.received_at, i18n.language), t);
+            const labelId = `${baseId}-${entry.id}`;
+            const vaccineText =
+              entry.vaccines.length > 0
+                ? entry.vaccines.map((v) => t(`vaccines.${v}`, { defaultValue: v })).join(', ')
+                : t('incomingCalls.allVaccines');
+            const statusText = entry.complete
+              ? t('incomingCalls.allAnswered')
+              : entry.open_question?.text || t('incomingCalls.endedEarly');
+            return (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-start justify-between gap-3 rounded border border-line bg-surface p-3"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+                    <PhoneCall aria-hidden="true" className="size-4 text-primary" />
+                    <span id={labelId}>{label}</span>
+                    <span className="rounded border border-line px-1.5 py-0.5 text-xs uppercase">{entry.language}</span>
+                    <span>{vaccineText}</span>
+                  </div>
+                  <p className="text-sm text-ink-muted">{summarizeFacts(entry, t)}</p>
+                  <p className="text-sm font-medium text-ink">
+                    {t('incomingCalls.statusLabel')}: {statusText}
+                  </p>
                 </div>
-                <p className="text-sm text-ink-muted">{summarizeFacts(entry, t)}</p>
-                <p className="text-sm font-medium text-ink">
-                  {t('incomingCalls.statusLabel')}: {statusText}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {open ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {open ? (
+                    <Button
+                      variant="primary"
+                      icon={<ArrowRight aria-hidden="true" className="size-4" />}
+                      aria-describedby={labelId}
+                      onClick={() => open(entry)}
+                    >
+                      {t('incomingCalls.open')}
+                    </Button>
+                  ) : null}
                   <Button
-                    variant="primary"
-                    icon={<ArrowRight aria-hidden="true" className="size-4" />}
-                    onClick={() => open(entry)}
+                    variant="secondary"
+                    disabled={busyId === entry.id}
+                    icon={<PhoneOff aria-hidden="true" className="size-4" />}
+                    aria-describedby={labelId}
+                    onClick={() => void handleDone(entry)}
                   >
-                    {t('incomingCalls.open')}
+                    {t('incomingCalls.calledBack')}
                   </Button>
-                ) : null}
-                <Button
-                  variant="secondary"
-                  disabled={busyId === entry.id}
-                  icon={<PhoneOff aria-hidden="true" className="size-4" />}
-                  onClick={() => void handleDone(entry.id)}
-                >
-                  {t('incomingCalls.calledBack')}
-                </Button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </Panel>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
+    </>
   );
 }

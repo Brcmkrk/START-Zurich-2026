@@ -546,4 +546,50 @@ describe('Voice agent in the app', { timeout: 30_000 }, () => {
     expect(window.sessionStorage.length).toBe(0);
     expect(window.location.search).toBe('');
   });
+
+  it('a caller who said "weakened immune system: yes" without a severity: counter and form both send it, nothing re-asks it', async () => {
+    const user = userEvent.setup();
+    const loop = new FakeLoop();
+    const fetchMock = stubFetch(loop);
+    const entry: IncomingCallEntry = {
+      ...ENTRY,
+      id: 'b2c3d4e5',
+      vaccines: ['influenza'],
+      patient: { canton: 'ZH', age_years: 67, immunodeficiency: null, immunodeficiency_present: true },
+    };
+    loop.addCall(entry);
+    GlobalSource.loop = loop;
+    vi.stubGlobal('EventSource', GlobalSource);
+
+    render(
+      <AppProviders>
+        <App />
+      </AppProviders>,
+    );
+    const queue = await screen.findByRole('region', { name: t('incomingCalls.title') });
+    expect(within(queue).getByText(new RegExp(`${t('safety.short.immunodeficiency')}: ${t('common.yes')}`))).toBeVisible();
+    await user.click(within(queue).getByRole('button', { name: t('incomingCalls.open') }));
+    await screen.findByRole('region', { name: tc('fromCall', { time: '15:40' }) });
+
+    // both runs (the counter's and the form's) carry the answer; neither leaves it open for the engine to ask again
+    await waitFor(() => {
+      const bodies = fetchMock.mock.calls
+        .filter(([u]) => String(u).endsWith('/api/decide'))
+        .map(([, init]) => JSON.parse(String(init?.body)) as { today?: string; patient: Record<string, unknown> });
+      // the counter: known facts only
+      expect(bodies).toContainEqual({
+        language: 'en',
+        vaccines: ['influenza'],
+        patient: { canton: 'ZH', age_years: 67, immunodeficiency_present: true },
+      });
+      // the form: the same answer, the severity unknown
+      const form = bodies.find((b) => b.today);
+      expect(form?.patient).toMatchObject({ canton: 'ZH', age_years: 67, immunodeficiency: null, immunodeficiency_present: true });
+    });
+    // the counter shows the answer as given ("yes"), not as an open fact
+    const facts = screen.getByRole('list', { name: tc('facts') });
+    const chip = within(facts).getByRole('button', { name: new RegExp(`^${tc('fact.immunodeficiency')}`) });
+    expect(chip).toHaveTextContent(tc('yes'));
+    expect(chip).not.toHaveAttribute('data-open');
+  });
 });

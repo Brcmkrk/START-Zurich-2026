@@ -174,6 +174,10 @@ export function toDecideRequest(
       (patient as unknown as Record<string, unknown>)[key] = null;
     }
   }
+  // "Weakened immune system: yes" without a known severity is an answer as well: the engine refers it, never re-asks it
+  if (values.safety.immunodeficiency === 'yes' && patient.immunodeficiency == null && !('immunodeficiency_present' in patientExtras)) {
+    patient.immunodeficiency_present = true;
+  }
   patient.canton = values.canton;
   patient.history = values.records.filter((r) => recordUnsentReason(r) === null).map(toDose);
 

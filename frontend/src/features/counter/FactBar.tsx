@@ -112,8 +112,13 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
   // an age known only as a birth date (from the booklet) is shown as that date in the age chip's place
   const byBirth = facts.age_years == null && !!facts.birth_date;
   const field = (k: string) => (k === 'age_years' && byBirth ? 'birth_date' : k);
-  const value = (k: string): unknown =>
-    k === 'vaccines' ? vaccines : (facts as unknown as Record<string, unknown>)[field(k)];
+  const value = (k: string): unknown => {
+    if (k === 'vaccines') return vaccines;
+    // "weakened immune system: yes" without a severity shows as yes, not as open
+    if (k === 'immunodeficiency' && facts.immunodeficiency == null && facts.immunodeficiency_present != null)
+      return facts.immunodeficiency_present ? true : 'none';
+    return (facts as unknown as Record<string, unknown>)[field(k)];
+  };
   const known = (k: string) => {
     const v = value(k);
     return k === 'vaccines' ? true : Array.isArray(v) ? k === 'conditions' : v !== null && v !== undefined;

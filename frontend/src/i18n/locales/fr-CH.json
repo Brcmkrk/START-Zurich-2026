@@ -1500,7 +1500,14 @@
     "open": "Ouvrir",
     "calledBack": "Rappelé",
     "caller": "Personne appelante · {{time}}",
-    "named": "{{name}} · {{time}}"
+    "named": "{{name}} · {{time}}",
+    "cleared": "Rappel effectué : {{caller}}",
+    "replace": {
+      "title": "Remplacer le cas en cours ?",
+      "body": "L’appel remplace le cas du conseil en vaccination et les saisies du formulaire. Ce qui s’y trouve sera perdu.",
+      "cancel": "Annuler",
+      "confirm": "Ouvrir l’appel"
+    }
   },
   "voiceAgent": {
     "title": "Agent vocal",

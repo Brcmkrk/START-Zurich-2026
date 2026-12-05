@@ -1500,7 +1500,14 @@
     "open": "Öffnen",
     "calledBack": "Zurückgerufen",
     "caller": "Anrufende Person · {{time}}",
-    "named": "{{name}} · {{time}}"
+    "named": "{{name}} · {{time}}",
+    "cleared": "Rückruf erledigt: {{caller}}",
+    "replace": {
+      "title": "Aktuellen Fall ersetzen?",
+      "body": "Der Anruf ersetzt den Fall in der Impfberatung und die Eingaben im Formular. Was dort steht, geht verloren.",
+      "cancel": "Abbrechen",
+      "confirm": "Anruf öffnen"
+    }
   },
   "voiceAgent": {
     "title": "Sprachagent",

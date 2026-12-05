@@ -110,7 +110,10 @@ describe('privacy: the app keeps patient data in memory only', () => {
     const user = userEvent.setup();
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const pushState = vi.spyOn(window.history, 'pushState');
-    const idb = vi.spyOn(window.indexedDB ?? { open: () => undefined }, 'open');
+    // jsdom has no IndexedDB: a stub whose every entry point must stay unused (the app may not even look for it)
+    const idb = { open: vi.fn(), deleteDatabase: vi.fn(), databases: vi.fn(async () => []) };
+    vi.stubGlobal('indexedDB', idb);
+    expect(window.indexedDB).toBe(idb);
     // The voice loop's event stream (fictional call): the callback queue, then nothing else.
     const entry = {
       id: 'f00dcafe',
@@ -157,7 +160,8 @@ describe('privacy: the app keeps patient data in memory only', () => {
     keysWritten.delete('vaxguide.language');
     expect([...keysWritten]).toEqual([]);
     expect(window.sessionStorage.length).toBe(0);
-    expect(idb).not.toHaveBeenCalled();
+    expect(idb.open).not.toHaveBeenCalled();
+    expect(idb.deleteDatabase).not.toHaveBeenCalled();
     expect(window.location.search).toBe('');
     expect(window.location.hash).toBe('');
     expect(pushState).not.toHaveBeenCalled();

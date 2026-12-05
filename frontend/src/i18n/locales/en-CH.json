@@ -1500,7 +1500,14 @@
     "open": "Open",
     "calledBack": "Called back",
     "caller": "Caller · {{time}}",
-    "named": "{{name}} · {{time}}"
+    "named": "{{name}} · {{time}}",
+    "cleared": "Called back: {{caller}}",
+    "replace": {
+      "title": "Replace the current case?",
+      "body": "The call replaces the case at the counter and the input in the form. What is there now is lost.",
+      "cancel": "Cancel",
+      "confirm": "Open call"
+    }
   },
   "voiceAgent": {
     "title": "Voice agent",

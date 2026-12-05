@@ -7,7 +7,7 @@
  * callback queue into the counter (the landing view). Fictional data only.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
 import { escapeRe, h1, mockApi, nav, noBackend, tr, type Locale } from './support';
 
 const L: Locale = 'de-CH';
@@ -108,6 +108,22 @@ async function withLoop(context: BrowserContext, loop: FakeLoop) {
 const voiceNav = (page: Page) => nav(page, L).getByRole('button', { name: new RegExp(`^${escapeRe(tr(L, 'nav.voice'))}`) });
 const badge = (page: Page) => voiceNav(page).getByTestId('voice-badge');
 const caller = (time: string) => tr(L, 'incomingCalls.caller', { time });
+/** The heading of the view on screen. */
+const viewH1 = (page: Page) => page.locator('main > div:not([hidden]) h1');
+
+/**
+ * Reaches `target` the way a keyboard user does: focus starts at `from`, then Tab until the target has focus (a
+ * control outside the tab order, or behind a trap, is never reached and the test fails).
+ */
+async function tabTo(page: Page, from: Locator, target: Locator, max = 60) {
+  await from.focus();
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press('Tab');
+  }
+  await expect(target).toBeFocused();
+}
+
 /** Text in the view on screen (the other views stay mounted, hidden). */
 const shown = (page: Page, text: string) => page.getByText(text).filter({ visible: true });
 
@@ -155,8 +171,9 @@ test.describe('Voice agent', () => {
     const queue = page.getByRole('region', { name: tr(L, 'incomingCalls.title') }).filter({ visible: true });
     await expect(queue.getByText(caller('09:15'))).toBeVisible();
 
-    // open it with the keyboard
-    await queue.getByRole('button', { name: tr(L, 'incomingCalls.open') }).press('Enter');
+    // open it with the keyboard: Tab from the top of the view to the row's Open button, then Enter
+    await tabTo(page, viewH1(page), queue.getByRole('button', { name: tr(L, 'incomingCalls.open') }));
+    await page.keyboard.press('Enter');
     const origin = page.getByRole('region', { name: 'Aus Telefonanruf 09:15' });
     await expect(origin).toBeVisible();
     await expect(origin).toContainText('Am Telefon wurden alle Fragen beantwortet.');
@@ -182,10 +199,16 @@ test.describe('Voice agent', () => {
 
     // Called back, by keyboard, on the counter: the row goes, the case stays
     await nav(page, L).getByRole('button', { name: tr(L, 'nav.counter') }).press('Enter');
-    await queue.getByRole('button', { name: tr(L, 'incomingCalls.calledBack') }).press('Enter');
-    await expect(page.getByText(caller('09:15'))).toHaveCount(0);
+    await tabTo(page, viewH1(page), queue.getByRole('button', { name: tr(L, 'incomingCalls.calledBack') }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(caller('09:15'), { exact: true })).toHaveCount(0);
     expect(loop.posts).toContainEqual({ name: 'calls/done', body: { id: ENTRY.id } });
     await expect(origin).toBeVisible();
+    // the queue is empty: focus went to the view's heading (not lost to the page), and a status line said so
+    await expect(viewH1(page)).toBeFocused();
+    await expect(
+      page.getByRole('status').filter({ hasText: tr(L, 'incomingCalls.cleared', { caller: caller('09:15') }) }),
+    ).toHaveCount(1);
 
     const state = await page.evaluate(() => ({
       local: Object.keys(localStorage).filter((k) => k !== 'vaxguide.language'),
@@ -194,6 +217,61 @@ test.describe('Voice agent', () => {
       hash: location.hash,
     }));
     expect(state).toEqual({ local: [], session: 0, search: '', hash: '' });
+    // and no IndexedDB database either
+    expect(await page.evaluate(() => indexedDB.databases())).toEqual([]);
+  });
+
+  test('asks before a call replaces a case the pharmacist started; Cancel keeps it, Open call replaces it', async ({
+    context,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium');
+    const loop = new FakeLoop();
+    await withLoop(context, loop);
+    const page = await context.newPage();
+    loop.pages = [page];
+    const api = await mockApi(page);
+    await page.goto('/');
+    const queue = page.getByRole('region', { name: tr(L, 'incomingCalls.title') }).filter({ visible: true });
+    await expect(queue.getByText(caller('09:15'))).toBeVisible();
+
+    // a question typed at the counter, not yet sent
+    const ask = page.locator('textarea').filter({ visible: true }).first();
+    await ask.fill('Mann, 30, Bern, FSME?');
+    await queue.getByRole('button', { name: tr(L, 'incomingCalls.open') }).click();
+    const dialog = page.getByRole('dialog', { name: tr(L, 'incomingCalls.replace.title') });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(tr(L, 'incomingCalls.replace.body'));
+    // the dialog is axe-clean too
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    const severe = axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+
+    // Cancel: nothing replaced, nothing sent, focus back on Open
+    await dialog.getByRole('button', { name: tr(L, 'incomingCalls.replace.cancel') }).press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(ask).toHaveValue('Mann, 30, Bern, FSME?');
+    await expect(queue.getByRole('button', { name: tr(L, 'incomingCalls.open') })).toBeFocused();
+    expect(api.decide).toHaveLength(0);
+
+    // Open again and confirm: the call becomes the case
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: tr(L, 'incomingCalls.replace.confirm') }).press('Enter');
+    await expect(page.getByRole('region', { name: 'Aus Telefonanruf 09:15' })).toBeVisible();
+    await expect.poll(() => api.decide.length).toBeGreaterThan(0);
+    expect(api.decide[0]).toMatchObject({ patient: { canton: 'ZH', age_years: 67 } });
+
+    // an opened call that is still as it came is replaced by the next one without asking
+    loop.calls = [ENTRY, { ...ENTRY, id: 'e0000003', received_at: '2026-12-05T09:45:00' }];
+    await loop.publish({ type: 'inbox', calls: loop.calls });
+    await queue
+      .getByRole('listitem')
+      .filter({ hasText: caller('09:45') })
+      .getByRole('button', { name: tr(L, 'incomingCalls.open') })
+      .click();
+    await expect(page.getByRole('region', { name: 'Aus Telefonanruf 09:45' })).toBeVisible();
+    await expect(dialog).toBeHidden();
   });
 
   test('two tabs: answer, follow and hang up in one while the assessment is used in the other', async ({ context, browserName }) => {
@@ -220,8 +298,9 @@ test.describe('Voice agent', () => {
     await loop.publish({ type: 'standby', ringing: true });
     for (const p of [desk, form]) await expect(badge(p)).toHaveAttribute('data-badge', 'ringing');
 
-    // answer and hang up by keyboard
-    await desk.getByRole('button', { name: tr(L, 'voiceAgent.answer') }).press('Enter');
+    // answer and hang up by keyboard: Tab from the view's heading, then Enter
+    await tabTo(desk, viewH1(desk), desk.getByRole('button', { name: tr(L, 'voiceAgent.answer') }));
+    await desk.keyboard.press('Enter');
     await expect(desk.getByRole('heading', { name: tr(L, 'voiceAgent.status.call') })).toBeVisible();
     const log = desk.getByRole('log');
     await expect(log.getByText('Grüezi, hier ist die Vorabklärung der Apotheke.')).toBeVisible();
@@ -260,12 +339,14 @@ test.describe('Voice agent', () => {
     await expect(late.getByRole('log').getByText('Ich bin 67 und möchte die Grippeimpfung.')).toBeVisible();
     await expect(late.getByRole('textbox', { name: tr(L, 'voiceAgent.operator.label') })).toBeVisible();
 
-    // Operator: Enter alone confirms
-    await desk.getByRole('textbox', { name: tr(L, 'voiceAgent.operator.label') }).press('Enter');
+    // Operator: Tab to the line, Enter alone confirms
+    await tabTo(desk, viewH1(desk), desk.getByRole('textbox', { name: tr(L, 'voiceAgent.operator.label') }));
+    await desk.keyboard.press('Enter');
     await expect(log.getByText(tr(L, 'voiceAgent.note.confirmed'))).toBeVisible();
     await expect(late.getByRole('textbox', { name: tr(L, 'voiceAgent.operator.label') })).toHaveCount(0);
 
-    await desk.getByRole('button', { name: tr(L, 'voiceAgent.hangup') }).press('Enter');
+    await tabTo(desk, viewH1(desk), desk.getByRole('button', { name: tr(L, 'voiceAgent.hangup') }));
+    await desk.keyboard.press('Enter');
     await expect(desk.getByRole('heading', { name: tr(L, 'voiceAgent.standbyTitle') })).toBeVisible();
     expect(loop.posts.map((p) => p.name)).toEqual(['answer', 'confirm', 'hangup']);
     expect(loop.posts[1].body).toEqual({ line: '' });
@@ -288,7 +369,7 @@ test.describe('Voice agent', () => {
       .filter({ hasText: caller('09:15'), visible: true })
       .getByRole('button', { name: tr(L, 'incomingCalls.calledBack') })
       .click();
-    for (const p of [desk, form, late]) await expect(p.getByText(caller('09:15'))).toHaveCount(0);
+    for (const p of [desk, form, late]) await expect(p.getByText(caller('09:15'), { exact: true })).toHaveCount(0);
 
     // nothing in storage, nothing in the URL
     for (const p of [desk, form]) {

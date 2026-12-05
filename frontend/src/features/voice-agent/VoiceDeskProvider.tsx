@@ -15,6 +15,8 @@ import {
   postDeskAction,
   type IncomingCallEntry,
 } from '../../lib/api/voiceDesk';
+import { useTranslation } from 'react-i18next';
+import { Button, Dialog } from '../../components/ui';
 import { assertLocalApiBase } from '../../lib/config';
 import { OFFLINE, deskReducer, type DeskEvent, type DeskState } from './model';
 
@@ -52,6 +54,8 @@ export interface VoiceDesk {
   openCall: (entry: IncomingCallEntry, options?: { stay?: boolean }) => void;
   /** The call opened last, with a number that grows on every open (the same call opened twice is opened twice). */
   opened: OpenedCall | null;
+  /** Registers a "this view holds work an opened call would replace" check; returns the unregister. */
+  registerGuard: (busy: () => boolean) => () => void;
 }
 
 export interface OpenedCall {
@@ -82,6 +86,11 @@ export function VoiceDeskProvider({
   const [opened, setOpened] = useState<OpenedCall | null>(null);
   const onOpenRef = useRef(onOpenCall);
   onOpenRef.current = onOpenCall;
+  const { t } = useTranslation();
+  /** Views with a case of their own (typed, scanned or changed since a call was opened) register a check here. */
+  const guards = useRef(new Set<() => boolean>());
+  /** A call waiting for "replace the current case?" to be answered. */
+  const [pending, setPending] = useState<{ entry: IncomingCallEntry; options?: { stay?: boolean } } | null>(null);
 
   useEffect(() => {
     if (!connect) return undefined;
@@ -142,16 +151,57 @@ export function VoiceDeskProvider({
     if (ok) dispatch({ type: 'done', id }); // the loop also publishes the shorter inbox to every tab
     return ok;
   }, []);
-  const openCall = useCallback((entry: IncomingCallEntry, options?: { stay?: boolean }) => {
+  const openNow = useCallback((entry: IncomingCallEntry, options?: { stay?: boolean }) => {
     setOpened((prev) => ({ entry, seq: (prev?.seq ?? 0) + 1 }));
     if (!options?.stay) onOpenRef.current?.();
   }, []);
+  // Opening a call replaces the counter's case and the form's input: when either holds work of its own, ask first.
+  const openCall = useCallback(
+    (entry: IncomingCallEntry, options?: { stay?: boolean }) => {
+      if ([...guards.current].some((busy) => busy())) setPending({ entry, options });
+      else openNow(entry, options);
+    },
+    [openNow],
+  );
+  const registerGuard = useCallback((busy: () => boolean) => {
+    guards.current.add(busy);
+    return () => {
+      guards.current.delete(busy);
+    };
+  }, []);
 
   const value = useMemo<VoiceDesk>(
-    () => ({ state, answer, hangup, confirm, markDone, openCall, opened }),
-    [state, answer, hangup, confirm, markDone, openCall, opened],
+    () => ({ state, answer, hangup, confirm, markDone, openCall, opened, registerGuard }),
+    [state, answer, hangup, confirm, markDone, openCall, opened, registerGuard],
   );
-  return <DeskContext.Provider value={value}>{children}</DeskContext.Provider>;
+  return (
+    <DeskContext.Provider value={value}>
+      {children}
+      <Dialog
+        open={pending !== null}
+        onClose={() => setPending(null)}
+        title={t('incomingCalls.replace.title')}
+        description={t('incomingCalls.replace.body')}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setPending(null)}>
+              {t('incomingCalls.replace.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                const next = pending;
+                setPending(null);
+                if (next) openNow(next.entry, next.options);
+              }}
+            >
+              {t('incomingCalls.replace.confirm')}
+            </Button>
+          </>
+        }
+      />
+    </DeskContext.Provider>
+  );
 }
 
 /** The desk, or null outside a VoiceDeskProvider (a panel rendered on its own). */
@@ -179,4 +229,15 @@ export function useOnCallOpened(handler: (entry: IncomingCallEntry) => void): vo
     seen.current = opened.seq;
     handlerRef.current(opened.entry);
   }, [opened]);
+}
+
+/**
+ * Asks before an opened call replaces this view's work: `busy` says whether the view holds a case or input of its own
+ * (anything but an untouched call opened earlier). Outside a VoiceDeskProvider it does nothing.
+ */
+export function useOpenCallGuard(busy: () => boolean): void {
+  const register = useContext(DeskContext)?.registerGuard;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  useEffect(() => (register ? register(() => busyRef.current()) : undefined), [register]);
 }

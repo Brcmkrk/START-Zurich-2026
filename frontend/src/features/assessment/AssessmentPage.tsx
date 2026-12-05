@@ -13,7 +13,7 @@ import type { Question } from '../../types/api';
 import { BookletImagesProvider } from '../booklet/imageStore';
 import { applyIncomingCallToForm } from '../calls/callBridge';
 import { IncomingCallsPanel } from '../calls/IncomingCallsPanel';
-import { useOnCallOpened, useOptionalVoiceDesk } from '../voice-agent/VoiceDeskProvider';
+import { useOnCallOpened, useOpenCallGuard, useOptionalVoiceDesk } from '../voice-agent/VoiceDeskProvider';
 import { DemoLoader } from '../evidence-lens/DemoLoader';
 import { EvidenceLensProvider } from '../evidence-lens/EvidenceStore';
 import { HistoryEntrySection } from '../history/HistoryEntrySection';
@@ -251,14 +251,20 @@ export function AssessmentPage() {
     });
   }, []);
 
+  // The form as it was when it was empty or when a call was last opened into it: different = input an open would lose.
+  const formSnapshot = useRef<string | null>(null);
+  if (formSnapshot.current === null) formSnapshot.current = JSON.stringify(form.getValues());
+  useOpenCallGuard(() => JSON.stringify(form.getValues()) !== formSnapshot.current);
+
   const handleOpenCall = useCallback(
     (entry: IncomingCallEntry) => {
       session.setReplayMode(false);
       applyIncomingCallToForm(entry, setValue);
+      formSnapshot.current = JSON.stringify(form.getValues());
       setOpenSteps((s) => ({ ...s, 3: true, 4: true }));
       void submitWith({});
     },
-    [session, setValue, submitWith],
+    [session, setValue, submitWith, form],
   );
 
   // "Open" on any callback queue (counter, Voice agent, this page): the call becomes this form's case as well.
