@@ -16,7 +16,9 @@ from .conditions import CONDITIONS
 from .engine import InputError, decide
 from .facts import VACCINES, TODAY, add_months, resolve_dose_name
 from .places import MUNICIPALITIES
-from .i18n import LANG_IX, QUESTIONS, fmt_date, text
+from . import sources as S
+from .i18n import LABELS, LANG_IX, QUESTIONS, fmt_date, text
+from .rules import cantonal_cite
 from .sources import Cite
 
 CANTON_NAMES = {
@@ -862,6 +864,45 @@ _SUBJ_OK = re.compile(
 _TITLE = r"(?:herr|frau|mr|mrs|ms|mme|monsieur|madame|m)"
 _PATIENT_PRONOUN = r"\b(?:ich|i|je|j'ai|j'|sie|er|she|he|il|elle|moi|me|myself|herself|himself)(?![\w'])"
 _PLACES = {n.lower() for ns in CANTON_NAMES.values() for n in ns}
+# the pharmacy's place, when the text names it ('Apotheke in Zürich', 'pharmacie à Lausanne', 'in einer Zürcher Apotheke',
+# 'pharmacie genevoise', 'Apotheke im Kanton Thurgau'): the canton of the pharmacy decides what the pharmacy may do
+_PHARMACY_NAMES = {**_PLACE_NAMES, **{n: c for c, ns in CANTON_NAMES.items() for n in ns}}
+_PHARMACY = r"(?:apotheke|pharmacie|pharmacy|drugstore)"
+PHARMACY_PLACE = re.compile(
+    r"\b" + _PHARMACY + r"\s+(?:in|im|à|a|en|au|aux|at|de|du|bei|z|ze)\s+(?:der\s+|dem\s+|la\s+|le\s+|les\s+|the\s+|l')?"
+    r"(?:(?:kanton|canton)\s+(?:de\s+|du\s+|of\s+|d')?)?("
+    + "|".join(re.escape(n) for n in sorted(_PHARMACY_NAMES, key=len, reverse=True)) + r")(?![\w-])")
+PHARMACY_CODE = re.compile(r"(?i:\b" + _PHARMACY + r")\s+(?i:in|im|à|en|at|de|du)\s+(?i:(?:kanton|canton)\s+)?([A-Z]{2})\b")
+PHARMACY_DEMONYM = re.compile(r"\b(?:(" + "|".join(f"(?:{rx})" for rx in DEMONYMS.values()) + r")\s+" + _PHARMACY + r"\w*|"
+                              + _PHARMACY + r"\s+(" + "|".join(f"(?:{rx})" for rx in DEMONYMS.values()) + r"))\b")
+# a question about what pharmacies in a canton may do, with no person in it ('Ab welchem Alter darf eine Apotheke im
+# Kanton Thurgau gegen Gürtelrose impfen?'): the cantonal table answers it without the person's age
+PERMISSION_QUESTION = (
+    r"\bab welchem alter\b|\bab wie vielen? jahren\b|\bmindestalter\b|\balterslimite\b|"
+    r"\b(?:à partir de|dès) quel âge\b|\bâge (?:minimum|minimal)\b|\blimite d'âge\b|"
+    r"\b(?:from|at) what age\b|\bminimum age\b|\bage limit\b|"
+    r"\b(?:darf|dürfen|kann|können)\s+(?:eine|die)\s+apotheke\w*\s+(?:im\s+kanton\s+[\w-]+\s+|in\s+[\w-]+\s+)?(?:gegen\s+[\w-]+\s+)?impfen\b|"
+    r"\b(?:darf|dürfen|kann|können)\s+apotheken\b|"
+    r"\b(?:une|la|les)\s+pharmacies?\s+(?:\w+\s+){0,3}?(?:peu[vt]\w*|a-t-elle le droit|ont-elles le droit|"
+    r"(?:est|sont)-elles? autorisées?)\b|"
+    r"\b(?:can|may)\s+(?:a\s+|the\s+)?pharmac(?:y|ies|ists?)\b")
+
+
+def _pharmacy_canton(t: str, question: str):
+    """(canton code, match) of the pharmacy the text names, or (None, None)."""
+    m = PHARMACY_PLACE.search(t)
+    if m:
+        return _PHARMACY_NAMES[m.group(1)], m
+    m = PHARMACY_CODE.search(question)
+    if m and m.group(1) in CODES:
+        return m.group(1), m
+    m = PHARMACY_DEMONYM.search(t)
+    if m:
+        word = m.group(1) or m.group(2)
+        code = next((c for c, rx in DEMONYMS.items() if re.fullmatch(rx, word)), None)
+        if code:
+            return code, m
+    return None, None
 
 
 def _subject_ok(w: str, prev: str = "") -> bool:
@@ -1332,8 +1373,12 @@ def extract(question: str) -> dict:
             birth_year = [date(y, 1, 1).isoformat(), min(date(y, 12, 31), TODAY).isoformat()]
             patient["birth_date"] = birth_year[0]
             ev["birth_date"] = span(m)
+    pharmacy_canton, pharmacy_m = _pharmacy_canton(t, question)
+    t_home = t if not pharmacy_m else t[:pharmacy_m.start()] + " " * (pharmacy_m.end() - pharmacy_m.start()) + t[pharmacy_m.end():]
     # canton: two-letter code in the original case, else a name
     for m in re.finditer(r"\b([A-Z]{2})\b", question):
+        if pharmacy_m and pharmacy_m.start() <= m.start() < pharmacy_m.end():
+            continue
         if m.group(1) in CODES:
             patient["canton"] = m.group(1)
             ev["canton"] = m.group(0)
@@ -1344,7 +1389,7 @@ def extract(question: str) -> dict:
         # the relative is the patient and the place stands
         self_ask = re.search(r"\b(?:i|i'm|ich|je|me|mich|mir|moi|myself|selbst)\b|\bj'", t)
         # (an unpunctuated 'min vater ... wohnt z herisau ich wohne z teufe' ends the relative's part at the first person)
-        t_place = re.sub(RELATIVE + r"(?:(?!" + FIRST_PERSON + r")[^.;!?,])*", lambda x: " " * len(x.group()), t) if self_ask else t
+        t_place = re.sub(RELATIVE + r"(?:(?!" + FIRST_PERSON + r")[^.;!?,])*", lambda x: " " * len(x.group()), t_home) if self_ask else t_home
         # a stay, a holiday or a trip elsewhere ('séjour prévu à Davos', 'Ferien in Zermatt', 'on holiday in Lugano')
         t_place = re.sub(r"\b(?:séjour\w*|vacances|ferien|urlaub|holidays?|vacation|trip|reise\w*|voyage\w*|travel\w*|"
                          r"spending\s+the\s+(?:winter|summer|holidays?)|passe\s+l'hiver|verbringt\s+den\s+winter)\b"
@@ -1367,12 +1412,24 @@ def extract(question: str) -> dict:
             patient["canton"] = best[0]
             ev["canton"] = span(best[2])
         else:
-            hits = [(mm.start(), code, mm) for code, rx in DEMONYMS.items() for mm in [re.search(r"\b(?:" + rx + r")\b", t)] if mm]
+            hits = [(mm.start(), code, mm) for code, rx in DEMONYMS.items() for mm in [re.search(r"\b(?:" + rx + r")\b", t_home)] if mm]
             if len({c for _, c, _ in hits}) == 1:
                 patient["canton"] = hits[0][1]
                 ev["canton"] = span(hits[0][2])
+    # the pharmacy's canton decides what the pharmacy may do (its cantonal rules, T01); a different home canton is kept
+    home_canton = None
+    if pharmacy_canton:
+        if patient.get("canton") and patient["canton"] != pharmacy_canton:
+            home_canton = {"canton": patient["canton"], "words": ev["canton"]}
+        patient["canton"] = pharmacy_canton
+        ev["canton"] = span(pharmacy_m)
+        # D01 p22: the whole of Switzerland except Ticino is a TBE risk area, and the vaccination is recommended for
+        # people 'die in einem Risikogebiet wohnen': a person living outside Ticino at a Ticino pharmacy lives in one
+        if pharmacy_canton == "TI" and home_canton and home_canton["canton"] != "TI":
+            patient["stays_in_tbe_area"] = True
+            ev["stays_in_tbe_area"] = home_canton["words"]
     # D01 p22: a Ticino resident can still be exposed during time spent in a risk area.
-    if patient.get("canton") == "TI":
+    if patient.get("canton") == "TI" and "stays_in_tbe_area" not in patient:
         m = re.search(r"\b(?:wandert?|randonne\w*|hikes?)\b[^.!?;]{0,80}?\b(?:urner\s+wald|canton\s+d'uri)\b", t)
         if m and not _negated(t, m.start(), m.end()) and not re.search(r"\b(?:nicht|pas|never|nie|jamais)\b", m.group()):
             patient["stays_in_tbe_area"] = True
@@ -2508,6 +2565,9 @@ def extract(question: str) -> dict:
         off_topic = {"kind": "aftercare", "words": span(care), "only": not re.search(ELIGIBILITY, rest)}
     elif other and not vaccines and not oos and not general and not hist:
         off_topic = {"kind": "not_vaccination", "words": span(other), "only": True}
+    permission = re.search(PERMISSION_QUESTION, t_all)
+    if permission and (re.search(MALE, t_all) or re.search(FEMALE, t_all) or re.search(FIRST_PERSON, t_all)):
+        permission = None  # a question about a person, not about what pharmacies may do
     outside = None
     if "canton" not in patient:
         li = re.search(LIECHTENSTEIN, t_all) or re.search(r"(?<![\w-])FL(?![\w-])", question)
@@ -2517,7 +2577,8 @@ def extract(question: str) -> dict:
             "open": open_items, "dates": [(i, lo.isoformat(), hi.isoformat()) for i, lo, hi in dates],
             "birth_year": birth_year,
             "undated_covid_infection": any(v == "" for v, _, _ in infs),
-            "recognised": recognised, "off_topic": off_topic, "outside_switzerland": outside}
+            "recognised": recognised, "off_topic": off_topic, "outside_switzerland": outside,
+            "home_canton": home_canton, "permission_question": span(permission) if permission else None}
 
 
 def _years_before(d: date, n: int) -> date:
@@ -2581,6 +2642,19 @@ def ask(req: dict, table=None) -> dict:
                 "answer": "\n".join(s for s in (text("ask_liechtenstein", lang), oos_line) if s)}
     if off and off["kind"] == "aftercare":
         oos_line = "\n".join(s for s in (oos_line, text("ask_aftercare", lang)) if s)
+    if x.get("permission_question") and not patient.get("birth_date") and patient.get("age_years") is None:
+        if not patient.get("canton"):
+            return {"language": lang, "read": x, "recognised": True, "missing": ["canton"], "decision": None,
+                    "answer": text("ask_missing", lang, {"fields": ("Kanton", "canton", "canton")[li]})}
+        perm, lines = _permission_answer(patient["canton"], req.get("vaccines") or x["vaccines"] or VACCINES, table, lang)
+        return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": None, "permission": perm,
+                "answer": "\n".join(s for s in lines + [oos_line] if s)}
+    home = x.get("home_canton")
+    if home and "canton" not in given:
+        line = text("ask_pharmacy_canton", lang, {"home": home["canton"], "pharmacy": patient["canton"]})
+        if home["canton"] == "TI" and "tbe" in (req.get("vaccines") or x["vaccines"] or VACCINES):
+            line += "\n" + text("ask_home_ticino", lang)
+        oos_line = "\n".join(s for s in (line, oos_line) if s)
     vaccines = req.get("vaccines") or x["vaccines"] or VACCINES
     base = {"patient": patient, "vaccines": vaccines, "language": lang}
     for k in ("product_has_ipv",):
@@ -2731,6 +2805,41 @@ def ask(req: dict, table=None) -> dict:
         out["question"] = top
     answer = "\n".join(s for s in [compose(out, lang)] + notes + [oos_line] if s)
     return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": out, "answer": answer}
+
+
+def _permission_answer(canton: str, vaccines: list, table, lang: str) -> tuple[list, list]:
+    """What pharmacies in the canton may do for each vaccine, from the cantonal table (T01): allowed from the row's
+    minimum age (16 where the row gives none, as in rules.pharmacy), follow-up doses only, or not on the list. The
+    person's own verdicts need the person's age, which the question does not give."""
+    li = LANG_IX.get(lang, 0)
+    perm, lines = [], []
+    for v in vaccines:
+        rule = table.rule(canton, v) if table else None
+        gen = table.general.get(canton) if table else None
+        name = LABELS[v][li]
+        if rule is None:
+            value, key, min_age = "needs_info", "ask_permission_unknown", None
+        elif rule.permission == "doctor_needed":
+            value, key, min_age = "doctor_needed", "ask_permission_doctor", None
+        else:
+            min_age = rule.min_age or 16
+            value, key = (("followup_doses_only", "ask_permission_followup") if rule.permission == "followup_doses_only"
+                          else ("allowed", "ask_permission_allowed"))
+        cites = [c.to_json() for c in cantonal_cite(rule, gen)] + [S.D03_CANTON.to_json()]
+        perm.append({"vaccine": v, "canton": canton, "value": value, "min_age": min_age, "citations": cites})
+        lines.append(text(key, lang, {"vaccine": name, "canton": canton, "min_age": str(min_age)}))
+    gen = table.general.get(canton) if table else None
+    if gen:
+        conds = [text(k, lang) for flag, k in ((gen.healthy_only, "ask_permission_cond_healthy"),
+                                               (gen.excludes_pregnancy, "ask_permission_cond_pregnancy"),
+                                               (gen.excludes_immunodeficiency, "ask_permission_cond_immuno"),
+                                               (gen.excludes_autoimmune, "ask_permission_cond_autoimmune")) if flag]
+        if conds:
+            lines.append(text("ask_permission_conditions", lang, {"canton": canton, "conditions": ", ".join(conds)}))
+        if gen.assumed:
+            lines.append(text("ask_permission_assumed", lang, {"canton": canton}))
+    lines.append(text("ask_permission_person", lang))
+    return perm, lines
 
 
 def _oos_answer(items: list, lang: str) -> str:
