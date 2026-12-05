@@ -7,6 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
+import { atRest } from './settle';
 import { expect, test, type Page } from '@playwright/test';
 
 const readJson = <T = any>(relative: string): T =>
@@ -86,6 +87,7 @@ async function askExample(page: Page, question = QUESTION) {
 }
 
 async function noSevereA11y(page: Page, where: string) {
+  await atRest(page);
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   const severe = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(

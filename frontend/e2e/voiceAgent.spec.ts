@@ -7,6 +7,7 @@
  * callback queue into the counter (the landing view). Fictional data only.
  */
 import AxeBuilder from '@axe-core/playwright';
+import { atRest } from './settle';
 import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
 import { escapeRe, h1, mockApi, nav, noBackend, tr, type Locale } from './support';
 
@@ -185,6 +186,7 @@ test.describe('Voice agent', () => {
     await expect(page.locator('.cx-answer-word').first()).toBeVisible();
 
     // accessibility of the counter holding a phone call (WCAG 2.2 AA, serious and critical)
+    await atRest(page);
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     const severe = axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
@@ -243,6 +245,7 @@ test.describe('Voice agent', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(tr(L, 'incomingCalls.replace.body'));
     // the dialog is axe-clean too
+    await atRest(page);
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     const severe = axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
