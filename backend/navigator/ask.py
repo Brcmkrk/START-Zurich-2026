@@ -1782,7 +1782,7 @@ def extract(question: str) -> dict:
         count_pattern = re.compile(
             r"\b(\d)" + cnt + r"\s*(?:\w+\s+){0,2}?(?:" + alt + r")|(?:" + alt + r")\w*[^.;?]{0,40}?\b(\d)" + cnt +
             r"|\b(\d)\s+(?:(?:vaccins?|vaccinations?)\s+(?:contre\s+(?:l'|la\s+|le\s+)?)?)?(?:" + alt +
-            r")(?:[\w-]*(?:impfungen|impfung)|\s+(?:shots?|doses?|injections?|vaccinations?|vaccins?|impfungen)\b|"
+            r")(?:[\w-]*(?:impfungen|impfung|dosen)|\s+(?:shots?|doses?|dosen|injections?|vaccinations?|vaccins?|impfungen)\b|"
             r"(?<=\w)(?=\s*,))")
         for start, statement in history_clauses:
             # The trailing comma is significant for shorthand such as '3 FSME, letzte ...'.
@@ -2088,8 +2088,10 @@ def extract(question: str) -> dict:
             patient[field] = count
             ev[field] = evidence
     tbe_dates = [h for h in hist if h["vaccine"] == "tbe"]
-    if len(tbe_dates) == 1 and "tbe_dose_count" not in patient and any(
-            vac_rx["tbe"].search(t[a:b]) and re.search(latest, t[a:b])
+    # the dated TBE dose is the last one: 'letzte FSME 2016', or a last word just before its span ('letzte Dosis 2022, FSME')
+    if len(tbe_dates) == 1 and any(
+            vac_rx["tbe"].search(t[a:b]) and (re.search(latest, t[a:b])
+                                              or re.search(latest + r"(?:\s+[\w.-]+){0,2}\s*$", t[max(0, a - 40):a]))
             for a, b in taken):
         patient["tbe_last_only"] = True
 

@@ -349,14 +349,10 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
                 codes.append(code)
         if changed and (best is None or len(changed) > len(best[1])):
             best = ("conditions", changed, codes)
-    if "tbe" in vaccines and p.tbe_last_only and p.tbe_dose_count is None and len(p.doses("tbe")) == 1:
+    if "tbe" in vaccines and (field := p.tbe_series_open()):
         changed = {k for k in base_sig if k.startswith("tbe.") and base_sig[k] == "needs_info"}
         if changed:
-            return "tbe_dose_count", changed, [1, 2, 3]
-    if "tbe" in vaccines and p.tbe_dose_count == 2 and len(p.doses("tbe")) == 1:
-        changed = {k for k in base_sig if k.startswith("tbe.") and base_sig[k] == "needs_info"}
-        if changed:
-            return "history", changed, None
+            return field, changed, [1, 2, 3] if field == "tbe_dose_count" else None
     if best is None and p.pregnant and p.due_date is None:
         # the due date fixes the gestational day; try every day the reported week allows (or the RSV window)
         ga = p.ga_days(TODAY)

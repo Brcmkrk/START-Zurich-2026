@@ -252,6 +252,19 @@ class Patient:
         ds = [d for d in self.history if d.counts_for == vaccine and (d.confirmed or not confirmed_only)]
         return sorted(ds, key=lambda d: d.date)
 
+    def tbe_series_open(self) -> str | None:
+        """The fact the TBE schedule still needs when exactly one dose is dated: the number of doses when only the
+        last one is dated ('tbe_dose_count'), or another dose's date ('history') when two doses were stated, or more
+        than one when the dated dose is not known to be the last (a booster counts from the last dose). None when the
+        schedule can be read."""
+        if len(self.doses("tbe")) != 1:
+            return None
+        if self.tbe_dose_count is None:
+            return "tbe_dose_count" if self.tbe_last_only else None
+        if self.tbe_dose_count == 2 or (self.tbe_dose_count > 2 and not self.tbe_last_only):
+            return "history"
+        return None
+
     def infection_days(self) -> tuple[date, date] | None:
         """The first and last day the confirmed infection can fall on; None when unknown or none in the last six
         months. A month that contains the case date ends on the case date."""

@@ -1491,3 +1491,16 @@ def test_r16_booklet_dose_product_decides_its_component(vaccine, product, kind):
     from datetime import date as _d
     from navigator.facts import Dose
     assert Dose(vaccine, _d(2024, 1, 1), product).kind == kind
+
+
+def test_tbe_booster_counts_from_the_last_dose_never_a_first_one(pack_table):
+    # a dated first dose of three cannot date the booster: the last dose's date is asked
+    r, v = _counter_result("Frau 45, Zürich. FSME: 3 Dosen, die erste am 2.5.2016. Braucht sie FSME?", "tbe", pack_table)
+    assert r["read"]["patient"]["tbe_dose_count"] == 3
+    assert r["decision"]["question"]["field"] == "history"
+    assert v["coverage"]["today"]["value"] == "needs_info"
+    # 'n FSME-Dosen' is a count, and a dated last dose with it gives the booster from that dose
+    r, v = _counter_result("Mann 40, Bern. 3 FSME-Dosen, die letzte am 2.5.2020. Keine Immunschwäche. FSME?", "tbe", pack_table)
+    assert (r["read"]["patient"]["tbe_dose_count"], r["read"]["patient"]["tbe_last_only"]) == (3, True)
+    _assert_no_dose_now(v, "up_to_date")
+    assert v["next_due"] == "2030-05-02"

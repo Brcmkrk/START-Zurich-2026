@@ -373,7 +373,7 @@ def tbe(p: Patient, table, on: date = TODAY) -> Result:
     doses = p.doses("tbe")
     n = max(len(doses), p.tbe_dose_count or 0) if doses else 0
     nd, due = None, None
-    if (n == 1 and p.tbe_last_only and p.tbe_dose_count is None) or (n == 2 and len(doses) == 1):
+    if p.tbe_series_open():
         due = "needs_info"
         if rec.value == "recommended":
             rec = V("needs_info", "tbe.schedule", "tbe_need_series", {}, rec.cites)
