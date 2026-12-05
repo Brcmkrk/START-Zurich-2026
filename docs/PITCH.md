@@ -199,11 +199,11 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
   cluster (docs/NO_CLOUD.md). That the case partner allows no cloud model is our team's
   reading, recorded in the engine docstring (CASE.md, open question 2); do not present it as a quote from the
   partner.
-- **Hardware a pharmacy needs.** "The reader needs under 6 GB of graphics memory, so one machine with an 8 GB graphics
-  card has room for it, not a data centre." Sources: the reader model (gemma4:e4b, 7.5B parameters, Q4_K_M 4-bit)
-  held 5,829 MiB of the L40S's 46,068 MiB after reading a two-page photo at the largest context the demo can load
-  (16,384 tokens; nvidia-smi in DACHS job 179136, 5 Dec 2026); an 8 GB card has 8,192 MiB. It has not been run on an
-  8 GB card, so give no speed for one. Measured: 2.6-3.8 s per two-page photo on the L40S after warm-up (through the
+- **Hardware a pharmacy needs.** "After reading a two-page booklet photo, the demo GPU showed about 5.7 GiB of graphics
+  memory in use. That is below the capacity of an 8 GB card." In DACHS job 179136 on 5 Dec 2026, nvidia-smi reported
+  5,829 MiB used of 46,068 MiB on the L40S after a gemma4:e4b image read at a 16,384-token context (the job's server
+  default); the model is the 7.5B Q4_K_M release. Fit and speed on an 8 GB card are untested, so give no speed for one.
+  Measured: 2.6-3.8 s per two-page photo on the L40S after warm-up (through the
   counter's backend, 5 Dec 2026); 22.0 and 23.9 s for one read per photo on a battery-powered laptop with
   qwen3-vl:4b-instruct (Cem on #19). These are rehearsal measurements, not `eval/` script results.
 - **Neutrality.** "No brand names on screen or in the explainer; the pharmacist chooses the product." Booklets
