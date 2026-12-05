@@ -10,8 +10,13 @@ confirms it first (the pack README asks that an uncertain reading be stated as u
 Providers, chosen by environment. Everything runs on this machine: the case partner allows no cloud model, and no
 setting turns that off.
   BOOKLET_PROVIDER=ollama (default): a local Ollama server's native chat API (BOOKLET_BASE_URL, default
-      http://127.0.0.1:11434), BOOKLET_MODELS comma separated, one model per read (default LOCAL_MODELS),
-      BOOKLET_NUM_CTX (default 16384). Standard library only.
+      http://127.0.0.1:11434), BOOKLET_MODELS comma separated, one model per read, run one after the other (default
+      LOCAL_MODELS), BOOKLET_NUM_CTX (default 4096). Each page of the spread is read on its own at 1024 px
+      (BOOKLET_SPLIT=0 and BOOKLET_MAX_SIDE change that), then again at 1400 px, and every entry the two reads
+      disagree on is unclear (BOOKLET_SECOND_READ=0 keeps the first read only, at about half the time).
+      Splitting needs Pillow (pip install pillow); without Pillow the whole photo is read and every entry is marked
+      unclear, because whole-spread reads gave confidently wrong entries on the pack photos. Otherwise standard
+      library only.
   BOOKLET_PROVIDER=openai: a local OpenAI-compatible chat endpoint with image input (a llama.cpp or vLLM server on
       this machine): BOOKLET_BASE_URL, BOOKLET_API_KEY, BOOKLET_MODELS. Standard library only.
 Refused, with no override: a base URL whose host does not resolve to a loopback address (checked again at every
@@ -22,6 +27,7 @@ Requests ignore HTTP(S)_PROXY and never follow a redirect.
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import re
@@ -33,9 +39,9 @@ from datetime import date
 
 from urllib.parse import urlparse
 
-from .facts import DOSE_ALIASES, TODAY, resolve_dose_name
+from .facts import DOSE_ALIASES, PRODUCTS, TODAY, resolve_dose_name
 
-LOCAL_MODELS = "qwen3-vl:4b-instruct"
+LOCAL_MODELS = "gemma4:e4b"
 
 PROMPT = """You are transcribing one photo of a Swiss vaccination booklet (a double page). Copy, never interpret.
 
@@ -63,7 +69,7 @@ Rules:
 """
 
 _HEADINGS = [  # printed table titles (DE, FR, IT) -> what a dose in that table is, before the product is read
-    (r"grippe|influenza", "influenza"),
+    (r"grippe|influenza(?!e)", "influenza"),  # not 'Haemophilus influenzae b' (Hib) in a childhood combination table
     (r"covid|sars", "covid19"),
     (r"fsme|enc[ée]phalite à tiques|zecken|encefalite", "tbe"),
     (r"zoster|zona|g[üu]rtelrose", "herpes_zoster"),
@@ -204,14 +210,132 @@ def _openai_read(model: str, image: bytes, media_type: str) -> dict:
         return _json_of(json.loads(resp.read())["choices"][0]["message"]["content"])
 
 
-def _ollama_read(model: str, image: bytes, media_type: str) -> dict:
+# The local reader. Measured on the 12 pack photos with gemma4:e4b (5 Dec 2026): the time went to thinking tokens
+# (about 1,000 per photo) and to verbose rows (about 165 tokens each, the table heading repeated in every row), not to
+# the image. So thinking is off, each page is read on its own at 1024 px, rows are grouped under their table, and the
+# output is constrained to a JSON schema; on the L40S that read gave 60 exact and 0 confidently wrong entries, the 4 it
+# could not match all flagged unclear, with at most 461 output tokens per page. With most layers on the CPU (16 of 43
+# on the GPU, or none) the same read wrote one date with a 3 for an 8 and marked it clear; the second read at 1400 px
+# disagreed and made it unclear, so the second read is on by default.
+LOCAL_PROMPT = """You are transcribing one photo of a Swiss vaccination booklet ({view}). Copy, never interpret.
+
+Return one JSON object and nothing else:
+{{"person": {{"birth_date_raw": str|null, "postcode_locality": str|null, "canton": str|null}},
+ "tables": [{{{side}"heading": str, "rows": [{{"date": str, "date_alt": str|null, "product": str, "lot": str|null,
+   "exp": str|null, "legible": "clear"|"uncertain"|"illegible", "note": str|null}}]}}]}}
+
+Rules:
+- One entry in "tables" per vaccination table with at least one filled line, {order}. heading: the printed title
+  of the table exactly as printed (first line only).
+- One row per filled line of that table, top to bottom. Skip empty lines.
+- date: the date exactly as written, character for character ("3.4.15", "19/1.16", "1977"). Never expand a
+  two-digit year, never reorder, never complete a missing part.
+- date_alt: if any character of the date could be read another way (a slash that may be a 1, a 7 that may be a 1,
+  a 3 that may be an 8), the other reading written the same way; else null.
+- product: the vaccine or product text of the row as written (for a sticker, its product name line only).
+- lot and exp: only from a printed sticker ("Lot: ...", "EXP: ..."); the expiry is never a vaccination date.
+- legible: "clear" only when every character of the date and the product is certain.
+- note: anything a pharmacist should know about the row (crossed out, copied entry "recopié", written in another
+  table than its vaccine, a stamp without a date); else null.
+- person: only from a personal-details page, if shown: the birth date as written, postcode and place, and the
+  two-letter canton code of that place. No names.
+Write the JSON on one line, without indentation or line breaks.
+"""
+_S, _N = {"type": "string"}, {"type": ["string", "null"]}
+PAGE_ROWS = 30  # the schema's row bound for one table
+ROW_TOKENS = 60  # measured: 461 output tokens for a 7-row page
+PAGE_TOKENS = PAGE_ROWS * ROW_TOKENS + 400  # plus the person block and the table headings
+UNSPLIT = "the photo was read without splitting its pages (Pillow is not installed)"
+
+
+def _local_prompt(page: bool) -> str:
+    if page:
+        return LOCAL_PROMPT.format(view="one page of a double-page spread", side="", order="top to bottom")
+    return LOCAL_PROMPT.format(view="a double page", side='"side": "left"|"right", ',
+                               order="left page first, each page top to bottom")
+
+
+def _local_schema(page: bool) -> dict:
+    """LOCAL_PROMPT's object as a JSON schema: Ollama constrains decoding to it, so a read cannot run on past it."""
+    row = {"type": "object", "required": ["date", "date_alt", "product", "lot", "exp", "legible", "note"],
+           "properties": {"date": _S, "date_alt": _N, "product": _S, "lot": _N, "exp": _N,
+                          "legible": {"enum": ["clear", "uncertain", "illegible"]}, "note": _N}}
+    table = {"type": "object", "required": ([] if page else ["side"]) + ["heading", "rows"],
+             "properties": {**({} if page else {"side": {"enum": ["left", "right"]}}),
+                            "heading": _S, "rows": {"type": "array", "maxItems": PAGE_ROWS, "items": row}}}
+    person = {"type": "object", "required": ["birth_date_raw", "postcode_locality", "canton"],
+              "properties": {"birth_date_raw": _N, "postcode_locality": _N, "canton": _N}}
+    return {"type": "object", "required": ["person", "tables"],
+            "properties": {"person": person, "tables": {"type": "array", "maxItems": 12, "items": table}}}
+
+
+def _pages(image: bytes, max_side: int) -> list[tuple[bytes, str | None, bool]] | None:
+    """The images to read as (bytes, side, one page): a landscape spread as its left and right page (each 2% past the
+    middle, so the gutter is in both), a portrait photo as one page, long side at most max_side, JPEG quality 85.
+    None when Pillow is missing."""
+    try:
+        from PIL import Image, ImageOps  # optional: the rest of the reader is standard library
+    except ImportError:
+        return None
+    im = ImageOps.exif_transpose(Image.open(io.BytesIO(image))).convert("RGB")
+    w, h = im.size
+    parts = [(None, 0.0, 1.0)]
+    split = os.environ.get("BOOKLET_SPLIT", "1") == "1"
+    if split and w > h:
+        parts = [("left", 0.0, 0.52), ("right", 0.48, 1.0)]
+    out = []
+    for side, a, b in parts:
+        p = im.crop((round(a * w), 0, round(b * w), h))
+        if max_side and max(p.size) > max_side:
+            p.thumbnail((max_side, max_side), Image.LANCZOS)
+        buf = io.BytesIO()
+        p.save(buf, "JPEG", quality=85)
+        out.append((buf.getvalue(), side, side is not None or (split and w <= h)))
+    return out
+
+
+def _ollama_chat(model: str, image: bytes, page: bool) -> dict:
     url = _ollama_base()
-    body = {"model": model, "stream": False, "format": "json",
-            "options": {"temperature": 0, "num_ctx": int(os.environ.get("BOOKLET_NUM_CTX", "16384")), "num_predict": 8000},
-            "messages": [{"role": "user", "content": PROMPT, "images": [base64.b64encode(image).decode()]}]}
+    # num_predict: the cap holds a page filled to the schema's PAGE_ROWS rows, and a spread twice that (a cap of 1,024
+    # held only about 15 rows). The schema ends the JSON on its own, so a short page costs nothing more; a read past
+    # the cap is cut and fails loudly.
+    cap = int(os.environ.get("BOOKLET_NUM_PREDICT") or (PAGE_TOKENS if page else 2 * PAGE_TOKENS))
+    # the context keeps the 3,072 tokens for image and prompt that the measured setting (4,096 with a 1,024 cap) left
+    ctx = int(os.environ.get("BOOKLET_NUM_CTX") or cap + 3072)
+    opts = {"temperature": 0, "num_ctx": ctx, "num_predict": cap}
+    for k in ("num_gpu", "num_thread"):  # optional: GPU layers and CPU threads, when Ollama's own choice is poor
+        if os.environ.get("BOOKLET_" + k.upper()):
+            opts[k] = int(os.environ["BOOKLET_" + k.upper()])
+    body = {"model": model, "stream": False, "format": _local_schema(page), "think": False, "options": opts,
+            "messages": [{"role": "user", "content": _local_prompt(page), "images": [base64.b64encode(image).decode()]}]}
     req = urllib.request.Request(url + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
     with _open(req, float(os.environ.get("BOOKLET_TIMEOUT", "300"))) as resp:
-        return _json_of(json.loads(resp.read())["message"]["content"])
+        r = json.loads(resp.read())
+    if r.get("done_reason") == "length":
+        raise ValueError(f"the reader's output was cut off at {cap} tokens")
+    return _json_of(r["message"]["content"])
+
+
+def _ollama_read(model: str, image: bytes, media_type: str, max_side: int | None = None) -> dict:
+    """One read by one local model, in PROMPT's row format: each page in turn, sides set from the half that was sent."""
+    pages = _pages(image, max_side or int(os.environ.get("BOOKLET_MAX_SIDE", "1024")))
+    views = pages if pages is not None else [(image, None, False)]
+    person, rows = None, []
+    for img, side, page in views:
+        rd = _ollama_chat(model, img, page)
+        p = rd.get("person") or {}
+        if person is None and any(p.values()):
+            person = p
+        for t in rd.get("tables") or []:
+            for r in t.get("rows") or []:
+                rows.append({"side": side or t.get("side"), "section_heading": t.get("heading"),
+                             "date_raw": r.get("date"), "date_alt": r.get("date_alt"), "product_raw": r.get("product"),
+                             "sticker": bool(r.get("lot")), "lot": r.get("lot"), "expiry_raw": r.get("exp"),
+                             "legible": r.get("legible"), "note": r.get("note"), "box": None})
+    out = {"person": person or {}, "rows": rows}
+    if pages is None:
+        out["unsplit"] = True
+    return out
 
 
 def _ollama_base() -> str:
@@ -255,8 +379,14 @@ def transcribe(image: bytes, media_type: str = "image/jpeg") -> list[dict]:
     if provider == "ollama":
         _check_ollama_local(models)
     fn = {"ollama": _ollama_read, "openai": _openai_read}[provider]
-    with ThreadPoolExecutor(len(models)) as ex:
-        futs = [ex.submit(fn, m, image, media_type) for m in models]
+    jobs = [(fn, m, image, media_type) for m in models]
+    if provider == "ollama" and os.environ.get("BOOKLET_SECOND_READ", "1") == "1":
+        # the same model again on the pages at 1400 px: a different image gives a partly independent read, and every
+        # entry the two reads disagree on becomes unclear
+        jobs += [(fn, m, image, media_type, 1400) for m in models]
+    # local reads run one after the other: a 4 GB card holds one model, so parallel reads would only swap models
+    with ThreadPoolExecutor(1 if provider == "ollama" else len(models)) as ex:
+        futs = [ex.submit(*j) for j in jobs]
     reads, errors = [], []
     for f in futs:
         try:
@@ -265,6 +395,8 @@ def transcribe(image: bytes, media_type: str = "image/jpeg") -> list[dict]:
             errors.append(f"{type(e).__name__}: {e}")
     if not reads:
         raise RuntimeError("; ".join(errors))
+    if errors:  # fewer reads than asked for: nothing the missing read would have doubted can be taken as checked
+        reads[0]["failed_reads"] = errors
     return reads
 
 
@@ -274,17 +406,66 @@ def _vaccine(row: dict) -> tuple[str | None, str | None]:
     """(name for /api/decide, the vaccine it counts for): the product decides when the engine knows it, else the
     table it is written in."""
     product = (row.get("product_raw") or "").strip()
-    comp = resolve_dose_name(product)
+    # the brand in brackets is part of the name: 'Pneumokokken (Pneumovax 23)' is PPV23, 'Zoster-Lebendimpfstoff
+    # (Zostavax)' the live zoster vaccine (the product list drops bracketed text, so the brand would be lost)
+    comp = resolve_dose_name(re.sub(r"[()\[\]]", " ", product))
     hv = heading_vaccine(row.get("section_heading"))
-    # 'BiTePer + Polio', 'bTPa-IPV' in the diphtheria-tetanus table: a misspelled combination keeps only its polio word,
-    # yet the table and the 'TePer'/'TPa' fragment say it is a tetanus combination; a polio-only name stays 'other'
+    # 'BiTePer + Polio', 'bTPa-IPV', 'Di-Te-Polio' in the diphtheria-tetanus table: a misspelled combination keeps only
+    # its polio word, yet the table and the 'TePer'/'TPa'/'Di-Te' fragment say it is a tetanus combination; a
+    # polio-only name stays 'other'
     if comp and DOSE_ALIASES.get(comp, comp) == "other" and hv == "dtp_booster" \
             and set(re.findall(r"[a-zà-ÿ]+", product.lower())) & {"polio", "ipv"} \
-            and re.search(r"te\s*-?\s*per|tpa?(?![a-z])|(?<![a-z])d?t[ée]?p|dite|tetan", product.lower()):
+            and re.search(r"te\s*-?\s*per|tpa?(?![a-z])|(?<![a-z])d?t[ée]?p|dite|di\s*-\s*te(?![a-z])|tetan", product.lower()):
         return hv, hv
     if comp:
         return product, DOSE_ALIASES.get(comp, comp)
     return (hv, hv) if hv else (None, None)
+
+
+_DITTO = re.compile(r"[\"'″〃„“”]+|dito|ditto|detto|idem|id\.?|dto\.?|do\.?|ebenso", re.I)
+
+
+def _ditto(rows: list[dict]) -> list[dict]:
+    """A ditto mark ('dito', '〃') as the product means the product of the row above in the same table."""
+    out, last = [], {}
+    for r in rows:
+        k = (r.get("side"), r.get("section_heading"))
+        if _DITTO.fullmatch((r.get("product_raw") or "").strip()) and k in last:
+            r = {**r, "product_raw": last[k], "ditto": True}
+        if (r.get("product_raw") or "").strip():
+            last[k] = r["product_raw"]
+        out.append(r)
+    return out
+
+
+def _edits(a: str, b: str) -> int:
+    prev = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        cur = [i]
+        for j, y in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))
+        prev = cur
+    return prev[-1]
+
+
+def _product_doubt(row: dict, vacc: str | None) -> str | None:
+    """Why the vaccine of a row rests on its table alone: the product text names more than one vaccine, or names
+    nothing the reader knows ('IXCHIQ' stuck in the FSME table, 'Zeckenimpfung' in the influenza table). A misspelling
+    one letter from a known product of the table's own vaccine keeps the table: every unknown product gemma4:e4b wrote
+    in a named table of the held-out photos (44 rows, 'Infantix hexa', 'Infantrix hexa') is one letter from 'infanrix'."""
+    product = (row.get("product_raw") or "").strip()
+    if not product or resolve_dose_name(re.sub(r"[()\[\]]", " ", product)) or vacc is None:
+        return None  # no product text (the table decides, as before), a known product, or already unclear
+    words = re.findall(r"[a-zà-ÿ0-9]+", product.lower())
+    fams = {DOSE_ALIASES[PRODUCTS[w]] for w in words if w in PRODUCTS} - {"other"}
+    if len(fams) > 1:
+        return f"the row names more than one vaccine ({product}): each needs its own entry"
+    if heading_vaccine(product) == vacc:
+        return None  # 'Grippeimpfung' in the influenza table
+    if any(len(w) >= 5 and _edits(w, p) <= 1 for w in words for p, c in PRODUCTS.items()
+           if DOSE_ALIASES.get(c, c) == vacc and len(p) >= 5):
+        return None
+    return f"the product '{product}' is not one the reader knows; only the table says it is {vacc}"
 
 
 def _key(row: dict) -> tuple:
@@ -336,20 +517,75 @@ def _crop(box) -> dict:
     return {"x": x, "y": y, "w": min(w, 1 - x), "h": min(h, 1 - y)}
 
 
+# A row whose own text says it was struck out or entered by mistake ('falscher Patient', 'annulé', 'storniert'): the
+# reader often copies that remark into the note and keeps the row, so the remark alone decides it is not a given dose.
+_CANCELLED = re.compile(r"falsch|irrt[üu]m|storn|annul|gestrichen|ung[üu]ltig|\bcrossed|\bstruck|\bstrike|cancel|\bvoid\b"
+                        r"|wrong patient|erreur|\bbarr[ée]|\bray[ée]|\bbiff|\bfehler|fehleintrag|faux patient|nicht verabreicht|nicht geimpft"
+                        r"|non administr|non effectu|errore|sbagliat", re.I)
+# a dose given in the USA is written month first, so 06/05/2019 there is 5 June, not 6 May
+_US = re.compile(r"\bUSA\b|\bU\.\s?S\.|united states|[ée]tats[- ]unis|vereinigte staaten|stati uniti|\bamerica\b"
+                 r"|\bamerika\b|\bam[ée]rique\b|new york", re.I)
+# a US place on the row or its stamp: 'Austin, TX 78701', 'Boston, MA' (state codes are capitals, so no re.I)
+_US_STATE = re.compile(r",\s*(?:AL|AK|AZ|AR|CA|CO|CT|DC|DE|FL|GA|HI|IA|ID|IL|IN|KS|KY|LA|MA|MD|ME|MI|MN|MO|MS|MT|NC|ND|NE"
+                       r"|NH|NJ|NM|NV|NY|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VA|VT|WA|WI|WV|WY)\b")
+_SLASH = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})")
+
+
+def _month_first(raw: str, birth: date | None, us: bool) -> tuple[list[str], str | None, bool]:
+    """The month-first readings of a slash date and why they matter: (dates, reason, day-first is impossible)."""
+    m = _SLASH.fullmatch(re.sub(r"\s+", "", raw or ""))
+    if not m:
+        return [], None, False
+    a, b = int(m.group(1)), int(m.group(2))
+    found = []
+    for y in _year(m.group(3), birth):
+        try:
+            found.append(date(y, a, b).isoformat())
+        except ValueError:
+            pass
+    if not found:
+        return [], None, False
+    if b > 12:  # 03/14/2018: no 14th month, so it can only be month first
+        return found, "the date is written month first (US order)", True
+    if a != b and us:
+        return found, "the date is written with slashes in a US context: day and month order are not certain", False
+    return [], None, False
+
+
 def entries_from(reads: list[dict], birth: date | None = None) -> dict:
     """The BookletRead answer from one or more reads of the same photo. The first read is the base; every other read
     can only add doubt, never remove it."""
     base = reads[0]
-    rows = [r for r in base.get("rows") or [] if (r.get("date_raw") or r.get("product_raw"))]
+    rows = _ditto([r for r in base.get("rows") or [] if (r.get("date_raw") or r.get("product_raw"))])
     birth = birth or _birth(reads)
-    others = [_match(rows, [r for r in rd.get("rows") or []]) for rd in reads[1:]]
+    others = [_match(rows, _ditto([r for r in rd.get("rows") or []])) for rd in reads[1:]]
+    # one date on the photo that only reads month first (03/14/2018) means whoever wrote there writes month first
+    photo_month_first = any(_month_first(r.get("date_raw") or "", birth, False)[2] for r in rows)
+    # a slash date among dotted dates was written by someone else, maybe abroad, where the month may come first
+    photo_dotted = any(re.search(r"\d\.\d", r.get("date_raw") or "") for r in rows)
     entries = []
     for i, row in enumerate(rows):
         why: list[str] = []
         raw = (row.get("date_raw") or "").strip()
         dates, dwhy = parse_date(raw, birth)
+        matched = [o[i] for o in others if o[i]]
+        text = " ".join(str(r.get(k) or "") for r in [row] + matched
+                        for k in ("product_raw", "note", "lot", "date_raw", "section_heading"))
+        us = bool(_US.search(text) or _US_STATE.search(text)) or photo_month_first
+        mf, mwhy, only = _month_first(raw, birth, us or photo_dotted)
+        if mwhy and not us and not only:
+            mwhy = ("the date is written with slashes while the other dates on the page use dots: it may be in another "
+                    "country's order, so day and month are not certain")
+        if only:
+            dates, dwhy = mf, None
         if dwhy:
             why.append(dwhy)
+        if mwhy:
+            dates += [d for d in mf if d not in dates]
+            why.append(mwhy)
+        hit = _CANCELLED.search(" ".join(str(r.get(k) or "") for r in [row] + matched for k in ("note", "product_raw", "date_raw")))
+        if hit:
+            why.append(f"the row may be crossed out or entered by mistake ('{hit.group(0)}' is written next to it)")
         for alt in [row.get("date_alt")] + [o[i].get("date_raw") for o in others if o[i]]:
             if alt and alt.strip() != raw:
                 more, _ = parse_date(alt, birth)
@@ -365,6 +601,9 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
                 why.append(f"a second read gives the vaccine as {(o[i].get('product_raw') or '?').strip()}")
         if vacc is None:
             why.append("the vaccine is not recognised")
+        pd = _product_doubt(row, vacc)
+        if pd:
+            why.append(pd)
         if row.get("legible") in ("uncertain", "illegible"):
             why.append("the handwriting is not certain")
         exp = _expiry(row.get("expiry_raw"))
@@ -373,6 +612,9 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
             why.append("the date lies after today")
         if first and birth and date.fromisoformat(first) < birth:
             why.append("the date lies before the birth date")
+        if first and birth and date.fromisoformat(first) == birth:
+            why.append(("the date is the birth date: it may be the birth date copied into the table rather than a dose given "
+                       "that day"))
         if first and exp and date.fromisoformat(first) >= exp:
             why.append("the sticker's expiry is before this date")
         why = list(dict.fromkeys(why))
@@ -405,7 +647,13 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
 
 
 def read(image: bytes, media_type: str = "image/jpeg", birth: date | None = None) -> dict:
-    out = entries_from(transcribe(image, media_type), birth)
+    reads = transcribe(image, media_type)
+    out = entries_from(reads, birth)
+    doubts = ([UNSPLIT] if any(rd.get("unsplit") for rd in reads) else []) + \
+        (["a second read of the photo failed"] if reads[0].get("failed_reads") else [])
+    for e in out["entries"] if doubts else []:
+        reasons = ([e["unclear_reason"]] if e["unclear_reason"] else []) + doubts
+        e.update(unclear=True, confidence=0.5, unclear_reason="; ".join(reasons))
     out["booklet_id"] = "upload"
     return out
 
