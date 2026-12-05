@@ -2,7 +2,7 @@
 
     DATAPACK_DIR=/path/to/GSK_Data_pack python3 -m navigator.server --port 8000
 
-GET /api/meta, POST /api/decide, POST /api/booklet/read (not implemented here yet: 501 in the error shape).
+GET /api/meta, POST /api/decide, POST /api/ask, POST /api/booklet/read (multipart field image; navigator/booklet.py).
 Decision log: set DECISION_LOG=/path/decisions.jsonl to append one line per decision (time, decision_id, rules
 version, the facts sent, every verdict with its rule id). It holds patient facts, so it stays on the demo machine.
 """
@@ -39,16 +39,16 @@ def log_decision(req: dict, out: dict) -> None:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
-def handle(method: str, path: str, body: bytes | None) -> tuple[int, dict]:
+def handle(method: str, path: str, body: bytes | None, content_type: str | None = None) -> tuple[int, dict]:
     """Pure routing function, so tests can call it without a socket. Any unexpected error still answers in the
     contract's error shape (500), so a client never sees a dropped connection."""
     try:
-        return _route(method, path, body)
+        return _route(method, path, body, content_type)
     except Exception as e:  # noqa: BLE001 - the last line of defence for the HTTP thread
         return 500, {"error": {"code": "internal_error", "message": f"{type(e).__name__}: {e}", "field": None}}
 
 
-def _route(method: str, path: str, body: bytes | None) -> tuple[int, dict]:
+def _route(method: str, path: str, body: bytes | None, content_type: str | None = None) -> tuple[int, dict]:
     path = path.split("?", 1)[0].rstrip("/")
     if method == "GET" and path == "/api/meta":
         return 200, meta(_table())
@@ -82,7 +82,15 @@ def _route(method: str, path: str, body: bytes | None) -> tuple[int, dict]:
             log_decision({"question": req["question"], "patient": out["read"]["patient"]}, out["decision"])
         return 200, out
     if method == "POST" and path == "/api/booklet/read":
-        return 501, {"error": {"code": "not_implemented", "message": "Booklet reader not wired into this server yet.", "field": None}}
+        from . import booklet
+        try:
+            image, media_type, _lang, birth = booklet.parse_request(body or b"", content_type)
+        except ValueError as e:
+            return 422, {"error": {"code": "invalid_input", "message": str(e), "field": "image"}}
+        try:
+            return 200, booklet.read(image, media_type, birth)
+        except Exception as e:  # noqa: BLE001 - the reader model is unreachable or answered nonsense
+            return 502, {"error": {"code": "reader_unavailable", "message": f"Booklet reader failed: {e}", "field": None}}
     return 404, {"error": {"code": "not_found", "message": f"No route {method} {path}.", "field": None}}
 
 
@@ -105,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
-        self._send(*handle("POST", self.path, self.rfile.read(n) if n else b""))
+        self._send(*handle("POST", self.path, self.rfile.read(n) if n else b"", self.headers.get("Content-Type")))
 
     def log_message(self, format, *args):  # quiet by default
         return None
