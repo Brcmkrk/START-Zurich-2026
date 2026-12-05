@@ -159,8 +159,9 @@ class Desk:
         blocks, recent, ringing = int(rate * BLOCK_S), [], False
         # a silent speaker delivers no loopback data, and soundcard warns about every gap: not news while we wait
         warnings.filterwarnings("ignore", message="data discontinuity")
+        buffer = None if sys.platform == "darwin" else blocks  # as audio.buffer_frames
         try:
-            with mic.recorder(samplerate=rate, channels=1, blocksize=None if sys.platform == "darwin" else blocks) as rec:
+            with mic.recorder(samplerate=rate, channels=1, blocksize=buffer) as rec:
                 while not stop.is_set():
                     block = rec.record(numframes=blocks)
                     recent = (recent + [float((block ** 2).mean()) ** 0.5 > RING_LEVEL])[-30:]
