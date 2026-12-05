@@ -1,0 +1,1349 @@
+{
+  "about": "voice_compare.py: the same personas under different audio conditions; metrics only, no audio and no transcripts",
+  "note": "Synthetic voices (Piper de_DE-thorsten-medium, fr_FR-siwis-medium), one voice per language: cleaner than real callers, and the German voice mispronounces some compounds (Grippeimpfung, Impfausweis) and is heard as '5 und 50' for 55. Telephone copies made by eval/voice/telephone_clips.py (8 kHz, 300-3400 Hz, G.711 mu-law); no noise, echo, packet loss or Bluetooth codec. Swiss German not covered (no clips). p07_de switches from German to French while the language is fixed to de. Text-only ceiling of the same engine (voice_score.py --transcripts-only): de 29/31, fr 29/31 fields. Timing: one run per condition, run one after the other on a laptop on a balanced power plan with background apps; the same clip took up to about 2.8x longer in either direction between runs (p03_de 7.86 s at 16 kHz vs 3.21 s telephone; p04_de 2.56 s vs 7.13 s), so the timing difference between conditions is not established.",
+  "without": [
+    "p07"
+  ],
+  "conditions": [
+    {
+      "label": "16 kHz",
+      "run": {
+        "when": "2026-12-04T23:43:41Z",
+        "version": "a2741b5-dirty",
+        "mode": "clips",
+        "backend": {
+          "url": "http://127.0.0.1:8765",
+          "transcribe": "in-process faster-whisper small (cpu, int8, beam 5)",
+          "fields": "/api/ask"
+        },
+        "stt": {
+          "engine": "faster-whisper",
+          "version": "1.2.1",
+          "model": "small",
+          "device": "cpu",
+          "compute_type": "int8",
+          "beam_size": 5,
+          "cpu_threads": 0,
+          "language": "fixed per clip (group's api_language)",
+          "vad_filter": false,
+          "load_seconds": 2.543,
+          "cpu": "13th Gen Intel(R) Core(TM) i7-13700H",
+          "logical_cpus": 20
+        },
+        "clips": 16,
+        "groups": [
+          "de",
+          "fr"
+        ],
+        "personas": [
+          "p01",
+          "p02",
+          "p03",
+          "p04",
+          "p05",
+          "p06",
+          "p07",
+          "p08"
+        ],
+        "network": "not stated (pass --wifi-off if it was off)",
+        "python": "3.11.0"
+      },
+      "metrics": {
+        "de": {
+          "clips": 8,
+          "failed": 0,
+          "wer": {
+            "rate": 0.3776,
+            "errors": 74,
+            "ref_words": 196,
+            "clips": 8,
+            "substitutions": 45,
+            "deletions": 13,
+            "insertions": 16
+          },
+          "fields": {
+            "correct": 12,
+            "checked": 31,
+            "rate": 0.3871
+          },
+          "seconds_to_transcript": {
+            "n": 8,
+            "p50": 3.007,
+            "p95": 7.858,
+            "max": 7.858,
+            "unit": "s"
+          },
+          "audio_seconds": 71.341,
+          "real_time_factor": 0.4882
+        },
+        "fr": {
+          "clips": 8,
+          "failed": 0,
+          "wer": {
+            "rate": 0.0573,
+            "errors": 13,
+            "ref_words": 227,
+            "clips": 8,
+            "substitutions": 8,
+            "deletions": 1,
+            "insertions": 4
+          },
+          "fields": {
+            "correct": 27,
+            "checked": 31,
+            "rate": 0.871
+          },
+          "seconds_to_transcript": {
+            "n": 8,
+            "p50": 3.346,
+            "p95": 7.411,
+            "max": 7.411,
+            "unit": "s"
+          },
+          "audio_seconds": 66.246,
+          "real_time_factor": 0.5605
+        },
+        "gsw": {
+          "clips": 0,
+          "failed": 0,
+          "wer": {
+            "rate": null,
+            "errors": 0,
+            "ref_words": 0,
+            "clips": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields": {
+            "correct": 0,
+            "checked": 0,
+            "rate": null
+          },
+          "seconds_to_transcript": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "max": null,
+            "unit": "s"
+          },
+          "audio_seconds": 0,
+          "real_time_factor": null
+        }
+      },
+      "metrics_without": {
+        "de": {
+          "clips": 7,
+          "failed": 0,
+          "wer": {
+            "rate": 0.2286,
+            "errors": 32,
+            "ref_words": 140,
+            "clips": 7,
+            "substitutions": 16,
+            "deletions": 2,
+            "insertions": 14
+          },
+          "fields": {
+            "correct": 10,
+            "checked": 23,
+            "rate": 0.4348
+          },
+          "seconds_to_transcript": {
+            "n": 7,
+            "p50": 3.007,
+            "p95": 7.858,
+            "max": 7.858,
+            "unit": "s"
+          },
+          "audio_seconds": 54.17,
+          "real_time_factor": 0.5399
+        },
+        "fr": {
+          "clips": 7,
+          "failed": 0,
+          "wer": {
+            "rate": 0.0667,
+            "errors": 12,
+            "ref_words": 180,
+            "clips": 7,
+            "substitutions": 7,
+            "deletions": 1,
+            "insertions": 4
+          },
+          "fields": {
+            "correct": 20,
+            "checked": 23,
+            "rate": 0.8696
+          },
+          "seconds_to_transcript": {
+            "n": 7,
+            "p50": 3.346,
+            "p95": 7.411,
+            "max": 7.411,
+            "unit": "s"
+          },
+          "audio_seconds": 53.173,
+          "real_time_factor": 0.6269
+        },
+        "gsw": {
+          "clips": 0,
+          "failed": 0,
+          "wer": {
+            "rate": null,
+            "errors": 0,
+            "ref_words": 0,
+            "clips": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields": {
+            "correct": 0,
+            "checked": 0,
+            "rate": null
+          },
+          "seconds_to_transcript": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "max": null,
+            "unit": "s"
+          },
+          "audio_seconds": 0,
+          "real_time_factor": null
+        }
+      },
+      "items": {
+        "p01_de_piper": {
+          "item": "p01_de_piper",
+          "clip_id": "p01",
+          "group": "de",
+          "audio_seconds": 6.234,
+          "error": null,
+          "wer": {
+            "ref_words": 18,
+            "errors": 3,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "fields_correct": 4,
+          "fields_checked": 5,
+          "seconds_to_transcript": 3.007,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "influenza"
+              ],
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p01_fr_piper": {
+          "item": "p01_fr_piper",
+          "clip_id": "p01",
+          "group": "fr",
+          "audio_seconds": 6.571,
+          "error": null,
+          "wer": {
+            "ref_words": 23,
+            "errors": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 5,
+          "fields_checked": 5,
+          "seconds_to_transcript": 6.858,
+          "wrong_fields": []
+        },
+        "p02_de_piper": {
+          "item": "p02_de_piper",
+          "clip_id": "p02",
+          "group": "de",
+          "audio_seconds": 6.734,
+          "error": null,
+          "wer": {
+            "ref_words": 19,
+            "errors": 6,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 3
+          },
+          "fields_correct": 0,
+          "fields_checked": 3,
+          "seconds_to_transcript": 7.038,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "herpes_zoster"
+              ],
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "canton",
+              "expected": "VD",
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "age_years",
+              "expected": 55,
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p02_fr_piper": {
+          "item": "p02_fr_piper",
+          "clip_id": "p02",
+          "group": "fr",
+          "audio_seconds": 6.037,
+          "error": null,
+          "wer": {
+            "ref_words": 21,
+            "errors": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 3,
+          "fields_checked": 3,
+          "seconds_to_transcript": 7.138,
+          "wrong_fields": []
+        },
+        "p03_de_piper": {
+          "item": "p03_de_piper",
+          "clip_id": "p03",
+          "group": "de",
+          "audio_seconds": 8.173,
+          "error": null,
+          "wer": {
+            "ref_words": 20,
+            "errors": 6,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 3
+          },
+          "fields_correct": 0,
+          "fields_checked": 4,
+          "seconds_to_transcript": 7.858,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "herpes_zoster"
+              ],
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "canton",
+              "expected": "VD",
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "age_years",
+              "expected": 55,
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "immunodeficiency",
+              "expected": "moderate",
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p03_fr_piper": {
+          "item": "p03_fr_piper",
+          "clip_id": "p03",
+          "group": "fr",
+          "audio_seconds": 7.86,
+          "error": null,
+          "wer": {
+            "ref_words": 25,
+            "errors": 3,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "fields_correct": 3,
+          "fields_checked": 4,
+          "seconds_to_transcript": 7.411,
+          "wrong_fields": [
+            {
+              "field": "immunodeficiency",
+              "expected": "moderate",
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p04_de_piper": {
+          "item": "p04_de_piper",
+          "clip_id": "p04",
+          "group": "de",
+          "audio_seconds": 6.803,
+          "error": null,
+          "wer": {
+            "ref_words": 18,
+            "errors": 3,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "fields_correct": 2,
+          "fields_checked": 3,
+          "seconds_to_transcript": 2.562,
+          "wrong_fields": [
+            {
+              "field": "age_years",
+              "expected": 31,
+              "got": 30,
+              "heard": true
+            }
+          ]
+        },
+        "p04_fr_piper": {
+          "item": "p04_fr_piper",
+          "clip_id": "p04",
+          "group": "fr",
+          "audio_seconds": 7.094,
+          "error": null,
+          "wer": {
+            "ref_words": 24,
+            "errors": 1,
+            "substitutions": 0,
+            "deletions": 1,
+            "insertions": 0
+          },
+          "fields_correct": 2,
+          "fields_checked": 3,
+          "seconds_to_transcript": 2.793,
+          "wrong_fields": [
+            {
+              "field": "age_years",
+              "expected": 31,
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p05_de_piper": {
+          "item": "p05_de_piper",
+          "clip_id": "p05",
+          "group": "de",
+          "audio_seconds": 8.765,
+          "error": null,
+          "wer": {
+            "ref_words": 25,
+            "errors": 5,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 3
+          },
+          "fields_correct": 1,
+          "fields_checked": 3,
+          "seconds_to_transcript": 2.805,
+          "wrong_fields": [
+            {
+              "field": "age_years",
+              "expected": 45,
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "vaccination_record_available",
+              "expected": false,
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p05_fr_piper": {
+          "item": "p05_fr_piper",
+          "clip_id": "p05",
+          "group": "fr",
+          "audio_seconds": 8.568,
+          "error": null,
+          "wer": {
+            "ref_words": 36,
+            "errors": 1,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 2,
+          "fields_checked": 3,
+          "seconds_to_transcript": 3.13,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "dtp_booster"
+              ],
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p06_de_piper": {
+          "item": "p06_de_piper",
+          "clip_id": "p06",
+          "group": "de",
+          "audio_seconds": 5.758,
+          "error": null,
+          "wer": {
+            "ref_words": 15,
+            "errors": 2,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "fields_correct": 1,
+          "fields_checked": 2,
+          "seconds_to_transcript": 2.636,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "influenza"
+              ],
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p06_fr_piper": {
+          "item": "p06_fr_piper",
+          "clip_id": "p06",
+          "group": "fr",
+          "audio_seconds": 5.433,
+          "error": null,
+          "wer": {
+            "ref_words": 19,
+            "errors": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 2,
+          "fields_checked": 2,
+          "seconds_to_transcript": 2.659,
+          "wrong_fields": []
+        },
+        "p07_de_piper": {
+          "item": "p07_de_piper",
+          "clip_id": "p07",
+          "group": "de",
+          "audio_seconds": 17.171,
+          "error": null,
+          "wer": {
+            "ref_words": 56,
+            "errors": 42,
+            "substitutions": 29,
+            "deletions": 11,
+            "insertions": 2
+          },
+          "fields_correct": 2,
+          "fields_checked": 8,
+          "seconds_to_transcript": 5.579,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "influenza",
+                "herpes_zoster"
+              ],
+              "got": [
+                "influenza"
+              ],
+              "heard": true
+            },
+            {
+              "field": "age_years",
+              "expected": 55,
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "pregnant",
+              "expected": false,
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "immunodeficiency",
+              "expected": "none",
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "conditions",
+              "expected": [],
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "nursing_home_resident",
+              "expected": false,
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p07_fr_piper": {
+          "item": "p07_fr_piper",
+          "clip_id": "p07",
+          "group": "fr",
+          "audio_seconds": 13.073,
+          "error": null,
+          "wer": {
+            "ref_words": 47,
+            "errors": 1,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 7,
+          "fields_checked": 8,
+          "seconds_to_transcript": 3.793,
+          "wrong_fields": [
+            {
+              "field": "nursing_home_resident",
+              "expected": false,
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p08_de_piper": {
+          "item": "p08_de_piper",
+          "clip_id": "p08",
+          "group": "de",
+          "audio_seconds": 11.703,
+          "error": null,
+          "wer": {
+            "ref_words": 25,
+            "errors": 7,
+            "substitutions": 4,
+            "deletions": 2,
+            "insertions": 1
+          },
+          "fields_correct": 2,
+          "fields_checked": 3,
+          "seconds_to_transcript": 3.343,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "influenza"
+              ],
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p08_fr_piper": {
+          "item": "p08_fr_piper",
+          "clip_id": "p08",
+          "group": "fr",
+          "audio_seconds": 11.61,
+          "error": null,
+          "wer": {
+            "ref_words": 32,
+            "errors": 7,
+            "substitutions": 4,
+            "deletions": 0,
+            "insertions": 3
+          },
+          "fields_correct": 3,
+          "fields_checked": 3,
+          "seconds_to_transcript": 3.346,
+          "wrong_fields": []
+        }
+      }
+    },
+    {
+      "label": "8 kHz telephone",
+      "run": {
+        "when": "2026-12-04T23:46:06Z",
+        "version": "a2741b5-dirty",
+        "mode": "clips",
+        "backend": {
+          "url": "http://127.0.0.1:8765",
+          "transcribe": "in-process faster-whisper small (cpu, int8, beam 5)",
+          "fields": "/api/ask"
+        },
+        "stt": {
+          "engine": "faster-whisper",
+          "version": "1.2.1",
+          "model": "small",
+          "device": "cpu",
+          "compute_type": "int8",
+          "beam_size": 5,
+          "cpu_threads": 0,
+          "language": "fixed per clip (group's api_language)",
+          "vad_filter": false,
+          "load_seconds": 2.857,
+          "cpu": "13th Gen Intel(R) Core(TM) i7-13700H",
+          "logical_cpus": 20
+        },
+        "clips": 16,
+        "groups": [
+          "de",
+          "fr"
+        ],
+        "personas": [
+          "p01",
+          "p02",
+          "p03",
+          "p04",
+          "p05",
+          "p06",
+          "p07",
+          "p08"
+        ],
+        "network": "not stated (pass --wifi-off if it was off)",
+        "python": "3.11.0"
+      },
+      "metrics": {
+        "de": {
+          "clips": 8,
+          "failed": 0,
+          "wer": {
+            "rate": 0.3724,
+            "errors": 73,
+            "ref_words": 196,
+            "clips": 8,
+            "substitutions": 49,
+            "deletions": 10,
+            "insertions": 14
+          },
+          "fields": {
+            "correct": 12,
+            "checked": 31,
+            "rate": 0.3871
+          },
+          "seconds_to_transcript": {
+            "n": 8,
+            "p50": 7.128,
+            "p95": 12.001,
+            "max": 12.001,
+            "unit": "s"
+          },
+          "audio_seconds": 71.341,
+          "real_time_factor": 0.8177
+        },
+        "fr": {
+          "clips": 8,
+          "failed": 0,
+          "wer": {
+            "rate": 0.0485,
+            "errors": 11,
+            "ref_words": 227,
+            "clips": 8,
+            "substitutions": 8,
+            "deletions": 0,
+            "insertions": 3
+          },
+          "fields": {
+            "correct": 27,
+            "checked": 31,
+            "rate": 0.871
+          },
+          "seconds_to_transcript": {
+            "n": 8,
+            "p50": 7.508,
+            "p95": 9.512,
+            "max": 9.512,
+            "unit": "s"
+          },
+          "audio_seconds": 66.246,
+          "real_time_factor": 0.9123
+        },
+        "gsw": {
+          "clips": 0,
+          "failed": 0,
+          "wer": {
+            "rate": null,
+            "errors": 0,
+            "ref_words": 0,
+            "clips": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields": {
+            "correct": 0,
+            "checked": 0,
+            "rate": null
+          },
+          "seconds_to_transcript": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "max": null,
+            "unit": "s"
+          },
+          "audio_seconds": 0,
+          "real_time_factor": null
+        }
+      },
+      "metrics_without": {
+        "de": {
+          "clips": 7,
+          "failed": 0,
+          "wer": {
+            "rate": 0.2214,
+            "errors": 31,
+            "ref_words": 140,
+            "clips": 7,
+            "substitutions": 17,
+            "deletions": 2,
+            "insertions": 12
+          },
+          "fields": {
+            "correct": 10,
+            "checked": 23,
+            "rate": 0.4348
+          },
+          "seconds_to_transcript": {
+            "n": 7,
+            "p50": 7.128,
+            "p95": 7.476,
+            "max": 7.476,
+            "unit": "s"
+          },
+          "audio_seconds": 54.17,
+          "real_time_factor": 0.8553
+        },
+        "fr": {
+          "clips": 7,
+          "failed": 0,
+          "wer": {
+            "rate": 0.05,
+            "errors": 9,
+            "ref_words": 180,
+            "clips": 7,
+            "substitutions": 6,
+            "deletions": 0,
+            "insertions": 3
+          },
+          "fields": {
+            "correct": 21,
+            "checked": 23,
+            "rate": 0.913
+          },
+          "seconds_to_transcript": {
+            "n": 7,
+            "p50": 7.508,
+            "p95": 7.921,
+            "max": 7.921,
+            "unit": "s"
+          },
+          "audio_seconds": 53.173,
+          "real_time_factor": 0.9577
+        },
+        "gsw": {
+          "clips": 0,
+          "failed": 0,
+          "wer": {
+            "rate": null,
+            "errors": 0,
+            "ref_words": 0,
+            "clips": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields": {
+            "correct": 0,
+            "checked": 0,
+            "rate": null
+          },
+          "seconds_to_transcript": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "max": null,
+            "unit": "s"
+          },
+          "audio_seconds": 0,
+          "real_time_factor": null
+        }
+      },
+      "items": {
+        "p01_de_piper": {
+          "item": "p01_de_piper-tel",
+          "clip_id": "p01",
+          "group": "de",
+          "audio_seconds": 6.234,
+          "error": null,
+          "wer": {
+            "ref_words": 18,
+            "errors": 3,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "fields_correct": 4,
+          "fields_checked": 5,
+          "seconds_to_transcript": 7.094,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "influenza"
+              ],
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p01_fr_piper": {
+          "item": "p01_fr_piper-tel",
+          "clip_id": "p01",
+          "group": "fr",
+          "audio_seconds": 6.571,
+          "error": null,
+          "wer": {
+            "ref_words": 23,
+            "errors": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 5,
+          "fields_checked": 5,
+          "seconds_to_transcript": 7.0,
+          "wrong_fields": []
+        },
+        "p02_de_piper": {
+          "item": "p02_de_piper-tel",
+          "clip_id": "p02",
+          "group": "de",
+          "audio_seconds": 6.734,
+          "error": null,
+          "wer": {
+            "ref_words": 19,
+            "errors": 6,
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 3
+          },
+          "fields_correct": 0,
+          "fields_checked": 3,
+          "seconds_to_transcript": 7.157,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "herpes_zoster"
+              ],
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "canton",
+              "expected": "VD",
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "age_years",
+              "expected": 55,
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p02_fr_piper": {
+          "item": "p02_fr_piper-tel",
+          "clip_id": "p02",
+          "group": "fr",
+          "audio_seconds": 6.037,
+          "error": null,
+          "wer": {
+            "ref_words": 21,
+            "errors": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 3,
+          "fields_checked": 3,
+          "seconds_to_transcript": 6.463,
+          "wrong_fields": []
+        },
+        "p03_de_piper": {
+          "item": "p03_de_piper-tel",
+          "clip_id": "p03",
+          "group": "de",
+          "audio_seconds": 8.173,
+          "error": null,
+          "wer": {
+            "ref_words": 20,
+            "errors": 6,
+            "substitutions": 4,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "fields_correct": 0,
+          "fields_checked": 4,
+          "seconds_to_transcript": 3.207,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "herpes_zoster"
+              ],
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "canton",
+              "expected": "VD",
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "age_years",
+              "expected": 55,
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "immunodeficiency",
+              "expected": "moderate",
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p03_fr_piper": {
+          "item": "p03_fr_piper-tel",
+          "clip_id": "p03",
+          "group": "fr",
+          "audio_seconds": 7.86,
+          "error": null,
+          "wer": {
+            "ref_words": 25,
+            "errors": 2,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "fields_correct": 3,
+          "fields_checked": 4,
+          "seconds_to_transcript": 7.656,
+          "wrong_fields": [
+            {
+              "field": "immunodeficiency",
+              "expected": "moderate",
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p04_de_piper": {
+          "item": "p04_de_piper-tel",
+          "clip_id": "p04",
+          "group": "de",
+          "audio_seconds": 6.803,
+          "error": null,
+          "wer": {
+            "ref_words": 18,
+            "errors": 3,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "fields_correct": 2,
+          "fields_checked": 3,
+          "seconds_to_transcript": 7.128,
+          "wrong_fields": [
+            {
+              "field": "age_years",
+              "expected": 31,
+              "got": 30,
+              "heard": true
+            }
+          ]
+        },
+        "p04_fr_piper": {
+          "item": "p04_fr_piper-tel",
+          "clip_id": "p04",
+          "group": "fr",
+          "audio_seconds": 7.094,
+          "error": null,
+          "wer": {
+            "ref_words": 24,
+            "errors": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 3,
+          "fields_checked": 3,
+          "seconds_to_transcript": 7.739,
+          "wrong_fields": []
+        },
+        "p05_de_piper": {
+          "item": "p05_de_piper-tel",
+          "clip_id": "p05",
+          "group": "de",
+          "audio_seconds": 8.765,
+          "error": null,
+          "wer": {
+            "ref_words": 25,
+            "errors": 3,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "fields_correct": 1,
+          "fields_checked": 3,
+          "seconds_to_transcript": 7.476,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "dtp_booster"
+              ],
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "vaccination_record_available",
+              "expected": false,
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p05_fr_piper": {
+          "item": "p05_fr_piper-tel",
+          "clip_id": "p05",
+          "group": "fr",
+          "audio_seconds": 8.568,
+          "error": null,
+          "wer": {
+            "ref_words": 36,
+            "errors": 1,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 2,
+          "fields_checked": 3,
+          "seconds_to_transcript": 7.921,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "dtp_booster"
+              ],
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p06_de_piper": {
+          "item": "p06_de_piper-tel",
+          "clip_id": "p06",
+          "group": "de",
+          "audio_seconds": 5.758,
+          "error": null,
+          "wer": {
+            "ref_words": 15,
+            "errors": 2,
+            "substitutions": 1,
+            "deletions": 0,
+            "insertions": 1
+          },
+          "fields_correct": 1,
+          "fields_checked": 2,
+          "seconds_to_transcript": 7.051,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "influenza"
+              ],
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p06_fr_piper": {
+          "item": "p06_fr_piper-tel",
+          "clip_id": "p06",
+          "group": "fr",
+          "audio_seconds": 5.433,
+          "error": null,
+          "wer": {
+            "ref_words": 19,
+            "errors": 0,
+            "substitutions": 0,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 2,
+          "fields_checked": 2,
+          "seconds_to_transcript": 6.638,
+          "wrong_fields": []
+        },
+        "p07_de_piper": {
+          "item": "p07_de_piper-tel",
+          "clip_id": "p07",
+          "group": "de",
+          "audio_seconds": 17.171,
+          "error": null,
+          "wer": {
+            "ref_words": 56,
+            "errors": 42,
+            "substitutions": 32,
+            "deletions": 8,
+            "insertions": 2
+          },
+          "fields_correct": 2,
+          "fields_checked": 8,
+          "seconds_to_transcript": 12.001,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "influenza",
+                "herpes_zoster"
+              ],
+              "got": [
+                "influenza"
+              ],
+              "heard": true
+            },
+            {
+              "field": "age_years",
+              "expected": 55,
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "pregnant",
+              "expected": false,
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "immunodeficiency",
+              "expected": "none",
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "conditions",
+              "expected": [],
+              "got": null,
+              "heard": false
+            },
+            {
+              "field": "nursing_home_resident",
+              "expected": false,
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p07_fr_piper": {
+          "item": "p07_fr_piper-tel",
+          "clip_id": "p07",
+          "group": "fr",
+          "audio_seconds": 13.073,
+          "error": null,
+          "wer": {
+            "ref_words": 47,
+            "errors": 2,
+            "substitutions": 2,
+            "deletions": 0,
+            "insertions": 0
+          },
+          "fields_correct": 6,
+          "fields_checked": 8,
+          "seconds_to_transcript": 9.512,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "influenza",
+                "herpes_zoster"
+              ],
+              "got": [
+                "influenza"
+              ],
+              "heard": true
+            },
+            {
+              "field": "nursing_home_resident",
+              "expected": false,
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p08_de_piper": {
+          "item": "p08_de_piper-tel",
+          "clip_id": "p08",
+          "group": "de",
+          "audio_seconds": 11.703,
+          "error": null,
+          "wer": {
+            "ref_words": 25,
+            "errors": 8,
+            "substitutions": 4,
+            "deletions": 2,
+            "insertions": 2
+          },
+          "fields_correct": 2,
+          "fields_checked": 3,
+          "seconds_to_transcript": 7.219,
+          "wrong_fields": [
+            {
+              "field": "vaccines",
+              "expected": [
+                "influenza"
+              ],
+              "got": null,
+              "heard": false
+            }
+          ]
+        },
+        "p08_fr_piper": {
+          "item": "p08_fr_piper-tel",
+          "clip_id": "p08",
+          "group": "fr",
+          "audio_seconds": 11.61,
+          "error": null,
+          "wer": {
+            "ref_words": 32,
+            "errors": 6,
+            "substitutions": 4,
+            "deletions": 0,
+            "insertions": 2
+          },
+          "fields_correct": 3,
+          "fields_checked": 3,
+          "seconds_to_transcript": 7.508,
+          "wrong_fields": []
+        }
+      }
+    }
+  ]
+}
