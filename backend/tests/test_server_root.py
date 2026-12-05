@@ -10,10 +10,16 @@ def test_the_root_says_what_the_engine_is_and_where_the_app_runs():
         assert "GET /api/meta" in body["routes"]
 
 
-def test_every_listed_route_exists():
+def test_the_route_list_is_the_router():
+    # every route the router matches is listed, and every listed route answers (not 404, not 500)
+    import inspect
+    import re
+    src = inspect.getsource(server._route)
+    routed = set(re.findall(r'method == "(GET|POST)" and path == "(/api/[^"]+)"', src))
+    assert routed == set(server.ROUTES)
     for method, route in server.ROUTES:
         status, _ = server.handle(method, route, b"{}" if method == "POST" else None, "application/json")
-        assert status != 404, (method, route)
+        assert status not in (404, 500), (method, route, status)
 
 
 def test_an_unknown_route_names_the_routes():

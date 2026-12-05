@@ -143,7 +143,8 @@ def test_a_loop_through_several_rows_is_stopped_well_below_the_cap():
 
 def test_a_table_of_identical_illegible_rows_is_no_loop():
     # Codex's reproduction of #103: four illegible doses of one product on one date are a plausible page, and a
-    # full table of them (the pack's largest table has 7 filled lines) must not be stopped either.
+    # full table of them (the largest printed table in the data pack, new booklets included, has 10 filled lines)
+    # must not be stopped either.
     row = '{"date": "?", "date_alt": null, "product": "Boostrix", "lot": null, "exp": null, "legible": "illegible", "note": null}, '
     head = '{"person": {}, "tables": [{"heading": "Tetanus", "rows": ['
     for n in (4, 7, 11):

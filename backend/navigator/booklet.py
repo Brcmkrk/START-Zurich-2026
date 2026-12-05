@@ -328,10 +328,10 @@ def _ollama_chat(model: str, image: bytes, page: bool) -> dict:
 def _repeating(text: str, rows: int = 12, reps: int = 4, shortest: int = 40, longest: int = 1200) -> bool:
     """The text ends in one stretch written over and over: a model caught in a loop (Bora, #82: qwen3-vl:4b looped
     past 2,800 tokens on one spread). A real page can repeat a row: several illegible doses of one product give
-    identical rows, and the most filled lines in one printed table of the data-pack booklets is 7. So the repeats
-    must hold at least `rows` table rows (counted as objects, more than a full table) and number at least `reps`:
-    one row looping is stopped after 12 rows, a cycle of 5 rows after 4 cycles. `longest` lets a cycle of up to 10
-    rows be caught well below the token cap."""
+    identical rows, and the most filled lines in one printed table of the data-pack booklets (the organisers' new ones
+    included) is 10. So the repeats must hold at least `rows` objects (a schema row is one object; 12 is more than a
+    full table) and number at least `reps`: one row looping is stopped after 12 rows, a cycle of 5 rows after 4
+    cycles. `longest` (characters) bounds the cycle: about 10 schema rows, caught well below the token cap."""
     for p in range(shortest, min(longest, len(text) // reps) + 1):
         tail = text[-p:]
         n = max(reps, -(-rows // max(1, tail.count("{"))))
