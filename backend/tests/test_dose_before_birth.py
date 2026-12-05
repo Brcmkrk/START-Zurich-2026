@@ -69,5 +69,11 @@ def test_a_reported_dose_in_an_earlier_year_is_refused(pack_table):
 def test_the_api_answers_422_with_the_field(path, body, pack_table, monkeypatch):
     monkeypatch.delenv("DECISION_LOG", raising=False)
     status, result = server.handle("POST", path, json.dumps(body).encode())
+    if path == "/api/ask" and status == 200:
+        # with the question reader that asks about it (task/ask-reading), the dose is left out and asked instead of
+        # refused: it is still never counted
+        assert not any(h["date"] < "1990-01-01" for h in result["read"]["patient"].get("history", []))
+        assert any(o.get("item") == "dose_before_birth" for o in result["read"]["open"])
+        return
     assert status == 422
     assert result["error"]["field"] == "patient.history[0].date"

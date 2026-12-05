@@ -1406,6 +1406,11 @@ _FEVER_DISEASE_BEFORE = re.compile(
 _FEVER_DISEASE_AFTER = re.compile(
     r"\s*(?:jaune|typho\w*|paratypho\w*|aphteuse|hémorragique|q\b|de\s+lassa|du\s+nil|récurrente|boutonneuse|"
     r"de\s+la\s+vallée|de\s+dengue)")
+# a fever named only as what a medicine is for ('que prendre contre la fièvre ?', 'was gegen Fieber nehmen',
+# 'what to take for fever') states no fever now; 'gegen ihr Fieber', 'hat Fieber, was nehmen' still do
+_FEVER_AS_PURPOSE = re.compile(r"\b(?:gegen|contre|for|against)\s+(?:(?:la|le|l'|das|the|a)\s*)?$")
+_MEDICINE_ASK = re.compile(r"\b(?:nehmen|einnehmen|geben|prendre|donner|take|give|medikament\w*|médicaments?|medicines?|"
+                           r"medications?|mittel|sirops?|syrups?|tablette\w*|comprimés?|pills?)\b")
 _NO_FEVER = re.compile(r"fieberfrei|afebril\w*|apyrétique|fever-free|without\s+(?:a\s+)?fever|sans\s+fièvre")
 _PAST = re.compile(r"\b(?:hatte\w*|gehabt|letzte\w*|vorige\w*|früher\w*|vor\s+(?:\d+|einer|einem|zwei|drei|wenigen)\b|"
                    r"had|last|ago|previous\w*|earlier|avait|eu|derniers?|dernière?s?|passée?s?|précédente?s?|"
@@ -1491,6 +1496,8 @@ def _contraindication_facts(t: str, patient: dict, ev: dict, span) -> None:
         if _FEVER_DISEASE_BEFORE.search(t[max(0, m.start() - 25):m.start()]) or _FEVER_DISEASE_AFTER.match(t, m.end()):
             continue
         clause = _clause_at(t, m)
+        if _FEVER_AS_PURPOSE.search(t[_clause_bounds(t, m)[0]:m.start()]) and _MEDICINE_ASK.search(clause):
+            continue
         if _NO_FEVER.search(clause) or _denied(t, m):
             patient["acute_illness"] = False
             ev["acute_illness"] = span(m)
