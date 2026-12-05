@@ -336,7 +336,7 @@ export function useCounter(lang: Lang) {
       const { signal } = reads.current;
       setS((x) => ({
         ...x,
-        booklet: { ...x.booklet, reading: true, progress: { done: 0, total: files.length } },
+        booklet: { ...x.booklet, reading: true, progress: { done: 0, total: files.length, files } },
         error: null,
       }));
       const doses = [] as Facts['history'];
@@ -367,7 +367,7 @@ export function useCounter(lang: Lang) {
           if (signal.aborted) return;
           failed += 1;
         }
-        setS((x) => ({ ...x, booklet: { ...x.booklet, progress: { done: i + 1, total: files.length } } }));
+        setS((x) => ({ ...x, booklet: { ...x.booklet, progress: { done: i + 1, total: files.length, files } } }));
       }
       const x = ref.current;
       // a page read twice (or two photos of one page) asks about an unsure entry once, and never about a dose the

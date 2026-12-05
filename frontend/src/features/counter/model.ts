@@ -295,8 +295,11 @@ export interface BookletState {
   /** Doses the pharmacist kept from the check list (`doseKey`). */
   checked: string[];
   reading: boolean;
-  /** While reading: pages done and pages chosen, for the progress line. */
-  progress: { done: number; total: number } | null;
+  /**
+   * While reading: pages done and pages chosen, for the progress line, and the chosen photos themselves (in memory, for
+   * the reading card's picture only; never sent anywhere but the local reader).
+   */
+  progress: { done: number; total: number; files?: readonly File[] } | null;
   /** The owner as printed on each page read: fills only what the question left open (see withBooklet). */
   persons: BookletPerson[];
   /** The scans of this case, upright as sent to the reader, by page: the evidence lens shows them. Memory only. */

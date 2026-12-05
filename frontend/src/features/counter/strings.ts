@@ -50,6 +50,9 @@ const de = {
   bookletUndoNone: 'Doch Fotos hinzufügen',
   bookletDiscard: 'Fotos verwerfen',
   bookletView: 'Fotos ansehen',
+  readingWhat:
+    'Das Lesemodul schreibt jeden Eintrag ab: Datum, Impfstoff, Etikett. Danach prüft der Code Daten und Impfstoffe; Unsicheres wird nachgefragt.',
+  readingElapsed: 'seit {{seconds}} s',
   bookletProgress: 'Seite {{page}} von {{total}} wird gelesen, lokal auf diesem Gerät.',
   bookletPending_one: '1 Eintrag ist zu bestätigen.',
   bookletPending_other: '{{count}} Einträge sind zu bestätigen.',
@@ -259,6 +262,9 @@ const fr: Bundle = {
   bookletUndoNone: 'Ajouter des photos quand même',
   bookletDiscard: 'Retirer les photos',
   bookletView: 'Voir les photos',
+  readingWhat:
+    'Le lecteur recopie chaque entrée : date, vaccin, étiquette. Ensuite le code vérifie les dates et les vaccins ; ce qui est incertain est demandé.',
+  readingElapsed: 'depuis {{seconds}} s',
   bookletProgress: 'Lecture de la page {{page}} sur {{total}}, localement sur cet appareil.',
   bookletPending_one: '1 entrée est à confirmer.',
   bookletPending_other: '{{count}} entrées sont à confirmer.',
@@ -466,6 +472,9 @@ const en: Bundle = {
   bookletUndoNone: 'Add photos after all',
   bookletDiscard: 'Discard photos',
   bookletView: 'View photos',
+  readingWhat:
+    'The reader copies each entry: date, vaccine, sticker. Then the code checks dates and vaccines; anything unsure is asked.',
+  readingElapsed: 'for {{seconds}} s',
   bookletProgress: 'Reading page {{page}} of {{total}}, locally on this device.',
   bookletPending_one: '1 entry to confirm.',
   bookletPending_other: '{{count}} entries to confirm.',

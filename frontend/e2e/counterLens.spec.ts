@@ -113,6 +113,25 @@ test.describe('evidence lens in the counter booklet step', () => {
     await expect(lens).toHaveCount(0);
   });
 
+  test('while a photo is read, the reading card shows it with the seconds; it goes when the read is done', async ({ page }) => {
+    await mockEngine(page);
+    await page.route('**/api/booklet/read', async (r) => {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      await r.fulfill({ json: BOOKLET });
+    });
+    await page.goto('/');
+    const photo = await drawnPhoto(page);
+    await page.locator('input[name="counter-scans"]').setInputFiles({ name: 'seite-1.png', mimeType: 'image/png', buffer: photo });
+    const card = page.getByTestId('booklet-reading');
+    await expect(card).toBeVisible();
+    await expect(card.locator('.cx-reading-scan img')).toHaveAttribute('src', /^blob:/);
+    await expect(card).toContainText(/seit \d+ s/);
+    await noHorizontalScroll(page, 'reading card');
+    await noSevereA11y(page, 'reading card');
+    await expect(page.getByText(/^1 Seite\(n\) gelesen/)).toBeVisible();
+    await expect(card).toHaveCount(0);
+  });
+
   test('case view: each entry opens its page; the reader box is drawn when usable, otherwise the reason is said', async ({
     page,
   }) => {

@@ -1927,3 +1927,101 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   background: #fff;
   color: var(--ink);
 }
+
+/* ---------- the reading card: the photo being read, a scan line over it (#102) ---------- */
+.cx-reading {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 14px 20px;
+  align-items: start;
+}
+.cx-reading-scan {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: #f4f4f1;
+}
+.cx-reading-scan img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 280px;
+  object-fit: contain;
+}
+.cx-reading-beam {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--accent) 22%, transparent) 75%,
+    color-mix(in srgb, var(--accent) 85%, transparent) 97%,
+    transparent
+  );
+  animation: cx-reading-scan 2.4s linear infinite;
+  pointer-events: none;
+}
+@keyframes cx-reading-scan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(420%);
+  }
+}
+.cx-reading-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.cx-reading-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cx-reading-strip li {
+  border: 2px solid transparent;
+  line-height: 0;
+}
+.cx-reading-strip img {
+  height: 44px;
+  width: auto;
+}
+.cx-reading-strip [data-state='now'] {
+  border-color: var(--accent);
+}
+.cx-reading-strip [data-state='done'] {
+  opacity: 0.6;
+}
+.cx-reading-strip [data-state='next'] {
+  opacity: 0.35;
+}
+.cx-reading-time {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.cx-reading-what {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+@media (max-width: 560px) {
+  .cx-reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-reading-beam {
+    animation: none;
+    top: 45%;
+    height: 10%;
+  }
+}

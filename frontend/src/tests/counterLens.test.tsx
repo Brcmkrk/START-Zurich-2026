@@ -7,7 +7,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import i18n from '../i18n';
 import type { BookletEntry } from '../types/api';
-import { bookletSources, doseKey, type BookletImage } from '../features/counter/model';
+import { bookletSources, doseKey, noBooklet, type BookletImage } from '../features/counter/model';
+import { BookletReading } from '../features/counter/BookletReading';
 import {
   CounterLensProvider,
   CounterLensViewer,
@@ -273,5 +274,40 @@ describe('CounterLensProvider: object URLs', () => {
     );
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByTestId('counter-lens')).toBeNull();
+  });
+});
+
+describe('BookletReading', () => {
+  const photo = (n: number) => new File([new Uint8Array([n])], `p${n}.jpg`, { type: 'image/jpeg' });
+
+  it('shows the photo being read, the batch and the seconds, and revokes its pictures when the read ends', () => {
+    vi.useFakeTimers();
+    try {
+      const files = [photo(1), photo(2)];
+      const reading = { ...noBooklet(), reading: true, progress: { done: 1, total: 2, files } };
+      const { rerender } = render(<BookletReading booklet={reading} />);
+      const card = screen.getByTestId('booklet-reading');
+      expect(card.querySelector('.cx-reading-scan img')).toHaveAttribute('src', 'blob:counter-' + n);
+      const strip = card.querySelectorAll('.cx-reading-strip li');
+      expect([...strip].map((li) => li.getAttribute('data-state'))).toEqual(['done', 'now']);
+      expect(card).toHaveTextContent('for 0 s');
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(card).toHaveTextContent('for 3 s');
+      expect(card).toHaveTextContent('The reader copies each entry');
+      rerender(<BookletReading booklet={{ ...reading, reading: false, progress: null }} />);
+      expect(screen.queryByTestId('booklet-reading')).toBeNull();
+      expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows nothing when not reading, and no strip for a single photo', () => {
+    const { rerender } = render(<BookletReading booklet={noBooklet()} />);
+    expect(screen.queryByTestId('booklet-reading')).toBeNull();
+    rerender(<BookletReading booklet={{ ...noBooklet(), reading: true, progress: { done: 0, total: 1, files: [photo(1)] } }} />);
+    expect(screen.getByTestId('booklet-reading').querySelector('.cx-reading-strip')).toBeNull();
   });
 });

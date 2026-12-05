@@ -7,6 +7,7 @@ import { doseKey, type BookletState } from './model';
 import type { MetaLists } from './useMeta';
 import { COUNTER_NS } from './strings';
 import { CounterLensViewer, ShowInBookletButton, type LensTarget } from '../evidence-lens/counter/CounterLens';
+import { BookletReading } from './BookletReading';
 
 /** The file control for booklet scans: one button, several images, read when chosen. */
 export function BookletPick({
@@ -56,9 +57,12 @@ export function BookletStatus({ booklet, counted }: { booklet: BookletState; cou
   if (booklet.reading) {
     const p = booklet.progress;
     return (
-      <p className="cx-booklet-note" role="status">
-        {p ? t('bookletProgress', { page: Math.min(p.done + 1, p.total), total: p.total }) : t('bookletReading')}
-      </p>
+      <>
+        <p className="cx-booklet-note" role="status">
+          {p ? t('bookletProgress', { page: Math.min(p.done + 1, p.total), total: p.total }) : t('bookletReading')}
+        </p>
+        <BookletReading booklet={booklet} />
+      </>
     );
   }
   if (!booklet.pages) return null;
