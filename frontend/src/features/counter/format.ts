@@ -43,7 +43,7 @@ export function factText(field: string, value: unknown, t: TFunction, lang: Lang
     case 'injury':
       return t(`injury.${String(value)}`);
     case 'conditions': {
-      const list = value as string[];
+      const list = Array.isArray(value) ? (value as string[]) : [String(value)];
       if (!list.length) return t('imm.none');
       return list.map((c) => meta?.conditionLabel(c, lang) ?? c).join(', ');
     }

@@ -195,4 +195,46 @@ test.describe('counter screen', () => {
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByRole('alert').getByRole('button')).toBeVisible();
   });
+
+  test('the conditions question (one code per option, as the engine sends it) sends a list and keeps the page', async ({
+    page,
+  }) => {
+    const bodies = await mockApi(page);
+    const conditionsQ = () => {
+      const d = structuredClone(DECIDE);
+      d.question = {
+        field: 'conditions',
+        text: 'Hat die Person eine dieser chronischen Erkrankungen?',
+        options: [
+          { value: 'asthma', label: 'Asthma' },
+          { value: 'copd', label: 'COPD' },
+        ],
+      };
+      return d;
+    };
+    await page.route('**/api/decide', (r) => {
+      const body = r.request().postDataJSON();
+      bodies.push(body);
+      const c = body.patient?.conditions;
+      if (c != null && !Array.isArray(c)) return r.fulfill({ status: 422, json: { error: { code: 'invalid_input' } } });
+      return r.fulfill({ json: Array.isArray(c) ? decideAfterNone() : conditionsQ() });
+    });
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await askExample(page);
+    // move the case onto the conditions question by changing a fact through the bar
+    await page
+      .getByRole('button', { name: /Immunschwäche/ })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'keine', exact: true }).click();
+    const q = page.getByRole('complementary');
+    await expect(q.getByRole('heading', { level: 2 })).toContainText('chronischen');
+    await expect(q.getByRole('button', { name: /^Keine davon/ })).toBeVisible();
+    await q.getByRole('button', { name: /^Asthma/ }).click();
+    await expect(page.locator('[data-key="herpes_zoster.recommended"]')).toHaveAttribute('data-tone', 'no');
+    expect(bodies.at(-1).patient.conditions).toEqual(['asthma']);
+    expect(bodies.every((b) => b.patient?.conditions == null || Array.isArray(b.patient.conditions))).toBe(true);
+    expect(errors).toEqual([]);
+  });
 });

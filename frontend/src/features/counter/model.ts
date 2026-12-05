@@ -182,6 +182,18 @@ export function applyAnswer(facts: Facts, field: string, value: unknown): Facts 
   };
 }
 
+/**
+ * The engine asks for chronic conditions with one code per option, but the fact is a list of codes. Each option
+ * becomes a one-item list, and "none of these" (an empty list) comes first so the question can be answered no.
+ */
+export function normalizeQuestion(d: Decision, noneLabel: string): Decision {
+  const q = d.question;
+  if (!q || q.field !== 'conditions' || !q.options?.length) return d;
+  const options = q.options.map((o) => ({ ...o, value: Array.isArray(o.value) ? o.value : [o.value] }));
+  if (!options.some((o) => (o.value as unknown[]).length === 0)) options.unshift({ value: [], label: noneLabel });
+  return { ...d, question: { ...q, options } };
+}
+
 /** The fact a question field belongs to (history[i].x belongs to history). */
 export const factOfField = (field: string): string => (DOSE_Q.test(field) ? 'history' : field);
 

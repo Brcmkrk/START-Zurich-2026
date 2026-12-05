@@ -1,4 +1,5 @@
 import type { Lang } from './format';
+import i18n from '../../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, ApiError, ServiceUnavailableError } from '../../lib/api/client';
 import type { Decision, VaccineId } from '../../types/api';
@@ -7,6 +8,7 @@ import {
   blankFacts,
   diffCells,
   factOfField,
+  normalizeQuestion,
   patientBody,
   ready,
   signature,
@@ -14,6 +16,7 @@ import {
   type Facts,
   type Evidence,
 } from './model';
+import { COUNTER_NS } from './strings';
 
 /** What the last change did: the fact, its raw value before and after, and how many answers moved. */
 export interface Receipt {
@@ -90,11 +93,12 @@ export function useCounter(lang: Lang) {
   langRef.current = lang;
 
   const decide = useCallback(async (facts: Facts, vaccines: VaccineId[], language: Lang): Promise<Decision> => {
-    return apiClient.post<Decision>('/decide', {
+    const d = await apiClient.post<Decision>('/decide', {
       language,
       ...(vaccines.length ? { vaccines } : {}),
       patient: patientBody(facts),
     });
+    return normalizeQuestion(d, i18n.t('noneOfThese', { ns: COUNTER_NS }));
   }, []);
 
   /** For each answer of the open question: which answers it would change. Runs after the table is shown. */
@@ -200,7 +204,7 @@ export function useCounter(lang: Lang) {
           ...(o.read.patient as Partial<Facts>),
         };
         facts.history = (o.read.patient?.history ?? []).map((h) => ({ ...h }));
-        const d = o.decision;
+        const d = o.decision && normalizeQuestion(o.decision, i18n.t('noneOfThese', { ns: COUNTER_NS }));
         setS({
           ...initial(),
           askText: question,
