@@ -958,6 +958,49 @@
     "resultCount_one": "1 canton",
     "resultCount_other": "{{count}} cantons"
   },
+  "evidenceViewer": {
+    "viewerLabel": "Page image",
+    "keyboardHint": "Plus and minus zoom, arrow keys move the image, 0 resets the view, Page Up and Page Down change the page.",
+    "tools": "Image tools",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "pageOf": "Page {{page}} of {{total}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "resetView": "Reset view",
+    "rotate": "Rotate 90°",
+    "expand": "Expanded view",
+    "leaveExpanded": "Leave expanded view",
+    "loading": "Loading the page image …",
+    "imageError": "This page image cannot be displayed. The entries read from it are unchanged; check them against the paper booklet.",
+    "missing": "This page image is no longer available.",
+    "legend": "Marked regions",
+    "candidate": "possible place",
+    "tone": {
+      "selected": "Selected",
+      "confirmed": "Confirmed",
+      "unclear": "Unclear",
+      "safety": "Safety-relevant",
+      "neutral": "Other region"
+    },
+    "origin": {
+      "manual": "Marked by pharmacist"
+    },
+    "locate": {
+      "start": "Locate manually",
+      "instructions": "Drag a rectangle around the entry on the image.",
+      "keyboard": "Keyboard: Enter places a rectangle, arrow keys move it (with Shift: faster), Alt and arrow keys change its size, Enter confirms, Escape cancels.",
+      "confirm": "Confirm region",
+      "redraw": "Redraw",
+      "cancel": "Cancel",
+      "draft": "Rectangle drawn by you",
+      "tooSmall": "The rectangle is too small. Draw it around the whole entry.",
+      "active": "Manual locating is on. Draw a rectangle around the entry.",
+      "placed": "Rectangle placed. Confirm it or draw it again.",
+      "confirmed": "Region confirmed.",
+      "ended": "Manual locating ended."
+    }
+  },
   "records": {
     "summary": "{{total}} records: {{verified}} verified, {{open}} still open.",
     "bulkConfirm": "Confirm all clearly readable records ({{count}})",
