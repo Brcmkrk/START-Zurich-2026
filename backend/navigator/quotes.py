@@ -250,6 +250,16 @@ def rules_version() -> str:
     return _rules_version(d, _fingerprint(d))
 
 
+def dataset_date() -> str | None:
+    """The freeze date the loaded pack states (2026-12-02), or None without a pack or a readable date. Sent beside
+    rules_version as its own field, so a reader never has to parse it out of the version string."""
+    d = datapack_dir()
+    if not d:
+        return None
+    day = _frozen_on(d)
+    return None if day == "unknown" else day
+
+
 @lru_cache(maxsize=4)
 def _rules_version(d: str, fp: tuple) -> str:
     h = hashlib.sha256()
@@ -306,7 +316,7 @@ def finish(out: dict, lang: str) -> dict:
         bad = [c for c in v.get("citations") or [] if key(c) in sc.failed]
         if not bad or v.get("rule_id") == "source.changed":
             return False
-        where = "; ".join(_where(c, lang) for c in bad)
+        where = _where_all(bad, lang)
         v.update({"value": "needs_info", "rule_id": "source.changed",
                   "reason": text("source_changed", lang, {"source": where})})
         return True
@@ -333,6 +343,11 @@ def finish(out: dict, lang: str) -> dict:
     if touched and out.get("vaccines"):
         out["headline"] = " · ".join(f"{v['label']}: {STATUS[v['status']][li]}" for v in out["vaccines"])
     return out
+
+
+def _where_all(cites: list, lang: str) -> str:
+    """Each changed document and page once, in the order the verdict cites them."""
+    return "; ".join(dict.fromkeys(_where(c, lang) for c in cites))
 
 
 def _where(c: dict, lang: str) -> str:

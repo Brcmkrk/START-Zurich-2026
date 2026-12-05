@@ -353,3 +353,70 @@ def test_every_canton_and_vaccine_answer_has_passages_and_no_product_name(pack_t
             assert not [t for t in _texts(d) if BRAND.search(t)], canton
             if lang == "fr":
                 assert all("quote_local" in c for c in cites if c["doc_id"] == "D01"), canton
+
+
+# ---- repair round: the data date the results header and patient sheet read; one location per changed source ---------
+@needs_pack
+@pytest.mark.parametrize("lang", ["de", "fr", "en"])
+def test_answer_and_meta_carry_the_pack_freeze_date(pack_table, lang):
+    """The frontend reads the data date from dataset_date (schemas.ts); rules_version now carries a hash after the date,
+    which the old header regex did not accept, so the date also arrives as its own field."""
+    d = _decide(*CASES[1], lang, pack_table)
+    assert d["dataset_date"] == "2026-12-02"
+    assert engine.meta(pack_table)["dataset_date"] == "2026-12-02"
+    assert d["rules_version"].startswith("datapack-" + d["dataset_date"] + "+")
+
+
+def test_dataset_date_is_null_without_a_pack(monkeypatch, synth_table):
+    monkeypatch.delenv("DATAPACK_DIR", raising=False)
+    d = _decide(*CASES[1], "de", synth_table)
+    assert d["dataset_date"] is None and engine.meta(synth_table)["dataset_date"] is None
+
+
+def test_held_reason_names_each_changed_location_once():
+    """Two citations of the same page (or three of one unreadable file) name that location once in the reason."""
+    c = {"doc_id": "D05", "title": "RSV-Bulletin", "page": 4, "quote": "x"}
+    assert quotes._where_all([c, dict(c, quote="y"), dict(c, quote="z")], "de") == "RSV-Bulletin, S. 4"
+    other = dict(c, page=5)
+    assert quotes._where_all([c, other, c], "fr") == "RSV-Bulletin, p. 4; RSV-Bulletin, p. 5"
+    nopage = dict(c, page=None)
+    assert quotes._where_all([nopage, nopage, nopage], "en") == "RSV-Bulletin"
+
+
+@needs_text
+def test_a_dropped_plan_page_names_each_page_once(tmp_path, monkeypatch, pack_table):
+    """The verifier's case: page 15 of the German plan emptied. Every held reason names each location only once."""
+    pypdf = pytest.importorskip("pypdf")
+    src = os.path.join(quotes.datapack_dir(), "01_Official_documents", S.SOURCES["D01"]["file"])
+    r, w = pypdf.PdfReader(src), pypdf.PdfWriter()
+    for i, page in enumerate(r.pages):
+        if i == 14:
+            w.add_blank_page(width=float(page.mediabox.width), height=float(page.mediabox.height))
+        else:
+            w.add_page(page)
+    out = tmp_path / "plan.pdf"
+    with open(out, "wb") as f:
+        w.write(f)
+    monkeypatch.setenv("DATAPACK_DIR", _temp_pack(
+        tmp_path / "pack", replace={"01_Official_documents/" + S.SOURCES["D01"]["file"]: out.read_bytes()}))
+    assert quotes.source_check().status == "changed"
+    reasons = [x["reason"] for lg in ("de", "fr") for x in _held(_decide(*CASES[1], lg, pack_table)).values()]
+    assert reasons
+    for reason in reasons:
+        locs = re.findall(r"Schweizerischer Impfplan 2026, (?:S\.|p\.) \d+", reason)
+        assert locs and len(locs) == len(set(locs)), reason
+
+
+def test_operations_runbook_states_the_computed_version():
+    """docs/OPERATIONS.md has no open TODO or stale branch name, and every rules_version it shows has the form the
+    engine computes (no instruction to bump the pack version by hand)."""
+    from pathlib import Path
+    doc = Path(__file__).resolve().parents[2] / "docs" / "OPERATIONS.md"
+    if not doc.exists():
+        pytest.skip("no docs/OPERATIONS.md on this branch")
+    text = doc.read_text(encoding="utf-8")
+    assert not re.search(r"TODO|task/2-engine", text)
+    assert not re.search(r"[Bb]ump the engine/data-pack version", text)
+    examples = re.findall(r"`(datapack-\d[^`]*)`", text)
+    assert examples and all(VERSION.match(e) for e in examples if " / engine " in e), examples
+    assert "—" not in text

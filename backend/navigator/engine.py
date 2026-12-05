@@ -464,7 +464,7 @@ def decide(req: dict, table=None) -> dict:
     # Q.finish: verdicts resting on a passage the loaded pack no longer contains become needs_info, and a French
     # answer gets the French plan passage next to each plan citation
     return Q.finish({"decision_id": did, "today": today, "language": lang,
-            "rules_version": Q.rules_version(),
+            "rules_version": Q.rules_version(), "dataset_date": Q.dataset_date(),
             "headline": " · ".join(f"{LABELS[v][li]}: {STATUS[res[v].status][li]}" for v in vaccines),
             "question": question, "vaccines": vacs, "coadministration": co,
             "disclaimer": text("disclaimer", lang)}, lang)
@@ -478,7 +478,8 @@ def meta(table=None) -> dict:
         cantons.append({"code": c, "name": g.name if g else c})
     return {"today": TODAY.isoformat(),
             "rules_version": Q.rules_version(),  # pack freeze date + hash of its files, engine version
-            "source_check": Q.source_check().to_json(),  # every cited passage checked against the loaded pack
+            "source_check": Q.source_check().to_json(),
+            "dataset_date": Q.dataset_date(),  # the pack's freeze date on its own, as decide() sends it  # every cited passage checked against the loaded pack
             "cantons": cantons,
             "vaccines": [{"id": v, "label": {"de": LABELS[v][0], "fr": LABELS[v][1], "en": LABELS[v][2]}} for v in VACCINES],
             "conditions": [{"code": k, "label": {"de": d["de"], "fr": d["fr"], "en": d["en"]},

@@ -69,6 +69,7 @@ class Cite:
             ls = SOURCES[doc]
             out.update({"quote_local": quote, "page_local": page,
                         "doc_local": {"doc_id": doc, "title": ls["title"], "version": ls["version"],
+                                      "publisher": ls.get("publisher"),
                                       "url": document_url(doc, page)}})
         return out
 
