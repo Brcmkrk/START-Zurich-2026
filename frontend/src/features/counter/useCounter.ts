@@ -246,7 +246,11 @@ export function useCounter(lang: Lang) {
           patientLang: o.read.language ?? o.language,
           evidence: o.read.evidence ?? {},
           outOfScope: (o.read.out_of_scope ?? []).map((x) => (typeof x === 'string' ? x : x.words || x.vaccine)),
-          scopeAnswer: !o.decision && o.read.out_of_scope?.length ? o.answer ?? null : null,
+          // only a question about vaccines outside the eight, with nothing left to ask: the engine's answer is the whole answer
+          scopeAnswer:
+            !o.decision && o.read.out_of_scope?.length && !o.read.vaccines?.length && !(o.missing ?? []).length
+              ? (o.answer ?? null)
+              : null,
           recognised: o.recognised,
           facts,
           vaccines,
