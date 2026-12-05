@@ -77,9 +77,28 @@ def wall() -> str:
     return time.strftime("%H:%M:%S", time.localtime(t)) + f".{int(t * 1000) % 1000:03d}"
 
 
-def gpu_whisper(audio, lang: str):
-    """Whisper small on the NVIDIA GPU, or None (no GPU, or the CUDA libraries are not installed: see
-    voice/README.md). Same model files as on the CPU; measured here about 0.3-0.9 s a turn instead of 4.3 s."""
+# Whisper models for the GPU, best first (Efe, 5 Dec: large-v3-turbo; small mis-heard one-word answers such as
+# "français", once as Japanese). int8_float16 keeps turbo near 1 GB, so it fits a 4 GB GPU next to the Ollama model.
+GPU_WHISPER = {"turbo": ("faster-whisper-large-v3-turbo", "int8_float16"), "small": ("faster-whisper-small", "float16")}
+
+
+def gpu_whisper(audio, lang: str, name: str = "turbo"):
+    """Whisper on the NVIDIA GPU: `name` (GPU_WHISPER), else small; None when the GPU cannot run it (no GPU, the CUDA
+    libraries are not installed: see voice/README.md). Small measured here about 0.3-0.9 s a turn instead of 4.3 s
+    on the CPU."""
+    for pick in dict.fromkeys([name, "small"]):
+        folder, compute = GPU_WHISPER[pick]
+        if not (audio.MODELS / folder / "model.bin").exists():
+            print(f"Whisper {pick}: {audio.MODELS / folder} is missing")
+            continue
+        stt = gpu_whisper_model(audio, lang, folder, compute)
+        if stt is not None:
+            print(f"Whisper {pick} on the GPU ({compute})")
+            return stt
+    return None
+
+
+def gpu_whisper_model(audio, lang: str, folder: str, compute: str):
     try:
         import glob
         import os
@@ -91,11 +110,11 @@ def gpu_whisper(audio, lang: str):
             os.add_dll_directory(d)
         os.environ["PATH"] = os.pathsep.join(dirs) + os.pathsep + os.environ.get("PATH", "")
         from faster_whisper import WhisperModel
-        model = WhisperModel(str(audio.MODELS / "faster-whisper-small"), device="cuda", compute_type="float16")
+        model = WhisperModel(str(audio.MODELS / folder), device="cuda", compute_type=compute)
         segments, _ = model.transcribe(audio.np.zeros(audio.RATE, dtype="float32"), language=lang, beam_size=1)
         list(segments)  # the first run is slow: pay it before the call
     except Exception as e:
-        print(f"Whisper on the GPU is not available ({str(e)[:120]}): using the CPU")
+        print(f"Whisper {folder} on the GPU is not available ({str(e)[:120]})")
         return None
     stt = object.__new__(audio.Whisper)  # audio.Whisper as it is, with the GPU model instead of the CPU one
     stt.lang, stt.model = lang, model
@@ -269,7 +288,7 @@ class AudioIO:
         self.mic = audio.find_input(args.input)
         self.speaker = audio.find_output(args.output)
         print(f"input: {self.mic.name}\noutput: {self.speaker.name}")
-        whisper = gpu_whisper(audio, args.lang) if args.stt_device != "cpu" else None
+        whisper = gpu_whisper(audio, args.lang, args.stt_model) if args.stt_device != "cpu" else None
         if whisper is None:
             if args.stt_device == "cuda":
                 raise SystemExit("--stt-device cuda: Whisper could not start on the GPU")
@@ -278,8 +297,6 @@ class AudioIO:
                   "after each answer. Use a laptop with an NVIDIA GPU and the CUDA libraries (voice/README.md); "
                   "the 'caller (whisper, N s)' lines show the time per turn.")
             whisper = audio.Whisper(args.lang)
-        else:
-            print("Whisper small on the GPU (float16)")
         self.timings(args)
         self.voices = {}  # lang -> (Whisper told that language, Piper voice); one Whisper model for all
         for i, lang in enumerate(dict.fromkeys([args.lang, *(langs or [])])):
@@ -377,26 +394,75 @@ class AudioIO:
                     self.say_each(say, {lang: TEXT[lang][closing] for lang in order}, order)
                     return None, ""
                 continue
-            segments, info = self.stt.model.transcribe(clip, beam_size=1, condition_on_previous_text=False,
-                                                       vad_filter=True, initial_prompt="English, Deutsch, français.")
-            text = " ".join(s.text.strip() for s in segments).strip()
-            lang = choose_language(text, self.voices)
-            print(f"caller (whisper, heard as {info.language})> {text}")
+            lang, text = self.hear_language(clip, order)
             if lang:
                 self.use(lang)
                 return lang, text
         self.use(default)
         return default, text
 
+    def hear_language(self, clip, order) -> tuple:
+        """(language named in the clip or None, the text). Whisper's language guess is limited to the offered
+        languages (5 Dec: a one-word "Deutsch" was guessed as Polish, another answer as Japanese and written in
+        Japanese): the clip is written down in the likeliest of them first, then in the others, until one names a
+        language. Measured with turbo on the GPU: 1.1-1.9 s for a one-word answer; letting Whisper guess and write
+        in one pass was not faster and once wrote "Deutsch, Deutsch, Deutsch." in 8.6 s."""
+        t0 = time.perf_counter()
+        model = self.stt.model
+        try:
+            _, _, probs = model.detect_language(clip)  # the clip is one caller turn already: no voice detection
+            p = dict(probs)
+            ranked = sorted(order, key=lambda lg: -p.get(lg, 0.0))
+        except Exception:  # an older faster-whisper
+            ranked = list(order)
+        first = ""
+        for lang in ranked:
+            segments, _ = model.transcribe(clip, language=lang, beam_size=1, condition_on_previous_text=False,
+                                           vad_filter=True, initial_prompt="English, Deutsch, français.")
+            text = " ".join(s.text.strip() for s in segments).strip()
+            print(f"caller (whisper as {lang}, {time.perf_counter() - t0:.1f} s)> {text}")
+            first = first or text
+            chosen = choose_language(text, self.voices)
+            if chosen:
+                return chosen, text
+            if not text:  # no speech: the other languages will not find any either
+                break
+        return None, first
+
     def synth(self, text: str):
         key = (self.lang, text)
         if key in self.ready:
             return self.ready[key]
+        joined = self.from_ready(text)
+        if joined is not None:
+            return joined
         if key not in self.cache:  # an engine question asked again: synthesize it once per call
             if len(self.cache) >= 32:
                 self.cache.pop(next(iter(self.cache)))
             self.cache[key] = (self.tts(text), self.tts.rate)
         return self.cache[key]
+
+    def from_ready(self, text: str):
+        """Fixed sentences said together (hello + the one question, 'sorry' + the question) from their prepared audio,
+        0.25 s apart, or None if a part was not prepared. 5 Dec: the joined text was synthesized during the call, and
+        the caller waited seconds after the language answer."""
+        import numpy as np
+        mine = sorted((t for lg, t in self.ready if lg == self.lang), key=len, reverse=True)
+        parts, rest = [], text.strip()
+        while rest:
+            part = next((t for t in mine if rest.startswith(t)), None)
+            if part is None:
+                return None
+            parts.append(self.ready[(self.lang, part)])
+            rest = rest[len(part):].strip()
+        if len(parts) < 2 or len({rate for _, rate in parts}) != 1:
+            return None
+        rate = parts[0][1]
+        gap = np.zeros(int(0.25 * rate), dtype=parts[0][0].dtype)
+        pieces = []
+        for pcm, _ in parts:
+            pieces += [pcm, gap]
+        return np.concatenate(pieces[:-1]), rate
 
     def say(self, text: str):
         print(f"assistant> {text}")
@@ -473,6 +539,9 @@ def main(argv=None):
                     help="seconds without an answer after which the agent says one closing sentence and ends the "
                          "call (callback mode; the inbox entry is still written). Default 10 with audio, off with "
                          "--text; 0 = off (say 'repeat' instead)")
+    ap.add_argument("--stt-model", choices=tuple(GPU_WHISPER), default="turbo",
+                    help="audio: the Whisper model on the GPU (turbo = large-v3-turbo, falls back to small when it is "
+                         "missing or does not load; on the CPU always small)")
     ap.add_argument("--stt-device", choices=("auto", "cpu", "cuda"), default="auto",
                     help="where Whisper runs: auto = the NVIDIA GPU if its libraries are installed, else the CPU")
     ap.add_argument("--one-question", action=argparse.BooleanOptionalAction, default=True,

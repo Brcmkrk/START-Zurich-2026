@@ -229,6 +229,101 @@ class LanguageQuestion(unittest.TestCase):
         self.assertEqual(said, [ASK_LANGUAGE[lg] for lg in ("en", "de", "fr")])
 
 
+class ByLanguage:
+    """A Whisper model whose text depends on the language it is told; its own guess is Japanese, as on 5 Dec."""
+
+    def __init__(self, texts, guess=(("ja", 0.6), ("fr", 0.25), ("en", 0.1), ("de", 0.05))):
+        self.texts, self.guess, self.told = texts, list(guess), []
+
+    def detect_language(self, clip, **kw):
+        return self.guess[0][0], self.guess[0][1], self.guess
+
+    def transcribe(self, clip, language=None, **kw):
+        self.told.append(language)
+        return [Segment(self.texts.get(language, ""))], argparse.Namespace(language=language)
+
+
+class HearingTheLanguage(unittest.TestCase):
+    def use(self, io, model):
+        for stt, _ in io.voices.values():  # one model shared by all languages, as in AudioIO
+            stt.model = model
+
+    def test_only_the_offered_languages_likeliest_first(self):
+        io, clock, say = audio_io(clips=[(109.0, np.zeros(RATE, dtype=np.float32))])
+        model = ByLanguage({"fr": "Français.", "en": "Fransay."})
+        self.use(io, model)
+        self.assertEqual(io.ask_language(say, "en"), ("fr", "Français."))
+        self.assertEqual(model.told, ["fr"])  # never Japanese; French was the likeliest of the three
+
+    def test_the_next_language_is_tried_when_the_first_names_none(self):
+        io, clock, say = audio_io(clips=[(109.0, np.zeros(RATE, dtype=np.float32))])
+        model = ByLanguage({"fr": "Doich.", "en": "Doitch.", "de": "Deutsch."})
+        self.use(io, model)
+        self.assertEqual(io.ask_language(say, "en"), ("de", "Deutsch."))
+        self.assertEqual(model.told, ["fr", "en", "de"])
+
+    def test_no_speech_is_written_once(self):
+        io, clock, say = audio_io(clips=[(109.0, np.zeros(RATE, dtype=np.float32)), None])
+        model = ByLanguage({})
+        self.use(io, model)
+        io.ask_language(say, "en")
+        self.assertEqual(model.told, ["fr"])
+
+
+class PreparedSentences(unittest.TestCase):
+    def test_hello_and_the_question_play_from_prepared_audio_at_once(self):
+        """5 Dec: the joined text was synthesized during the call, the caller waited after 'English'."""
+        from voice.collect import ONE_HELLO, ONE_QUESTION
+        io, clock, say = audio_io()
+        io.prepare({"en": [ONE_HELLO["en"], ONE_QUESTION["en"]]})
+        before = list(io.synthesized)
+        say(ONE_HELLO["en"] + " " + ONE_QUESTION["en"])
+        self.assertEqual(io.synthesized, before)          # nothing synthesized during the call
+        self.assertAlmostEqual(io.audio.played[0][1], 2.0 + 0.25 + 2.0)  # both sentences, 0.25 s apart
+
+    def test_a_part_not_prepared_is_synthesized_as_a_whole(self):
+        from voice.collect import ONE_QUESTION
+        io, clock, say = audio_io()
+        io.prepare({"en": [ONE_QUESTION["en"]]})
+        say("Something new. " + ONE_QUESTION["en"])
+        self.assertEqual(io.synthesized[-1], ("en", "Something new. " + ONE_QUESTION["en"]))
+
+    def test_the_one_question_call_needs_no_synthesis_after_the_language(self):
+        """Every sentence the one-question call can say is prepared before the call (phone_loop.main)."""
+        import inspect
+        from voice import phone_loop
+        src = inspect.getsource(phone_loop.main)
+        for name in ("CLOSING", "ONE_HELLO", "ONE_QUESTION", "NOT_GOT", "TO_PERSON", "CALLBACK_BYE", "still_there",
+                     "no_answer"):
+            self.assertIn(name, src)
+
+
+class WhisperModel(unittest.TestCase):
+    def test_turbo_first_then_small(self):
+        import tempfile
+        from pathlib import Path
+        from voice import phone_loop
+        with tempfile.TemporaryDirectory() as d:
+            fake = argparse.Namespace(MODELS=Path(d))
+            for folder, _ in phone_loop.GPU_WHISPER.values():
+                (Path(d) / folder).mkdir()
+                (Path(d) / folder / "model.bin").write_bytes(b"")
+            tried = []
+            real = phone_loop.gpu_whisper_model
+            try:
+                phone_loop.gpu_whisper_model = lambda a, lang, folder, compute: tried.append((folder, compute))
+                self.assertIsNone(phone_loop.gpu_whisper(fake, "en"))  # neither loads: the CPU takes over
+                self.assertEqual(tried, [("faster-whisper-large-v3-turbo", "int8_float16"),
+                                         ("faster-whisper-small", "float16")])
+                (Path(d) / "faster-whisper-large-v3-turbo" / "model.bin").unlink()
+                tried.clear()
+                phone_loop.gpu_whisper_model = lambda a, lang, folder, compute: tried.append(folder) or "stt"
+                self.assertEqual(phone_loop.gpu_whisper(fake, "en"), "stt")
+                self.assertEqual(tried, ["faster-whisper-small"])  # turbo missing: small
+            finally:
+                phone_loop.gpu_whisper_model = real
+
+
 def speech(seconds, level, rng):
     """Speech-like sound: 0.25 s syllables of varying loudness with short gaps, RMS about `level`."""
     out = []
