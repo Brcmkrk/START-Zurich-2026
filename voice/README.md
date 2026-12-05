@@ -22,9 +22,12 @@ caller speaks -> WASAPI loopback (or mic) -> energy VAD (0.8 s silence ends the 
 | `llm.py` | stdlib client for Ollama's `/api/chat` on 127.0.0.1 |
 | `audio.py` | capture + VAD, Whisper, Piper process, playback |
 | `phone_loop.py` | the CLI and the Operator console |
+| `events.py` | the event hook for the live monitor: wraps the io, reader, engine and LLM clients; off = no-op |
+| `monitor.py`, `monitor/index.html` | the live call monitor: a stdlib server on 127.0.0.1 and one page |
 | `tests/test_dialogue.py` | unit tests with a fake reader and a fake engine |
 | `tests/test_scenes_live.py` | scenes A to E of `docs/PHONE_TEST_SCRIPT.md` against the running engine (skipped if it is down) |
 | `tests/test_brain.py` | the LLM brain with a fake model: greeting first, fact validation, guard, Operator on disagreement |
+| `tests/test_monitor.py` | the event hook around a fake call, the SSE server on a random port, loopback-only bind |
 | `tests/test_brain_live.py` | scenes A, B+C in English and German with the real model and engine (skipped unless both answer) |
 
 The voice loop decides nothing: every verdict comes from the engine (`docs/VOICE.md`).
@@ -122,6 +125,38 @@ request body and the verdicts with rule ids, and `[latency] end of speech -> fir
 `!` say what to check: several ages heard, no clear answer, name or number removed, immunosuppressive therapy heard
 while `immunodeficiency=none`. Silence after the read-back ends the call.
 
+## Live monitor (`--monitor`)
+
+Watch a call as it happens, in a browser on the same laptop:
+
+```powershell
+& $py -m voice.phone_loop --lang en --canton ZH --text --monitor     # typed caller
+& $py -m voice.phone_loop --lang de --canton ZH --monitor            # Phone Link or WhatsApp desktop call
+```
+
+The loop prints `live monitor: http://127.0.0.1:8765`; open it (before or during the call; `--monitor-port` to
+change). Left: the conversation, the agent's greeting first. Right: the facts sent to the engine and who said each one
+(reader, LLM, the caller's answer to the engine's question, the Operator), the engine's open question, and one card
+per vaccine with recommended / pharmacy / coverage today and from 2027 and their rule ids; a verdict that changed
+(the methotrexate flip) is marked with the old value struck through. Bottom: the timings of each turn. In `--text`
+mode "end of speech to first sound" is the time from the typed line to the printed reply, Operator wait included.
+
+How it works: `phone_loop.py` wraps what it gives the Call (io, reader, engine client, LLM client, log callback) with
+`events.Tap`; the call logic is not touched. Without `--monitor` the Tap returns every object unchanged. Events
+(`call_started`, `assistant_said`, `caller_heard`, `facts`, `operator`, `guard`, `engine_question`, `verdicts`,
+`latency`, `call_ended`; shapes in `events.py`) go to the page as Server-Sent Events on `/events`. The page is plain
+HTML, CSS and JS with no build step, so the view can move into the main frontend as it is.
+
+Privacy of the monitor:
+- The server binds to `127.0.0.1` only and refuses any other address or `Host` name. The page loads nothing from the
+  web (its Content-Security-Policy allows only itself).
+- Events live in memory: no file, no access log, no localStorage. The events of the current call are kept so a page
+  opened mid-call can catch up; when the call ends, the server drops them and the page clears itself. The page also
+  clears when the loop stops.
+- The caller's text is emitted only after the loop's own redaction (names, ID numbers, long digit runs); fact values
+  are emitted only if they are a number, a yes/no or a contract id. No audio.
+- The Operator console still prints the transcript as before; the monitor adds no other copy.
+
 ## Test
 
 ```powershell
@@ -133,7 +168,7 @@ the live LLM scenes also need Ollama with the model (`VOICE_LLM_MODEL` to change
 
 ## Privacy
 
-- Only `127.0.0.1` is contacted: the engine (8000) and Piper (5055); `--engine` refuses any other host; `NO_PROXY`
+- Only `127.0.0.1` is contacted: the engine (8000), Piper (5055) and, with `--monitor`, the monitor page (8765); `--engine` refuses any other host; `NO_PROXY`
   keeps local calls off any proxy.
 - Caller audio and transcripts stay in memory; nothing is written to disk.
 - Before any text leaves the loop process, phrases after "mein Name ist / je m'appelle / my name is", after an

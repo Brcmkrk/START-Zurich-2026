@@ -53,7 +53,7 @@
   .tag.llm { border-color: var(--accent); color: var(--accent); }
   .tag.operator { border-color: var(--ink); color: var(--bg); background: var(--ink); }
   tr.fresh td { background: var(--flash); }
-  #heard { font-size: 14px; color: var(--ink-2); margin-top: 8px; min-height: 1.4em; }
+  .small { font-size: 14px; color: var(--ink-2); margin-top: 8px; }
 
   #question { border: 1px solid var(--ink); padding: 10px 14px; }
   #question .id { font-size: 13px; color: var(--ink-3); }
@@ -95,7 +95,8 @@
     <div class="block">
       <h2>Facts sent to the engine</h2>
       <table><thead><tr><th>Field</th><th>Value</th><th>From</th></tr></thead><tbody id="facts"></tbody></table>
-      <div id="heard"></div>
+      <div id="unknown" class="small"></div>
+      <div id="heard" class="small"></div>
     </div>
     <div class="block" id="qblock" hidden>
       <h2>Engine asks</h2>
@@ -150,6 +151,7 @@ function reset(message) {
   $("chat").replaceChildren(el("p", "empty", message));
   $("facts").replaceChildren();
   $("heard").textContent = "";
+  $("unknown").textContent = "";
   $("qblock").hidden = true;
   $("question").replaceChildren();
   $("verdicts").replaceChildren(el("p", "empty", "No verdict yet."));
@@ -195,7 +197,11 @@ const on = {
   },
   facts(e) {
     if (e.stage === "proposed") { heard[e.source] = e.fields; heardLine(); return; }
-    const rows = e.fields.map(f => {
+    const known = f => f.source || (f.field in sent && sent[f.field] !== JSON.stringify(f.value));
+    const unknown = e.fields.filter(f => !known(f));
+    $("unknown").textContent = unknown.length ? "Unknown, sent as null: " + unknown.map(f => f.field).join(", ") + "." : "";
+    unknown.forEach(f => { sent[f.field] = JSON.stringify(f.value); });
+    const rows = e.fields.filter(known).map(f => {
       const tr = el("tr", f.field in sent && sent[f.field] !== JSON.stringify(f.value) ? "fresh" : "");
       const val = el("td", f.source ? "" : "unknown", show(f.value));
       const src = el("td");
@@ -242,6 +248,8 @@ const on = {
       return card;
     });
     $("verdicts").replaceChildren(...cards);
+    const flip = $("verdicts").querySelector(".flipped");
+    if (flip) flip.scrollIntoView({ block: "end" });
   },
   latency(e) {
     const tr = el("tr");
