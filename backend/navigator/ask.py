@@ -1149,6 +1149,45 @@ def _turns(t: str):
     return None, None
 
 
+# Italian: the tool answers in German, French or English only. An Italian question is read through a word list into the
+# French reader (the closest one: same word order for age, pregnancy and dates), and the answer says so in Italian.
+ITALIAN_HINTS = (r"\b(?:anni|donna|uomo|signora|signore|vaccino|vaccinazione|vaccinarsi|incinta|settimane|gravidanza|contro|"
+                 r"della|dello|degli|antinfluenzale|zecche|richiamo|pertosse|tetano|sano|sana|ultima|oggi|può|vorrebbe|"
+                 r"nel|farmacia|fuoco|malattia|malattie|anche|sono|nessuna|dose\s+nel|pneumococco|meningococco)\b")
+_IT_MONTHS = {"gennaio": "janvier", "febbraio": "février", "marzo": "mars", "aprile": "avril", "maggio": "mai",
+              "giugno": "juin", "luglio": "juillet", "agosto": "août", "settembre": "septembre", "ottobre": "octobre",
+              "dicembre": "décembre"}
+ITALIAN_WORDS = [
+    (r"(\d{1,3})\s*anni\s+fa\b", r"il y a \1 ans"), (r"(\d{1,3})\s*-?enne\b", r"\1 ans"), (r"\banni\b", "ans"),
+    (r"\banno\b", "an"), (r"\bdonna\b", "femme"), (r"\bsignora\b", "madame"), (r"\buomo\b", "homme"),
+    (r"\bsignore\b", "monsieur"), (r"\bpaziente\b", "patient"), (r"\bnon\s+(?:è\s+)?incinta\b", "pas enceinte"),
+    (r"\bincinta\b", "enceinte"), (r"\bsettiman[ae]\b", "semaines"), (r"\bgravidanza\b", "grossesse"),
+    (r"\bvaccino\s+antinfluenzale\b", "vaccin contre la grippe"), (r"\bantinfluenzale\b", "contre la grippe"),
+    (r"\bvaccin(?:o|azione|azioni|arsi|are)\b", "vaccin"), (r"\bzecch[ea]\b", "tiques"), (r"\bencefalite\b", "encéphalite"),
+    (r"\bfuoco\s+di\s+sant'?\s*antonio\b", "zona"), (r"\btetano\b", "tétanos"), (r"\bpertosse\b", "coqueluche"),
+    (r"\bdifterite\b", "diphtérie"), (r"\brichiamo\b", "rappel"), (r"\bpneumococc(?:o|hi|ico)\b", "pneumocoque"),
+    (r"\bmeningococc(?:o|hi|ico)\b", "méningocoque"), (r"\bvirus\s+respiratorio\s+sinciziale\b", "vrs"),
+    (r"\bin\s+buona\s+salute\b", "en bonne santé"), (r"\bsan[oa]\b", "en bonne santé"),
+    (r"\b(?:nessuna|senza)\s+malatti[ae](?:\s+cronich?[ea])?\b", "aucune maladie"),
+    (r"\bnessuna\s+immunodeficienza\b", "pas d'immunodéficience"), (r"\bimmunodepress\w*|immunosoppress\w*", "immunosupprimé"),
+    (r"\bdiabete\b", "diabète"), (r"\basma\b", "asthme"), (r"\bultim[ao]\b", "dernière"), (r"\bprima\s+dose\b", "première dose"),
+    (r"\bseconda\s+dose\b", "deuxième dose"), (r"\bnel\s+((?:19|20)\d{2})\b", r"en \1"), (r"\boggi\b", "aujourd'hui"),
+    (r"\bcontro\b", "contre"), (r"\bfarmacia\b", "pharmacie"), (r"\bcassa\s+malati\b", "caisse maladie"),
+    (r"\bnon\b", "pas"), (r"\b(" + "|".join(_IT_MONTHS) + r")\b", lambda m: _IT_MONTHS[m.group(1)]),
+]
+
+
+def _italian(t: str) -> bool:
+    """Two distinct Italian words that are neither German nor French."""
+    return len(set(re.findall(ITALIAN_HINTS, t))) >= 2
+
+
+def _from_italian(t: str) -> str:
+    for rx, rpl in ITALIAN_WORDS:
+        t = re.sub(rx, rpl, t)
+    return t
+
+
 def _repair_vaccine_typo(t: str) -> str:
     if not re.search(GENERAL_VACCINE, t):
         return t
@@ -1264,7 +1303,11 @@ def _vaccine_id(kind: str) -> str:
 def extract(question: str) -> dict:
     """Return {"language", "vaccines", "out_of_scope", "patient", "evidence": {fact: words}, "open": [...],
     "dates": [(history index, first day, last day)]}."""
-    t = _repair_vaccine_typo(question.lower().replace("’", "'"))  # offsets still index the original question
+    t = question.lower().replace("’", "'")
+    italian = _italian(t)
+    if italian:
+        t = _from_italian(t)
+    t = _repair_vaccine_typo(t)  # offsets still index the original question
     same = len(t) == len(question)
 
     def span(m, g=0) -> str:
@@ -2578,7 +2621,8 @@ def extract(question: str) -> dict:
             "birth_year": birth_year,
             "undated_covid_infection": any(v == "" for v, _, _ in infs),
             "recognised": recognised, "off_topic": off_topic, "outside_switzerland": outside,
-            "home_canton": home_canton, "permission_question": span(permission) if permission else None}
+            "home_canton": home_canton, "permission_question": span(permission) if permission else None,
+            "italian": italian}
 
 
 def _years_before(d: date, n: int) -> date:
@@ -2601,7 +2645,16 @@ def _age_at(age: int, at: int):
 
 def ask(req: dict, table=None) -> dict:
     """req: {"question": str, "language"?: de|fr|en, "patient"?: facts from earlier turns, "vaccines"?: [...]}.
-    Facts in req["patient"] (the pharmacist's answers and confirmations) win over facts read from the text."""
+    Facts in req["patient"] (the pharmacist's answers and confirmations) win over facts read from the text.
+    An Italian question gets its answer in the request's language (else the language the reader detects) with a first
+    line, in that language and in Italian, saying the tool answers in German, French or English only."""
+    out = _ask(req, table)
+    if out["read"].get("italian"):
+        out["answer"] = "\n".join(s for s in (text("ask_italian", out["language"]), out["answer"]) if s)
+    return out
+
+
+def _ask(req: dict, table=None) -> dict:
     if not isinstance(req, dict) or not isinstance(req.get("question", ""), str):
         raise InputError('Send {"question": "..."}.', "question")
     for k in req:
