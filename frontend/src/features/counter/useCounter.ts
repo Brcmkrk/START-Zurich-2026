@@ -395,7 +395,9 @@ export function useCounter(lang: Lang) {
       const value2 = (facts as unknown as Record<string, unknown>)[field];
       if (setFact(field, value2)) return;
       // the answer is the value already held (a due date the engine asks to confirm because it disagrees with the
-      // pregnancy week): confirming it is still an answer, so the case is decided again with it
+      // pregnancy week): confirming a value the engine asked for is still an answer, so the case is decided again with
+      // it; an empty answer, or one to a field the engine did not ask, changes nothing and sends nothing
+      if (value2 == null || x.decision?.question?.field !== field) return;
       setS((y) => ({ ...y, missing: y.missing.filter((m) => m !== field) }));
       void refresh(x.facts, x.vaccines, { field, from: value2 ?? null, to: value2 ?? null });
     },
