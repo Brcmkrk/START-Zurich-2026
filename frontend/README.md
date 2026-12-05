@@ -393,7 +393,7 @@ and both sides.
 | `GET /api/meta` | Reference sources view, source catalogue for evidence links, safety conditions | in the contract; recorded answer in `src/features/results/fixtures/recorded/meta.json` (its `sources` lack `page` and `quote`, see STEP 3) |
 | `POST /api/decide` | Assessment results, evidence, conflicts, the follow-up question | in the contract v0.5 (`decide.request.json`, `decide.success.json`, `error.json`); tested live on 2026-12-05 (STEP 3) |
 | `POST /api/booklet/read` | Booklet reader, one call per page image (JPG, PNG; no PDF in the contract) | in the contract (`booklet.success.json`) |
-| `POST /api/voice/transcribe` | Voice input | **not in the contract yet**: shape assumed from the voice PR, see `src/lib/api/voice.ts` |
+| `POST /api/voice/transcribe` | Voice input | **not in the contract yet**: shape assumed from the voice PR, see `src/lib/api/voice.ts`; the optional voice panel probes this route once and stays hidden on 404/501 |
 
 Error handling: a JSON body `{ "error": { "code", "message", "field" } }` becomes an `ApiError` and, when `field`
 names a form field, an inline error. A network failure, a proxy HTML page (502) or an empty body becomes "service not
