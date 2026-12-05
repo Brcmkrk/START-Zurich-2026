@@ -13,6 +13,7 @@ import type { Question } from '../../types/api';
 import { BookletImagesProvider } from '../booklet/imageStore';
 import { applyIncomingCallToForm } from '../calls/callBridge';
 import { IncomingCallsPanel } from '../calls/IncomingCallsPanel';
+import { useOptionalVoiceDesk } from '../voice-agent/VoiceDeskProvider';
 import { DemoLoader } from '../evidence-lens/DemoLoader';
 import { EvidenceLensProvider } from '../evidence-lens/EvidenceStore';
 import { HistoryEntrySection } from '../history/HistoryEntrySection';
@@ -259,6 +260,16 @@ export function AssessmentPage() {
     },
     [session, setValue, submitWith],
   );
+
+  // "Open" on the callback queue of another view (counter, Voice agent): the app navigated here; open it once.
+  const desk = useOptionalVoiceDesk();
+  const pendingOpen = desk?.pendingOpen ?? null;
+  const takePendingOpen = desk?.takePendingOpen;
+  useEffect(() => {
+    if (!pendingOpen || !takePendingOpen) return;
+    const entry = takePendingOpen();
+    if (entry) handleOpenCall(entry);
+  }, [pendingOpen, takePendingOpen, handleOpenCall]);
 
   const controls = useMemo<AssessmentControls>(
     () => ({

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { PhoneCall, PhoneOff, ArrowRight } from 'lucide-react';
 import { Button, Panel } from '../../components/ui';
 import { fetchIncomingCalls, markCallDone, type IncomingCallEntry } from '../../lib/api/voiceDesk';
+import { useOptionalVoiceDesk } from '../voice-agent/VoiceDeskProvider';
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -34,12 +35,20 @@ function summarizeFacts(entry: IncomingCallEntry, t: (k: string, o?: Record<stri
 }
 
 export interface IncomingCallsPanelProps {
-  onOpenCall: (entry: IncomingCallEntry) => void;
+  /** Default: the voice desk opens the entry in the assessment. */
+  onOpenCall?: (entry: IncomingCallEntry) => void;
   pollIntervalMs?: number;
 }
 
+/** "Caller · 13:10"; a name instead of "Caller" if an entry ever carries one (the agent asks none today). */
+function callerLabel(entry: IncomingCallEntry, time: string, t: (k: string, o?: Record<string, unknown>) => string): string {
+  const name = typeof entry.name === 'string' ? entry.name.trim() : '';
+  return name ? t('incomingCalls.named', { name, time }) : t('incomingCalls.caller', { time });
+}
+
 /**
- * Pharmacist's callback queue (#88): polls `/voice-desk/calls` in memory only.
+ * Pharmacist's callback queue (#88), in memory only. Inside the app it reads the voice desk's live stream (the loop
+ * holds the queue, so every tab shows the same one); on its own it polls `/voice-desk/calls`.
  * Hidden silently when the voice loop is not running.
  */
 export function IncomingCallsPanel({
@@ -47,8 +56,12 @@ export function IncomingCallsPanel({
   pollIntervalMs = POLL_INTERVAL_MS,
 }: IncomingCallsPanelProps): JSX.Element | null {
   const { t, i18n } = useTranslation();
-  const [calls, setCalls] = useState<IncomingCallEntry[] | null>(null);
+  const desk = useOptionalVoiceDesk();
+  const hasDesk = desk !== null;
+  const [polled, setCalls] = useState<IncomingCallEntry[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const calls = desk ? (desk.state.connected ? desk.state.calls : null) : polled;
+  const open = onOpenCall ?? desk?.openCall;
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -61,6 +74,7 @@ export function IncomingCallsPanel({
   }, []);
 
   useEffect(() => {
+    if (hasDesk) return undefined;
     const controller = new AbortController();
     void load(controller.signal);
     const id = window.setInterval(() => {
@@ -70,13 +84,13 @@ export function IncomingCallsPanel({
       controller.abort();
       window.clearInterval(id);
     };
-  }, [load, pollIntervalMs]);
+  }, [load, pollIntervalMs, hasDesk]);
 
   async function handleDone(id: string) {
     setBusyId(id);
-    const ok = await markCallDone(id);
+    const ok = desk ? await desk.markDone(id) : await markCallDone(id);
     setBusyId(null);
-    if (ok) {
+    if (ok && !desk) {
       setCalls((prev) => (prev ? prev.filter((c) => c.id !== id) : prev));
     }
   }
@@ -103,7 +117,7 @@ export function IncomingCallsPanel({
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
                   <PhoneCall aria-hidden="true" className="size-4 text-primary" />
-                  <span>{formatCallTime(entry.received_at, i18n.language)}</span>
+                  <span>{callerLabel(entry, formatCallTime(entry.received_at, i18n.language), t)}</span>
                   <span className="rounded border border-line px-1.5 py-0.5 text-xs uppercase">
                     {entry.language}
                   </span>
@@ -115,13 +129,15 @@ export function IncomingCallsPanel({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="primary"
-                  icon={<ArrowRight aria-hidden="true" className="size-4" />}
-                  onClick={() => onOpenCall(entry)}
-                >
-                  {t('incomingCalls.open')}
-                </Button>
+                {open ? (
+                  <Button
+                    variant="primary"
+                    icon={<ArrowRight aria-hidden="true" className="size-4" />}
+                    onClick={() => open(entry)}
+                  >
+                    {t('incomingCalls.open')}
+                  </Button>
+                ) : null}
                 <Button
                   variant="secondary"
                   disabled={busyId === entry.id}

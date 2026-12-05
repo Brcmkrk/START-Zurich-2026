@@ -28,6 +28,8 @@ export interface IncomingCallQuestion {
 
 export interface IncomingCallEntry {
   id: string;
+  /** Not collected today (the agent asks no name). Shown instead of "Caller" if an entry ever carries one. */
+  name?: string | null;
   received_at: string;
   language: ApiLang;
   vaccines: VaccineId[];
@@ -67,6 +69,29 @@ export async function markCallDone(id: string): Promise<boolean> {
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ id }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** The live call stream of the voice loop (Server-Sent Events), same-origin through the proxy. */
+export const VOICE_DESK_EVENTS = `${VOICE_DESK_BASE}/events`;
+
+/** The buttons of the voice loop's desk (`phone_loop --standby`). */
+export type DeskAction = 'answer' | 'hangup' | 'confirm';
+
+/** Presses a desk button. False when the loop did not take it (not running, no standby); never throws. */
+export async function postDeskAction(name: DeskAction, body: Record<string, unknown> = {}): Promise<boolean> {
+  assertLocalApiBase(VOICE_DESK_BASE);
+  try {
+    const res = await fetch(`${VOICE_DESK_BASE}/${name}`, {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
     });
     return res.ok;
   } catch {

@@ -1,12 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { VIEWS, type View } from '../../app/views';
+import { VoiceNavBadge } from '../../features/voice-agent/VoiceNavBadge';
 
 export interface MainNavProps {
   view: View;
   onNavigate: (view: View) => void;
 }
 
-/** Counter / New assessment / Reference sources / About. In-memory navigation: nothing is written to the URL. */
+/** New assessment / Reference sources / About / Counter / Voice agent (with its badge). In-memory navigation: nothing is
+ * written to the URL. */
 export function MainNav({ view, onNavigate }: MainNavProps) {
   const { t } = useTranslation();
   return (
@@ -21,6 +23,7 @@ export function MainNav({ view, onNavigate }: MainNavProps) {
               onClick={() => onNavigate(v)}
             >
               {t(`nav.${v}`)}
+              {v === 'voice' ? <VoiceNavBadge /> : null}
             </button>
           </li>
         ))}

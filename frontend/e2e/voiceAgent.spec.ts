@@ -1,0 +1,226 @@
+/// <reference lib="dom" />
+/**
+ * Voice agent view (#95) end to end, against `vite preview`, with a fake voice loop instead of voice/monitor.py:
+ * the loop's state lives here in the test (like the real loop holds it), every tab's event stream gets a replay of it
+ * on connect and every event after, and the desk buttons (POST /voice-desk/answer | hangup | confirm | calls/done)
+ * change it. Two tabs of one browser: one on the Voice agent view, one on the assessment. Fictional data only.
+ */
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { escapeRe, h1, nav, noBackend, tr, type Locale } from './support';
+
+const L: Locale = 'de-CH';
+
+type DeskEvent = { type: string; [key: string]: unknown };
+
+const ENTRY = {
+  id: 'e0000001',
+  received_at: '2026-12-05T09:15:00',
+  language: 'de',
+  vaccines: ['influenza'],
+  patient: { canton: 'ZH', age_years: 67 },
+  complete: true,
+  open_question: null,
+  headline: null,
+  engine: [],
+};
+
+/** The voice loop's state, as voice/monitor.py's Hub keeps it, and the pages listening to it. */
+class FakeLoop {
+  calls: Array<typeof ENTRY> = [ENTRY];
+  idle: DeskEvent | null = { type: 'standby', ringing: false };
+  events: DeskEvent[] = [];
+  pages: Page[] = [];
+  posts: Array<{ name: string; body: unknown }> = [];
+
+  snapshot(): DeskEvent[] {
+    return [...(this.calls.length ? [{ type: 'inbox', calls: this.calls }] : []), ...(this.idle ? [this.idle] : []), ...this.events];
+  }
+
+  async publish(e: DeskEvent) {
+    if (e.type === 'standby') this.idle = e;
+    else if (e.type === 'call_started') [this.idle, this.events] = [null, [e]];
+    else if (e.type === 'call_ended') this.events = [];
+    else if (e.type !== 'inbox') this.events.push(e);
+    for (const p of this.pages) await p.evaluate((ev) => (window as any).__deskPush(ev), e);
+  }
+
+  async route(route: Route) {
+    const req = route.request();
+    const name = new URL(req.url()).pathname.replace(/^\/voice-desk\//, '');
+    if (req.method() !== 'POST') return route.fulfill({ status: 404, body: '' });
+    const body = JSON.parse(req.postData() || '{}');
+    this.posts.push({ name, body });
+    await route.fulfill({ status: 204, body: '' });
+    if (name === 'answer') {
+      await this.publish({ type: 'call_started', lang: 'de', canton: 'ZH', brain: 'llm', mode: 'text', turn: 0 });
+      await this.publish({ type: 'assistant_said', text: 'Grüezi, hier ist die Vorabklärung der Apotheke.', turn: 0 });
+    } else if (name === 'confirm') {
+      await this.publish({ type: 'operator', action: body.line ? 'corrected' : 'confirmed', fields: {}, turn: 1 });
+    } else if (name === 'hangup') {
+      await this.publish({ type: 'call_ended' });
+      this.calls = [...this.calls, { ...ENTRY, id: 'e0000002', received_at: '2026-12-05T09:30:00', vaccines: ['herpes_zoster'] }];
+      await this.publish({ type: 'inbox', calls: this.calls });
+      await this.publish({ type: 'standby', ringing: false });
+    } else if (name === 'calls/done') {
+      this.calls = this.calls.filter((c) => c.id !== body.id);
+      await this.publish({ type: 'inbox', calls: this.calls });
+    }
+  }
+}
+
+/** EventSource in the page, fed by the fake loop: a replay on open, then every published event. */
+function fakeEventSource() {
+  const live = new Set<any>();
+  class FakeEventSource {
+    readyState = 0;
+    onopen: ((e: Event) => void) | null = null;
+    onmessage: ((e: MessageEvent) => void) | null = null;
+    onerror: ((e: Event) => void) | null = null;
+    constructor(public url: string) {
+      void (window as any).__deskSnapshot().then((events: unknown[]) => {
+        if (this.readyState === 2) return;
+        this.readyState = 1;
+        live.add(this);
+        this.onopen?.(new Event('open'));
+        for (const e of events) this.emit(e);
+      });
+    }
+    emit(e: unknown) {
+      this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(e) }));
+    }
+    close() {
+      this.readyState = 2;
+      live.delete(this);
+    }
+  }
+  (window as any).EventSource = FakeEventSource;
+  (window as any).__deskPush = (e: unknown) => live.forEach((s) => s.emit(e));
+}
+
+async function withLoop(context: BrowserContext, loop: FakeLoop) {
+  await context.exposeFunction('__deskSnapshot', () => loop.snapshot());
+  await context.addInitScript(fakeEventSource);
+  await context.route('**/voice-desk/**', (route) => loop.route(route));
+}
+
+const voiceNav = (page: Page) => nav(page, L).getByRole('button', { name: new RegExp(`^${escapeRe(tr(L, 'nav.voice'))}`) });
+const badge = (page: Page) => voiceNav(page).getByTestId('voice-badge');
+const caller = (time: string) => tr(L, 'incomingCalls.caller', { time });
+/** Text in the view on screen (the other views stay mounted, hidden). */
+const shown = (page: Page, text: string) => page.getByText(text).filter({ visible: true });
+
+test.describe('Voice agent', () => {
+  test('says the agent is off when /voice-desk does not answer: no error, no badge', async ({ page }) => {
+    await noBackend(page);
+    await page.route('**/voice-desk/**', (r) => r.fulfill({ status: 502, body: '' }));
+    await page.goto('/');
+    await voiceNav(page).click();
+    await expect(h1(page, L, 'voiceAgent.title')).toBeVisible();
+    await expect(page.getByRole('heading', { name: tr(L, 'voiceAgent.offTitle') })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(badge(page)).toHaveCount(0);
+  });
+
+  test('two tabs: answer, follow and hang up in one while the assessment is used in the other', async ({ context, browserName }) => {
+    test.skip(browserName !== 'chromium');
+    const loop = new FakeLoop();
+    await withLoop(context, loop);
+    const desk = await context.newPage();
+    const form = await context.newPage();
+    loop.pages = [desk, form];
+    for (const p of [desk, form]) {
+      await noBackend(p);
+      await p.goto('/');
+      await expect(badge(p)).toHaveText(/1/);
+    }
+
+    // tab 1: the Voice agent view; tab 2 stays on the assessment
+    await voiceNav(desk).click();
+    await expect(h1(desk, L, 'voiceAgent.title')).toBeVisible();
+    await expect(desk.getByRole('heading', { name: tr(L, 'voiceAgent.standbyTitle') })).toBeVisible();
+    await expect(shown(desk, caller('09:15'))).toBeVisible();
+
+    await loop.publish({ type: 'standby', ringing: true });
+    for (const p of [desk, form]) await expect(badge(p)).toHaveAttribute('data-badge', 'ringing');
+
+    await desk.getByRole('button', { name: tr(L, 'voiceAgent.answer') }).click();
+    await expect(desk.getByRole('heading', { name: tr(L, 'voiceAgent.status.call') })).toBeVisible();
+    const log = desk.getByRole('log');
+    await expect(log.getByText('Grüezi, hier ist die Vorabklärung der Apotheke.')).toBeVisible();
+    for (const p of [desk, form]) await expect(badge(p)).toHaveText(/1/);
+
+    // the second tab works on the assessment meanwhile
+    await form.getByLabel(new RegExp(`^${escapeRe(tr(L, 'patient.ageYears.label'))}`)).fill('48');
+
+    await loop.publish({ type: 'caller_heard', text: 'Ich bin 67 und möchte die Grippeimpfung.', removed: false, turn: 1 });
+    await loop.publish({
+      type: 'facts',
+      stage: 'sent',
+      turn: 1,
+      fields: [
+        { field: 'vaccines', value: ['influenza'], source: 'reader' },
+        { field: 'age_years', value: 67, source: 'reader+llm' },
+      ],
+    });
+    await loop.publish({ type: 'engine_question', id: 'pregnant', text: 'Sind Sie schwanger?', options: ['Ja', 'Nein'], turn: 1 });
+    await loop.publish({ type: 'operator_needed', notes: ['Bitte prüfen.'], fields: { age_years: 67 }, error: null });
+    await expect(log.getByText('Ich bin 67 und möchte die Grippeimpfung.')).toBeVisible();
+    await expect(desk.getByRole('table')).toContainText(tr(L, 'voiceAgent.source.reader_llm'));
+    await expect(shown(desk, 'Sind Sie schwanger?')).toBeVisible();
+
+    // accessibility of the view during a call, with the Operator box open (WCAG 2.2 AA, serious and critical)
+    const axe = await new AxeBuilder({ page: desk }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    const severe = axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+
+    // a tab opened mid-call rebuilds the same picture from the loop
+    const late = await context.newPage();
+    loop.pages.push(late);
+    await noBackend(late);
+    await late.goto('/');
+    await voiceNav(late).click();
+    await expect(late.getByRole('log').getByText('Ich bin 67 und möchte die Grippeimpfung.')).toBeVisible();
+    await expect(late.getByRole('textbox', { name: tr(L, 'voiceAgent.operator.label') })).toBeVisible();
+
+    // Operator: Enter alone confirms
+    await desk.getByRole('textbox', { name: tr(L, 'voiceAgent.operator.label') }).press('Enter');
+    await expect(log.getByText(tr(L, 'voiceAgent.note.confirmed'))).toBeVisible();
+    await expect(late.getByRole('textbox', { name: tr(L, 'voiceAgent.operator.label') })).toHaveCount(0);
+
+    await desk.getByRole('button', { name: tr(L, 'voiceAgent.hangup') }).click();
+    await expect(desk.getByRole('heading', { name: tr(L, 'voiceAgent.standbyTitle') })).toBeVisible();
+    expect(loop.posts.map((p) => p.name)).toEqual(['answer', 'confirm', 'hangup']);
+    expect(loop.posts[1].body).toEqual({ line: '' });
+
+    // the finished call is in the callback queue of both tabs: the Voice agent view and the assessment
+    await expect(shown(desk, caller('09:30'))).toBeVisible();
+    await expect(h1(form, L, 'assessment.title')).toBeVisible();
+    await expect(shown(form, caller('09:30'))).toBeVisible();
+    for (const p of [desk, form]) await expect(badge(p)).toHaveText(/2/);
+    // the assessment kept its input
+    await expect(form.getByLabel(new RegExp(`^${escapeRe(tr(L, 'patient.ageYears.label'))}`))).toHaveValue('48');
+
+    // and on the counter view
+    await form.getByRole('button', { name: tr(L, 'nav.counter') }).click();
+    await expect(shown(form, caller('09:30'))).toBeVisible();
+
+    // ticked off in one tab, gone in all
+    await desk
+      .getByRole('listitem')
+      .filter({ hasText: caller('09:15'), visible: true })
+      .getByRole('button', { name: tr(L, 'incomingCalls.calledBack') })
+      .click();
+    for (const p of [desk, form, late]) await expect(p.getByText(caller('09:15'))).toHaveCount(0);
+
+    // nothing in storage, nothing in the URL
+    for (const p of [desk, form]) {
+      const state = await p.evaluate(() => ({
+        local: Object.keys(localStorage).filter((k) => k !== 'vaxguide.language'),
+        session: sessionStorage.length,
+        search: location.search,
+      }));
+      expect(state).toEqual({ local: [], session: 0, search: '' });
+    }
+  });
+});

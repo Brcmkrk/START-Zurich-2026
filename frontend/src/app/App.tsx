@@ -7,6 +7,8 @@ import { AssessmentPage } from '../features/assessment/AssessmentPage';
 import { CounterPage } from '../features/counter/CounterPage';
 import { SourcesPage } from '../features/sources/SourcesPage';
 import { AboutPage } from '../features/about/AboutPage';
+import { VoiceAgentPage } from '../features/voice-agent/VoiceAgentPage';
+import { VoiceDeskProvider } from '../features/voice-agent/VoiceDeskProvider';
 import { useAssessmentSession } from './session';
 import { viewHeadingId, type View } from './views';
 
@@ -15,6 +17,8 @@ import { viewHeadingId, type View } from './views';
  * #55); the counter screen is a navigation item and draws its own flat header (reference date, language, new case)
  * and footer, with links back to the other views.
  * All views stay mounted and inactive ones are hidden, so moving between them never loses form input.
+ * The voice desk (#95) is one live connection to the local voice loop for the whole tab: the Voice agent view, the
+ * badge in the top bar and the callback queue on the assessment and counter read it.
  */
 export function App() {
   const { sessionId } = useAssessmentSession();
@@ -32,26 +36,33 @@ export function App() {
     window.scrollTo({ top: 0 });
   }, [view]);
 
+  const openAssessment = useCallback(() => navigate('assessment'), [navigate]);
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <SkipLink targetId="main" />
-      {view !== 'counter' ? <AppHeader view={view} onNavigate={navigate} /> : null}
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:py-8">
-        <ApiTargetWarning />
-        <div hidden={view !== 'counter'}>
-          <CounterPage key={sessionId} onNavigate={navigate} />
-        </div>
-        <div hidden={view !== 'assessment'}>
-          <AssessmentPage key={sessionId} />
-        </div>
-        <div hidden={view !== 'sources'}>
-          <SourcesPage active={view === 'sources'} />
-        </div>
-        <div hidden={view !== 'about'}>
-          <AboutPage />
-        </div>
-      </main>
-      {view !== 'counter' ? <AppFooter /> : null}
-    </div>
+    <VoiceDeskProvider onOpenCall={openAssessment}>
+      <div className="flex min-h-screen flex-col">
+        <SkipLink targetId="main" />
+        {view !== 'counter' ? <AppHeader view={view} onNavigate={navigate} /> : null}
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:py-8">
+          <ApiTargetWarning />
+          <div hidden={view !== 'counter'}>
+            <CounterPage key={sessionId} onNavigate={navigate} />
+          </div>
+          <div hidden={view !== 'assessment'}>
+            <AssessmentPage key={sessionId} />
+          </div>
+          <div hidden={view !== 'sources'}>
+            <SourcesPage active={view === 'sources'} />
+          </div>
+          <div hidden={view !== 'about'}>
+            <AboutPage />
+          </div>
+          <div hidden={view !== 'voice'}>
+            <VoiceAgentPage active={view === 'voice'} />
+          </div>
+        </main>
+        {view !== 'counter' ? <AppFooter /> : null}
+      </div>
+    </VoiceDeskProvider>
   );
 }

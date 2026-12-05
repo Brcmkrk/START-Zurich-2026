@@ -1,4 +1,6 @@
 import { InstallButton } from '../../components/layout/InstallButton';
+import { IncomingCallsPanel } from '../calls/IncomingCallsPanel';
+import { VoiceNavBadge } from '../voice-agent/VoiceNavBadge';
 import { viewHeadingId } from '../../app/views';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -125,6 +127,10 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
             <button type="button" className="cx-link" onClick={() => onNavigate('about')}>
               {tApp('nav.about')}
             </button>
+            <button type="button" className="cx-link" onClick={() => onNavigate('voice')}>
+              {tApp('nav.voice')}
+              <VoiceNavBadge />
+            </button>
           </nav>
         ) : null}
         <InstallButton />
@@ -143,6 +149,8 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
           </button>
         ) : null}
       </header>
+      {/* the callback queue of the voice agent; hidden when the voice loop is not running */}
+      <IncomingCallsPanel />
       {!hasCase ? (
         <div className="cx-compose-grid">
           <section className="cx-compose" aria-labelledby={viewHeadingId('counter')}>

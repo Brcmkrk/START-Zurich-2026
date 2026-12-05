@@ -15,7 +15,8 @@
     "counter": "Counter",
     "assessment": "New assessment",
     "sources": "Reference sources",
-    "about": "About"
+    "about": "About",
+    "voice": "Voice agent"
   },
   "language": {
     "label": "Language",
@@ -1497,6 +1498,130 @@
     "statusLabel": "Status",
     "noFactsYet": "No facts collected yet",
     "open": "Open",
-    "calledBack": "Called back"
+    "calledBack": "Called back",
+    "caller": "Caller · {{time}}",
+    "named": "{{name}} · {{time}}"
+  },
+  "voiceAgent": {
+    "title": "Voice agent",
+    "intro": "The phone agent on this laptop: follow a call as it happens, check the facts before the engine is asked, and call people back.",
+    "privacy": "Shown on this laptop only. Nothing is stored; the call is forgotten when it ends.",
+    "statusLabel": "Status",
+    "status": {
+      "off": "Agent off",
+      "idle": "No call",
+      "standby": "Standby",
+      "ringing": "Incoming call",
+      "call": "Call running"
+    },
+    "offTitle": "The voice agent is off",
+    "offText": "Start the voice loop on this laptop (see voice/README.md). This view connects by itself.",
+    "idleTitle": "No call",
+    "idleText": "The voice loop runs without standby: a call starts from its console.",
+    "standbyTitle": "Waiting for a call",
+    "standbyText": "Accept the call on this laptop and the agent takes it. If it does not start by itself, press the button.",
+    "ringingTitle": "Incoming call",
+    "ringingText": "There is sound on the call line. Accept the call in the phone app, then let the agent take it.",
+    "answer": "Let the AI agent answer",
+    "answering": "Starting the agent …",
+    "hangup": "Hang up",
+    "hangupHint": "Ends the call at the next turn. End the phone call itself in the phone app.",
+    "callLine": "{{lang}} · canton {{canton}} · {{brain}} · {{mode}}",
+    "brain": {
+      "llm": "LLM brain",
+      "rules": "fixed questions"
+    },
+    "mode": {
+      "audio": "audio",
+      "text": "text"
+    },
+    "notTaken": "The voice loop did not take this. Is it running with --standby?",
+    "conversation": "Conversation",
+    "noCall": "No call yet.",
+    "waitingGreeting": "Waiting for the greeting …",
+    "ended": "Call ended. Nothing was kept.",
+    "who": {
+      "agent": "Agent",
+      "caller": "Caller"
+    },
+    "silence": "(silence)",
+    "removed": "A name or number was removed before anything read this.",
+    "note": {
+      "language": "Call language: {{lang}}.",
+      "auto": "Confirmed automatically: reader and LLM agree.",
+      "confirmed": "Operator confirmed the fields.",
+      "corrected": "Operator corrected: {{fields}}.",
+      "hung_up": "Operator hung up.",
+      "guard": "An LLM sentence was replaced by a fixed question ({{reason}})."
+    },
+    "facts": {
+      "title": "Collected facts",
+      "caption": "Facts sent to the engine and who said each one",
+      "field": "Field",
+      "value": "Value",
+      "source": "From",
+      "none": "No facts sent yet.",
+      "unknown": "Unknown, sent as null: {{fields}}.",
+      "heard": "Heard this turn: {{parts}}",
+      "nothingNew": "nothing new",
+      "changed": "changed this turn"
+    },
+    "fields": {
+      "vaccines": "Vaccines",
+      "canton": "Canton",
+      "age_years": "Age (years)",
+      "pregnant": "Pregnant",
+      "immunodeficiency": "Immunodeficiency",
+      "immunodeficiency_present": "Immunodeficiency present",
+      "conditions": "Conditions",
+      "vaccination_record_available": "Vaccination record available"
+    },
+    "source": {
+      "reader": "reader",
+      "llm": "LLM",
+      "reader_llm": "reader + LLM",
+      "operator": "Operator",
+      "answer": "caller's answer",
+      "loop": "loop",
+      "pharmacy": "pharmacy setting"
+    },
+    "operator": {
+      "title": "Operator: check before the engine is asked",
+      "label": "Corrections",
+      "hint": "Enter alone confirms as shown. To correct, type field=value, for example immunodeficiency=moderate age_years=55.",
+      "proposed": "Proposed: {{fields}}",
+      "confirm": "Confirm"
+    },
+    "question": {
+      "title": "The engine asks",
+      "options": "Answers"
+    },
+    "verdicts": {
+      "title": "Engine verdicts",
+      "none": "No verdict yet.",
+      "changed": "Verdict changed",
+      "was": "before: {{value}}"
+    },
+    "cells": {
+      "recommended": "Recommended",
+      "pharmacy": "In the pharmacy",
+      "coverage_today": "Coverage today",
+      "coverage_2027": "Coverage from 2027"
+    },
+    "timings": {
+      "title": "Timings per turn",
+      "turn": "Turn",
+      "stt_ms": "Speech to text",
+      "reader_ms": "Reader",
+      "llm_ms": "LLM",
+      "engine_ms": "Engine",
+      "operator_ms": "Operator",
+      "tts_ms": "Text to speech",
+      "first_sound_ms": "End of speech to first sound"
+    },
+    "badge": {
+      "ringing": "call ringing",
+      "waiting": "callbacks waiting: {{count}}"
+    }
   }
 }

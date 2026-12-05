@@ -15,7 +15,8 @@
     "counter": "Schalter",
     "assessment": "Neue Beurteilung",
     "sources": "Referenzquellen",
-    "about": "Über"
+    "about": "Über",
+    "voice": "Sprachagent"
   },
   "language": {
     "label": "Sprache",
@@ -1497,6 +1498,130 @@
     "statusLabel": "Status",
     "noFactsYet": "Noch keine Angaben erfasst",
     "open": "Öffnen",
-    "calledBack": "Zurückgerufen"
+    "calledBack": "Zurückgerufen",
+    "caller": "Anrufende Person · {{time}}",
+    "named": "{{name}} · {{time}}"
+  },
+  "voiceAgent": {
+    "title": "Sprachagent",
+    "intro": "Der Telefonagent auf diesem Laptop: einen Anruf live verfolgen, die Angaben prüfen, bevor die Engine gefragt wird, und zurückrufen.",
+    "privacy": "Nur auf diesem Laptop sichtbar. Nichts wird gespeichert; der Anruf wird am Ende vergessen.",
+    "statusLabel": "Status",
+    "status": {
+      "off": "Agent aus",
+      "idle": "Kein Anruf",
+      "standby": "Bereit",
+      "ringing": "Eingehender Anruf",
+      "call": "Anruf läuft"
+    },
+    "offTitle": "Der Sprachagent ist aus",
+    "offText": "Starten Sie die Sprachschleife auf diesem Laptop (siehe voice/README.md). Diese Ansicht verbindet sich selbst.",
+    "idleTitle": "Kein Anruf",
+    "idleText": "Die Sprachschleife läuft ohne Bereitschaft: ein Anruf beginnt in ihrer Konsole.",
+    "standbyTitle": "Warten auf einen Anruf",
+    "standbyText": "Nehmen Sie den Anruf auf diesem Laptop an, dann übernimmt der Agent. Startet er nicht von selbst, drücken Sie die Schaltfläche.",
+    "ringingTitle": "Eingehender Anruf",
+    "ringingText": "Auf der Anrufleitung ist Ton. Nehmen Sie den Anruf in der Telefon-App an und lassen Sie dann den Agenten übernehmen.",
+    "answer": "KI-Agent antworten lassen",
+    "answering": "Agent startet …",
+    "hangup": "Auflegen",
+    "hangupHint": "Beendet den Anruf beim nächsten Gesprächszug. Den Telefonanruf selbst beenden Sie in der Telefon-App.",
+    "callLine": "{{lang}} · Kanton {{canton}} · {{brain}} · {{mode}}",
+    "brain": {
+      "llm": "LLM",
+      "rules": "feste Fragen"
+    },
+    "mode": {
+      "audio": "Audio",
+      "text": "Text"
+    },
+    "notTaken": "Die Sprachschleife hat das nicht angenommen. Läuft sie mit --standby?",
+    "conversation": "Gespräch",
+    "noCall": "Noch kein Anruf.",
+    "waitingGreeting": "Warten auf die Begrüssung …",
+    "ended": "Anruf beendet. Nichts wurde behalten.",
+    "who": {
+      "agent": "Agent",
+      "caller": "Anrufende Person"
+    },
+    "silence": "(Stille)",
+    "removed": "Ein Name oder eine Nummer wurde entfernt, bevor etwas davon gelesen wurde.",
+    "note": {
+      "language": "Sprache des Anrufs: {{lang}}.",
+      "auto": "Automatisch bestätigt: Leser und LLM stimmen überein.",
+      "confirmed": "Operator hat die Angaben bestätigt.",
+      "corrected": "Operator hat korrigiert: {{fields}}.",
+      "hung_up": "Operator hat aufgelegt.",
+      "guard": "Ein Satz des LLM wurde durch eine feste Frage ersetzt ({{reason}})."
+    },
+    "facts": {
+      "title": "Erfasste Angaben",
+      "caption": "An die Engine gesendete Angaben und wer sie genannt hat",
+      "field": "Feld",
+      "value": "Wert",
+      "source": "Von",
+      "none": "Noch keine Angaben gesendet.",
+      "unknown": "Unbekannt, als null gesendet: {{fields}}.",
+      "heard": "In diesem Zug gehört: {{parts}}",
+      "nothingNew": "nichts Neues",
+      "changed": "in diesem Zug geändert"
+    },
+    "fields": {
+      "vaccines": "Impfungen",
+      "canton": "Kanton",
+      "age_years": "Alter (Jahre)",
+      "pregnant": "Schwanger",
+      "immunodeficiency": "Immunschwäche",
+      "immunodeficiency_present": "Immunschwäche vorhanden",
+      "conditions": "Erkrankungen",
+      "vaccination_record_available": "Impfausweis vorhanden"
+    },
+    "source": {
+      "reader": "Leser",
+      "llm": "LLM",
+      "reader_llm": "Leser + LLM",
+      "operator": "Operator",
+      "answer": "Antwort der anrufenden Person",
+      "loop": "Schleife",
+      "pharmacy": "Apothekeneinstellung"
+    },
+    "operator": {
+      "title": "Operator: prüfen, bevor die Engine gefragt wird",
+      "label": "Korrekturen",
+      "hint": "Nur Enter bestätigt wie angezeigt. Zum Korrigieren Feld=Wert eingeben, zum Beispiel immunodeficiency=moderate age_years=55.",
+      "proposed": "Vorgeschlagen: {{fields}}",
+      "confirm": "Bestätigen"
+    },
+    "question": {
+      "title": "Die Engine fragt",
+      "options": "Antworten"
+    },
+    "verdicts": {
+      "title": "Ergebnisse der Engine",
+      "none": "Noch kein Ergebnis.",
+      "changed": "Ergebnis geändert",
+      "was": "vorher: {{value}}"
+    },
+    "cells": {
+      "recommended": "Empfohlen",
+      "pharmacy": "In der Apotheke",
+      "coverage_today": "Kostenübernahme heute",
+      "coverage_2027": "Kostenübernahme ab 2027"
+    },
+    "timings": {
+      "title": "Zeiten pro Gesprächszug",
+      "turn": "Zug",
+      "stt_ms": "Sprache zu Text",
+      "reader_ms": "Leser",
+      "llm_ms": "LLM",
+      "engine_ms": "Engine",
+      "operator_ms": "Operator",
+      "tts_ms": "Text zu Sprache",
+      "first_sound_ms": "Ende der Rede bis erster Ton"
+    },
+    "badge": {
+      "ringing": "Anruf klingelt",
+      "waiting": "Rückrufe offen: {{count}}"
+    }
   }
 }
