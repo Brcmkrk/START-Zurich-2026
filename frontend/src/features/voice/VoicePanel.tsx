@@ -5,7 +5,7 @@ import { Alert, Button, Field, Panel, cx, fieldDescribedBy } from '../../compone
 import { controlClass } from '../../components/ui/TextInput';
 import { ServiceUnavailableError } from '../../lib/api/client';
 import { transcribeAudio } from '../../lib/api/voice';
-import { API_BASE } from '../../lib/config';
+import { API_BASE, assertLocalApiBase } from '../../lib/config';
 import { formatIsoDate } from '../../lib/date';
 import { DEFAULT_LOCALE, LOCALE_TO_API, isLocale } from '../../i18n';
 import type { VoiceFieldValues } from '../assessment/voiceBridge';
@@ -57,6 +57,7 @@ export function VoicePanel({ onFields }: { onFields: (values: VoiceFieldValues) 
 
   // The engine currently has no voice route. Probe once so the optional panel does not offer a button that cannot work.
   useEffect(() => {
+    assertLocalApiBase();
     const controller = new AbortController();
     fetch(`${API_BASE}/voice/transcribe`, {
       method: 'HEAD',

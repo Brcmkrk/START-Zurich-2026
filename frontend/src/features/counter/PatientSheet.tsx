@@ -110,7 +110,10 @@ const SHEET: Record<Lang, Record<string, string>> = {
     loading: 'Loading in the patient’s language', failed: 'Could not load in this language.' },
 };
 
-/** Where the QR code points: the static page shipped with the app (public/p/), unless a public host is configured. */
+/**
+ * Where the QR code points: the static page shipped with the app (public/p/index.html).
+ * Static host only: leave VITE_PATIENT_PAGE_URL unset for the demo so no external host is referenced.
+ */
 export function publicPageUrl(): string {
   // The file itself, not the folder: a dev server or a single-page host can answer /p/ with the app instead.
   return (import.meta.env.VITE_PATIENT_PAGE_URL as string | undefined) || `${window.location.origin}/p/index.html`;

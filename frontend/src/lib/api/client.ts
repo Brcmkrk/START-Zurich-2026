@@ -1,4 +1,4 @@
-import { API_BASE, API_TIMEOUTS } from '../config';
+import { API_BASE, API_TIMEOUTS, assertLocalApiBase } from '../config';
 import type { ApiErrorBody } from '../../types/api';
 
 /**
@@ -122,6 +122,7 @@ async function request<T>(path: string, init: RequestInit, options: RequestOptio
   };
 
   try {
+    assertLocalApiBase();
     let res: Response;
     try {
       res = await fetch(`${API_BASE}${path}`, {
