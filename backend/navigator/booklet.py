@@ -36,6 +36,7 @@ import re
 import ipaddress
 import socket
 import time
+import unicodedata
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -113,10 +114,64 @@ def _year(y: str, birth: date | None) -> list[int]:
     return out or [2000 + int(y), 1900 + int(y)]  # no plausible century: both readings, so the entry is unclear
 
 
+# Month words of stamped and typed dates ('12. MRZ. 2024', '02. JUNI 1996', '7.Mai76', '5 mars 2019', '22 APR 2021'):
+# the full names and the usual abbreviations in German, French, Italian and English, compared after accents are
+# dropped and case is folded. Only these exact words count: 'JUI' (juin or juillet) and 'MA' (Maerz or Mai) name
+# two months and stay unread, as does any word that is no month ('28.SSW').
+_MONTH_WORDS = {
+    1: "jan januar janner jaenner janv janvier gen genn gennaio january",
+    2: "feb febr februar fev fevr fevrier febbr febbraio february",
+    3: "mar mrz marz maerz mars marzo march",
+    4: "apr april avr avril aprile",
+    5: "mai mag magg maggio may",
+    6: "jun juni juin giu giugno june",
+    7: "jul juli juil juillet lug luglio july",
+    8: "aug august aout ago agosto",
+    9: "sep sept september septembre set sett settembre",
+    10: "okt oktober oct octobre ott ottobre october",
+    11: "nov november novembre",
+    12: "dez dezember dec decembre dic dicembre december",
+}
+MONTHS = {w: m for m, words in _MONTH_WORDS.items() for w in words.split()}
+# a Roman numeral month, as on some stamps ('12. III. 2024')
+MONTHS.update({r: m for m, r in enumerate("i ii iii iv v vi vii viii ix x xi xii".split(), 1)})
+_WORD = r"([^\W\d_]+)"
+# after spaces are removed: day, an ordinal ending ('1er mars', '1st'), the month word, the year ('12.MRZ.2024',
+# '5mars2019', '7.Mai76'); an English month-first date ('Mar 12, 2024'); a month word and a four-digit year ('Mai 2019')
+_DAY_MONTH_YEAR = re.compile(r"(\d{1,2})(?:er|re|st|nd|rd|th|°|º)?\.?" + _WORD + r"\.?(\d{4}|\d{2})\.?")
+_MONTH_DAY_YEAR = re.compile(_WORD + r"\.?(\d{1,2})\.(\d{4}|\d{2})\.?")
+_MONTH_YEAR = re.compile(_WORD + r"\.?(\d{4})\.?")
+
+
+def month_number(word: str) -> int | None:
+    """The month a written month word names (DE, FR, IT, EN; accents and case ignored), or None."""
+    folded = "".join(c for c in unicodedata.normalize("NFKD", word.lower()) if not unicodedata.combining(c))
+    return MONTHS.get(folded)
+
+
+def _month_word_date(s: str) -> str | None:
+    """A date written with a month word, in the dotted form the number patterns read ('12.MRZ.2024' -> '12.3.2024',
+    'Mai2019' -> '5.2019'); None when there is no month word or the word is no month."""
+    for rx, order in ((_DAY_MONTH_YEAR, "dmy"), (_MONTH_DAY_YEAR, "mdy"), (_MONTH_YEAR, "my")):
+        m = rx.fullmatch(s)
+        if not m:
+            continue
+        parts = dict(zip(order, m.groups()))
+        month = month_number(parts["m"])
+        if month is None:
+            continue
+        return f"{parts['d']}.{month}.{parts['y']}" if "d" in parts else f"{month}.{parts['y']}"
+    return None
+
+
 def _readings(raw: str) -> list[str]:
-    """Normalised spellings of one written date: separators become dots. A slash between numbers in a dotted date can
-    be a separator or the stroke of a 1 ('19/1.16' is 19.1.16 or 19.11.16), so both readings are kept."""
+    """Normalised spellings of one written date: separators become dots and a month word its number. A slash between
+    numbers in a dotted date can be a separator or the stroke of a 1 ('19/1.16' is 19.1.16 or 19.11.16), so both
+    readings are kept."""
     s = re.sub(r"\s+", "", raw or "").replace(",", ".").replace("-", ".")
+    worded = _month_word_date(s.replace("/", "."))
+    if worded:
+        return [worded]
     if "/" in s and "." in s:
         return [s.replace("/", "."), s.replace("/", ".1")]
     return [s.replace("/", ".")]
