@@ -327,7 +327,10 @@ function EntryItem({ entry, index, locale, resolution, added, onResolve }: Entry
           {vaccine ? (
             <p className="font-semibold text-ink">{t(`vaccines.${vaccine}`, { defaultValue: vaccine })}</p>
           ) : (
-            <p className="font-semibold text-warning">{t('booklet.vaccineUnknown')}</p>
+            <>
+              <p className="font-semibold text-ink">{entry.section_heading}</p>
+              <p className="font-semibold text-warning">{t('booklet.vaccineUnknown')}</p>
+            </>
           )}
           <p className={isUsableDate(date) ? 'text-ink' : 'text-ink-muted'}>
             {isUsableDate(date) ? formatIsoDate(date, locale) : t('booklet.dateMissing')}
