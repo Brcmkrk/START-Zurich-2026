@@ -180,7 +180,7 @@ describe('evidence lens: what the reader supplied', () => {
     const user = userEvent.setup();
     renderLens([jpeg('p1.jpg', null)], ([id]) => [extracted(id!)]);
     await showInBooklet(user);
-    expect(await screen.findByText(en('evidenceLens.precision.record'))).toBeInTheDocument();
+    expect((await screen.findAllByText(en('evidenceLens.precision.record'))).length).toBeGreaterThan(0);
     expect(screen.getAllByText(en('evidenceLens.origin.reader')).length).toBeGreaterThan(0);
     await waitFor(() => expect(overlays()).toHaveLength(1));
     const rect = overlays()[0]!;
@@ -296,7 +296,7 @@ describe('evidence lens: temporary state', () => {
     const fr = (key: string) => String(i18n.getFixedT('fr-CH')(key));
     const after = await screen.findByRole('region', { name: /^Boostrix/ });
     expect(within(after).getByText(fr('evidenceLens.review.confirmed'))).toBeInTheDocument();
-    expect(within(after).getByText(fr('evidenceLens.precision.record'))).toBeInTheDocument();
+    expect(within(after).getAllByText(fr('evidenceLens.precision.record')).length).toBeGreaterThan(0);
   });
 
   it('a new assessment (provider remount) drops the selection, marks and review state', async () => {

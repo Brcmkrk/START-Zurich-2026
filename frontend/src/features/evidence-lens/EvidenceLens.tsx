@@ -130,7 +130,8 @@ export function EvidenceLens({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per explicit selection
   }, [lens.focusSerial]);
 
-  const hasLens = images.images.length > 0;
+  // Also without images: an entry whose page was removed must still say that its evidence is gone.
+  const hasLens = images.images.length > 0 || records.some((r) => r.meta.origin === 'extracted' && r.meta.image_id !== null);
   // The viewer applies the focus once the focus page is shown (it waits for focusImageId).
   const focusKey = focus ? `${lens.focusSerial}` : null;
   const locating = lens.locating;
