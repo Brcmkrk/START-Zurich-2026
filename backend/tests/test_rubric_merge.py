@@ -4,7 +4,8 @@ import os
 import pytest
 
 from navigator import engine, i18n, quotes, sources as S
-from navigator.ask import extract
+from navigator.ask import ask, extract
+from navigator.i18n import T
 
 needs_pack = pytest.mark.skipif(quotes.datapack_dir() is None, reason="DATAPACK_DIR not set")
 
@@ -75,3 +76,26 @@ def test_a_vaccine_that_is_not_held_keeps_its_clause_in_the_headline(tmp_path, m
     flu = _v(d, "influenza")
     assert flu["recommended"]["rule_id"] != "source.changed" and flu["status_note"] == "order_pregnancy"
     assert i18n.STATUS_NOTE["order_pregnancy"][0] in d["headline"]
+
+
+# ---------------------------------------------------------------- answer lines beside a verdict reach the counter
+@pytest.mark.parametrize("question,lang,key", [
+    ("Mann 70, Zürich, Grippeimpfung fällig? Und darf er danach Sport machen?", "de", "ask_aftercare"),
+    ("Homme 70 ans, Genève, vaccin grippe, peut-il boire de l'alcool ensuite ?", "fr", "ask_aftercare"),
+    ("Man 70 in Zurich, flu shot due? Can he do sport afterwards?", "en", "ask_aftercare"),
+])
+def test_an_after_care_line_beside_a_verdict_is_a_note(synth_table, question, lang, key):
+    r = ask({"question": question, "language": lang}, synth_table)
+    assert r["decision"] is not None
+    assert T[key][("de", "fr", "en").index(lang)] in r["notes"]
+    assert all(n in r["answer"] for n in r["notes"])
+
+
+def test_a_verdict_without_side_lines_has_no_notes(synth_table):
+    r = ask({"question": "Frau 70, Zürich, keine Vorerkrankungen, Grippeimpfung?", "language": "de"}, synth_table)
+    assert r["decision"] is not None and r["notes"] == []
+
+
+def test_a_vaccine_outside_the_eight_beside_a_verdict_is_a_note(synth_table):
+    r = ask({"question": "Frau 30, Zürich, Grippe und HPV?", "language": "de"}, synth_table)
+    assert r["decision"] is not None and any("HPV" in n for n in r["notes"])

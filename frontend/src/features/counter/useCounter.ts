@@ -59,6 +59,10 @@ export interface CounterState {
   outOfScope: OutOfScope[];
   /** The engine's own answer to the question (/api/ask "answer"): shown when it gives no decision. */
   answer: string | null;
+  /** The engine's lines beside its verdicts (/api/ask "notes"): after-care, travel, a vaccine out of scope. */
+  notes: string[];
+  /** The question names a place outside Switzerland and no canton: the answer stays while the canton is asked. */
+  outside: boolean;
   recognised: boolean;
   facts: Facts;
   vaccines: VaccineId[];
@@ -93,6 +97,8 @@ const initial = (): CounterState => ({
   evidence: {},
   outOfScope: [],
   answer: null,
+  notes: [],
+  outside: false,
   recognised: true,
   facts: blankFacts(),
   vaccines: [],
@@ -113,6 +119,10 @@ function toError(e: unknown): CounterError {
   if (e instanceof ServiceUnavailableError) return { kind: 'down', message: e.message, field: null };
   return { kind: 'down', message: String(e), field: null };
 }
+
+/** The engine's note lines, without empty ones (an older engine sends none). */
+const noteLines = (n: unknown): string[] =>
+  Array.isArray(n) ? n.filter((l): l is string => typeof l === 'string' && l.trim() !== '').map((l) => l.trim()) : [];
 
 /**
  * The counter screen's state. Every verdict, question and citation comes from the engine; this hook only keeps the
@@ -255,7 +265,9 @@ export function useCounter(lang: Lang) {
         const vaccines = o.read.vaccines?.length ? [...o.read.vaccines] : [];
         const outOfScope = outOfScopeItems(o.read.out_of_scope);
         onlyOutOfScope.current = !vaccines.length && outOfScope.length > 0;
-        const missing = stillMissing(o.missing ?? [], facts);
+        // Liechtenstein without a Swiss canton: the engine answers in words; the canton is still asked beside it
+        const outside = !o.decision && !!o.read.outside_switzerland && !facts.canton;
+        const missing = stillMissing(outside ? ['canton'] : (o.missing ?? []), facts);
         // the engine read the question without the scans: its decision is replaced by one with them
         const fromScans = filled !== typed || facts.history.length > typed.history.length;
         const d = fromScans
@@ -269,6 +281,8 @@ export function useCounter(lang: Lang) {
           evidence: o.read.evidence ?? {},
           outOfScope,
           answer: typeof o.answer === 'string' && o.answer.trim() ? o.answer.trim() : null,
+          notes: noteLines(o.notes),
+          outside,
           recognised: o.recognised,
           facts,
           vaccines,
@@ -626,8 +640,19 @@ export function useCounter(lang: Lang) {
       return;
     }
     const x = ref.current;
-    if (x.decision) void refresh(x.facts, x.vaccines, null, true);
-    else if (x.answer && x.askText) {
+    if (x.decision) {
+      void refresh(x.facts, x.vaccines, null, true);
+      // the lines beside the verdicts come from the question: asked again in the new language
+      if (x.notes.length && x.askText) {
+        const my = seq.current;
+        apiClient
+          .post<AskResponse>('/ask', { question: x.askText, language: lang })
+          .then((o) => {
+            if (my === seq.current && noteLines(o.notes).length) setS((y) => ({ ...y, notes: noteLines(o.notes) }));
+          })
+          .catch(() => undefined);
+      }
+    } else if (x.answer && x.askText) {
       // no decision: the engine's own answer is asked again in the new language; nothing else of the case changes
       const my = seq.current;
       apiClient

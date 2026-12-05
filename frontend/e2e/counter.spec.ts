@@ -1459,3 +1459,78 @@ test.describe('the patient sheet names its sources in the patient language', () 
     expect(text).not.toMatch(/\b(Impfung|Impfplan|Empfehlungen|publiziert|Stand|Schweizerischer)\b/);
   });
 });
+
+test.describe('the engine answer beside its verdicts', () => {
+  const AFTERCARE =
+    'Was nach der Impfung gilt (zum Beispiel Sport, Alkohol, Nebenwirkungen), steht nicht in den Daten dieses Werkzeugs: die Fachinformation des Impfstoffs prüfen oder die Ärztin oder den Arzt fragen.';
+  const LIECHTENSTEIN =
+    'Liechtenstein steht nicht in der Kantonstabelle; sie deckt die 26 Schweizer Kantone ab. Für eine Apotheke in der Schweiz den Kanton der Apotheke angeben.';
+
+  test('an after-care line beside a verdict is shown with the verdicts', async ({ page }) => {
+    await mockApi(page);
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de',
+          recognised: true,
+          missing: [],
+          read: {
+            language: 'de',
+            vaccines: DECIDE.vaccines.map((v: any) => v.vaccine),
+            out_of_scope: [],
+            patient: { canton: 'ZH', age_years: 55 },
+            evidence: { age_years: 'bin 55', canton: 'Zürich' },
+            open: [],
+            recognised: ['age_years', 'canton'],
+            off_topic: { kind: 'aftercare', words: 'danach Sport', only: false },
+          },
+          decision: DECIDE,
+          answer: `Verdict lines\n${AFTERCARE}`,
+          notes: [AFTERCARE],
+        },
+      }),
+    );
+    await askExample(page);
+    const notes = page.getByRole('region', { name: 'Zur Frage ausserdem' });
+    await expect(notes).toContainText(AFTERCARE);
+    await expect(page.locator('.cx-vx').first()).toBeVisible();
+    await expect(page.getByText('Verdict lines')).toHaveCount(0);
+  });
+
+  test('Liechtenstein without a Swiss canton: the answer stays and the canton is asked beside it', async ({ page }) => {
+    const bodies = await mockApi(page);
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de',
+          recognised: true,
+          missing: [],
+          read: {
+            language: 'de',
+            vaccines: ['influenza'],
+            out_of_scope: [],
+            patient: { age_years: 70, sex: 'male' },
+            evidence: { age_years: '70-jähriger' },
+            open: [],
+            recognised: ['age_years'],
+            outside_switzerland: 'Vaduz, Liechtenstein',
+          },
+          decision: null,
+          answer: LIECHTENSTEIN,
+        },
+      }),
+    );
+    await openCounter(page);
+    await page
+      .getByRole('textbox', { name: 'Was fragt die Person?' })
+      .fill('70-jähriger Mann aus Vaduz, Liechtenstein, Grippe?');
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByText(LIECHTENSTEIN)).toBeVisible();
+    await expect(page.getByText('Die Frage nennt nichts, was dieses Werkzeug beurteilt', { exact: false })).toHaveCount(
+      0,
+    );
+    await page.getByRole('combobox', { name: 'In welchem Kanton wird geimpft?' }).selectOption('ZH');
+    await expect.poll(() => bodies.at(-1)?.patient.canton).toBe('ZH');
+    await expect(page.locator('.cx-vx').first()).toBeVisible();
+  });
+});

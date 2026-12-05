@@ -2917,6 +2917,8 @@ def ask(req: dict, table=None) -> dict:
     out = _ask(req, table)
     if out["read"].get("italian"):
         out["answer"] = "\n".join(s for s in (text("ask_italian", out["language"]), out["answer"]) if s)
+        if "notes" in out:
+            out["notes"] = [text("ask_italian", out["language"])] + out["notes"]
     return out
 
 
@@ -3126,7 +3128,11 @@ def _ask(req: dict, table=None) -> dict:
                                        len(a[0]["changes"])))[0]
         out["question"] = top
     answer = "\n".join(s for s in [compose(out, lang)] + notes + [oos_line] if s)
-    return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": out, "answer": answer}
+    # the lines of the answer that are not the verdicts (after-care, travel, a vaccine outside the eight, the home
+    # canton, a conflict that changes nothing, a dose before birth): the counter shows them beside the verdicts
+    lines = [ln for s in notes + [oos_line] if s for ln in s.split("\n") if ln.strip()]
+    return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": out, "answer": answer,
+            "notes": lines}
 
 
 def _permission_answer(canton: str, vaccines: list, table, lang: str) -> tuple[list, list]:

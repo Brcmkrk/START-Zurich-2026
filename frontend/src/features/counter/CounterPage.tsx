@@ -139,7 +139,7 @@ export function CounterPage() {
     return d ? t('inputErrDose', { vaccine: meta?.vaccineLabel(d.vaccine, lang) ?? d.vaccine, date: fmtDate(d.date, lang) }) : null;
   })();
   /** No decision, and the engine said why in its own words (a vaccine out of scope, nothing to assess). */
-  const engineAnswer = hasCase && !s.decision && !s.busy && !s.missing.length && !s.error ? s.answer : null;
+  const engineAnswer = hasCase && !s.decision && !s.busy && (!s.missing.length || s.outside) && !s.error ? s.answer : null;
   const scopeOnly = !s.vaccines.length && s.outOfScope.length > 0;
 
   /** Starts the case from the typed question, the booklet read so far, or both; a read still running joins the case. */
@@ -440,6 +440,16 @@ export function CounterPage() {
               {engineAnswer ? <EngineAnswer text={engineAnswer} outOfScope={s.outOfScope} /> : null}
               {s.decision ? (
                 <div className="cx-sheetwrap" data-reading={reading || undefined} aria-busy={reading || undefined}>
+                  {s.notes.length ? (
+                    <section className="cx-ask-notes" aria-label={t('askNotes')}>
+                      <p className="cx-ask-notes-h">{t('askNotes')}</p>
+                      <ul>
+                        {s.notes.map((l) => (
+                          <li key={l}>{l}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null}
                   <AnswerSheet
                     decision={s.decision}
                     lang={lang}

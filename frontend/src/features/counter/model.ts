@@ -61,6 +61,8 @@ export interface AskRead {
   open: string[];
   year_only?: [number, number][];
   recognised: boolean;
+  /** A place outside Switzerland (Liechtenstein) the question names, in its words; the table covers the 26 cantons. */
+  outside_switzerland?: string | null;
 }
 
 export interface AskResponse {
@@ -70,6 +72,8 @@ export interface AskResponse {
   missing: ('canton' | 'age')[];
   decision: Decision | null;
   answer?: string;
+  /** With a decision: the answer's lines that are not the verdicts (after-care, travel, out of scope, a conflict). */
+  notes?: string[];
 }
 
 /** Every patient fact the screen can hold. null = unknown: the engine asks only for unknowns that change a verdict. */
