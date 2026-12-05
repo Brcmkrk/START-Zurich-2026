@@ -6,10 +6,22 @@ import { COUNTER_NS } from './strings';
 
 /** The questions the case screen answers, each with the answer values the engine can give for it (no results). */
 const ROWS: { q: string; values: string[] }[] = [
-  { q: 'rowRec', values: ['recommended', 'optional_on_request', 'due_later', 'not_recommended', 'needs_info'] },
-  { q: 'rowPh', values: ['allowed', 'doctor_needed', 'followup_doses_only', 'needs_info'] },
-  { q: 'rowToday', values: ['covered_pharmacy', 'covered_with_medical_order', 'not_covered', 'needs_info'] },
-  { q: 'row27', values: ['covered_pharmacy', 'not_covered', 'covered_with_medical_order', 'needs_info'] },
+  {
+    q: 'rowRec',
+    values: ['recommended', 'optional_on_request', 'due_later', 'not_recommended', 'needs_info'],
+  },
+  {
+    q: 'rowPh',
+    values: ['allowed', 'doctor_needed', 'followup_doses_only', 'needs_info'],
+  },
+  {
+    q: 'rowToday',
+    values: ['covered_pharmacy', 'covered_with_medical_order', 'not_covered', 'needs_info'],
+  },
+  {
+    q: 'row27',
+    values: ['covered_pharmacy', 'not_covered', 'covered_with_medical_order', 'needs_info'],
+  },
   { q: 'rowTogether', values: ['same_visit_ok'] },
 ];
 const STEP_MS = 1900;

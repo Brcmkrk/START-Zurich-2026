@@ -1,3 +1,4 @@
+import type { Lang } from './format';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, ApiError, ServiceUnavailableError } from '../../lib/api/client';
 import type { Decision, VaccineId } from '../../types/api';
@@ -11,9 +12,8 @@ import {
   signature,
   type AskResponse,
   type Facts,
+  type Evidence,
 } from './model';
-
-type Lang = 'de' | 'fr' | 'en';
 
 /** What the last change did: the fact, its raw value before and after, and how many answers moved. */
 export interface Receipt {
@@ -38,7 +38,7 @@ export interface CounterError {
 
 export interface CounterState {
   askText: string;
-  evidence: Record<string, string>;
+  evidence: Evidence;
   outOfScope: string[];
   recognised: boolean;
   facts: Facts;
@@ -121,7 +121,12 @@ export function useCounter(lang: Lang) {
 
   /** Asks the engine again with the current facts. `change` names the fact that moved, for the receipt. */
   const refresh = useCallback(
-    async (facts: Facts, vaccines: VaccineId[], change: Omit<Receipt, 'changed' | 'added'> | null, langOnly = false) => {
+    async (
+      facts: Facts,
+      vaccines: VaccineId[],
+      change: Omit<Receipt, 'changed' | 'added'> | null,
+      langOnly = false,
+    ) => {
       const my = ++seq.current;
       if (!change && pending.current) {
         change = pending.current;
@@ -130,7 +135,14 @@ export function useCounter(lang: Lang) {
       pending.current = change;
       if (!ready(facts)) {
         pending.current = null;
-        setS((x) => ({ ...x, facts, vaccines, decision: null, previews: null, error: null }));
+        setS((x) => ({
+          ...x,
+          facts,
+          vaccines,
+          decision: null,
+          previews: null,
+          error: null,
+        }));
         return;
       }
       setS((x) => ({ ...x, facts, vaccines, busy: true, error: null }));
@@ -150,7 +162,14 @@ export function useCounter(lang: Lang) {
           } else if (!langOnly) {
             changed = new Set();
           }
-          return { ...x, decision: d, changed, receipt, previews: null, busy: false };
+          return {
+            ...x,
+            decision: d,
+            changed,
+            receipt,
+            previews: null,
+            busy: false,
+          };
         });
         void loadPreviews(my, d, facts, vaccines);
       } catch (e) {
@@ -171,9 +190,15 @@ export function useCounter(lang: Lang) {
       pending.current = null;
       setS((x) => ({ ...x, busy: true, error: null }));
       try {
-        const o = await apiClient.post<AskResponse>('/ask', { question, language: langRef.current });
+        const o = await apiClient.post<AskResponse>('/ask', {
+          question,
+          language: langRef.current,
+        });
         if (my !== seq.current) return;
-        const facts: Facts = { ...blankFacts(), ...(o.read.patient as Partial<Facts>) };
+        const facts: Facts = {
+          ...blankFacts(),
+          ...(o.read.patient as Partial<Facts>),
+        };
         facts.history = (o.read.patient?.history ?? []).map((h) => ({ ...h }));
         const d = o.decision;
         setS({
@@ -186,7 +211,15 @@ export function useCounter(lang: Lang) {
           vaccines: o.read.vaccines?.length ? [...o.read.vaccines] : [],
           missing: o.missing ?? [],
           decision: d,
-          receipt: d ? { field: '_ask', from: null, to: null, changed: 0, added: signature(d).size } : null,
+          receipt: d
+            ? {
+                field: '_ask',
+                from: null,
+                to: null,
+                changed: 0,
+                added: signature(d).size,
+              }
+            : null,
         });
         if (d) void loadPreviews(my, d, facts, o.read.vaccines ?? []);
         // `language` echoes the request; `read.language` is the language the question was written in
@@ -218,7 +251,11 @@ export function useCounter(lang: Lang) {
         (m) => !(m === field || (m === 'age' && (field === 'age_years' || field === 'birth_date'))),
       );
       setS((y) => ({ ...y, evidence, missing }));
-      void refresh(facts, vaccines, { field, from: before ?? null, to: value ?? null });
+      void refresh(facts, vaccines, {
+        field,
+        from: before ?? null,
+        to: value ?? null,
+      });
       return true;
     },
     [refresh],

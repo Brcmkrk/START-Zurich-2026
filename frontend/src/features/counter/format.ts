@@ -12,8 +12,19 @@ export function fmtDate(iso: string | null | undefined, lang: Lang): string {
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return iso;
   const date = new Date(Date.UTC(y, m - 1, d));
-  if (lang === 'en') return date.toLocaleDateString(LOCALE.en, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  return date.toLocaleDateString(LOCALE[lang], { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+  if (lang === 'en')
+    return date.toLocaleDateString(LOCALE.en, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  return date.toLocaleDateString(LOCALE[lang], {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 }
 
 /** A fact's value in words; null is "open". */

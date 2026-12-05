@@ -38,7 +38,13 @@ interface Props {
 export function AnswerSheet({ decision, lang, canton, meta, changed, preview, asked, busy, onOpen }: Props) {
   const { t } = useTranslation(COUNTER_NS);
   const rowLabel = (r: RowKey) =>
-    r === 'recommended' ? t('rowRec') : r === 'pharmacy' ? t('rowPh') : r === 'coverage.today' ? t('rowToday') : t('row27');
+    r === 'recommended'
+      ? t('rowRec')
+      : r === 'pharmacy'
+        ? t('rowPh')
+        : r === 'coverage.today'
+          ? t('rowToday')
+          : t('row27');
   const rowSub = (r: RowKey) =>
     r === 'recommended'
       ? t('rowRecSub')
@@ -66,7 +72,12 @@ export function AnswerSheet({ decision, lang, canton, meta, changed, preview, as
             </ul>
           </div>
           {ROWS.map((r) => (
-            <div key={r} className="cx-label" style={{ ['--row' as string]: ROWS.indexOf(r) + 1 }} data-reform={r === 'coverage.from_2027_01_01' || undefined}>
+            <div
+              key={r}
+              className="cx-label"
+              style={{ ['--row' as string]: ROWS.indexOf(r) + 1 }}
+              data-reform={r === 'coverage.from_2027_01_01' || undefined}
+            >
               <span className="cx-label-q">{rowLabel(r)}</span>
               <span className="cx-label-sub">{rowSub(r)}</span>
             </div>
@@ -120,11 +131,11 @@ function VaccineColumn({
         </h3>
         {REPEATS_ROW_ONE.has(v.status) ? null : (
           <p className="cx-status" data-tone={tone}>
-          <Glyph tone={tone} />
-          <span>{t(`status.${v.status}`)}</span>
-          {v.next_due && v.status === 'due_later' ? (
-            <span className="cx-status-date">{t('nextDue', { date: fmtDate(v.next_due, lang) })}</span>
-          ) : null}
+            <Glyph tone={tone} />
+            <span>{t(`status.${v.status}`)}</span>
+            {v.next_due && v.status === 'due_later' ? (
+              <span className="cx-status-date">{t('nextDue', { date: fmtDate(v.next_due, lang) })}</span>
+            ) : null}
           </p>
         )}
         {v.calculation?.length ? (
@@ -145,7 +156,7 @@ function VaccineColumn({
             verdict={verdict}
             changed={changed.has(key)}
             asked={asked.has(key)}
-            ghost={preview?.keys.has(key) ? preview.next.get(key) ?? null : null}
+            ghost={preview?.keys.has(key) ? (preview.next.get(key) ?? null) : null}
             reform={r === 'coverage.from_2027_01_01'}
             onOpen={() => onOpen({ vaccine: v.vaccine, row: r })}
           />
@@ -156,7 +167,11 @@ function VaccineColumn({
           <strong>{t('conflict')}:</strong>{' '}
           {v.conflicts.map((c, i) => (
             <span key={i}>
-              {t('conflictWins', { winner: c.winner.title, loser: c.loser.title })} ({t(c.precedence_rule)})
+              {t('conflictWins', {
+                winner: c.winner.title,
+                loser: c.loser.title,
+              })}{' '}
+              ({t(c.precedence_rule)})
             </span>
           ))}
         </p>

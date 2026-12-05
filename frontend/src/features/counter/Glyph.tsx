@@ -13,7 +13,13 @@ const PATHS: Record<Tone, string> = {
 export function Glyph({ tone }: { tone: Tone }) {
   return (
     <svg className="cx-glyph" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
-      <path d={PATHS[tone]} fill="none" stroke="currentColor" strokeWidth={tone === 'cond' ? 1.7 : 2.1} strokeLinecap="square" />
+      <path
+        d={PATHS[tone]}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={tone === 'cond' ? 1.7 : 2.1}
+        strokeLinecap="square"
+      />
     </svg>
   );
 }

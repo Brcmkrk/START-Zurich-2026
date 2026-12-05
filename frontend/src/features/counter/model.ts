@@ -1,12 +1,23 @@
 import type { Citation, Decision, Dose, Verdict, VaccineDecision, VaccineId } from '../../types/api';
 
+/** The words the engine read for each fact: one string ("a + b") or a list of strings. */
+export type Evidence = Record<string, string | string[] | null | undefined>;
+
+export function evidenceParts(ev: Evidence[string]): string[] {
+  const list = Array.isArray(ev) ? ev : typeof ev === 'string' ? ev.split(' + ') : [];
+  return list
+    .filter((p): p is string => typeof p === 'string')
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
 /** What the engine read from a typed counter question (POST /api/ask, contract on task/contract). */
 export interface AskRead {
   language: 'de' | 'fr' | 'en';
   vaccines: VaccineId[];
   out_of_scope: string[];
   patient: Partial<Facts>;
-  evidence: Record<string, string>;
+  evidence: Evidence;
   open: string[];
   year_only?: [number, number][];
   recognised: boolean;
@@ -62,8 +73,6 @@ export const blankFacts = (): Facts => ({
   history: [],
 });
 
-export const FACT_KEYS = Object.keys(blankFacts()) as FactKey[];
-
 /** Facts that are yes / no / unknown. */
 export const BOOL_FACTS: FactKey[] = [
   'pregnant',
@@ -106,10 +115,11 @@ export const cellKey = (vaccine: string, row: RowKey) => `${vaccine}.${row}`;
 export function signature(d: Decision | null): Map<string, string> {
   const m = new Map<string, string>();
   if (!d) return m;
-  for (const v of d.vaccines) for (const r of ROWS) {
-    const verdict = verdictOf(v, r);
-    if (verdict) m.set(cellKey(v.vaccine, r), verdict.value);
-  }
+  for (const v of d.vaccines)
+    for (const r of ROWS) {
+      const verdict = verdictOf(v, r);
+      if (verdict) m.set(cellKey(v.vaccine, r), verdict.value);
+    }
   return m;
 }
 
@@ -189,7 +199,11 @@ export function groupCitations(cites: Citation[] | undefined): CiteGroup[] {
   const groups = new Map<string, { doc: string; pages: Set<number>; cites: Citation[] }>();
   for (const c of cites ?? []) {
     const key = c.doc_id;
-    const g = groups.get(key) ?? { doc: c.doc_id, pages: new Set<number>(), cites: [] };
+    const g = groups.get(key) ?? {
+      doc: c.doc_id,
+      pages: new Set<number>(),
+      cites: [],
+    };
     if (c.page != null) g.pages.add(c.page);
     g.cites.push(c);
     groups.set(key, g);

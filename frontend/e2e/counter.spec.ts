@@ -9,14 +9,19 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const readJson = <T = any>(relative: string): T => JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8')) as T;
+const readJson = <T = any>(relative: string): T =>
+  JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8')) as T;
 const DECIDE = readJson('../../contracts/examples/decide.success.json');
-const QUESTION = 'Guten Tag, ich bin 55 und wohne in Zürich. Kann ich heute die Grippe- und die Gürtelrose-Impfung haben?';
+const QUESTION =
+  'Guten Tag, ich bin 55 und wohne in Zürich. Kann ich heute die Grippe- und die Gürtelrose-Impfung haben?';
 
 const META = {
   today: DECIDE.today,
   cantons: [{ code: 'ZH', name: 'Zürich' }],
-  vaccines: DECIDE.vaccines.map((v: any) => ({ id: v.vaccine, label: { de: v.label, fr: v.label, en: v.label } })),
+  vaccines: DECIDE.vaccines.map((v: any) => ({
+    id: v.vaccine,
+    label: { de: v.label, fr: v.label, en: v.label },
+  })),
   conditions: [],
   languages: ['de', 'fr', 'en'],
   sources: [],
@@ -31,7 +36,7 @@ function decideAfterNone() {
   return d;
 }
 
-async function mockApi(page: Page) {
+async function mockApi(page: Page, evidence: Record<string, unknown> = { age_years: 'bin 55', canton: 'Zürich' }) {
   const decideBodies: any[] = [];
   await page.route('**/api/meta', (r) => r.fulfill({ json: META }));
   await page.route('**/api/ask', (r) =>
@@ -45,7 +50,7 @@ async function mockApi(page: Page) {
           vaccines: DECIDE.vaccines.map((v: any) => v.vaccine),
           out_of_scope: [],
           patient: { canton: 'ZH', age_years: 55 },
-          evidence: { age_years: 'bin 55', canton: 'Zürich' },
+          evidence,
           open: [],
           recognised: ['age_years', 'canton'],
         },
@@ -62,9 +67,9 @@ async function mockApi(page: Page) {
   return decideBodies;
 }
 
-async function askExample(page: Page) {
+async function askExample(page: Page, question = QUESTION) {
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(QUESTION);
+  await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill(question);
   await page.getByRole('button', { name: 'Beurteilen' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('wohne in');
 }
@@ -72,7 +77,10 @@ async function askExample(page: Page) {
 async function noSevereA11y(page: Page, where: string) {
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   const severe = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), where).toEqual([]);
+  expect(
+    severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+    where,
+  ).toEqual([]);
 }
 
 async function noHorizontalScroll(page: Page, where: string) {
@@ -137,11 +145,15 @@ test.describe('counter screen', () => {
   test('French: same answers, French words, no orphaned question mark', async ({ page }) => {
     await mockApi(page);
     await askExample(page);
-    const before = await page.locator('.cx-cell[data-tone]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tone')));
+    const before = await page
+      .locator('.cx-cell[data-tone]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-tone')));
     await page.getByRole('button', { name: /^FR,/ }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr-CH');
     await expect(page.getByText('Recommandé ?').first()).toBeAttached();
-    const after = await page.locator('.cx-cell[data-tone]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tone')));
+    const after = await page
+      .locator('.cx-cell[data-tone]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-tone')));
     expect(after).toEqual(before);
   });
 
@@ -155,6 +167,24 @@ test.describe('counter screen', () => {
     await page.waitForTimeout(900); // the arrival wave has finished
     await noSevereA11y(page, 'case');
     await noHorizontalScroll(page, 'case');
+  });
+
+  test('evidence as a list (a drug name, a dose year) keeps the page and marks the words', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mockApi(page, {
+      age_years: 'bin 55',
+      canton: 'Zürich',
+      conditions: ['Methotrexat'],
+      history: ['Tetanus 2013'],
+    });
+    await askExample(
+      page,
+      'Ich bin 55, wohne in Zürich, nehme Methotrexat, letzte Tetanus 2013. Grippe und Gürtelrose?',
+    );
+    await expect(page.getByRole('heading', { level: 1 }).getByRole('button', { name: 'Methotrexat' })).toBeVisible();
+    await expect(page.locator('mark.cx-token--read', { hasText: 'Tetanus 2013' })).toBeVisible();
+    expect(errors).toEqual([]);
   });
 
   test('engine unreachable: says so and offers a retry', async ({ page }) => {

@@ -1,15 +1,16 @@
+import { viewHeadingId } from '../../app/views';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { REFERENCE_DATE } from '../../lib/config';
 import type { VaccineId } from '../../types/api';
-import { BOOL_FACTS, factOfField, type Facts, type FactKey } from './model';
+import { BOOL_FACTS, evidenceParts, factOfField, type Evidence, type Facts, type FactKey } from './model';
 import { factText, type Lang } from './format';
 import { COUNTER_NS } from './strings';
 import type { MetaLists } from './useMeta';
 
 interface Props {
   askText: string;
-  evidence: Record<string, string>;
+  evidence: Evidence;
   facts: Facts;
   vaccines: VaccineId[];
   openField: string | null;
@@ -49,17 +50,15 @@ function Sentence({
   onEdit,
 }: {
   text: string;
-  evidence: Record<string, string>;
+  evidence: Evidence;
   editing: string | null;
   onEdit: (field: string) => void;
 }) {
   const spans: [number, number, string][] = [];
   for (const [field, ev] of Object.entries(evidence)) {
-    for (const part of ev.split(' + ')) {
-      const p = part.trim();
-      if (!p) continue;
-      const at = text.toLowerCase().indexOf(p.toLowerCase());
-      if (at >= 0) spans.push([at, at + p.length, field]);
+    for (const part of evidenceParts(ev)) {
+      const at = text.toLowerCase().indexOf(part.toLowerCase());
+      if (at >= 0) spans.push([at, at + part.length, field]);
     }
   }
   spans.sort((a, b) => a[0] - b[0]);
@@ -67,6 +66,18 @@ function Sentence({
   let at = 0;
   spans.forEach(([st, en, field], i) => {
     if (st < at) return;
+    const target = field === 'age_years' || field === 'birth_date' ? 'age_years' : field;
+    if (!(EDITABLE as string[]).includes(target)) {
+      // a fact the bar cannot edit (dose history): marked as read, not a control
+      out.push(
+        text.slice(at, st),
+        <mark key={i} className="cx-token cx-token--read">
+          {text.slice(st, en)}
+        </mark>,
+      );
+      at = en;
+      return;
+    }
     out.push(
       text.slice(at, st),
       <button
@@ -74,7 +85,7 @@ function Sentence({
         type="button"
         className="cx-token"
         aria-expanded={editing === field}
-        onClick={() => onEdit(field === 'age_years' || field === 'birth_date' ? 'age_years' : field)}
+        onClick={() => onEdit(target)}
       >
         {text.slice(st, en)}
         <svg className="cx-token-pen" viewBox="0 0 16 16" aria-hidden="true">
@@ -98,7 +109,8 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
   const [more, setMore] = useState(false);
   const openFact = openField ? factOfField(openField) : null;
 
-  const value = (k: string): unknown => (k === 'vaccines' ? vaccines : (facts as unknown as Record<string, unknown>)[k]);
+  const value = (k: string): unknown =>
+    k === 'vaccines' ? vaccines : (facts as unknown as Record<string, unknown>)[k];
   const known = (k: string) => {
     const v = value(k);
     return k === 'vaccines' ? true : Array.isArray(v) ? k === 'conditions' : v !== null && v !== undefined;
@@ -108,7 +120,7 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
 
   const who = [
     facts.age_years != null ? t('ageYears', { n: facts.age_years }) : null,
-    facts.canton ? meta?.cantonName(facts.canton) ?? facts.canton : null,
+    facts.canton ? (meta?.cantonName(facts.canton) ?? facts.canton) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -116,7 +128,7 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
   return (
     <div className="cx-case">
       <div className="cx-case-top">
-        <h1 id="counter-title" className="cx-sentence" tabIndex={-1}>
+        <h1 id={viewHeadingId('counter')} className="cx-sentence" tabIndex={-1}>
           {askText ? (
             <Sentence
               text={askText}
@@ -162,7 +174,15 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
         })}
         {hidden.length ? (
           <li>
-            <button type="button" className="cx-chip cx-chip--add" aria-expanded={more} onClick={() => { setMore(!more); setEditing(null); }}>
+            <button
+              type="button"
+              className="cx-chip cx-chip--add"
+              aria-expanded={more}
+              onClick={() => {
+                setMore(!more);
+                setEditing(null);
+              }}
+            >
               + {t('addFact')}
             </button>
           </li>
@@ -172,7 +192,14 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
         <ul className="cx-more">
           {hidden.map((k) => (
             <li key={k}>
-              <button type="button" className="cx-link" onClick={() => { setEditing(k); setMore(false); }}>
+              <button
+                type="button"
+                className="cx-link"
+                onClick={() => {
+                  setEditing(k);
+                  setMore(false);
+                }}
+              >
                 {t(`fact.${k}`)}
               </button>
             </li>
@@ -276,7 +303,8 @@ function FactEditor({
       </select>
     );
   } else if (field === 'vaccines' || field === 'conditions') {
-    const list = (field === 'vaccines' ? meta?.vaccines.map((v) => ({ code: v.id, label: v.label })) : meta?.conditions) ?? [];
+    const list =
+      (field === 'vaccines' ? meta?.vaccines.map((v) => ({ code: v.id, label: v.label })) : meta?.conditions) ?? [];
     const sel = new Set((draft as string[] | null) ?? []);
     control = (
       <form

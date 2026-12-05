@@ -45,7 +45,10 @@ describe('applyAnswer', () => {
   it('confirms only the selected entry and preserves its other fields', () => {
     const facts = factsWithHistory();
     const expected = factsWithHistory();
-    expected.history[1] = { ...bookletDose('covid19', '2025-11-10'), confirmed: true };
+    expected.history[1] = {
+      ...bookletDose('covid19', '2025-11-10'),
+      confirmed: true,
+    };
 
     expect(applyAnswer(facts, 'history[1].confirmed', true)).toStrictEqual(expected);
     expect(facts).toStrictEqual(factsWithHistory());
@@ -54,7 +57,10 @@ describe('applyAnswer', () => {
   it('sets the selected date and confirms that entry', () => {
     const facts = factsWithHistory();
     const expected = factsWithHistory();
-    expected.history[1] = { ...bookletDose('covid19', '2025-11-12'), confirmed: true };
+    expected.history[1] = {
+      ...bookletDose('covid19', '2025-11-12'),
+      confirmed: true,
+    };
 
     expect(applyAnswer(facts, 'history[1].date', '2025-11-12')).toStrictEqual(expected);
     expect(facts).toStrictEqual(factsWithHistory());
@@ -62,7 +68,10 @@ describe('applyAnswer', () => {
 
   it('reads the full index in a history field with two digits', () => {
     const dose = bookletDose('tbe', '2026-03-16');
-    const facts = { ...blankFacts(), history: Array.from({ length: 11 }, () => ({ ...dose })) };
+    const facts = {
+      ...blankFacts(),
+      history: Array.from({ length: 11 }, () => ({ ...dose })),
+    };
     const result = applyAnswer(facts, 'history[10].confirmed', true);
 
     expect(result.history).toStrictEqual([...Array<Dose>(10).fill(dose), { ...dose, confirmed: true }]);
@@ -73,20 +82,32 @@ describe('patientBody', () => {
   it('omits null facts and keeps known facts', () => {
     const facts = { ...factsWithHistory(), age_years: 67 };
 
-    expect(patientBody(facts)).toStrictEqual({ canton: 'ZH', age_years: 67, history: facts.history });
+    expect(patientBody(facts)).toStrictEqual({
+      canton: 'ZH',
+      age_years: 67,
+      history: facts.history,
+    });
   });
 
   it('omits an explicitly undefined fact at runtime', () => {
     const facts = factsWithHistory();
     const input = { ...facts, pregnant: undefined } as unknown as Facts;
 
-    expect(patientBody(input)).toStrictEqual({ canton: 'ZH', history: facts.history });
+    expect(patientBody(input)).toStrictEqual({
+      canton: 'ZH',
+      history: facts.history,
+    });
   });
 
   it('keeps false and zero as known values', () => {
     const facts = { ...factsWithHistory(), age_years: 0, pregnant: false };
 
-    expect(patientBody(facts)).toStrictEqual({ canton: 'ZH', age_years: 0, pregnant: false, history: facts.history });
+    expect(patientBody(facts)).toStrictEqual({
+      canton: 'ZH',
+      age_years: 0,
+      pregnant: false,
+      history: facts.history,
+    });
   });
 });
 
@@ -104,14 +125,22 @@ describe('ready', () => {
   });
 });
 
-const verdict = (value: string): Verdict => ({ value, rule_id: 'fixture', reason: 'Fixture reason', citations: [] });
+const verdict = (value: string): Verdict => ({
+  value,
+  rule_id: 'fixture',
+  reason: 'Fixture reason',
+  citations: [],
+});
 
 const influenza: VaccineDecision = {
   vaccine: 'influenza',
   status: 'due_now',
   recommended: verdict('recommended'),
   pharmacy: verdict('allowed'),
-  coverage: { today: verdict('not_covered'), from_2027_01_01: verdict('covered_pharmacy') },
+  coverage: {
+    today: verdict('not_covered'),
+    from_2027_01_01: verdict('covered_pharmacy'),
+  },
   calculation: [],
 };
 
@@ -120,7 +149,10 @@ const tbe: VaccineDecision = {
   status: 'info_missing',
   recommended: verdict('needs_info'),
   pharmacy: verdict('doctor_needed'),
-  coverage: { today: verdict('covered_with_medical_order'), from_2027_01_01: verdict('not_covered') },
+  coverage: {
+    today: verdict('covered_with_medical_order'),
+    from_2027_01_01: verdict('not_covered'),
+  },
   calculation: [],
 };
 
@@ -134,26 +166,33 @@ const decision = (...vaccines: VaccineDecision[]): Decision => ({
 
 describe('signature', () => {
   it('maps every vaccine and row to its verdict value', () => {
-    expect(signature(decision(influenza, tbe))).toStrictEqual(new Map([
-      ['influenza.recommended', 'recommended'],
-      ['influenza.pharmacy', 'allowed'],
-      ['influenza.coverage.today', 'not_covered'],
-      ['influenza.coverage.from_2027_01_01', 'covered_pharmacy'],
-      ['tbe.recommended', 'needs_info'],
-      ['tbe.pharmacy', 'doctor_needed'],
-      ['tbe.coverage.today', 'covered_with_medical_order'],
-      ['tbe.coverage.from_2027_01_01', 'not_covered'],
-    ]));
+    expect(signature(decision(influenza, tbe))).toStrictEqual(
+      new Map([
+        ['influenza.recommended', 'recommended'],
+        ['influenza.pharmacy', 'allowed'],
+        ['influenza.coverage.today', 'not_covered'],
+        ['influenza.coverage.from_2027_01_01', 'covered_pharmacy'],
+        ['tbe.recommended', 'needs_info'],
+        ['tbe.pharmacy', 'doctor_needed'],
+        ['tbe.coverage.today', 'covered_with_medical_order'],
+        ['tbe.coverage.from_2027_01_01', 'not_covered'],
+      ]),
+    );
   });
 
   it('omits an absent optional coverage cell without dropping the other rows', () => {
-    const partial = { ...influenza, coverage: { from_2027_01_01: verdict('covered_pharmacy') } };
+    const partial = {
+      ...influenza,
+      coverage: { from_2027_01_01: verdict('covered_pharmacy') },
+    };
 
-    expect(signature(decision(partial))).toStrictEqual(new Map([
-      ['influenza.recommended', 'recommended'],
-      ['influenza.pharmacy', 'allowed'],
-      ['influenza.coverage.from_2027_01_01', 'covered_pharmacy'],
-    ]));
+    expect(signature(decision(partial))).toStrictEqual(
+      new Map([
+        ['influenza.recommended', 'recommended'],
+        ['influenza.pharmacy', 'allowed'],
+        ['influenza.coverage.from_2027_01_01', 'covered_pharmacy'],
+      ]),
+    );
   });
 });
 
@@ -167,7 +206,10 @@ describe('diffCells', () => {
   // By design the diff covers cells present on both sides: a new cell is counted as "added" in the receipt, not
   // flashed as changed (model.ts, diffCells doc comment).
   it('compares only cells present in both decisions', () => {
-    const before = { ...influenza, coverage: { today: verdict('not_covered') } };
+    const before = {
+      ...influenza,
+      coverage: { today: verdict('not_covered') },
+    };
     const after = {
       ...influenza,
       pharmacy: verdict('doctor_needed'),
@@ -178,7 +220,10 @@ describe('diffCells', () => {
   });
 
   it('ignores a change in verdict metadata and vaccine order when values agree', () => {
-    const revised = { ...influenza, recommended: { ...influenza.recommended, reason: 'Updated wording' } };
+    const revised = {
+      ...influenza,
+      recommended: { ...influenza.recommended, reason: 'Updated wording' },
+    };
 
     expect(diffCells(decision(influenza, tbe), decision(tbe, revised))).toStrictEqual(new Set());
   });
@@ -222,10 +267,17 @@ describe('groupCitations', () => {
     const groups = groupCitations([...schedule.slice(0, 1), ...coverage, ...schedule.slice(1)]);
 
     expect(groups).toHaveLength(2);
-    expect(groups).toEqual(expect.arrayContaining([
-      { key: 'schedule', doc: 'schedule', pages: '15–16', cites: schedule },
-      { key: 'coverage', doc: 'coverage', pages: '2, 3, 11', cites: coverage },
-    ]));
+    expect(groups).toEqual(
+      expect.arrayContaining([
+        { key: 'schedule', doc: 'schedule', pages: '15–16', cites: schedule },
+        {
+          key: 'coverage',
+          doc: 'coverage',
+          pages: '2, 3, 11',
+          cites: coverage,
+        },
+      ]),
+    );
   });
 
   it('keeps a document with no page number and gives it an empty page label', () => {

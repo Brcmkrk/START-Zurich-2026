@@ -31,7 +31,12 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
 
   const v = selection ? decision.vaccines.find((x) => x.vaccine === selection.vaccine) : undefined;
   const isCalc = selection?.row === 'calc';
-  const verdict = v && selection && !isCalc && selection.row !== 'coadmin' ? verdictOf(v, selection.row as RowKey) : selection?.row === 'coadmin' ? decision.coadministration ?? undefined : undefined;
+  const verdict =
+    v && selection && !isCalc && selection.row !== 'coadmin'
+      ? verdictOf(v, selection.row as RowKey)
+      : selection?.row === 'coadmin'
+        ? (decision.coadministration ?? undefined)
+        : undefined;
 
   return (
     <dialog
@@ -48,7 +53,11 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
           <header className="cx-ev-head">
             <p className="cx-ev-kicker">{v?.label ?? t('sameVisit')}</p>
             <h2 id="cx-ev-title" className="cx-ev-title">
-              {isCalc ? t('calcTitle') : selection.row === 'coadmin' ? t('sameVisit') : rowLabel(selection.row as RowKey)}
+              {isCalc
+                ? t('calcTitle')
+                : selection.row === 'coadmin'
+                  ? t('sameVisit')
+                  : rowLabel(selection.row as RowKey)}
             </h2>
             <button type="button" className="cx-close" onClick={onClose} aria-label={t('close')}>
               <svg viewBox="0 0 18 18" aria-hidden="true">

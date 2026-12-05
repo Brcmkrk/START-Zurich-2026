@@ -9,6 +9,8 @@ import type { MetaLists } from './useMeta';
 
 interface Props {
   question: Question | null | undefined;
+  /** Answers still open (needs_info) when no question is left. */
+  openCount: number;
   missing: ('canton' | 'age')[];
   previews: (Preview | null)[] | null;
   meta: MetaLists | undefined;
@@ -22,7 +24,17 @@ interface Props {
  * The one decisive question. Each answer shows how many answers it changes before it is chosen; pointing at it
  * previews the change in the sheet. With canton or age missing, those come first (nothing can be decided without them).
  */
-export function OpenQuestion({ question, missing, previews, meta, busy, onAnswer, onSetFact, onPreview }: Props) {
+export function OpenQuestion({
+  question,
+  openCount,
+  missing,
+  previews,
+  meta,
+  busy,
+  onAnswer,
+  onSetFact,
+  onPreview,
+}: Props) {
   const { t } = useTranslation(COUNTER_NS);
   const headId = useId();
 
@@ -42,10 +54,10 @@ export function OpenQuestion({ question, missing, previews, meta, busy, onAnswer
   if (!question) {
     return (
       <section className="cx-q" data-tone="done" aria-labelledby={headId}>
-        <h2 id={headId} className="cx-q-text cx-q-text--done">
-          {t('allAnswered')}
+        <h2 id={headId} className="cx-q-text">
+          {openCount ? t('restOpen', { count: openCount }) : t('allAnswered')}
         </h2>
-        <p className="cx-q-sub">{t('allAnsweredSub')}</p>
+        <p className="cx-q-sub">{openCount ? t('restOpenSub') : t('allAnsweredSub')}</p>
       </section>
     );
   }
@@ -90,7 +102,15 @@ export function OpenQuestion({ question, missing, previews, meta, busy, onAnswer
   );
 }
 
-function CantonPicker({ headId, meta, onPick }: { headId: string; meta: MetaLists | undefined; onPick: (c: string) => void }) {
+function CantonPicker({
+  headId,
+  meta,
+  onPick,
+}: {
+  headId: string;
+  meta: MetaLists | undefined;
+  onPick: (c: string) => void;
+}) {
   const { t } = useTranslation(COUNTER_NS);
   const id = useId();
   return (
@@ -128,7 +148,16 @@ function AgeInput({ headId, onSet }: { headId: string; onSet: (n: number) => voi
         <label htmlFor={id}>{t('needAge')}</label>
       </h2>
       <div className="cx-inline">
-        <input id={id} className="cx-input" inputMode="numeric" type="number" min={0} max={120} value={v} onChange={(e) => setV(e.target.value)} />
+        <input
+          id={id}
+          className="cx-input"
+          inputMode="numeric"
+          type="number"
+          min={0}
+          max={120}
+          value={v}
+          onChange={(e) => setV(e.target.value)}
+        />
         <button type="submit" className="cx-btn">
           {t('save')}
         </button>

@@ -1509,3 +1509,12 @@ body:has(.cx) main {
     font-size: 40px;
   }
 }
+
+/* a word the engine read for a fact the bar cannot edit (dose history): marked, not a control */
+.cx-token--read {
+  cursor: default;
+  color: inherit;
+}
+.cx-token--read:hover {
+  background-size: 100% 0.42em;
+}
