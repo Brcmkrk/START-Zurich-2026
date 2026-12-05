@@ -44,7 +44,13 @@ $env:VITE_API_PROXY_TARGET='http://127.0.0.1:8001'; npm run dev   # PowerShell
 `VITE_API_BASE` (default `/api`) changes the path prefix the app calls, for a deployment where the API sits elsewhere
 behind the same origin. Both `VITE_API_PROXY_TARGET` and any absolute `VITE_API_BASE` refuse non-loopback hosts at
 build/start time and before `fetch` (`index.html` also enforces `connect-src 'self'`). Leave `VITE_PATIENT_PAGE_URL`
-unset for the local demo (static host only, so the patient QR resolves to `/p/index.html`). No API keys or other secrets
+unset for the local demo: `npm run dev` and `npm run preview` then also serve the static patient page, and only that
+page, on this computer's Wi-Fi or Ethernet address (port 5180, or the next free one up to 5189; the address is printed at start), and
+the patient QR code points there, so a phone in the same network opens it. The page reads its content from the URL
+fragment, which the phone never sends, so that server receives no patient data; the app and the engine stay on
+loopback. `VAXGUIDE_PATIENT_LAN=off` turns this off; `VAXGUIDE_PATIENT_LAN_HOST` and `VAXGUIDE_PATIENT_LAN_PORT` pick
+the address and port. On macOS, allow incoming connections for node when the firewall asks. A network that isolates
+its clients from each other (some event Wi-Fi does) blocks the phone; a phone hotspot that the laptop joins works. No API keys or other secrets
 belong in the frontend: everything under `src/` ships to the browser.
 
 When the backend cannot be reached, the app says so, keeps every entered value and offers an **offline replay**: one

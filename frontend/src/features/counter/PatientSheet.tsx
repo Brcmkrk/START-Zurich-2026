@@ -106,24 +106,43 @@ const SHEET: Record<Lang, Record<string, string>> = {
   de: { print: 'Drucken oder als PDF', close: 'Schliessen',
     loading: 'Wird in der Sprache der Person geladen', failed: 'Konnte nicht in dieser Sprache geladen werden.',
     reminders: 'Kalendererinnerung für die nächste Dosis',
-    local: 'Der QR-Code zeigt auf diesen Rechner (localhost) und öffnet sich auf keinem Handy. Für die Vorführung VITE_PATIENT_PAGE_URL auf die Adresse dieses Rechners im WLAN setzen.' },
+    local: 'Der QR-Code zeigt auf diesen Rechner (localhost) und öffnet sich auf keinem Handy: Es wurde kein lokales Netz gefunden. Mit dem WLAN verbinden und die App neu starten, oder VITE_PATIENT_PAGE_URL setzen.',
+    lan: 'Der QR-Code öffnet sich auf jedem Handy im selben WLAN wie dieser Rechner.' },
   fr: { print: 'Imprimer ou PDF', close: 'Fermer',
     loading: 'Chargement dans la langue de la personne', failed: 'Impossible de charger dans cette langue.',
     reminders: 'Rappel de calendrier pour la prochaine dose',
-    local: 'Le code QR pointe vers cet ordinateur (localhost) et ne s’ouvre sur aucun téléphone. Pour la démonstration, régler VITE_PATIENT_PAGE_URL sur l’adresse de cet ordinateur dans le Wi-Fi.' },
+    local: 'Le code QR pointe vers cet ordinateur (localhost) et ne s’ouvre sur aucun téléphone : aucun réseau local n’a été trouvé. Se connecter au Wi-Fi et redémarrer l’application, ou régler VITE_PATIENT_PAGE_URL.',
+    lan: 'Le code QR s’ouvre sur tout téléphone connecté au même Wi-Fi que cet ordinateur.' },
   en: { print: 'Print or PDF', close: 'Close',
     loading: 'Loading in the patient’s language', failed: 'Could not load in this language.',
     reminders: 'Calendar reminder for the next dose',
-    local: 'The QR code points to this computer (localhost) and opens on no phone. For the demo, set VITE_PATIENT_PAGE_URL to this computer’s address on the Wi-Fi.' },
+    local: 'The QR code points to this computer (localhost) and opens on no phone: no local network was found. Join the Wi-Fi and restart the app, or set VITE_PATIENT_PAGE_URL.',
+    lan: 'The QR code opens on any phone on the same Wi-Fi as this computer.' },
 };
 
 /**
- * Where the QR code points: the static page shipped with the app (public/p/index.html).
- * Static host only: leave VITE_PATIENT_PAGE_URL unset for the demo so no external host is referenced.
+ * Where the QR code points: the static page shipped with the app (public/p/index.html). In order: VITE_PATIENT_PAGE_URL
+ * when a host for the page is set; when the app runs on this computer's loopback address, the copy that the dev or
+ * preview server serves on the local network (patient-lan.ts), so a phone in the same Wi-Fi opens it; else this origin.
  */
-export function publicPageUrl(): string {
+export function publicPageUrl(
+  origin: string = window.location.origin,
+  env: { VITE_PATIENT_PAGE_URL?: string; VITE_PATIENT_LAN_URL?: string } = import.meta.env as Record<string, string | undefined>,
+): string {
+  if (env.VITE_PATIENT_PAGE_URL) return env.VITE_PATIENT_PAGE_URL;
+  if (env.VITE_PATIENT_LAN_URL && pointsToLoopback(origin)) return env.VITE_PATIENT_LAN_URL;
   // The file itself, not the folder: a dev server or a single-page host can answer /p/ with the app instead.
-  return (import.meta.env.VITE_PATIENT_PAGE_URL as string | undefined) || `${window.location.origin}/p/index.html`;
+  return `${origin}/p/index.html`;
+}
+
+/** The QR code points to a private address in the local network: it opens on phones in the same network only. */
+export function pointsToLan(url: string): boolean {
+  try {
+    const [a = -1, b = -1] = new URL(url).hostname.split('.').map(Number);
+    return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  } catch {
+    return false;
+  }
 }
 
 /** The QR code points to this machine's loopback address: a phone that scans it cannot open it. */
@@ -344,6 +363,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
             </div>
           ) : null}
           {d && pointsToLoopback(page) ? <p className="cx-note cx-ps-local">{S.local}</p> : null}
+          {d && pointsToLan(page) ? <p className="cx-note cx-ps-local">{S.lan}</p> : null}
         </div>
       ) : null}
     </dialog>
