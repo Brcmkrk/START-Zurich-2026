@@ -13,6 +13,7 @@ brain.py is not edited: CollectCall overrides two methods of LLMCall (engine_tur
 """
 from __future__ import annotations
 
+import re
 import time
 
 from voice.brain import LLMCall
@@ -37,7 +38,19 @@ CLOSING = {
 
 
 class CollectCall(LLMCall):
-    """LLMCall that ends with the callback sentence instead of a read-back of the verdicts."""
+    """LLMCall that ends with the callback sentence instead of a read-back of the verdicts.
+
+    The call never waits for the pharmacist (decision on issue #43, 5 Dec): the pharmacist is busy elsewhere while the
+    agent answers. Facts are taken as heard, after the usual guards and the reader/LLM cross-check (on a disagreement
+    the reader's value is kept, as in LLMCall). What would have stopped the console is kept as field names in
+    `to_check`; the pharmacist reviews them on the callback, where /api/decide runs again on the facts he accepts."""
+
+    def confirm(self, notes) -> bool:
+        self.to_check = sorted(set(getattr(self, "to_check", ())) | {
+            k for n in notes for k in ("vaccines", *self.patient) if re.search(rf"\b{re.escape(k)}\b", str(n))})
+        for n in notes:
+            self.log(f"for the callback review: {n}")
+        return True
 
     def engine_turn(self, prefix, info) -> bool:
         while True:
@@ -136,4 +149,7 @@ def summary(call, lang: str) -> dict | None:
         "headline": res.get("headline"),
         "engine": engine,
         "no_answer": no_answer,
+        # fields the pharmacist should look at first on the callback (reader and model disagreed, a fact only one of
+        # them heard, a fact taken from earlier words): field names only, never the words
+        "to_check": safe(list(getattr(call, "to_check", ()))),
     }
