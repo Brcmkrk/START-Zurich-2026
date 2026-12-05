@@ -44,10 +44,13 @@ no company branding, no vaccine brand names, on slides or in speech. Every numbe
 **Slide 5, at the pharmacy from January 2027, and a pilot (4:00-4:40).**
 - Runs in the browser at the counter; nothing about the patient is stored.
 - The rules carry the date of their sources; when a source changes, one rule file changes and the tests rerun.
-- The built phone channel answers the call and says that it is automatic. It asks only which vaccine the caller wants,
-  the caller's age, and the one question the engine needs; the engine decides. Only call audio crosses the phone
-  network. Transcription uses faster-whisper and voice uses Piper on the laptop. The production path is the pharmacy
-  PBX forwarding unanswered calls to a SIP extension on a local box (`docs/PHONE.md`).
+- The built phone channel answers the call and says that it is automatic. It collects only which vaccine the caller
+  wants, the caller's age, and the one question the engine needs; it never tells the caller a verdict and ends with
+  "the pharmacist will call you back". The app shows the facts, the engine verdict with evidence, and the callback
+  number; the pharmacist reviews it, calls back, and gives the answer. The callback number stays local and is deleted
+  after the callback. Only call audio crosses the phone network. Transcription uses faster-whisper and voice uses
+  Piper on the laptop. The production path is the pharmacy PBX forwarding unanswered calls to a SIP extension on a
+  local box (`docs/PHONE.md`).
 - In the telephone eval, synthetic voices with simulated 8 kHz telephone audio produced 37.2% German WER and 4.9%
   French WER; the eval covers eight clips per language, has no noise, echo, packet loss or Bluetooth codec, and does
   not cover Swiss German. These are a cautious lab result, not a real-call guarantee (`eval/results/2026-12-05-voice-telephone.md`).
@@ -179,7 +182,7 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
   it says so and names where to check. A wrong answer is worse than no answer." (brief)
 - **Privacy.** "Fictional data only, nothing stored. The rules run locally; the patient's name is never asked.
   On the phone path only the call audio crosses the phone network; transcription and the decision run on the
-  laptop (`voice/README.md`)."
+  laptop (`voice/README.md`). The callback number stays local and is deleted after the pharmacist calls back."
 - **Cloud model.** The booklet reader runs a local model by default and refuses a provider or base URL that leaves
   the machine unless `BOOKLET_ALLOW_CLOUD=1` is set. That the case partner allows no cloud model is our team's
   reading, recorded in the engine docstring (CASE.md, open question 2); do not present it as a quote from the
