@@ -1,11 +1,13 @@
 """Phone voice loop for the Phone Link test (docs/PHONE.md 4 (iii-b), docs/PHONE_TEST_SCRIPT.md).
 
-    python -m voice.phone_loop --lang de --canton ZH --text                 # typed caller, printed replies
+    python -m voice.phone_loop --lang de --canton ZH --text                 # typed caller, LLM brain (Ollama)
+    python -m voice.phone_loop --lang de --canton ZH --text --brain rules   # typed caller, fixed questions only
     python -m voice.phone_loop --lang de --canton ZH                        # loopback in, default speaker out
     python -m voice.phone_loop --lang fr --canton VD --input mic --output "CABLE Input"
 
-Every turn: listen -> transcribe -> fields -> the Operator confirms or corrects on this console -> POST /api/decide
--> the engine's question, or a short read-back of its verdicts. Only 127.0.0.1 is ever contacted.
+Every turn: listen -> transcribe -> fields (engine reader, plus the local LLM with --brain llm) -> confirmed
+(automatically when reader and LLM agree, else by the Operator on this console) -> POST /api/decide -> the engine's
+question, or a short read-back of its verdicts. Only 127.0.0.1 is ever contacted.
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ from urllib.parse import urlparse
 
 from eval.voice_score import VoiceAdapter  # the engine's field reader (POST /api/ask), shared with the voice eval
 from voice.dialogue import PATIENT_KEYS, Call, EngineError
+from voice.llm import DEFAULT_MODEL, DEFAULT_URL, LLMError, Ollama
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 HELP_CONFIRM = ("Enter = confirm | field=value ... to correct (e.g. immunodeficiency=moderate age_years=55 "
@@ -38,6 +41,16 @@ def engine_client(base: str):
         except (urllib.error.URLError, OSError) as e:
             raise EngineError(f"cannot reach {base} ({e})") from None
     return decide
+
+
+def meta_conditions(base: str) -> tuple:
+    """Condition codes from GET /api/meta (the contract's list); empty if the engine does not answer."""
+    try:
+        with urllib.request.urlopen(base + "/api/meta", timeout=10) as r:
+            meta = json.loads(r.read().decode("utf-8"))
+        return tuple(c.get("code") or c.get("id") for c in meta.get("conditions") or [] if c.get("code") or c.get("id"))
+    except (urllib.error.URLError, OSError, ValueError):
+        return ()
 
 
 def parse_value(key: str, raw: str):
@@ -137,15 +150,35 @@ def main(argv=None):
     ap.add_argument("--output", default=None, help="<speaker name part>; default speaker if omitted")
     ap.add_argument("--engine", default="http://127.0.0.1:8000", help="engine base URL (local only)")
     ap.add_argument("--text", action="store_true", help="typed caller and printed replies, no audio")
+    ap.add_argument("--brain", choices=("llm", "rules"), default="llm",
+                    help="llm: a local model holds the conversation (Ollama); rules: fixed questions only")
+    ap.add_argument("--llm-model", default=DEFAULT_MODEL, help="Ollama model (env VOICE_LLM_MODEL)")
+    ap.add_argument("--llm-url", default=DEFAULT_URL, help="Ollama base URL (local only)")
+    ap.add_argument("--auto-confirm", action=argparse.BooleanOptionalAction, default=True,
+                    help="llm brain: confirm without the console when reader and LLM agree (default on)")
     args = ap.parse_args(argv)
 
     base = args.engine.rstrip("/")
     if urlparse(base).hostname not in LOCAL_HOSTS:
         ap.error("--engine must be a local address (127.0.0.1): nothing from the call leaves this laptop")
+    llm = None
+    if args.brain == "llm":
+        try:
+            llm = Ollama(args.llm_model, args.llm_url)
+            print(f"LLM: {args.llm_model} at {args.llm_url}: loading ...")
+            print(f"LLM ready ({llm.check():.0f} ms)")
+        except LLMError as e:
+            ap.error(str(e))
     io = TextIO() if args.text else AudioIO(args)
-    print(f"call: lang={args.lang} canton={args.canton.upper()} engine={base}\n  {HELP_CONFIRM}")
-    Call(args.lang, args.canton.upper(), VoiceAdapter(base, timeout=30), engine_client(base), io,
-         log=lambda s: print(f"  [{s}]")).run()
+    log = lambda s: print(f"  [{s}]")  # noqa: E731
+    print(f"call: lang={args.lang} canton={args.canton.upper()} engine={base} brain={args.brain}\n  {HELP_CONFIRM}")
+    if llm is None:
+        call = Call(args.lang, args.canton.upper(), VoiceAdapter(base, timeout=30), engine_client(base), io, log=log)
+    else:
+        from voice.brain import LLMCall
+        call = LLMCall(args.lang, args.canton.upper(), VoiceAdapter(base, timeout=30), engine_client(base), io, llm,
+                       log=log, auto_confirm=args.auto_confirm, conditions=meta_conditions(base))
+    call.run()
 
 
 if __name__ == "__main__":

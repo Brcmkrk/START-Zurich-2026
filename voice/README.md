@@ -17,13 +17,56 @@ caller speaks -> WASAPI loopback (or mic) -> energy VAD (0.8 s silence ends the 
 
 | File | What |
 |---|---|
-| `dialogue.py` | the turn logic, standard library only (testable without audio) |
+| `dialogue.py` | the turn logic, standard library only (testable without audio); `--brain rules` |
+| `brain.py` | the LLM brain (`--brain llm`, default): a local model holds the conversation, the engine decides |
+| `llm.py` | stdlib client for Ollama's `/api/chat` on 127.0.0.1 |
 | `audio.py` | capture + VAD, Whisper, Piper process, playback |
 | `phone_loop.py` | the CLI and the Operator console |
 | `tests/test_dialogue.py` | unit tests with a fake reader and a fake engine |
 | `tests/test_scenes_live.py` | scenes A to E of `docs/PHONE_TEST_SCRIPT.md` against the running engine (skipped if it is down) |
+| `tests/test_brain.py` | the LLM brain with a fake model: greeting first, fact validation, guard, Operator on disagreement |
+| `tests/test_brain_live.py` | scenes A, B+C in English and German with the real model and engine (skipped unless both answer) |
 
 The voice loop decides nothing: every verdict comes from the engine (`docs/VOICE.md`).
+
+## LLM brain (`--brain llm`, default): a real conversation, the engine still decides
+
+A local model (Qwen3-VL 2B instruct through Ollama, nothing leaves the laptop) talks with the caller; the rules
+engine keeps every decision (GSK: "rules coded, not guessed by a model").
+
+```
+agent speaks first: fixed greeting + disclosure (automatic assistant, nothing recorded, the pharmacist decides,
+  please do not say your name), then "which vaccination?"
+each caller turn, after numbers() + redaction:
+  engine reader  POST /api/ask ------------------  local model    POST 127.0.0.1:11434/api/chat ---+-> compare -> agree: confirmed automatically (--auto-confirm)
+     -> {"facts", "intent", "say", "end"}         |             LLM-only fact or disagreement: Operator console,
+                                                  |             both values shown; the reader value is kept
+  facts: contract fields and enum values only; age must be a number the caller said; vaccine, immune and
+         pregnancy facts must be in the caller's words; anything else is dropped (logged)
+  -> POST /api/decide -> question (engine text, second person) or read-back (engine text, readback())
+  what the model may say: a short lead-in, clarifications, re-asking the open question in its own words,
+  steering off-topic calls back ("I can only help with vaccinations; the pharmacist can help with that")
+  guard on every model sentence: recommend/covered/allowed/doctor/"from 65"/due/available/opening hours/prices,
+  brand names, identity questions, numbers that are neither the caller's age nor in the engine result, the wrong
+  language, asking again for a known age or vaccine -> replaced by a fixed question
+  "repeat that" / "does insurance pay?" -> answered from the engine result (read-back, coverage reasons)
+```
+
+Model choice (RTX 2050, 4 GB, measured 5 Dec 2026 in `--text` mode): `qwen3-vl:2b-instruct` answers a turn in
+about 0.8-2.8 s (median about 1.5 s) once loaded; `qwen3-vl:4b-instruct` took about 8 s per turn and still invented
+facts, so 2B is the default. Change with `--llm-model` or `VOICE_LLM_MODEL`. The 2B model invents facts and verdicts
+often; this is why its facts are cross-checked and its sentences guarded, and why the console stops on disagreement.
+
+```powershell
+& $py -m voice.phone_loop --lang de --canton ZH --text                       # LLM brain, typed caller
+& $py -m voice.phone_loop --lang de --canton ZH --text --no-auto-confirm     # Operator confirms every turn
+& $py -m voice.phone_loop --lang de --canton ZH --text --brain rules         # fixed questions only
+```
+
+Needs Ollama on `127.0.0.1:11434` with the model pulled (`ollama pull qwen3-vl:2b-instruct`); the loop checks it and
+loads the model before the call. `--llm-url` refuses non-local hosts. Each turn logs
+`[latency: reader .. ms | llm .. ms | engine .. ms]` (Whisper and TTS times as before) and every guard replacement.
+Hang up from the console with `q` when it stops, or Ctrl+C.
 
 ## Setup (Windows, Python 3.11)
 
@@ -85,7 +128,8 @@ while `immunodeficiency=none`. Silence after the read-back ends the call.
 python -m unittest discover -s voice/tests -t . -v
 ```
 
-Standard library only. The live scenes run when the engine answers on `127.0.0.1:8000` (`ENGINE_URL` to change).
+Standard library only. The live scenes run when the engine answers on `127.0.0.1:8000` (`ENGINE_URL` to change);
+the live LLM scenes also need Ollama with the model (`VOICE_LLM_MODEL` to change).
 
 ## Privacy
 
@@ -95,6 +139,8 @@ Standard library only. The live scenes run when the engine answers on `127.0.0.1
 - Before any text leaves the loop process, phrases after "mein Name ist / je m'appelle / my name is", after an
   insurance or AHV number cue, and long digit runs are removed; the caller hears that we do not need them.
 - `/api/decide` gets only canton, age in years, vaccine ids and yes/no or enum answers.
+- The local model gets the redacted text only, runs in Ollama on 127.0.0.1, and the conversation history lives in
+  memory for the call and is cleared at hang-up.
 
 ## Known limits
 
@@ -116,4 +162,6 @@ Standard library only. The live scenes run when the engine answers on `127.0.0.1
 | [Piper / piper-tts](https://github.com/OHF-Voice/piper1-gpl) | GPL-3.0-or-later | separate process over 127.0.0.1, never imported or copied |
 | Voice `de_DE-thorsten-medium` | CC0 (Thorsten-Voice dataset; rdh base, CC0) | downloaded, outside the repo |
 | Voice `fr_FR-siwis-medium` | CC BY 4.0: SIWIS French Speech Synthesis Database (University of Edinburgh datashare); base model trained on Hi-Fi TTS (CC BY 4.0) | downloaded, outside the repo; credit given here |
+| [Ollama](https://github.com/ollama/ollama) | MIT | separate local server on 127.0.0.1:11434, HTTP only |
+| [Qwen3-VL 2B / 4B instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct) weights | Apache-2.0 | pulled by Ollama, outside the repo |
 | Voice `en_US-ljspeech-medium` | trained on the LJ Speech dataset, public domain (MODEL_CARD). Other English voices were not used: `en_GB-alan` is not licensed for commercial use, `en_US-lessac` has a separate Blizzard licence | downloaded, outside the repo |

@@ -35,6 +35,11 @@ TEXT = {
         "close": "Die Apothekerin bestätigt das, wenn Sie kommen; bitte bringen Sie Ihr Impfbüchlein mit.",
         "engine_down": "Ich kann das gerade nicht prüfen; bitte fragen Sie die Apothekerin.",
         "bye": "Danke für Ihren Anruf. Auf Wiederhören.",
+        "question_plain": "Eine Frage, die die Antwort ändert:",
+        "anything_else": "Kann ich Ihnen sonst noch zu dieser Impfung helfen?",
+        "off_topic": "Ich kann nur bei Impffragen helfen; dabei hilft Ihnen die Apothekerin gern.",
+        "cov_today": "Kosten heute:",
+        "cov_2027": "Ab dem 1. Januar 2027:",
     },
     "fr": {
         "hello": "Bonjour, vous parlez avec l'assistant automatique de la pharmacie ; rien n'est enregistré. Je donne "
@@ -53,6 +58,11 @@ TEXT = {
         "close": "La pharmacienne confirme lors de votre visite ; apportez votre carnet de vaccination.",
         "engine_down": "Je ne peux pas vérifier cela maintenant ; demandez à la pharmacienne.",
         "bye": "Merci de votre appel. Au revoir.",
+        "question_plain": "Une question qui change la réponse :",
+        "anything_else": "Puis-je vous aider pour autre chose concernant ce vaccin ?",
+        "off_topic": "Je ne peux aider que pour les vaccinations ; la pharmacienne vous aidera volontiers pour cela.",
+        "cov_today": "Prise en charge aujourd'hui :",
+        "cov_2027": "Dès le 1er janvier 2027 :",
     },
     "en": {
         "hello": "Hello, you are talking to the pharmacy's automatic assistant; nothing is recorded. I give general "
@@ -71,6 +81,11 @@ TEXT = {
         "close": "The pharmacist confirms when you come in; please bring your vaccination booklet.",
         "engine_down": "I cannot check this right now; please ask the pharmacist.",
         "bye": "Thank you for calling. Goodbye.",
+        "question_plain": "One question that changes the answer:",
+        "anything_else": "Is there anything else about this vaccination I can help with?",
+        "off_topic": "I can only help with vaccinations; the pharmacist can help you with that.",
+        "cov_today": "Costs today:",
+        "cov_2027": "From 1 January 2027:",
     },
 }
 
