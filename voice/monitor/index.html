@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live call monitor</title>
+<style>
+  /* Same tokens as frontend/src/styles/index.css: white ground, black type, hairline rules, square corners. */
+  :root {
+    --bg: #ffffff; --ink: #0b0b0c; --ink-2: #3d4148; --ink-3: #6b7079; --rule: #e3e4e6;
+    --accent: #1455c3; --accent-wash: #eef3f9;
+    --yes: #0e7a43; --yes-wash: #ecf6f0; --cond: #945800; --cond-wash: #fdf3e1;
+    --later: #475467; --later-wash: #f2f4f7; --no: #b42318; --no-wash: #fdf0ef;
+    --stop: #98305b; --stop-wash: #f9eef3; --flash: #fff1b8;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+    font-size: 18px; line-height: 1.45; font-feature-settings: "tnum" 1;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  header { display: flex; align-items: baseline; gap: 20px; padding: 14px 24px; border-bottom: 1px solid var(--ink); }
+  h1 { font-size: 22px; margin: 0; font-weight: 700; }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 10px;
+       font-weight: 600; }
+  #status { color: var(--ink-2); }
+  #status.live::before { content: ""; display: inline-block; width: 10px; height: 10px; background: var(--yes);
+                         margin-right: 8px; }
+  #privacy { margin-left: auto; color: var(--ink-3); font-size: 14px; }
+  main { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: 0; }
+  section { padding: 18px 24px; min-height: 0; overflow-y: auto; }
+  #left { border-right: 1px solid var(--rule); }
+  .empty { color: var(--ink-3); }
+
+  .bubble { max-width: 86%; padding: 10px 14px; margin: 0 0 12px; border: 1px solid var(--rule); }
+  .bubble .who { display: block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+                 color: var(--ink-3); margin-bottom: 2px; }
+  .bubble.agent { background: var(--later-wash); }
+  .bubble.caller { margin-left: auto; border-color: var(--ink); }
+  .bubble.caller .who { color: var(--ink-2); }
+  .bubble .note { display: block; font-size: 13px; color: var(--cond); margin-top: 4px; }
+  .aside { font-size: 14px; color: var(--ink-3); margin: -4px 0 12px; }
+
+  .block { margin-bottom: 22px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-size: 13px; color: var(--ink-3); font-weight: 600; }
+  td.num, th.num { text-align: right; padding-right: 18px; }
+  .unknown { color: var(--ink-3); }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 7px; border: 1px solid var(--rule); color: var(--ink-2); }
+  .tag.llm { border-color: var(--accent); color: var(--accent); }
+  .tag.operator { border-color: var(--ink); color: var(--bg); background: var(--ink); }
+  tr.fresh td { background: var(--flash); }
+  #heard { font-size: 14px; color: var(--ink-2); margin-top: 8px; min-height: 1.4em; }
+
+  #question { border: 1px solid var(--ink); padding: 10px 14px; }
+  #question .id { font-size: 13px; color: var(--ink-3); }
+  #question ul { margin: 6px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 15px; }
+
+  .card { border: 1px solid var(--ink); margin-bottom: 14px; }
+  .card.flipped { outline: 4px solid var(--flash); }
+  .card .top { display: flex; align-items: baseline; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+  .card .name { font-weight: 700; }
+  .card .flip { margin-left: auto; background: var(--flash); padding: 1px 8px; font-size: 13px; font-weight: 600; }
+  .cells { display: grid; grid-template-columns: 1fr 1fr; }
+  .cell { padding: 8px 14px; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--rule); }
+  .cell:nth-child(2n) { border-right: 0; }
+  .cell:nth-last-child(-n+2) { border-bottom: 0; }
+  .cell .k { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .cell .v { font-weight: 700; }
+  .cell .was { font-size: 13px; color: var(--ink-2); text-decoration: line-through; margin-right: 6px; }
+  .cell .rule { font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; }
+  .cell.changed { background: var(--flash); }
+  .yes { color: var(--yes); } .no { color: var(--no); } .stop { color: var(--stop); }
+  .later { color: var(--later); } .cond { color: var(--cond); }
+
+  footer { border-top: 1px solid var(--ink); padding: 12px 24px 14px; max-height: 26vh; overflow-y: auto; }
+  footer table { font-size: 15px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Live call monitor</h1>
+  <span id="status">Connecting …</span>
+  <span id="privacy">Shown on this laptop only. Nothing is stored; the call is forgotten when it ends.</span>
+</header>
+<main>
+  <section id="left">
+    <h2>Conversation</h2>
+    <div id="chat"><p class="empty">No call yet.</p></div>
+  </section>
+  <section id="right">
+    <div class="block">
+      <h2>Facts sent to the engine</h2>
+      <table><thead><tr><th>Field</th><th>Value</th><th>From</th></tr></thead><tbody id="facts"></tbody></table>
+      <div id="heard"></div>
+    </div>
+    <div class="block" id="qblock" hidden>
+      <h2>Engine asks</h2>
+      <div id="question"></div>
+    </div>
+    <div class="block">
+      <h2>Engine verdicts</h2>
+      <div id="verdicts"><p class="empty">No verdict yet.</p></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <h2>Timings per turn</h2>
+  <table>
+    <thead><tr><th>Turn</th><th class="num">Speech to text</th><th class="num">Reader</th><th class="num">LLM</th>
+      <th class="num">Engine</th><th class="num">Operator</th><th class="num">Text to speech</th>
+      <th class="num">End of speech to first sound</th></tr></thead>
+    <tbody id="timings"></tbody>
+  </table>
+</footer>
+<script>
+"use strict";
+// Everything lives in this page's memory. No localStorage, no cookies, no requests except /events on this host.
+const $ = id => document.getElementById(id);
+const CELL_NAMES = { recommended: "Recommended", pharmacy: "In the pharmacy", coverage_today: "Coverage today",
+                     coverage_2027: "Coverage from 2027" };
+const TONE = { recommended: "yes", allowed: "yes", covered: "yes", covered_pharmacy: "yes",
+               covered_with_medical_order: "cond", followup_doses_only: "cond", not_recommended: "no",
+               not_covered: "no", not_allowed: "no", doctor_needed: "stop", needs_info: "later" };
+const SOURCE = { reader: "reader", llm: "LLM", "reader+llm": "reader + LLM", operator: "operator",
+                 "reader+operator": "operator", "llm+operator": "operator", "reader+llm+operator": "operator",
+                 answer: "caller's answer", loop: "loop", pharmacy: "pharmacy setting" };
+let sent = {};      // field -> last value sent, to mark what changed
+let heard = {};     // source -> fields heard this turn
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = text;  // textContent only: event text is never HTML
+  return n;
+}
+function show(v) {
+  if (v === null || v === undefined || (Array.isArray(v) && !v.length)) return "unknown";
+  if (v === true) return "yes";
+  if (v === false) return "no";
+  return Array.isArray(v) ? v.join(", ") : String(v).replaceAll("_", " ");
+}
+function msText(v) { return v === null || v === undefined ? "–" : v >= 1000 ? (v / 1000).toFixed(1) + " s" : Math.round(v) + " ms"; }
+
+function reset(message) {
+  sent = {}; heard = {};
+  $("chat").replaceChildren(el("p", "empty", message));
+  $("facts").replaceChildren();
+  $("heard").textContent = "";
+  $("qblock").hidden = true;
+  $("question").replaceChildren();
+  $("verdicts").replaceChildren(el("p", "empty", "No verdict yet."));
+  $("timings").replaceChildren();
+}
+function status(text, live) { $("status").textContent = text; $("status").className = live ? "live" : ""; }
+
+function bubble(kind, who, text, note) {
+  const chat = $("chat");
+  if (chat.firstChild && chat.firstChild.className === "empty") chat.replaceChildren();
+  const b = el("div", "bubble " + kind);
+  b.append(el("span", "who", who), el("span", "", text));
+  if (note) b.append(el("span", "note", note));
+  chat.append(b);
+  b.scrollIntoView({ block: "end" });
+}
+function aside(text) {
+  const a = el("div", "aside", text);
+  $("chat").append(a);
+  a.scrollIntoView({ block: "end" });
+}
+function heardLine() {
+  const parts = Object.entries(heard).map(([src, f]) => {
+    const said = Object.entries(f).map(([k, v]) => k + " = " + show(v)).join(", ");
+    return (SOURCE[src] || src) + ": " + (said || "nothing new");
+  });
+  $("heard").textContent = parts.length ? "Heard this turn. " + parts.join(" · ") : "";
+}
+
+const on = {
+  call_started(e) {
+    reset("Waiting for the greeting …");
+    status(`Call in progress · ${e.lang.toUpperCase()} · canton ${e.canton} · ${e.brain === "llm" ? "LLM brain" : "fixed questions"} · ${e.mode}`, true);
+  },
+  call_ended() {
+    reset("Call ended. Nothing was kept.");
+    status("No call", false);
+  },
+  assistant_said(e) { bubble("agent", "Assistant", e.text); },
+  caller_heard(e) {
+    heard = {}; heardLine();
+    bubble("caller", "Caller", e.text || "(silence)", e.removed ? "A name or number was removed before anything read this." : "");
+  },
+  facts(e) {
+    if (e.stage === "proposed") { heard[e.source] = e.fields; heardLine(); return; }
+    const rows = e.fields.map(f => {
+      const tr = el("tr", f.field in sent && sent[f.field] !== JSON.stringify(f.value) ? "fresh" : "");
+      const val = el("td", f.source ? "" : "unknown", show(f.value));
+      const src = el("td");
+      if (f.source) src.append(el("span", "tag " + (f.source.includes("operator") ? "operator" : f.source === "llm" ? "llm" : ""), SOURCE[f.source] || f.source));
+      tr.append(el("td", "", f.field), val, src);
+      sent[f.field] = JSON.stringify(f.value);
+      return tr;
+    });
+    $("facts").replaceChildren(...rows);
+  },
+  operator(e) {
+    const fixes = Object.entries(e.fields || {}).map(([k, v]) => k + " = " + show(v)).join(", ");
+    aside({ auto: "Confirmed automatically: reader and LLM agree.", confirmed: "Operator confirmed the fields.",
+            corrected: "Operator corrected: " + fixes + ".", hung_up: "Operator hung up." }[e.action] || "");
+  },
+  guard(e) { aside("An LLM sentence was replaced by a fixed question (" + e.reason + ")."); },
+  engine_question(e) {
+    const q = $("question");
+    q.replaceChildren(el("div", "id", e.id), el("div", "", e.text));
+    const ul = el("ul");
+    (e.options || []).forEach(o => ul.append(el("li", "", o)));
+    q.append(ul);
+    $("qblock").hidden = false;
+  },
+  verdicts(e) {
+    $("qblock").hidden = true;  // an engine_question event follows if the engine still asks
+    const cards = e.vaccines.map(v => {
+      const flipped = Object.keys(v.changed || {}).length > 0;
+      const card = el("div", "card" + (flipped ? " flipped" : ""));
+      const top = el("div", "top");
+      top.append(el("span", "name", v.label || show(v.vaccine)), el("span", TONE[v.status] || "later", show(v.status)));
+      if (flipped) top.append(el("span", "flip", "Verdict changed"));
+      const cells = el("div", "cells");
+      for (const [key, name] of Object.entries(CELL_NAMES)) {
+        const c = v.cells[key] || {};
+        const cell = el("div", "cell" + (key in (v.changed || {}) ? " changed" : ""));
+        const val = el("div", "v");
+        if (key in (v.changed || {})) val.append(el("span", "was", show(v.changed[key])));
+        val.append(el("span", TONE[c.value] || "cond", show(c.value)));
+        cell.append(el("div", "k", name), val, el("div", "rule", c.rule_id || ""));
+        cells.append(cell);
+      }
+      card.append(top, cells);
+      return card;
+    });
+    $("verdicts").replaceChildren(...cards);
+  },
+  latency(e) {
+    const tr = el("tr");
+    tr.append(el("td", "", e.turn));
+    for (const k of ["stt_ms", "reader_ms", "llm_ms", "engine_ms", "operator_ms", "tts_ms", "first_sound_ms"])
+      tr.append(el("td", "num", msText(e[k])));
+    $("timings").append(tr);
+    tr.scrollIntoView({ block: "end" });
+  },
+};
+
+const stream = new EventSource("/events");
+stream.onopen = () => { if (!$("status").classList.contains("live")) status("No call", false); };
+stream.onmessage = m => { const e = JSON.parse(m.data); if (on[e.type]) on[e.type](e); };
+stream.onerror = () => { reset("The call loop is not running. Nothing was kept."); status("Monitor offline", false); };
+</script>
+</body>
+</html>
