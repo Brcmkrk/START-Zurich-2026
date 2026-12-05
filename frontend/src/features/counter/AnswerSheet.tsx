@@ -6,7 +6,7 @@ import { fmtDate, type Lang, keepPunct } from './format';
 import { COUNTER_NS } from './strings';
 import { Glyph } from './Glyph';
 import type { MetaLists } from './useMeta';
-import { statusChip } from './statusChip';
+import { headTone, statusChip } from './statusChip';
 
 /** Statuses the "recommended" row already says in words; the header pill would only repeat it. */
 const REPEATS_ROW_ONE = new Set(['info_missing', 'on_request', 'not_recommended']);
@@ -103,18 +103,23 @@ export function AnswerSheet({ decision, lang, canton, meta, changed, preview, as
     <>
       {scrolls ? (
         <nav className="cx-vnav" aria-label={t('vaccineNav', { count: n })}>
-          {decision.vaccines.map((v) => (
-            <button
-              key={v.vaccine}
-              type="button"
-              className="cx-vnav-item"
-              aria-current={inView?.has(v.vaccine) || undefined}
-              onClick={() => go(v.vaccine)}
-            >
-              <Glyph tone={statusTone(v.status)} />
-              {v.label ?? v.vaccine}
-            </button>
-          ))}
+          {decision.vaccines.map((v) => {
+            // the same tone as the column's status chip: a doctor-order case is amber here too, never green
+            const tone = headTone(v, REPEATS_ROW_ONE);
+            return (
+              <button
+                key={v.vaccine}
+                type="button"
+                className="cx-vnav-item"
+                data-tone={tone}
+                aria-current={inView?.has(v.vaccine) || undefined}
+                onClick={() => go(v.vaccine)}
+              >
+                <Glyph tone={tone} />
+                {v.label ?? v.vaccine}
+              </button>
+            );
+          })}
         </nav>
       ) : null}
       <div className="cx-sheet-wrap" ref={wrap} data-many={scrolls || undefined}>

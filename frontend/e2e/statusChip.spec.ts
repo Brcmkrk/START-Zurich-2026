@@ -67,3 +67,20 @@ test('shingles dose 2 overdue: the chip says since when', async ({ page }) => {
   await ask(page, 'zoster_catch_up');
   await expect(chip(page, 'herpes_zoster')).toContainText('fällig seit 15.11.2026');
 });
+
+test('the vaccine navigation takes the chip tone: the doctor-order case is amber there too', async ({ page }) => {
+  test.skip(test.info().project.name === 'phone', 'the phone stacks one block per vaccine and has no navigation');
+  // the three recorded engine answers side by side, filled to eight columns so the navigation shows at 1440 px
+  const response = structuredClone(FIX.pregnant_ge.response);
+  for (const k of ['fever_zh', 'zoster_catch_up']) response.decision.vaccines.push(...FIX[k].response.decision.vaccines);
+  const filler = FIX.zoster_catch_up.response.decision.vaccines[0];
+  for (const id of ['covid19', 'dtp_booster', 'rsv', 'pneumococcal', 'meningococcal_acwy'])
+    response.decision.vaccines.push({ ...structuredClone(filler), vaccine: id, label: id });
+  FIX.combined = { question: FIX.pregnant_ge.question, response };
+  await ask(page, 'combined');
+  const nav = page.locator('.cx-vnav');
+  await expect(nav.locator('.cx-vnav-item')).toHaveCount(8);
+  await expect(nav.locator('.cx-vnav-item').nth(0)).toHaveAttribute('data-tone', 'cond');
+  await expect(nav.locator('.cx-vnav-item').nth(1)).toHaveAttribute('data-tone', 'later');
+  await expect(chip(page, 'influenza')).toHaveAttribute('data-tone', 'cond');
+});

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VaccineDecision } from '../../types/api';
 import { statusTone } from './model';
-import { statusChip } from './statusChip';
+import { headTone, statusChip } from './statusChip';
 
 const HIDDEN = new Set(['info_missing', 'on_request', 'not_recommended']);
 const verdict = { value: 'allowed', rule_id: 'r', reason: '', citations: [] };
@@ -58,5 +58,22 @@ describe('status chip', () => {
   it('a contraindication stays a doctor case', () => {
     const c = chip(vd({ status: 'doctor_needed', status_note: 'contra_anaphylaxis', status_text: 'Über den Arzt' }));
     expect(c?.tone).toBe('stop');
+  });
+});
+
+describe('headTone: the vaccine navigation and the chip agree', () => {
+  const hidden = new Set(['info_missing', 'on_request', 'not_recommended']);
+  const v = (status: string, status_note: string | null) =>
+    ({ vaccine: 'influenza', status, status_note, status_text: 'x' }) as unknown as VaccineDecision;
+  it('a due dose that needs a doctor order for OKP is amber, not green', () => {
+    expect(headTone(v('due_now', 'order_pregnancy'), hidden)).toBe('cond');
+    expect(headTone(v('due_now', 'order_unknown_status'), hidden)).toBe('cond');
+  });
+  it('a severe acute illness reads as later', () => {
+    expect(headTone(v('due_later', 'contra_acute'), hidden)).toBe('later');
+  });
+  it('without a clause the status keeps its own tone, also where the chip is hidden', () => {
+    expect(headTone(v('due_now', null), hidden)).toBe(statusTone('due_now'));
+    expect(headTone(v('info_missing', null), hidden)).toBe(statusTone('info_missing'));
   });
 });

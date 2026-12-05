@@ -1,5 +1,5 @@
 import type { VaccineDecision } from '../../types/api';
-import type { Tone } from './model';
+import { statusTone, type Tone } from './model';
 
 export interface StatusChip {
   tone: Tone;
@@ -22,4 +22,14 @@ export function statusChip(v: VaccineDecision, base: Tone, hidden: ReadonlySet<s
   // the engine writes the date into a catch-up's or a booster's line only once that date has passed
   const since = (v.status === 'catch_up' || v.status === 'booster_due') && /\d/.test(v.status_text ?? '');
   return { tone, text: (note || since) && v.status_text ? v.status_text : null };
+}
+
+/**
+ * The tone a vaccine carries wherever its status is shown at a glance (the chip, the vaccine navigation): the chip's
+ * tone when the engine adds a clause, else the status's own. A doctor-order case is never green in one place and
+ * amber in another.
+ */
+export function headTone(v: VaccineDecision, hidden: ReadonlySet<string>): Tone {
+  const base = statusTone(v.status);
+  return statusChip(v, base, hidden)?.tone ?? base;
 }
