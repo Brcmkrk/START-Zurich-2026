@@ -93,7 +93,7 @@ describe('patient link', () => {
     for (const [lang, L] of Object.entries(LABELS)) {
       for (const k of statuses) {
         expect(L.about[k], `${lang} ${k}`).toBeTruthy();
-        expect(L.about[k], `${lang} ${k}`).not.toMatch(/dTpa|\bdT\b|\+0|—/);
+        expect(L.about[k], `${lang} ${k}`).not.toMatch(/dTpa|\bdT\b|\+0|\u2014/);
       }
       for (const k of ['ifToday', 'doctor', 'open', 'calendar'] as const) expect(L[k]).toBeTruthy();
     }
