@@ -246,8 +246,12 @@ const on = {
     $("standbytitle").textContent = e.ringing ? "Incoming call" : "Waiting for a call";
     $("standbytext").textContent = e.ringing
       ? "There is sound on the call line. Accept the call in the phone app, then let the agent take it."
-      : "When the call is on this laptop, let the agent take it. The agent greets the caller at once.";
+      : "Accept the call on this laptop and the agent takes it. If it does not start by itself, press the button.";
     status(e.ringing ? "Incoming call" : "Standby", false);
+  },
+  language(e) {
+    $("status").textContent = $("status").textContent.replace(/· [A-Z]{2} ·/, "· " + e.lang.toUpperCase() + " ·");
+    aside("Call language: " + ({ en: "English", de: "German", fr: "French" }[e.lang] || e.lang) + ".");
   },
   operator_needed(e) {
     $("opnotes").replaceChildren(...(e.notes || []).map(n => el("li", "", n)));

@@ -102,7 +102,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.plain(404, "not found")
         try:
             size = int(self.headers.get("Content-Length") or 0)
-            body = json.loads(self.rfile.read(size) or b"{}") if 0 <= size <= 2000 else None
+            raw = self.rfile.read(min(max(size, 0), 65536))  # read it even if too long, so the refusal arrives
+            body = json.loads(raw or b"{}") if 0 <= size <= 2000 else None
         except ValueError:
             body = None
         if not isinstance(body, dict):

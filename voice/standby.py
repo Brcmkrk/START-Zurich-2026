@@ -12,20 +12,64 @@ from __future__ import annotations
 
 import queue
 import threading
+import time
 import warnings
 
 from voice.events import safe
 
 RING_LEVEL = 0.006   # RMS above this is sound (the level audio.record_turn starts a turn at)
 BLOCK_S = 0.1
+# Apps whose use of this laptop's microphone means "a call was accepted on this laptop" (part of the name Windows
+# lists them under). A call answered on the phone itself never uses the laptop's microphone.
+CALL_APPS = ("whatsapp", "yourphone", "phonelink", "phoneexperiencehost")
+MIC_KEY = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
+
+
+def mic_users() -> set:
+    """Names of the apps using the microphone right now, as Windows records them for its privacy settings
+    (LastUsedTimeStop = 0 while in use). Empty on other systems. Reads names only, never audio."""
+    try:
+        import winreg
+    except ImportError:
+        return set()
+    found = set()
+
+    def scan(path):
+        try:
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, path)
+        except OSError:
+            return
+        with key:
+            i = 0
+            while True:
+                try:
+                    name = winreg.EnumKey(key, i)
+                except OSError:
+                    break
+                i += 1
+                if name == "NonPackaged":
+                    scan(path + "\\" + name)
+                    continue
+                try:
+                    with winreg.OpenKey(key, name) as app:
+                        if winreg.QueryValueEx(app, "LastUsedTimeStop")[0] == 0:
+                            found.add(name.split("#")[-1])
+                except OSError:
+                    pass
+    scan(MIC_KEY)
+    return found
 
 
 class Desk:
     """monitor: voice.monitor.Monitor. parse(line) -> (fixes, words not understood), phone_loop.parse_fixes."""
 
-    def __init__(self, monitor, parse, log=print):
+    def __init__(self, monitor, parse, log=print, mic_users=None, call_apps=CALL_APPS, poll=0.5):
         self.publish, self.parse, self.log = monitor.publish, parse, log
         self.answer, self.hang = threading.Event(), threading.Event()
+        self.waiting = False
+        if mic_users is not None:  # auto-answer: the agent takes a call accepted on this laptop
+            threading.Thread(target=self.watch_calls, args=(mic_users, call_apps, poll), name="call-watch",
+                             daemon=True).start()
         self.lines = queue.Queue()
         monitor.actions.update(answer=lambda body: self.answer.set(), hangup=lambda body: self.hangup(),
                                confirm=lambda body: self.lines.put(str(body.get("line", ""))[:200]))
@@ -33,6 +77,29 @@ class Desk:
     def hangup(self):
         self.hang.set()
         self.lines.put("q")
+
+    def watch_calls(self, mic_users, call_apps, poll, rounds=None):
+        """A call app starts to use the microphone while we wait: answer. It stops during a call: hang up.
+        Edge-triggered, so a call the Operator hung up on is not answered again."""
+        seen, on_call = set(), False
+        while rounds is None or rounds > 0:
+            rounds = None if rounds is None else rounds - 1
+            try:
+                now = set(mic_users())
+            except OSError:
+                now = seen
+            if now != seen:
+                seen = now
+                self.log("microphone in use by: " + (", ".join(sorted(now)) or "nobody"))
+            call = any(app in name.lower() for name in now for app in call_apps)
+            if call and not on_call and self.waiting:
+                self.log("a call was accepted on this laptop: the agent answers")
+                self.answer.set()
+            elif not call and on_call and not self.waiting:
+                self.log("the call app released the microphone: hanging up")
+                self.hangup()
+            on_call = call
+            time.sleep(poll)
 
     def attach(self, io):
         """The io of the call: hang-up from the page ends it at the next turn; fields are confirmed on the page."""
@@ -53,6 +120,7 @@ class Desk:
         while not self.lines.empty():
             self.lines.get_nowait()
         self.publish({"type": "standby", "ringing": False})
+        self.waiting = True
         stop = threading.Event()
         mic = getattr(io, "mic", None)
         if mic is not None:
@@ -61,6 +129,7 @@ class Desk:
             while not self.answer.wait(0.2):  # short waits, so Ctrl+C works on Windows
                 pass
         finally:
+            self.waiting = False
             stop.set()
 
     def watch(self, mic, stop, rate=16000):

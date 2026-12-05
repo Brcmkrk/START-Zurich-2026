@@ -306,6 +306,47 @@ class Standby(unittest.TestCase):
         desk.watch(Mic([0.0] * 5 + [0.1] * 6 + [0.0] * 40, stop), stop)
         self.assertEqual([e["ringing"] for e in mon.events], [True, False])
 
+    def test_call_accepted_on_the_laptop_starts_the_agent_and_its_end_hangs_up(self):
+        desk, mon = self.desk()
+        steps = [set(), {"chrome.exe"}, {"5319275A.WhatsAppDesktop_cv1g1gvanyjgm"}]
+        desk.waiting = True
+        desk.watch_calls(lambda: steps.pop(0), ("whatsapp",), 0, rounds=2)
+        self.assertFalse(desk.answer.is_set())   # a browser on the microphone is not a call
+        steps = [{"5319275A.WhatsAppDesktop_cv1g1gvanyjgm"}, set()]
+        desk.watch_calls(lambda: steps[0], ("whatsapp",), 0, rounds=1)
+        self.assertTrue(desk.answer.is_set())
+        self.assertFalse(desk.hang.is_set())
+        desk.waiting = False                     # the call runs; then the app lets go of the microphone
+        seq = [steps[0], set()]
+        desk.watch_calls(lambda: seq.pop(0), ("whatsapp",), 0, rounds=2)
+        self.assertTrue(desk.hang.is_set())
+
+    def test_a_call_the_operator_hung_up_on_is_not_answered_again(self):
+        desk, mon = self.desk()
+        polls = []
+
+        def users():
+            polls.append(1)
+            if len(polls) == 2:
+                desk.waiting = True  # the Operator hung up; the app is still on the microphone
+            return {"WhatsApp"}
+        desk.waiting = False         # poll 1: the call is running
+        desk.watch_calls(users, ("whatsapp",), 0, rounds=4)
+        self.assertFalse(desk.answer.is_set())
+        self.assertFalse(desk.hang.is_set())
+
+    def test_language_from_the_answer(self):
+        from voice.phone_loop import choose_language
+        offered = ("en", "de", "fr")
+        self.assertEqual(choose_language("German, please.", "en", offered), "de")
+        self.assertEqual(choose_language("Deutsch", "de", offered), "de")
+        self.assertEqual(choose_language("En français, s'il vous plaît.", "fr", offered), "fr")
+        self.assertEqual(choose_language("Ja, gerne.", "de", offered), "de")     # no name: the language spoken
+        self.assertEqual(choose_language("English.", "en", offered), "en")
+        self.assertIsNone(choose_language("", "en", offered))
+        self.assertIsNone(choose_language("Merhaba", "tr", offered))
+        self.assertIsNone(choose_language("Deutsch", "de", ("en",)))             # a voice we did not load
+
     def test_confirm_on_the_page(self):
         desk, mon = self.desk()
         state = {"vaccines": ["herpes_zoster"], "age_years": 55, "immunodeficiency": "none"}

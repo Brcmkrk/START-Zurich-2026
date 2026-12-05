@@ -12,7 +12,10 @@ question, or a short read-back of its verdicts. Only 127.0.0.1 is ever contacted
 from __future__ import annotations
 
 import argparse
+import copy
 import json
+import re
+import socket
 import sys
 import time
 import urllib.error
@@ -20,13 +23,37 @@ import urllib.request
 from urllib.parse import urlparse
 
 from eval.voice_score import VoiceAdapter  # the engine's field reader (POST /api/ask), shared with the voice eval
-from voice.dialogue import PATIENT_KEYS, Call, EngineError
+from voice.dialogue import PATIENT_KEYS, Call, EngineError, redact
 from voice.events import Tap
 from voice.llm import DEFAULT_MODEL, DEFAULT_URL, LLMError, Ollama
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 HELP_CONFIRM = ("Enter = confirm | field=value ... to correct (e.g. immunodeficiency=moderate age_years=55 "
                 "vaccines=herpes_zoster; null = unknown) | q = hang up")
+
+
+# Our Piper servers do not use Piper's usual 5055: a voice server left there by another run would answer our text
+# in its own language (seen on 5 Dec 2026: English text read by a German voice).
+PIPER_PORT = 5061
+ASK_LANGUAGE = "Hello. Which language would you like: English, German or French?"
+LANGUAGE_WORDS = (("de", r"german|deutsch|allemand"), ("fr", r"french|fran[cç]ais|franz[oö]s"),
+                  ("en", r"english|englisch|anglais"))
+
+
+def choose_language(text: str, detected, offered) -> str | None:
+    """The call language from the caller's answer: a language name they said, else the language Whisper heard
+    them speak ("Auf Deutsch, bitte" is German even without the word). None = not clear."""
+    low = (text or "").lower()
+    for lang, rx in LANGUAGE_WORDS:
+        if lang in offered and re.search(rx, low):
+            return lang
+    return detected if low.strip() and detected in offered else None
+
+
+def port_free(port: int) -> bool:
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) != 0
 
 
 def engine_client(base: str):
@@ -114,19 +141,63 @@ class TextIO:
 
     confirm = staticmethod(console_confirm)
 
+    def use(self, lang: str):
+        pass
+
+    def ask_language(self, say, default: str) -> tuple:
+        say(ASK_LANGUAGE)
+        try:
+            text = input("caller> ")
+        except EOFError:
+            text = ""
+        return choose_language(text, None, ("de", "fr", "en")) or default, text
+
 
 class AudioIO:
-    def __init__(self, args):
+    def __init__(self, args, langs=None):
         from voice import audio
         self.audio = audio
         self.mic = audio.find_input(args.input)
         self.speaker = audio.find_output(args.output)
         print(f"input: {self.mic.name}\noutput: {self.speaker.name}\nloading Whisper small (int8, CPU) ...")
-        self.stt = audio.Whisper(args.lang)
-        self.tts = audio.Piper(args.lang)
+        whisper = audio.Whisper(args.lang)
+        self.voices = {}  # lang -> (Whisper told that language, Piper voice); one Whisper model for all
+        for i, lang in enumerate(dict.fromkeys([args.lang, *(langs or [])])):
+            if not port_free(PIPER_PORT + i):
+                raise SystemExit(f"port {PIPER_PORT + i} on 127.0.0.1 is in use: another voice loop is running, "
+                                 "stop it first")
+            stt = copy.copy(whisper)
+            stt.lang = lang
+            print(f"loading the {lang} voice ...")
+            self.voices[lang] = (stt, audio.Piper(lang, port=PIPER_PORT + i))
+        self.use(args.lang)
         self.heard_at = None
         self.timing = {}            # last stt_ms / tts_ms / first_sound_ms, for the live monitor
         self.on_first_sound = None  # called when a reply starts to play
+
+    def use(self, lang: str):
+        self.stt, self.tts = self.voices[lang]
+
+    def ask_language(self, say, default: str) -> tuple:
+        """Ask in English which language the caller wants; (language, what was heard). Whisper is not told a
+        language for this one answer, so it also reports which language it heard."""
+        self.use("en" if "en" in self.voices else default)
+        text = ""
+        for _ in range(2):
+            say(ASK_LANGUAGE)
+            print("  listening ...")
+            clip = self.audio.record_turn(self.mic)
+            if clip is None:
+                continue
+            segments, info = self.stt.model.transcribe(clip, beam_size=1, condition_on_previous_text=False)
+            text = " ".join(s.text.strip() for s in segments).strip()
+            lang = choose_language(text, info.language, self.voices)
+            print(f"caller (whisper heard {info.language})> {text}")
+            if lang:
+                self.use(lang)
+                return lang, text
+        self.use(default)
+        return default, text
 
     def say(self, text: str):
         print(f"assistant> {text}")
@@ -176,6 +247,11 @@ def main(argv=None):
     ap.add_argument("--standby", action="store_true",
                     help="with the monitor: wait; the page shows an incoming call and a person starts the agent, "
                          "confirms fields and hangs up there. Call after call until Ctrl+C")
+    ap.add_argument("--ask-language", action="store_true",
+                    help="the agent first asks in English: English, German or French? Loads all three voices")
+    ap.add_argument("--auto-answer", action=argparse.BooleanOptionalAction, default=True,
+                    help="standby with audio: start the agent when a call app (WhatsApp, Phone Link) starts to use "
+                         "the microphone of this laptop, and hang up when it stops (default on)")
     args = ap.parse_args(argv)
 
     base = args.engine.rstrip("/")
@@ -200,10 +276,12 @@ def main(argv=None):
     tap = Tap(monitor.publish if monitor else None, args.lang)  # no monitor: every tap.x(y) returns y unchanged
     log = tap.log(lambda s: print(f"  [{s}]"))
     desk = None
-    raw_io = TextIO() if args.text else AudioIO(args)  # Whisper and Piper load once, before the first call
+    langs = ("en", "de", "fr") if args.ask_language else ()
+    raw_io = TextIO() if args.text else AudioIO(args, langs)  # Whisper and Piper load once, before the first call
     if args.standby:
-        from voice.standby import Desk
-        desk = Desk(monitor, parse_fixes, log=log)
+        from voice.standby import Desk, mic_users
+        desk = Desk(monitor, parse_fixes, log=log,
+                    mic_users=mic_users if args.auto_answer and not args.text else None)
         desk.attach(raw_io)
     io = tap.io(raw_io)
     reader, engine, llm = tap.reader(VoiceAdapter(base, timeout=30)), tap.engine(engine_client(base)), tap.llm(llm)
@@ -214,16 +292,24 @@ def main(argv=None):
                 print(f"standby: open {monitor.url} and press the button when the call is on this laptop "
                       "(Ctrl+C quits)")
                 desk.wait(raw_io)
-            print(f"call: lang={args.lang} canton={args.canton.upper()} engine={base} brain={args.brain}\n"
-                  f"  {HELP_CONFIRM}")
-            if llm is None:
-                call = Call(args.lang, args.canton.upper(), reader, engine, io, log=log)
-            else:
-                from voice.brain import LLMCall
-                call = LLMCall(args.lang, args.canton.upper(), reader, engine, io, llm,
-                               log=log, auto_confirm=args.auto_confirm, conditions=conditions)
+            lang = tap.lang = args.lang
+            raw_io.use(lang)
             tap.started(args.canton.upper(), args.brain, "text" if args.text else "audio")
             try:
+                if args.ask_language:
+                    lang, heard = raw_io.ask_language(io.say, args.lang)
+                    tap.lang = lang
+                    clean, removed = redact(heard)
+                    tap.emit("caller_heard", text=clean, removed=removed, stt_ms=None)
+                    tap.emit("language", lang=lang)
+                print(f"call: lang={lang} canton={args.canton.upper()} engine={base} brain={args.brain}\n"
+                      f"  {HELP_CONFIRM}")
+                if llm is None:
+                    call = Call(lang, args.canton.upper(), reader, engine, io, log=log)
+                else:
+                    from voice.brain import LLMCall
+                    call = LLMCall(lang, args.canton.upper(), reader, engine, io, llm,
+                                   log=log, auto_confirm=args.auto_confirm, conditions=conditions)
                 call.run()
             finally:
                 tap.ended()
