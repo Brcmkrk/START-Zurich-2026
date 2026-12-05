@@ -155,8 +155,13 @@ def status(cite: Cite, lang: str | None = None) -> tuple[str, str]:
     if not d:
         return "unchecked", "no data pack"
     if not os.path.exists(_doc_path(d, doc)):
-        return "changed", f"{SOURCES[doc]['file']} is not in the data pack"
-    ps = pages(doc)
+        # the original missing means its passages cannot be confirmed; an edition (the French plan) is an addition
+        # to the pack, so a pack without it only leaves the translation unchecked
+        return ("unchecked" if lang else "changed"), f"{SOURCES[doc]['file']} is not in the data pack"
+    try:
+        ps = pages(doc)
+    except Exception as e:  # noqa: BLE001 - a replaced file that is not a readable PDF is a changed source
+        return "changed", f"{SOURCES[doc]['file']} cannot be read as PDF ({type(e).__name__})"
     if ps is None:
         return "unchecked", "no PDF text tool (pdftotext or pypdf)"
     if page and 0 < page <= len(ps) and elided(quote, ps[page - 1]) is not None:
@@ -198,9 +203,10 @@ class SourceCheck:
 
 
 def pack_files(d: str) -> list[str]:
-    """The pack files the rules read: the official documents and both tables (not booklets or slides)."""
+    """The pack files the rules read: the official PDFs and both tables (not booklets, slides or stray files)."""
     docs = os.path.join(d, "01_Official_documents")
-    out = [os.path.join("01_Official_documents", f) for f in sorted(os.listdir(docs))] if os.path.isdir(docs) else []
+    out = [os.path.join("01_Official_documents", f) for f in sorted(os.listdir(docs))
+           if f.lower().endswith(".pdf")] if os.path.isdir(docs) else []
     return out + [f for f in ("02_Cantonal_table.xlsx", "04_Sources_metadata.xlsx") if os.path.exists(os.path.join(d, f))]
 
 

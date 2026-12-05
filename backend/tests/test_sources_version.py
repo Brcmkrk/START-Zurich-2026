@@ -303,3 +303,53 @@ def test_a_swapped_plan_pdf_holds_every_plan_verdict(tmp_path, monkeypatch, pack
     assert "Schweizerischer Impfplan 2026, p." in held[("influenza", "recommended")]["reason"]
     assert d["coadministration"]["value"] == "needs_info"
     assert all(v["status"] == "info_missing" for v in d["vaccines"])
+
+
+@needs_pack
+def test_a_pack_without_the_french_plan_keeps_the_french_passages(tmp_path, monkeypatch, pack_table):
+    """The French plan is an addition to the pack: without it the answer is unchanged and the passage stays."""
+    monkeypatch.setenv("DATAPACK_DIR", _temp_pack(tmp_path, drop={"01_Official_documents/" + S.SOURCES["D01_FR"]["file"]}))
+    sc = quotes.source_check()
+    assert sc.status != "changed" and not sc.failed and not sc.failed_local
+    de, fr = (_decide(*CASES[1], lg, pack_table) for lg in ("de", "fr"))
+    assert not _held(de) and not _held(fr)
+    assert all("quote_local" in c for c in _citations(fr) if c["doc_id"] == "D01")
+    strip = lambda d: [{k: v for k, v in c.items() if not k.endswith("_local")} for c in _citations(d)]
+    assert strip(de) == strip(fr)
+
+
+@needs_text
+def test_an_unreadable_source_file_holds_its_verdicts_and_the_engine_keeps_answering(tmp_path, monkeypatch, pack_table):
+    monkeypatch.setenv("DATAPACK_DIR", _temp_pack(
+        tmp_path, replace={"01_Official_documents/" + S.SOURCES["D05"]["file"]: b"not a pdf"}))
+    sc = quotes.source_check()
+    assert {c[1] for c in sc.changed} == {"D05"} and "cannot be read" in sc.changed[0][4]
+    d = _decide({"canton": "BE", "age_years": 78, "immunodeficiency": "none", "conditions": [],
+                 "nursing_home_resident": False, "vaccination_record_available": True}, ["rsv"], "de", pack_table)
+    assert ("rsv", "recommended") in _held(d)
+    status, body = server.handle("GET", "/api/meta", None)
+    assert status == 200 and body["source_check"]["status"] == "changed"
+
+
+@needs_pack
+def test_a_stray_file_in_the_pack_does_not_change_the_version(tmp_path, monkeypatch):
+    before = quotes.rules_version()
+    d = _temp_pack(tmp_path)
+    (tmp_path / "01_Official_documents" / ".DS_Store").write_bytes(b"x")
+    monkeypatch.setenv("DATAPACK_DIR", d)
+    assert quotes.rules_version() == before
+
+
+@needs_pack
+@pytest.mark.parametrize("lang", ["de", "fr"])
+def test_every_canton_and_vaccine_answer_has_passages_and_no_product_name(pack_table, lang):
+    for canton in [c["code"] for c in engine.meta(pack_table)["cantons"]]:
+        for patient in ({"canton": canton, "age_years": 70, "immunodeficiency": "moderate"},
+                        {"canton": canton, "age_years": 30, "pregnant": True, "pregnancy_week": 34,
+                         "due_date": "2027-01-10", "immunodeficiency": "none", "conditions": []}):
+            d = _decide(patient, None, lang, pack_table)
+            cites = list(_citations(d))
+            assert not [c["section"] for c in cites if not c["quote"].strip()], canton
+            assert not [t for t in _texts(d) if BRAND.search(t)], canton
+            if lang == "fr":
+                assert all("quote_local" in c for c in cites if c["doc_id"] == "D01"), canton
