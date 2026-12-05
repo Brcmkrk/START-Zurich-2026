@@ -1,7 +1,14 @@
 // VaxGuide CH counter screen prototype. Talks to the real engine (/api/meta, /api/decide, /api/ask).
 // Nothing about the patient is stored; only the UI language survives a reload.
 
-const API = new URLSearchParams(location.search).get("api") || "http://127.0.0.1:8000";
+// ?api= may point only at an engine on this machine: patient facts never leave the laptop
+const API = (() => {
+  const v = new URLSearchParams(location.search).get("api");
+  try {
+    if (v && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(v).hostname)) return v.replace(/\/+$/, "");
+  } catch {}
+  return "http://127.0.0.1:8000";
+})();
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 // fill a box with nodes; empty slots (null, false) are skipped, since replaceChildren would print them as text
