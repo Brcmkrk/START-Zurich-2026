@@ -99,3 +99,16 @@ def test_a_verdict_without_side_lines_has_no_notes(synth_table):
 def test_a_vaccine_outside_the_eight_beside_a_verdict_is_a_note(synth_table):
     r = ask({"question": "Frau 30, Zürich, Grippe und HPV?", "language": "de"}, synth_table)
     assert r["decision"] is not None and any("HPV" in n for n in r["notes"])
+
+
+@pytest.mark.parametrize(
+    "q, lang",
+    [
+        ("Homme 70 ans, Zurich, vaccin contre la grippe ? Et peut-il faire du sport après ?", "fr"),
+        ("Femme 68 ans, Berne, grippe aujourd'hui. Boire de l'alcool après ?", "fr"),
+    ],
+)
+def test_bare_closing_apres_is_after_care(q, lang, synth_table):
+    out = ask({"question": q, "language": lang}, synth_table)
+    assert out["decision"] is not None
+    assert any("après la vaccination" in n for n in out["notes"])

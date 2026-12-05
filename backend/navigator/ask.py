@@ -161,7 +161,8 @@ AFTERCARE = (r"\b(?:nebenwirkung\w*|impfreaktion\w*|effets?\s+(?:secondaires?|in
              r"(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r"\b[^.?!]{0,40}?\b" + _CARE + r"|"
              + _CARE + r"\b[^.?!]{0,40}?\b(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r")\b")
 # 'darf er danach duschen', 'boire de l'alcool ensuite': the vaccination is named elsewhere in the question
-_THEN = r"(?:danach|nachher|anschliessend|anschließend|ensuite|afterwards|after\s+that|après\s+(?:ça|cela))"
+# a bare closing 'après' ('faire du sport après ?') is French for 'afterwards'
+_THEN = r"(?:danach|nachher|anschliessend|anschließend|ensuite|afterwards|after\s+that|après\s+(?:ça|cela)|après(?=\s*(?:[?.!]|$)))"
 AFTERCARE_THEN = r"\b" + _THEN + r"\b[^.?!]{0,30}?\b" + _CARE + r"\b|\b" + _CARE + r"\b[^.?!]{0,30}?\b" + _THEN + r"(?![\w'])"
 _SIDE_EFFECT = re.compile(r"nebenwirkung|impfreaktion|effets?\s|side[- ]effect")
 # a stated absence of side effects ('Nebenwirkungen bisher keine', 'no side effects so far') is a fact, not a question
