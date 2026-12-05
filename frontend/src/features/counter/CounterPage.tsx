@@ -25,6 +25,7 @@ import {
   groupCitations,
   lastDoseVaccine,
   ROWS,
+  showYearOnly,
   toneOf,
   uniqueCites,
   verdictOf,
@@ -65,6 +66,7 @@ export function CounterPage() {
     addBooklet,
     resolveCheck,
     dropDose,
+    countCrossed,
     openCall,
     assignUnread,
     dismissUnread,
@@ -480,6 +482,11 @@ export function CounterPage() {
                     facts={s.facts}
                     vaccines={s.vaccines}
                     patientLang={s.patientLang ?? lang}
+                    shown={(d, l) =>
+                      showYearOnly(d, s.booklet.years, (year) =>
+                        i18n.t('yearOnlyDate', { ns: COUNTER_NS, lng: `${l}-CH`, year }),
+                      )
+                    }
                     onClose={() => setSheetOpen(false)}
                   />
                   {s.decision.coadministration && s.decision.vaccines.length > 1 ? (
@@ -504,6 +511,7 @@ export function CounterPage() {
                 onAdd={addDose}
                 onEdit={editDose}
                 minDate={minDose}
+                onCount={countCrossed}
               />
             </div>
             <aside className="cx-rail" aria-label={t('oneQuestion')}>
@@ -588,7 +596,12 @@ function ReceiptLine({
                             : 'checkStruck',
                     {
                       vaccine: meta?.vaccineLabel(String(r.from), lang) ?? String(r.from),
-                      date: r.to ? fmtDate(String(r.to), lang) : '',
+                      // a year written alone is named as that year, never as the day it is sent with
+                      date: /^\d{4}$/.test(String(r.to ?? ''))
+                        ? t('yearOnlyDate', { year: String(r.to) })
+                        : r.to
+                          ? fmtDate(String(r.to), lang)
+                          : '',
                     },
                   )
                 : lastDoseVaccine(r.field)

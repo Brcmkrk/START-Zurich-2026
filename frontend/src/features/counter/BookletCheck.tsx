@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { REFERENCE_DATE } from '../../lib/config';
 import { fmtDate, type Lang } from './format';
 import { Crop } from './Crop';
-import { noteParts, type CheckEntry } from './model';
+import { noteParts, type CheckEntry, type RowKey } from './model';
 import { ProductField } from './ProductField';
 import type { MetaLists } from './useMeta';
 import { COUNTER_NS } from './strings';
@@ -92,6 +92,15 @@ function CheckCard({
   const label = (v: string) => meta?.vaccineLabel(v, lang) ?? v;
   const vaccine = label(e.vaccine);
   const resolve = (date: string) => onResolve(e.id, date, chosen, product.trim() || null);
+  const year = e.year ?? null;
+  // only a year is written: no day is offered as a reading, the date is typed (inside that year) or the entry struck
+  const span =
+    year == null
+      ? null
+      : { min: `${String(year).padStart(4, '0')}-01-01`, max: `${String(year).padStart(4, '0')}-12-31` };
+  const max = span && span.max < REFERENCE_DATE ? span.max : REFERENCE_DATE;
+  // the typed day lies inside the written year and never before the birth date
+  const min = span && minDate ? (minDate > span.min ? minDate : span.min) : (span?.min ?? minDate ?? undefined);
   return (
     <section className="cx-q cx-check" data-tone="open" aria-labelledby={headId} aria-busy={busy || undefined}>
       <p className="cx-q-kicker">
@@ -128,7 +137,28 @@ function CheckCard({
         </select>
         <ProductField vaccine={chosen} value={product} disabled={busy} onChange={setProduct} />
       </div>
-      {e.doubts.length || e.note ? (
+      {year != null ? (
+        <div className="cx-check-why cx-check-year">
+          <p>{t('checkYear', { year })}</p>
+          {e.sameYear ? (
+            <p>{t('checkYearTwice')}</p>
+          ) : e.depends?.length ? (
+            <>
+              <p>{t('checkYearDepends')}</p>
+              <ul className="cx-check-depends">
+                {dependsByVaccine(e.depends).map(([v, rows]) => (
+                  <li key={v}>
+                    {label(v)}: {rows.map((r) => t(ROW_KEY[r])).join(', ')}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p>{t('checkYearNoDay')}</p>
+          )}
+          {e.note ? <p>{t('bookletNote', { note: noteText(e.note, t, label) })}</p> : null}
+        </div>
+      ) : e.doubts.length || e.note ? (
         <div className="cx-check-why">
           {e.doubts.length ? (
             <p>
@@ -143,9 +173,11 @@ function CheckCard({
         target={{ key: `check:${e.id}`, page: e.page, crop: e.crop, label: `${vaccine} · ${e.dateRaw || '?'}` }}
         compact
       />
-      <p className="cx-check-ask">{e.dates.length > 1 ? t('checkWhich') : t('checkOne')}</p>
+      <p className="cx-check-ask">
+        {year != null ? t('checkYearAsk') : e.dates.length > 1 ? t('checkWhich') : t('checkOne')}
+      </p>
       <ul className="cx-opts">
-        {e.dates.map((d) => (
+        {(year != null ? [] : e.dates).map((d) => (
           <li key={d}>
             <button type="button" className="cx-opt" disabled={busy} onClick={() => resolve(d)}>
               <span className="cx-opt-label">
@@ -170,8 +202,8 @@ function CheckCard({
                 id={otherId}
                 className="cx-input"
                 type="date"
-                min={minDate ?? undefined}
-                max={REFERENCE_DATE}
+                min={min}
+                max={max}
                 value={other}
                 onChange={(ev) => setOther(ev.target.value)}
                 autoFocus
@@ -185,7 +217,7 @@ function CheckCard({
             </form>
           ) : (
             <button type="button" className="cx-link" onClick={() => setTyping(true)}>
-              {t('checkOther')}
+              {year != null ? t('checkType') : t('checkOther')}
             </button>
           )}
         </li>
@@ -197,4 +229,24 @@ function CheckCard({
       </ul>
     </section>
   );
+}
+
+const ROW_KEY: Record<RowKey, string> = {
+  recommended: 'rowRec',
+  pharmacy: 'rowPh',
+  'coverage.today': 'rowToday',
+  'coverage.from_2027_01_01': 'row27',
+};
+
+/** Cell keys ("dtp_booster.coverage.today") grouped by vaccine, in order. */
+function dependsByVaccine(keys: string[]): [string, RowKey[]][] {
+  const out = new Map<string, RowKey[]>();
+  for (const k of keys) {
+    const at = k.indexOf('.');
+    const row = k.slice(at + 1) as RowKey;
+    if (at < 0 || !(row in ROW_KEY)) continue;
+    const v = k.slice(0, at);
+    out.set(v, [...(out.get(v) ?? []), row]);
+  }
+  return [...out];
 }

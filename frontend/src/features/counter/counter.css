@@ -2262,6 +2262,26 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   font-weight: 500;
 }
 
+/* ---------- booklet rows crossed out (listed, not counted) and year-only entries waiting for an assessable case ---------- */
+.cx-crossed,
+.cx-years {
+  margin-top: 6px;
+}
+.cx-dose[data-crossed='true'] .cx-dose-what,
+.cx-dose[data-crossed='true'] .cx-dose-date {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+.cx-dose[data-crossed='true'] .cx-dose-flag,
+.cx-dose[data-waiting='true'] .cx-dose-flag {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.cx-check-depends {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+
 /* ---------- a case opened from a phone call (#95): when, language, how it ended, the optional booklet ---------- */
 .cx-fromcall {
   display: flex;

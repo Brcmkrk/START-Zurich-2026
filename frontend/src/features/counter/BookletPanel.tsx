@@ -85,7 +85,13 @@ export function BookletStatus({
     read > 0
       ? t('bookletSummary', {
           pages: read,
-          count: counted + booklet.toCheck.length + booklet.unread.length + booklet.other.length,
+          count:
+            counted +
+            booklet.toCheck.length +
+            booklet.unread.length +
+            booklet.other.length +
+            booklet.crossed.length +
+            booklet.years.filter((y) => y.state === 'wait').length,
           assessed: counted,
         })
       : '',
@@ -287,6 +293,7 @@ export function BookletPanel({
   onAdd = () => undefined,
   onEdit = () => undefined,
   minDate = null,
+  onCount,
 }: {
   history: Dose[];
   booklet: BookletState;
@@ -302,6 +309,8 @@ export function BookletPanel({
   onEdit?: (key: string, vaccine: string, date: string, product: string | null) => void;
   /** The earliest day a dose can have (birth date, or the earliest the age allows). */
   minDate?: string | null;
+  /** Counts a row the booklet shows crossed out (the pharmacist's choice). */
+  onCount: (id: string) => void;
 }) {
   const { t } = useTranslation(COUNTER_NS);
   // doses from the booklet, and doses the person stated (the last-dose question): each can be changed or struck
@@ -311,15 +320,24 @@ export function BookletPanel({
   const headingId = useId();
   // the entry whose booklet page the evidence lens shows under the list (one at a time)
   const [shown, setShown] = useState<LensTarget | null>(null);
+  // a dose counted from a year written alone: shown as that year, never as the day it is sent with
+  const yearOf = (key: string) =>
+    booklet.years.find((y) => y.state === 'counted' && y.date && doseKey({ vaccine: y.vaccine, date: y.date }) === key);
+  const dateOf = (d: Dose, key: string) => {
+    const y = yearOf(key);
+    return y ? t('yearOnlyDate', { year: y.year }) : fmtDate(d.date, lang);
+  };
   const doseTarget = (d: Dose, key: string): LensTarget | null => {
-    const src = booklet.sources[key];
+    const y = yearOf(key);
+    const src = booklet.sources[key] ?? (y ? { page: y.page, crop: y.crop ?? null } : null);
     if (!src) return null;
-    const label = `${meta?.vaccineLabel(d.vaccine, lang) ?? d.vaccine} · ${fmtDate(d.date, lang)}`;
+    const label = `${meta?.vaccineLabel(d.vaccine, lang) ?? d.vaccine} · ${dateOf(d, key)}`;
     return { key: `dose:${key}`, page: src.page, crop: src.crop, label };
   };
   /** The dose being corrected (its key), or "add" for a dose the reader missed. */
   const [editing, setEditing] = useState<string | null>(null);
   const label = (v: string) => meta?.vaccineLabel(v, lang) ?? v;
+  const waiting = booklet.years.filter((y) => y.state === 'wait');
   return (
     <section className="cx-booklet" aria-labelledby={headingId}>
       <div className="cx-booklet-head">
@@ -337,7 +355,7 @@ export function BookletPanel({
         <ul className="cx-doses">
           {doses.map(({ d, i }) => {
             const key = doseKey(d);
-            const note = booklet.notes[key];
+            const note = booklet.notes[key] ?? yearOf(key)?.note;
             const target = doseTarget(d, key);
             if (editing === key)
               return (
@@ -365,7 +383,7 @@ export function BookletPanel({
                   {meta?.vaccineLabel(d.vaccine, lang) ?? d.vaccine}
                   {d.product ? <span className="cx-dose-product"> · {d.product}</span> : null}
                 </span>
-                <span className="cx-dose-date">{fmtDate(d.date, lang)}</span>
+                <span className="cx-dose-date">{dateOf(d, key)}</span>
                 {d.confirmed === false ? (
                   <span className="cx-dose-act">
                     <span className="cx-dose-flag">{t('bookletToCheck')}</span>
@@ -389,7 +407,7 @@ export function BookletPanel({
                       type="button"
                       className="cx-link"
                       disabled={busy}
-                      aria-label={t('editAria', { vaccine: label(d.vaccine), date: fmtDate(d.date, lang) })}
+                      aria-label={t('editAria', { vaccine: label(d.vaccine), date: dateOf(d, key) })}
                       onClick={() => setEditing(key)}
                     >
                       {t('edit')}
@@ -409,6 +427,67 @@ export function BookletPanel({
             );
           })}
         </ul>
+      ) : null}
+      {waiting.length ? (
+        <div className="cx-years">
+          <p className="cx-booklet-note">{t('bookletYears')}</p>
+          <ul className="cx-doses">
+            {waiting.map((y) => {
+              const what = meta?.vaccineLabel(y.vaccine, lang) ?? y.vaccine;
+              const date = t('yearOnlyDate', { year: y.year });
+              return (
+                <li key={y.id} className="cx-dose" data-waiting="true">
+                  <span className="cx-dose-what">
+                    {what}
+                    {y.product ? <span className="cx-dose-product"> · {y.product}</span> : null}
+                  </span>
+                  <span className="cx-dose-date">{date}</span>
+                  <span className="cx-dose-act">
+                    <span className="cx-dose-flag">{t('bookletYearsFlag')}</span>
+                  </span>
+                  <span className="cx-dose-lens">
+                    <ShowInBookletButton
+                      target={{ key: `year:${y.id}`, page: y.page, crop: y.crop, label: `${what} · ${date}` }}
+                      onShow={setShown}
+                    />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+      {booklet.crossed.length ? (
+        <div className="cx-crossed">
+          <p className="cx-booklet-note">{t('bookletCrossed')}</p>
+          <ul className="cx-doses">
+            {booklet.crossed.map((c) => {
+              const what = c.product || (c.vaccine ? (meta?.vaccineLabel(c.vaccine, lang) ?? c.vaccine) : '?');
+              const date = c.dateRaw || '?';
+              return (
+                <li key={c.id} className="cx-dose" data-crossed="true">
+                  <span className="cx-dose-what">{what}</span>
+                  <span className="cx-dose-date">{date}</span>
+                  <span className="cx-dose-act">
+                    <span className="cx-dose-flag">{t('bookletCrossedFlag')}</span>
+                    {c.vaccine && c.dates.length ? (
+                      <button type="button" className="cx-link" disabled={busy} onClick={() => onCount(c.id)}>
+                        {t('bookletCountAnyway')}
+                      </button>
+                    ) : null}
+                  </span>
+                  {c.remark ? <span className="cx-dose-note">{t('bookletNote', { note: c.remark })}</span> : null}
+                  <span className="cx-dose-lens">
+                    <ShowInBookletButton
+                      target={{ key: `crossed:${c.id}`, page: c.page, crop: c.crop, label: `${what} · ${date}` }}
+                      onShow={setShown}
+                    />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ) : null}
       {booklet.other.length ? (
         <div className="cx-other">
