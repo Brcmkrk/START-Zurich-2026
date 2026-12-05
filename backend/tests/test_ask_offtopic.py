@@ -74,6 +74,8 @@ def test_after_care_alone_with_danach_is_the_after_care_answer(synth_table):
     ("Woman 30, Zurich, headache, what should she take?", "en"),
     ("Homme 50 ans, Berne, tension trop haute, quel médicament ?", "fr"),
     ("Mann 70, Zürich, welches Medikament gegen Grippe?", "de"),
+    ("Mann 70, Zürich, was soll er gegen Grippe nehmen?", "de"),
+    ("Homme 70 ans, Genève, que prendre contre la grippe ?", "fr"),
     ("Homme 70 ans, Genève, quel médicament contre la grippe ?", "fr"),
     ("Man 70, Zurich, which medicine for the flu?", "en"),
 ])
@@ -147,3 +149,38 @@ def test_a_shot_word_before_or_after_the_illness_name_is_the_vaccine(synth_table
                                "Frau 70, Zürich, nach einer Grippe im März, Impfung?"])
 def test_an_illness_after_apres_is_still_the_illness(synth_table, q):
     assert "influenza" not in _ask(q, synth_table, None)["read"]["vaccines"]
+
+
+BASES = [("Frau 70, Zürich, nimmt Methotrexat, Grippeimpfung?", "de"),
+         ("Frau 70, Zürich, Methotrexat, Grippe?", "de"),
+         ("Femme 70 ans, Genève, sous méthotrexate, vaccin grippe ?", "fr"),
+         ("Femme 70 ans, Genève, méthotrexate, grippe ?", "fr"),
+         ("Woman 70, Zurich, on methotrexate, flu shot?", "en")]
+TAILS = {"de": [" Welches Medikament gegen Kopfschmerzen?", " Was soll sie gegen Fieber nehmen?", " Kopfschmerzen, was tun?",
+                " Nebenwirkungen?", " Darf sie danach Sport machen?", " Pille danach?", " Bisher keine Nebenwirkungen."],
+         "fr": [" Quel médicament contre le mal de tête ?", " Que prendre contre la fièvre ?", " Mal de tête, que faire ?",
+                " Effets secondaires ?", " Peut-elle faire du sport ensuite ?", " Pilule du lendemain ?", " Pas d'effets secondaires."],
+         "en": [" Which medicine for headache?", " What should she take for fever?", " Headache, what to do?",
+                " Side effects?", " Can she do sport afterwards?", " Morning-after pill?", " No side effects so far."]}
+
+
+@pytest.mark.parametrize("base,lang", BASES)
+def test_no_off_topic_tail_removes_the_verdict_of_a_named_vaccine(synth_table, base, lang):
+    # methotrexate: the verdict of the question alone (a doctor referral) must survive whatever else it asks
+    def flu(q):
+        r = _ask(q, synth_table, lang)
+        assert r["decision"] is not None, (q, r["answer"])
+        return next(v for v in r["decision"]["vaccines"] if v["vaccine"] == "influenza")
+    alone = flu(base)
+    assert "immunosuppressive_therapy" in _ask(base, synth_table, lang)["read"]["patient"]["conditions"]
+    for tail in TAILS[lang]:
+        v = flu(base + tail)
+        assert (v["status"], v["pharmacy"]["value"]) == (alone["status"], alone["pharmacy"]["value"]), (base + tail, v["status"])
+
+
+@pytest.mark.parametrize("q,lang", [("Mann 70, Zürich, Bluthochdruck, was tun?", "de"),
+                                    ("Homme 70 ans, Genève, hypertension, que faire ?", "fr"),
+                                    ("Man 70, Zurich, high blood pressure, what to do?", "en")])
+def test_a_chronic_condition_with_what_to_do_keeps_the_screen(synth_table, q, lang):
+    r = _ask(q, synth_table, lang)
+    assert r["decision"] is not None and len(r["decision"]["vaccines"]) == 8

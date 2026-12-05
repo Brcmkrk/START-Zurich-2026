@@ -173,16 +173,15 @@ MEDICINE_QUESTION = (r"\bwas\s+(?:\w+\s+){0,4}?(?:nehmen|einnehmen|geben)\b|"
                      r"\bquel(?:le)?s?\s+(?:\w+\s+)?(?:médicament|traitement|remède|comprimé|pommade|sirop)s?\b|"
                      r"\bwhat\s+(?:\w+\s+){0,4}?(?:take|give)\b|"
                      r"\bwhich\s+(?:\w+\s+)?(?:medicines?|medications?|drugs?|tablets?|pills?|treatments?)\b")
-# a medicine asked against an illness the vaccine also names ('welches Medikament gegen Grippe'): treatment, no vaccine
-MEDICINE_AGAINST = r"(?:" + MEDICINE_QUESTION + r")[^.?!]{0,25}?\b(?:gegen|contre|for|against)\b"
 # 'was tun', 'que faire', 'what to do' asked about a symptom or a disorder
 DO_QUESTION = (r"\bwas\s+(?:\w+\s+){0,3}?(?:tun|machen|hilft|helfen)\b|\bque\s+(?:\w+\s+){0,3}?faire\b|"
                r"\bqu'est-ce\s+qu[ei']\s*(?:\w+\s+){0,3}?faire\b|\bwhat\s+(?:\w+\s+){0,3}?(?:do|helps?)\b")
+# acute complaints only: a chronic condition ('Bluthochdruck, was tun?') is a fact the eight-vaccine screen uses
 _SYMPTOM_WORDS = (r"kopfschmerz\w*|kopfweh|fieber\w*|schmerz\w*|husten|schnupfen|halsweh|halsschmerz\w*|durchfall|übelkeit|"
-           r"erbrechen|blutdruck|ausschlag|juckreiz|verstopfung|sodbrennen|migräne|schlaflos\w*|"
+           r"erbrechen|ausschlag|juckreiz|verstopfung|sodbrennen|migräne|schlaflos\w*|"
            r"fièvre|douleur\w*|mal\s+(?:de|à|au|aux)\s+\w+|maux\s+de\s+\w+|toux|rhume|diarrhée|nausée\w*|vomissement\w*|"
-           r"tension|hypertension|éruption|démangeaison\w*|insomnie|constipation|migraine|brûlures?\s+d'estomac|"
-           r"headache|fever|pain|cough|cold|sore\s+throat|diarrh\w*|nausea|vomiting|blood\s+pressure|rash|itch\w*|"
+           r"éruption|démangeaison\w*|insomnie|constipation|migraine|brûlures?\s+d'estomac|"
+           r"headache|fever|pain|cough|cold|sore\s+throat|diarrh\w*|nausea|vomiting|rash|itch\w*|"
            r"insomnia|heartburn")
 SYMPTOM = r"\b(?:" + _SYMPTOM_WORDS + r")\b"
 # a symptom after a vaccination ('Schmerzen im Arm nach der Grippeimpfung, was tun?'): an after-care question, but it can
@@ -197,6 +196,22 @@ ELIGIBILITY = (r"\b(?:fällig|empfohlen|empfiehlt|bezahlt|zahlt|kasse|krankenkas
                r"impfen\s+lassen|se\s+faire\s+vacciner|get\s+(?:the|a|her|his)\s+\w+\s+(?:shot|jab|vaccine))\b")
 # Liechtenstein: the cantonal table covers the 26 cantons only
 LIECHTENSTEIN = r"\b(?:liechtenstein\w*|vaduz|schaan|triesen\w*|balzers|ruggell)\b"
+
+
+def _medicine_for_illness(t: str, med: re.Match) -> bool:
+    """'welches Medikament gegen Grippe?', 'was soll er gegen Grippe nehmen?', 'que prendre contre la grippe ?': a medicine
+    asked against the illness a vaccine is named after. True only when the illness stands in the medicine question's own
+    sentence after gegen/contre/for/against and no vaccine is named anywhere else, so a vaccine asked beside a medicine
+    question ('Grippe? Welches Medikament gegen Kopfschmerzen?') keeps its verdict."""
+    if med.re.pattern != MEDICINE_QUESTION:
+        return False
+    a = max(t.rfind(c, 0, med.start()) for c in ".;!?") + 1
+    ends = [i for i in (t.find(c, med.start()) for c in ".;!?") if i >= 0]
+    b = min(ends) if ends else len(t)
+    named = lambda s: any(re.search(r"(?<![\w-])" + re.escape(w) + GERMAN_SUFFIX + r"(?![\w])", s)
+                          for ws in VACCINE_WORDS.values() for w in ws)
+    against = re.search(r"\b(?:gegen|contre|for|against)\b(.*)", t[a:b])
+    return bool(against and named(against.group(1)) and not named(_mask(t, [(a, b)])))
 
 
 def _pointer(name: str) -> dict:
@@ -2707,8 +2722,7 @@ def extract(question: str) -> dict:
             re.search(r"(?<![\w-])" + re.escape(w) + GERMAN_SUFFIX + r"(?![\w])", rest)
             for ws in VACCINE_WORDS.values() for w in ws)
         off_topic = {"kind": "aftercare", "words": span(care), "only": not asks_vaccine and care not in symptoms}
-    elif other and not oos and not general and not hist and (
-            not vaccines or (other.re.pattern == MEDICINE_QUESTION and re.search(MEDICINE_AGAINST, t_all))):
+    elif other and not oos and not general and not hist and (not vaccines or _medicine_for_illness(t_all, other)):
         off_topic = {"kind": "not_vaccination", "words": span(other), "only": True}
     permission = re.search(PERMISSION_QUESTION, t_all)
     if permission and (re.search(MALE, t_all) or re.search(FEMALE, t_all) or re.search(FIRST_PERSON, t_all)):

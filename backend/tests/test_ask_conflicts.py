@@ -119,3 +119,12 @@ def test_a_wish_alone_leaves_pregnancy_unread(synth_table, q, lang):
 def test_a_stated_pregnancy_is_still_read(synth_table, q, lang):
     r = ask({"question": q, "language": lang}, synth_table)
     assert r["read"]["patient"].get("pregnant") is True
+
+
+@pytest.mark.parametrize("q,lang", [("Frau 30, Zürich, Keuchhusten-Impfung, schwanger?", "de"),
+                                    ("Femme 30 ans, Genève, vaccin coqueluche, enceinte ?", "fr")])
+def test_an_open_pregnancy_question_is_asked_not_assumed(synth_table, q, lang):
+    # main read a bare 'schwanger?' as pregnant; it is a question, so the engine asks it where it changes a verdict
+    r = ask({"question": q, "language": lang}, synth_table)
+    assert "pregnant" not in r["read"]["patient"]
+    assert _q(r)["field"] == "pregnant"
