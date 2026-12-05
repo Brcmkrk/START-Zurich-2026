@@ -13,7 +13,7 @@ import type { Question } from '../../types/api';
 import { BookletImagesProvider } from '../booklet/imageStore';
 import { applyIncomingCallToForm } from '../calls/callBridge';
 import { IncomingCallsPanel } from '../calls/IncomingCallsPanel';
-import { useOptionalVoiceDesk } from '../voice-agent/VoiceDeskProvider';
+import { useOnCallOpened, useOptionalVoiceDesk } from '../voice-agent/VoiceDeskProvider';
 import { DemoLoader } from '../evidence-lens/DemoLoader';
 import { EvidenceLensProvider } from '../evidence-lens/EvidenceStore';
 import { HistoryEntrySection } from '../history/HistoryEntrySection';
@@ -261,15 +261,9 @@ export function AssessmentPage() {
     [session, setValue, submitWith],
   );
 
-  // "Open" on the callback queue of another view (counter, Voice agent): the app navigated here; open it once.
+  // "Open" on any callback queue (counter, Voice agent, this page): the call becomes this form's case as well.
   const desk = useOptionalVoiceDesk();
-  const pendingOpen = desk?.pendingOpen ?? null;
-  const takePendingOpen = desk?.takePendingOpen;
-  useEffect(() => {
-    if (!pendingOpen || !takePendingOpen) return;
-    const entry = takePendingOpen();
-    if (entry) handleOpenCall(entry);
-  }, [pendingOpen, takePendingOpen, handleOpenCall]);
+  useOnCallOpened(handleOpenCall);
 
   const controls = useMemo<AssessmentControls>(
     () => ({
@@ -352,7 +346,7 @@ export function AssessmentPage() {
 
             {session.justCleared && <Alert tone="success">{t('assessment.cleared')}</Alert>}
 
-            <IncomingCallsPanel onOpenCall={handleOpenCall} />
+            <IncomingCallsPanel onOpenCall={desk ? (entry) => desk.openCall(entry, { stay: true }) : handleOpenCall} />
 
             {errorItems.length > 0 && (
               <Alert tone="error" live="polite" title={t('assessment.errorSummary', { count: errorItems.length })}>

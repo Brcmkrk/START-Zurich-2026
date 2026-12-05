@@ -30,7 +30,8 @@ export interface DeskStream {
 export type DeskConnect = (url: string) => DeskStream;
 
 const CLOSED = 2;
-const RETRY_MS = [2000, 4000, 8000, 10_000];
+/** As the callback queue's polling (#88): 5 s, then 15 s, then every 60 s while /voice-desk does not answer. */
+export const RETRY_MS = [5000, 15_000, 60_000] as const;
 
 function browserConnect(): DeskConnect | null {
   if (typeof window === 'undefined' || typeof window.EventSource === 'undefined') return null;
@@ -44,11 +45,18 @@ export interface VoiceDesk {
   hangup: () => Promise<boolean>;
   confirm: (line: string) => Promise<boolean>;
   markDone: (id: string) => Promise<boolean>;
-  /** Open a callback entry in the assessment (navigates there). */
-  openCall: (entry: IncomingCallEntry) => void;
-  /** The entry the assessment should open next, once. */
-  pendingOpen: IncomingCallEntry | null;
-  takePendingOpen: () => IncomingCallEntry | null;
+  /**
+   * Opens a callback entry as the current case: the counter and the assessment form each take its facts and ask
+   * /api/decide. By default the app then shows the counter; `stay` keeps the current view (the assessment's own queue).
+   */
+  openCall: (entry: IncomingCallEntry, options?: { stay?: boolean }) => void;
+  /** The call opened last, with a number that grows on every open (the same call opened twice is opened twice). */
+  opened: OpenedCall | null;
+}
+
+export interface OpenedCall {
+  entry: IncomingCallEntry;
+  seq: number;
 }
 
 const DeskContext = createContext<VoiceDesk | null>(null);
@@ -71,8 +79,7 @@ export function VoiceDeskProvider({
   const [defaultConnect] = useState(browserConnect);
   const connect = connectProp === undefined ? defaultConnect : connectProp;
   const [state, dispatch] = useReducer(deskReducer, OFFLINE);
-  const [pendingOpen, setPendingOpen] = useState<IncomingCallEntry | null>(null);
-  const pendingRef = useRef<IncomingCallEntry | null>(null);
+  const [opened, setOpened] = useState<OpenedCall | null>(null);
   const onOpenRef = useRef(onOpenCall);
   onOpenRef.current = onOpenCall;
 
@@ -108,7 +115,7 @@ export function VoiceDeskProvider({
         // The browser retries a dropped stream by itself; a refused one (the proxy answers 502) stays closed.
         if (s.readyState === CLOSED && !stopped) {
           s.close();
-          const wait = RETRY_MS[Math.min(failures, RETRY_MS.length - 1)];
+          const wait = RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]!;
           failures += 1;
           timer = window.setTimeout(start, wait);
         }
@@ -135,21 +142,14 @@ export function VoiceDeskProvider({
     if (ok) dispatch({ type: 'done', id }); // the loop also publishes the shorter inbox to every tab
     return ok;
   }, []);
-  const openCall = useCallback((entry: IncomingCallEntry) => {
-    pendingRef.current = entry;
-    setPendingOpen(entry);
-    onOpenRef.current?.();
-  }, []);
-  const takePendingOpen = useCallback(() => {
-    const entry = pendingRef.current;
-    pendingRef.current = null;
-    setPendingOpen(null);
-    return entry;
+  const openCall = useCallback((entry: IncomingCallEntry, options?: { stay?: boolean }) => {
+    setOpened((prev) => ({ entry, seq: (prev?.seq ?? 0) + 1 }));
+    if (!options?.stay) onOpenRef.current?.();
   }, []);
 
   const value = useMemo<VoiceDesk>(
-    () => ({ state, answer, hangup, confirm, markDone, openCall, pendingOpen, takePendingOpen }),
-    [state, answer, hangup, confirm, markDone, openCall, pendingOpen, takePendingOpen],
+    () => ({ state, answer, hangup, confirm, markDone, openCall, opened }),
+    [state, answer, hangup, confirm, markDone, openCall, opened],
   );
   return <DeskContext.Provider value={value}>{children}</DeskContext.Provider>;
 }
@@ -163,4 +163,20 @@ export function useVoiceDesk(): VoiceDesk {
   const desk = useContext(DeskContext);
   if (!desk) throw new Error('useVoiceDesk needs a VoiceDeskProvider');
   return desk;
+}
+
+/**
+ * Runs `handler` once for every call opened after this component mounted (a view remounted by "clear" does not
+ * open the last call again). Outside a VoiceDeskProvider it never runs.
+ */
+export function useOnCallOpened(handler: (entry: IncomingCallEntry) => void): void {
+  const opened = useContext(DeskContext)?.opened ?? null;
+  const seen = useRef(opened?.seq ?? 0);
+  const handlerRef = useRef(handler);
+  handlerRef.current = handler;
+  useEffect(() => {
+    if (!opened || opened.seq <= seen.current) return;
+    seen.current = opened.seq;
+    handlerRef.current(opened.entry);
+  }, [opened]);
 }

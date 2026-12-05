@@ -522,7 +522,8 @@ test.describe('booklet first on the Impfberatung', () => {
     await openCounter(page);
     const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
     await expect(nav).toHaveCount(1);
-    await expect(nav.getByRole('button')).toHaveText(['Impfberatung', 'Ausführliche Anamnese', 'Referenzquellen', 'Über VaxGuide CH']);
+    // the Voice agent (#95) sits next to the Impfberatung
+    await expect(nav.getByRole('button')).toHaveText(['Impfberatung', 'Sprachagent', 'Ausführliche Anamnese', 'Referenzquellen', 'Über VaxGuide CH']);
     await expect(nav.getByRole('button', { name: 'Impfberatung' })).toHaveAttribute('aria-current', 'page');
     const steps = page.getByRole('heading', { level: 2 });
     await expect(steps.nth(0)).toHaveText(/Impfausweis/);

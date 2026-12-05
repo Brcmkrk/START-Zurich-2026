@@ -18,6 +18,8 @@ import { viewHeadingId, type View } from './views';
  * All views stay mounted and inactive ones are hidden, so moving between them never loses a case or form input.
  * Clearing the form starts a new form session only; the Impfberatung keeps its case until its own "Neuer Fall".
  * The voice desk (#95) is one live connection to the local voice loop for the whole tab: the Voice agent view, the
+ * badge in the top bar and the callback queue on the counter and the assessment read it. Opening a call from the
+ * queue lands on the counter, which runs the call's facts through /api/decide like a typed case.
  */
 export function App() {
   const { sessionId } = useAssessmentSession();
@@ -35,10 +37,10 @@ export function App() {
     window.scrollTo({ top: 0 });
   }, [view]);
 
-  const openAssessment = useCallback(() => navigate('assessment'), [navigate]);
+  const openCounter = useCallback(() => navigate('counter'), [navigate]);
 
   return (
-    <VoiceDeskProvider onOpenCall={openAssessment}>
+    <VoiceDeskProvider onOpenCall={openCounter}>
       <div className="flex min-h-screen flex-col">
         <SkipLink targetId="main" />
         <AppHeader view={view} onNavigate={navigate} />

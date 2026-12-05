@@ -13,8 +13,11 @@ import { VoiceAgentPage } from '../features/voice-agent/VoiceAgentPage';
 import { VoiceDeskProvider, type DeskConnect, type DeskStream } from '../features/voice-agent/VoiceDeskProvider';
 import { VoiceNavBadge } from '../features/voice-agent/VoiceNavBadge';
 import type { IncomingCallEntry } from '../lib/api/voiceDesk';
+import '../features/counter/strings';
+import decideSuccess from './fixtures/contract-v05/decide.success.json';
 
 const t = (key: string, o?: Record<string, unknown>) => i18n.t(key, o);
+const tc = (key: string, o?: Record<string, unknown>) => i18n.t(key, { ns: 'counter', ...o });
 
 // ---- fictional data -------------------------------------------------------------------------------------------
 const ENTRY: IncomingCallEntry = {
@@ -174,6 +177,9 @@ function stubFetch(loop?: FakeLoop) {
       return new Response(null, { status: 204 });
     }
     if (url.startsWith('/voice-desk/')) return new Response(null, { status: 204 });
+    if (url.endsWith('/api/decide')) {
+      return new Response(JSON.stringify(decideSuccess), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
     throw new TypeError('Failed to fetch');
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -316,11 +322,15 @@ describe('Voice agent view', { timeout: 20_000 }, () => {
     expect(screen.queryByRole('button', { name: t('voiceAgent.answer') })).not.toBeInTheDocument();
     expect(loop.opened).toBe(1);
 
-    // the loop starts: the next retry connects and the view follows
+    // the loop starts: no retry before 5 s (#88's backoff), then the next retry connects and the view follows
     loop.up = true;
     loop.publish({ type: 'standby', ringing: true });
     await act(async () => {
-      vi.advanceTimersByTime(2500);
+      vi.advanceTimersByTime(4900);
+    });
+    expect(loop.opened).toBe(1);
+    await act(async () => {
+      vi.advanceTimersByTime(200);
     });
     await act(async () => {});
     expect(loop.opened).toBe(2);
@@ -451,7 +461,7 @@ describe('Voice agent view', { timeout: 20_000 }, () => {
   });
 });
 
-// ---- the whole app: top bar, Counter queue, Open into the assessment, nothing stored ----------------------------
+// ---- the whole app: top bar, Counter queue, Open into the counter and the assessment, nothing stored ----------------------------
 class GlobalSource extends FakeStream {
   static loop: FakeLoop;
   constructor(_url: string) {
@@ -462,10 +472,10 @@ class GlobalSource extends FakeStream {
 }
 
 describe('Voice agent in the app', { timeout: 30_000 }, () => {
-  it('top-bar item with badge, the queue on the counter, Open fills the assessment; nothing reaches storage', async () => {
+  it('top-bar item with badge; Open runs the call through /api/decide on the counter and fills the form; nothing stored', async () => {
     const user = userEvent.setup();
     const loop = new FakeLoop();
-    stubFetch(loop);
+    const fetchMock = stubFetch(loop);
     loop.addCall(ENTRY);
     GlobalSource.loop = loop;
     vi.stubGlobal('EventSource', GlobalSource);
@@ -476,16 +486,51 @@ describe('Voice agent in the app', { timeout: 30_000 }, () => {
         <App />
       </AppProviders>,
     );
+    // the counter is the landing view; the Voice agent item sits next to it
+    expect(screen.getByRole('button', { name: t('nav.counter') })).toHaveAttribute('aria-current', 'page');
     const voiceNav = await screen.findByRole('button', { name: new RegExp(`^${t('nav.voice')}`) });
     await waitFor(() => expect(within(voiceNav).getByTestId('voice-badge')).toHaveTextContent('1'));
 
-    await user.click(screen.getByRole('button', { name: t('nav.counter') }));
     const counterQueue = await screen.findByRole('region', { name: t('incomingCalls.title') });
     expect(within(counterQueue).getByText(t('incomingCalls.caller', { time: '15:40' }))).toBeVisible();
+    // the facts in the row are named in the screen's language, never as keys or raw values
+    expect(within(counterQueue).getByText(new RegExp(`${t('safety.short.immunodeficiency')}: ${t('common.no')}`))).toBeVisible();
 
     await user.click(within(counterQueue).getByRole('button', { name: t('incomingCalls.open') }));
+    // the counter holds the call as its case, marked as coming from the phone
+    const origin = await screen.findByRole('region', { name: tc('fromCall', { time: '15:40' }) });
+    expect(within(origin).getByText(tc('fromCallComplete'))).toBeVisible();
+    expect(within(origin).getByRole('button', { name: tc('fromCallSkip') })).toBeVisible();
+    const announced = [...document.querySelectorAll('[aria-live="polite"]')].map((el) => el.textContent);
+    expect(announced).toContain(tc('fromCall', { time: '15:40' }));
+
+    // the answer comes from a fresh /api/decide run with the call's facts, never from the call's own engine block
+    await waitFor(() => {
+      const decides = fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/decide'));
+      const bodies = decides.map(([, init]) => JSON.parse(String(init?.body)) as { vaccines?: string[]; patient: Record<string, unknown> });
+      expect(bodies).toContainEqual(
+        expect.objectContaining({ vaccines: ['herpes_zoster'], patient: { canton: 'ZH', age_years: 55, immunodeficiency: 'none' } }),
+      );
+    });
+    expect((await screen.findAllByText(decideSuccess.vaccines[1]!.recommended.reason)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(ENTRY.headline!)).not.toBeInTheDocument();
+
+    // no booklet came with the call: go on without it, and add it back later
+    await user.click(within(origin).getByRole('button', { name: tc('fromCallSkip') }));
+    expect(within(origin).getByText(new RegExp(tc('fromCallSkipped')))).toBeVisible();
+
+    // the form holds the same call
+    await user.click(screen.getByRole('button', { name: t('nav.assessment') }));
     expect(await screen.findByRole('heading', { level: 1, name: t('assessment.title') })).toBeVisible();
     await waitFor(() => expect(screen.getByLabelText(new RegExp(`^${t('patient.ageYears.label')}`))).toHaveValue('55'));
+
+    // "Called back" on the counter: the row goes, the case stays
+    await user.click(screen.getByRole('button', { name: t('nav.counter') }));
+    const queueAgain = screen.getByRole('region', { name: t('incomingCalls.title') });
+    await user.click(within(queueAgain).getByRole('button', { name: t('incomingCalls.calledBack') }));
+    await waitFor(() => expect(screen.queryByText(t('incomingCalls.caller', { time: '15:40' }))).not.toBeInTheDocument());
+    expect(fetchMock.mock.calls.some(([u]) => String(u) === '/voice-desk/calls/done')).toBe(true);
+    expect(screen.getByRole('region', { name: tc('fromCall', { time: '15:40' }) })).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: new RegExp(`^${t('nav.voice')}`) }));
     expect(await screen.findByRole('heading', { level: 1, name: t('voiceAgent.title') })).toBeVisible();

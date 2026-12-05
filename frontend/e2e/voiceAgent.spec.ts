@@ -3,11 +3,12 @@
  * Voice agent view (#95) end to end, against `vite preview`, with a fake voice loop instead of voice/monitor.py:
  * the loop's state lives here in the test (like the real loop holds it), every tab's event stream gets a replay of it
  * on connect and every event after, and the desk buttons (POST /voice-desk/answer | hangup | confirm | calls/done)
- * change it. Two tabs of one browser: one on the Voice agent view, one on the assessment. Fictional data only.
+ * change it. Two tabs of one browser: one on the Voice agent view, one on the assessment; and a call opened from the
+ * callback queue into the counter (the landing view). Fictional data only.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
-import { escapeRe, h1, nav, noBackend, tr, type Locale } from './support';
+import { escapeRe, h1, mockApi, nav, noBackend, tr, type Locale } from './support';
 
 const L: Locale = 'de-CH';
 
@@ -111,15 +112,88 @@ const caller = (time: string) => tr(L, 'incomingCalls.caller', { time });
 const shown = (page: Page, text: string) => page.getByText(text).filter({ visible: true });
 
 test.describe('Voice agent', () => {
-  test('says the agent is off when /voice-desk does not answer: no error, no badge', async ({ page }) => {
+  test('says the agent is off when /voice-desk does not answer: no error, no badge, quiet backoff', async ({ page }) => {
     await noBackend(page);
-    await page.route('**/voice-desk/**', (r) => r.fulfill({ status: 502, body: '' }));
+    const tries: number[] = [];
+    await page.route('**/voice-desk/**', (r) => {
+      tries.push(Date.now());
+      return r.fulfill({ status: 502, body: '' });
+    });
+    const logged: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error' || m.type() === 'warning') logged.push(`${m.text()} @ ${m.location().url}`);
+    });
     await page.goto('/');
     await voiceNav(page).click();
     await expect(h1(page, L, 'voiceAgent.title')).toBeVisible();
     await expect(page.getByRole('heading', { name: tr(L, 'voiceAgent.offTitle') })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(badge(page)).toHaveCount(0);
+    // #88's backoff: one try at load, the next after 5 s, none in between; the app itself logs nothing about it
+    await page.waitForTimeout(3000);
+    expect(tries).toHaveLength(1);
+    await expect.poll(() => tries.length, { timeout: 6000 }).toBe(2);
+    expect(tries[1]! - tries[0]!).toBeGreaterThanOrEqual(4500);
+    // the browser's own network line, once per try; the app logs nothing (no warning, no error, no stack)
+    expect(logged.filter((line) => !line.startsWith('Failed to load resource'))).toEqual([]);
+    expect(logged.filter((line) => line.includes('/voice-desk/'))).toHaveLength(tries.length);
+  });
+
+  test('opens a call from the queue into the counter: fresh /api/decide, keyboard only, axe-clean, Called back', async ({
+    context,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium');
+    const loop = new FakeLoop();
+    await withLoop(context, loop);
+    const page = await context.newPage();
+    loop.pages = [page];
+    const api = await mockApi(page);
+    await page.goto('/');
+    // the counter is the landing view; its queue lists the call
+    await expect(nav(page, L).getByRole('button', { name: tr(L, 'nav.counter') })).toHaveAttribute('aria-current', 'page');
+    const queue = page.getByRole('region', { name: tr(L, 'incomingCalls.title') }).filter({ visible: true });
+    await expect(queue.getByText(caller('09:15'))).toBeVisible();
+
+    // open it with the keyboard
+    await queue.getByRole('button', { name: tr(L, 'incomingCalls.open') }).press('Enter');
+    const origin = page.getByRole('region', { name: 'Aus Telefonanruf 09:15' });
+    await expect(origin).toBeVisible();
+    await expect(origin).toContainText('Am Telefon wurden alle Fragen beantwortet.');
+    // announced: a polite live region, present before the call was opened, now names it
+    await expect(page.locator('[aria-live="polite"]').filter({ hasText: /^Aus Telefonanruf 09:15$/ })).toHaveCount(1);
+    // the answers come from a new /api/decide run with the call's facts
+    await expect.poll(() => api.decide.length).toBeGreaterThan(0);
+    expect(api.decide[0]).toMatchObject({ language: 'de', vaccines: ['influenza'], patient: { canton: 'ZH', age_years: 67 } });
+    await expect(page.locator('.cx-answer-word').first()).toBeVisible();
+
+    // accessibility of the counter holding a phone call (WCAG 2.2 AA, serious and critical)
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    const severe = axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+
+    // no booklet with a call: continue without it, by keyboard
+    await origin.getByRole('button', { name: 'Ohne Impfausweis weiter' }).press('Enter');
+    await expect(origin).toContainText('Ohne Impfausweis, bis die Person ihn bringt.');
+
+    // the form holds the same call
+    await nav(page, L).getByRole('button', { name: tr(L, 'nav.assessment') }).press('Enter');
+    await expect(page.getByLabel(new RegExp(`^${escapeRe(tr(L, 'patient.ageYears.label'))}`))).toHaveValue('67');
+
+    // Called back, by keyboard, on the counter: the row goes, the case stays
+    await nav(page, L).getByRole('button', { name: tr(L, 'nav.counter') }).press('Enter');
+    await queue.getByRole('button', { name: tr(L, 'incomingCalls.calledBack') }).press('Enter');
+    await expect(page.getByText(caller('09:15'))).toHaveCount(0);
+    expect(loop.posts).toContainEqual({ name: 'calls/done', body: { id: ENTRY.id } });
+    await expect(origin).toBeVisible();
+
+    const state = await page.evaluate(() => ({
+      local: Object.keys(localStorage).filter((k) => k !== 'vaxguide.language'),
+      session: sessionStorage.length,
+      search: location.search,
+      hash: location.hash,
+    }));
+    expect(state).toEqual({ local: [], session: 0, search: '', hash: '' });
   });
 
   test('two tabs: answer, follow and hang up in one while the assessment is used in the other', async ({ context, browserName }) => {
@@ -135,7 +209,9 @@ test.describe('Voice agent', () => {
       await expect(badge(p)).toHaveText(/1/);
     }
 
-    // tab 1: the Voice agent view; tab 2 stays on the assessment
+    // tab 1: the Voice agent view; tab 2 goes to the assessment
+    await nav(form, L).getByRole('button', { name: tr(L, 'nav.assessment') }).click();
+    await expect(h1(form, L, 'assessment.title')).toBeVisible();
     await voiceNav(desk).click();
     await expect(h1(desk, L, 'voiceAgent.title')).toBeVisible();
     await expect(desk.getByRole('heading', { name: tr(L, 'voiceAgent.standbyTitle') })).toBeVisible();
@@ -144,7 +220,8 @@ test.describe('Voice agent', () => {
     await loop.publish({ type: 'standby', ringing: true });
     for (const p of [desk, form]) await expect(badge(p)).toHaveAttribute('data-badge', 'ringing');
 
-    await desk.getByRole('button', { name: tr(L, 'voiceAgent.answer') }).click();
+    // answer and hang up by keyboard
+    await desk.getByRole('button', { name: tr(L, 'voiceAgent.answer') }).press('Enter');
     await expect(desk.getByRole('heading', { name: tr(L, 'voiceAgent.status.call') })).toBeVisible();
     const log = desk.getByRole('log');
     await expect(log.getByText('Grüezi, hier ist die Vorabklärung der Apotheke.')).toBeVisible();
@@ -188,7 +265,7 @@ test.describe('Voice agent', () => {
     await expect(log.getByText(tr(L, 'voiceAgent.note.confirmed'))).toBeVisible();
     await expect(late.getByRole('textbox', { name: tr(L, 'voiceAgent.operator.label') })).toHaveCount(0);
 
-    await desk.getByRole('button', { name: tr(L, 'voiceAgent.hangup') }).click();
+    await desk.getByRole('button', { name: tr(L, 'voiceAgent.hangup') }).press('Enter');
     await expect(desk.getByRole('heading', { name: tr(L, 'voiceAgent.standbyTitle') })).toBeVisible();
     expect(loop.posts.map((p) => p.name)).toEqual(['answer', 'confirm', 'hangup']);
     expect(loop.posts[1].body).toEqual({ line: '' });

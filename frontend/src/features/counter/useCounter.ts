@@ -67,6 +67,18 @@ export interface CounterState {
   patientLang: Lang | null;
   /** Booklet scans read for this case: pages, entries that could not become a dose, reading state. */
   booklet: BookletState;
+  /** The phone call this case was opened from (the voice agent's callback queue), or null for a typed case. */
+  call: CallOrigin | null;
+}
+
+/** Where a case opened from the callback queue came from: shown on the counter, never sent to the engine. */
+export interface CallOrigin {
+  id: string;
+  receivedAt: string;
+  language: Lang;
+  complete: boolean;
+  /** The question the call ended on, in the caller's words, when it ended before every answer. */
+  openQuestion: string | null;
 }
 
 const initial = (): CounterState => ({
@@ -85,6 +97,7 @@ const initial = (): CounterState => ({
   busy: false,
   error: null,
   booklet: noBooklet(),
+  call: null,
 });
 
 function toError(e: unknown): CounterError {
@@ -440,6 +453,32 @@ export function useCounter(lang: Lang) {
     [refresh],
   );
 
+  /**
+   * Opens a phone call from the callback queue as a new case: the facts the caller gave go to /api/decide exactly as
+   * typed facts do, and the engine asks for the rest. No booklet came with the call; one can still be added.
+   */
+  const openCall = useCallback(
+    (call: CallOrigin, facts: Facts, vaccines: VaccineId[]) => {
+      ++seq.current;
+      reads.current.abort();
+      reads.current = new AbortController();
+      asking.current = 0;
+      pending.current = null;
+      const next: CounterState = {
+        ...initial(),
+        call,
+        facts,
+        vaccines,
+        patientLang: call.language,
+        missing: stillMissing(['canton', 'age'], facts),
+      };
+      ref.current = next;
+      setS(next);
+      void refresh(facts, vaccines, null);
+    },
+    [refresh],
+  );
+
   const reset = useCallback(() => {
     ++seq.current;
     reads.current.abort();
@@ -465,5 +504,5 @@ export function useCounter(lang: Lang) {
     if (x.decision) void refresh(x.facts, x.vaccines, null, true);
   }, [lang, refresh]);
 
-  return { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose };
+  return { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose, openCall };
 }

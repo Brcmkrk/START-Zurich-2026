@@ -4,33 +4,26 @@ import { PhoneCall, PhoneOff, ArrowRight } from 'lucide-react';
 import { Button, Panel } from '../../components/ui';
 import { fetchIncomingCalls, markCallDone, type IncomingCallEntry } from '../../lib/api/voiceDesk';
 import { useOptionalVoiceDesk } from '../voice-agent/VoiceDeskProvider';
+import { formatCallTime } from './callBridge';
 
 const POLL_INTERVAL_MS = 5000;
 const BACKOFF_MS = [5000, 15000, 60000] as const;
-
-function formatCallTime(iso: string, locale: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  try {
-    return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(date);
-  } catch {
-    return iso;
-  }
-}
 
 function summarizeFacts(entry: IncomingCallEntry, t: (k: string, o?: Record<string, unknown>) => string): string {
   const parts: string[] = [];
   const p = entry.patient;
   if (p.canton) parts.push(`${t('patient.canton.label')}: ${p.canton}`);
   if (p.age_years != null) parts.push(`${t('patient.ageYears.label')}: ${p.age_years}`);
-  if (p.pregnant === true) parts.push(`${t('safety.questions.pregnancy.title')}: ${t('common.yes')}`);
-  else if (p.pregnant === false) parts.push(`${t('safety.questions.pregnancy.title')}: ${t('common.no')}`);
-  if (p.immunodeficiency) {
-    parts.push(`${t('safety.questions.immunodeficiency.title')}: ${p.immunodeficiency}`);
+  if (p.pregnant === true) parts.push(`${t('safety.short.pregnancy')}: ${t('common.yes')}`);
+  else if (p.pregnant === false) parts.push(`${t('safety.short.pregnancy')}: ${t('common.no')}`);
+  if (p.immunodeficiency === 'none') {
+    parts.push(`${t('safety.short.immunodeficiency')}: ${t('common.no')}`);
+  } else if (p.immunodeficiency === 'moderate' || p.immunodeficiency === 'severe') {
+    parts.push(`${t('safety.short.immunodeficiency')}: ${t(`safety.severity.${p.immunodeficiency}`)}`);
   } else if (p.immunodeficiency_present === true) {
-    parts.push(`${t('safety.questions.immunodeficiency.title')}: ${t('common.yes')}`);
+    parts.push(`${t('safety.short.immunodeficiency')}: ${t('common.yes')}`);
   } else if (p.immunodeficiency_present === false) {
-    parts.push(`${t('safety.questions.immunodeficiency.title')}: ${t('common.no')}`);
+    parts.push(`${t('safety.short.immunodeficiency')}: ${t('common.no')}`);
   }
   return parts.length > 0 ? parts.join(' · ') : t('incomingCalls.noFactsYet');
 }

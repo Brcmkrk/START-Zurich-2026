@@ -4,6 +4,8 @@ import type { IncomingCallEntry } from '../../lib/api/voiceDesk';
 import { ESSENTIAL_SAFETY_QUESTIONS } from '../assessment/model';
 import type { AssessmentFormValues, TriState } from '../assessment/schema';
 import { applyVoiceFields, type VoiceFieldValues } from '../assessment/voiceBridge';
+import { blankFacts, type Facts } from '../counter/model';
+import type { VaccineId } from '../../types/api';
 
 function toTriState(v: boolean | null | undefined): TriState {
   if (v === true) return 'yes';
@@ -15,6 +17,41 @@ function toCanton(code: string | null | undefined): CantonCode | '' {
   if (!code) return '';
   const upper = code.toUpperCase() as CantonCode;
   return (CANTON_CODES as readonly string[]).includes(upper) ? upper : '';
+}
+
+/**
+ * What the call collected, in the voice panel's field names (features/assessment/voiceBridge.ts): the one mapping of a
+ * callback entry that the assessment form (applyIncomingCallToForm) and the counter (counterFactsOfCall) both use.
+ * "Weakened immune system: yes" without a severity has no field value here: each side asks for the severity.
+ */
+export function callFields(entry: IncomingCallEntry): VoiceFieldValues {
+  const p = entry.patient;
+  const values: VoiceFieldValues = {
+    canton: toCanton(p.canton),
+    ageYears: p.age_years != null ? String(p.age_years) : '',
+    pregnant: toTriState(p.pregnant),
+    recordAvailable: toTriState(p.vaccination_record_available),
+    vaccines: [...entry.vaccines],
+  };
+  if (p.immunodeficiency === 'none' || p.immunodeficiency === 'moderate' || p.immunodeficiency === 'severe') {
+    values.immunodeficiency = p.immunodeficiency;
+  } else if (p.immunodeficiency_present === false) {
+    values.immunodeficiency = 'none';
+  } else if (p.immunodeficiency_present !== true) {
+    values.immunodeficiency = 'unknown';
+  }
+  return values;
+}
+
+/** "13:10": the time the call came in, in the screen's locale (the raw value if it is not a date). */
+export function formatCallTime(iso: string, locale: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(date);
+  } catch {
+    return iso;
+  }
 }
 
 /**
@@ -47,23 +84,10 @@ export function applyIncomingCallToForm(
     setValue(`safety.${qId}`, 'unknown', options);
   }
 
-  const voiceValues: VoiceFieldValues = {
-    canton: toCanton(p.canton),
-    ageYears: p.age_years != null ? String(p.age_years) : '',
-    pregnant: toTriState(p.pregnant),
-    recordAvailable: toTriState(p.vaccination_record_available),
-    vaccines: [...entry.vaccines],
-  };
-
-  if (p.immunodeficiency === 'none' || p.immunodeficiency === 'moderate' || p.immunodeficiency === 'severe') {
-    voiceValues.immunodeficiency = p.immunodeficiency;
-  } else if (p.immunodeficiency_present === false) {
-    voiceValues.immunodeficiency = 'none';
-  } else if (p.immunodeficiency_present === true) {
+  const voiceValues = callFields(entry);
+  if (p.immunodeficiency_present === true && !voiceValues.immunodeficiency) {
     setValue('safety.immunodeficiency', 'yes', options);
     setValue('immunodeficiencySeverity', 'unknown', options);
-  } else {
-    voiceValues.immunodeficiency = 'unknown';
   }
 
   applyVoiceFields(voiceValues, setValue, false);
@@ -74,4 +98,28 @@ export function applyIncomingCallToForm(
   } else {
     setValue('conditions', [], options);
   }
+}
+
+const BOOL_OF: Record<TriState, boolean | null> = { yes: true, no: false, unknown: null };
+
+/**
+ * The counter's facts and vaccines for a callback entry, from the same mapping as the form (callFields). Only what
+ * the caller said: everything else stays unknown, and the engine asks for it at the counter.
+ */
+export function counterFactsOfCall(entry: IncomingCallEntry): { facts: Facts; vaccines: VaccineId[] } {
+  const v = callFields(entry);
+  const age = v.ageYears ? Number(v.ageYears) : NaN;
+  const conditions = entry.patient.conditions?.length ? [...entry.patient.conditions] : null;
+  return {
+    facts: {
+      ...blankFacts(),
+      canton: v.canton || null,
+      age_years: Number.isFinite(age) ? age : null,
+      pregnant: v.pregnant ? BOOL_OF[v.pregnant] : null,
+      immunodeficiency: v.immunodeficiency && v.immunodeficiency !== 'unknown' ? v.immunodeficiency : null,
+      conditions,
+      vaccination_record_available: v.recordAvailable ? BOOL_OF[v.recordAvailable] : null,
+    },
+    vaccines: [...(v.vaccines ?? [])],
+  };
 }
