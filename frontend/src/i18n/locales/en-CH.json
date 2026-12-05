@@ -566,7 +566,8 @@
       "followup_doses_only": "Only follow-up doses are allowed at the pharmacy.",
       "doctor_needed": "The pharmacy cannot vaccinate without a medical assessment.",
       "needs_info": "Whether the pharmacy can vaccinate is still open.",
-      "unknown": "No information received."
+      "unknown": "No information received.",
+      "due_later": "Do not vaccinate at the pharmacy today: severe acute illness, vaccinate later."
     },
     "coverage": {
       "covered_pharmacy": "Basic health insurance can cover the costs if the conditions are met.",
@@ -1359,7 +1360,8 @@
       "allowed": "Permitted in the pharmacy",
       "followup_doses_only": "Only follow-up doses permitted",
       "doctor_needed": "Doctor required",
-      "needs_info": "Information missing"
+      "needs_info": "Information missing",
+      "due_later": "Later, not today"
     },
     "coverage": {
       "covered_pharmacy": "Covered by OKP (also in the pharmacy)",

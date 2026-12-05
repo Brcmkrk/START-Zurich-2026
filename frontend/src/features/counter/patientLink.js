@@ -38,7 +38,7 @@ export function decode(fragment) {
 
 export const LABELS = {
   de: {
-    pha: {"allowed": "Hier in der Apotheke", "doctor_needed": "In der Arztpraxis", "followup_doses_only": "Folgedosen hier", "needs_info": "Offen"},
+    pha: {"allowed": "Hier in der Apotheke", "doctor_needed": "In der Arztpraxis", "followup_doses_only": "Folgedosen hier", "needs_info": "Offen", "due_later": "Später, heute nicht"},
     pay: {"covered_pharmacy": "Grundversicherung", "covered_with_medical_order": "Grundversicherung, mit Rezept", "not_covered": "Sie selbst", "needs_info": "Offen"},
     stub: "Auf dem Handy",
     title: "Ihre Impfübersicht", lead: "Das sind allgemeine Informationen aus offiziellen Schweizer Quellen; die Apothekerin oder der Apotheker entscheidet.",
@@ -49,7 +49,7 @@ export const LABELS = {
     ics: "Kalendererinnerung hinzufügen", reminder: "Impfung", empty: "Dieser Link enthält keine Informationen.",
   },
   fr: {
-    pha: {"allowed": "Ici, en pharmacie", "doctor_needed": "Chez le médecin", "followup_doses_only": "Doses suivantes ici", "needs_info": "Ouvert"},
+    pha: {"allowed": "Ici, en pharmacie", "doctor_needed": "Chez le médecin", "followup_doses_only": "Doses suivantes ici", "needs_info": "Ouvert", "due_later": "Plus tard, pas aujourd’hui"},
     pay: {"covered_pharmacy": "Assurance de base", "covered_with_medical_order": "Assurance de base, sur ordonnance", "not_covered": "Vous-même", "needs_info": "Ouvert"},
     stub: "Sur votre téléphone",
     title: "Votre résumé de vaccination", lead: "Ces informations générales viennent de sources suisses officielles ; la pharmacienne ou le pharmacien décide.",
@@ -60,7 +60,7 @@ export const LABELS = {
     ics: "Ajouter un rappel au calendrier", reminder: "Vaccination", empty: "Ce lien ne contient aucune information.",
   },
   en: {
-    pha: {"allowed": "Here, at the pharmacy", "doctor_needed": "At the doctor", "followup_doses_only": "Follow-up doses here", "needs_info": "Open"},
+    pha: {"allowed": "Here, at the pharmacy", "doctor_needed": "At the doctor", "followup_doses_only": "Follow-up doses here", "needs_info": "Open", "due_later": "Later, not today"},
     pay: {"covered_pharmacy": "Basic insurance", "covered_with_medical_order": "Basic insurance, with a prescription", "not_covered": "You", "needs_info": "Open"},
     stub: "On your phone",
     title: "Your vaccination summary", lead: "This is general information from official Swiss sources; the pharmacist decides.",

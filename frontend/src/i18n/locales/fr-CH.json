@@ -566,7 +566,8 @@
       "followup_doses_only": "En pharmacie, seules les doses de suivi sont autorisées.",
       "doctor_needed": "Sans évaluation médicale, la vaccination en pharmacie n’est pas possible.",
       "needs_info": "La possibilité de se faire vacciner en pharmacie n’est pas encore claire.",
-      "unknown": "Aucune indication transmise."
+      "unknown": "Aucune indication transmise.",
+      "due_later": "Pas de vaccination en pharmacie aujourd’hui : maladie aiguë sévère, vacciner plus tard."
     },
     "coverage": {
       "covered_pharmacy": "L’assurance obligatoire des soins (AOS) peut prendre en charge les coûts si les conditions sont remplies.",
@@ -1359,7 +1360,8 @@
       "allowed": "Autorisé en pharmacie",
       "followup_doses_only": "Seules les doses de suivi sont autorisées",
       "doctor_needed": "Évaluation médicale nécessaire",
-      "needs_info": "Informations manquantes"
+      "needs_info": "Informations manquantes",
+      "due_later": "Plus tard, pas aujourd’hui"
     },
     "coverage": {
       "covered_pharmacy": "Prise en charge par l’AOS (aussi en pharmacie)",

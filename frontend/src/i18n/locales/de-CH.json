@@ -566,7 +566,8 @@
       "followup_doses_only": "In der Apotheke sind nur Folgeimpfungen erlaubt.",
       "doctor_needed": "Ohne ärztliche Abklärung ist eine Impfung in der Apotheke nicht möglich.",
       "needs_info": "Ob in der Apotheke geimpft werden kann, ist noch offen.",
-      "unknown": "Keine Angabe übermittelt."
+      "unknown": "Keine Angabe übermittelt.",
+      "due_later": "Heute nicht in der Apotheke impfen: schwere akute Erkrankung, später impfen."
     },
     "coverage": {
       "covered_pharmacy": "Die obligatorische Krankenpflegeversicherung (OKP) kann die Kosten übernehmen, wenn die Bedingungen erfüllt sind.",
@@ -1359,7 +1360,8 @@
       "allowed": "In der Apotheke erlaubt",
       "followup_doses_only": "Nur Folgeimpfungen erlaubt",
       "doctor_needed": "Ärztliche Abklärung erforderlich",
-      "needs_info": "Angaben fehlen"
+      "needs_info": "Angaben fehlen",
+      "due_later": "Später, heute nicht"
     },
     "coverage": {
       "covered_pharmacy": "Kostenübernahme durch die OKP (auch in der Apotheke)",
