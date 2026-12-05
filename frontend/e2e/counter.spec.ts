@@ -647,6 +647,13 @@ test.describe('booklet scans on the Impfberatung', () => {
     await expect(page.getByText(SUMMARY)).toBeVisible();
     expect(reads).toBe(1);
     await page.getByRole('button', { name: 'Beurteilen' }).click();
+    // the booklet's canton is the home address, not where the vaccination is given: nothing is decided until the
+    // pharmacist gives the canton (here through the fact bar, while the rail asks about the unsure entry)
+    expect(bodies).toHaveLength(0);
+    await page.getByRole('button', { name: /Angabe ergänzen/ }).click();
+    await page.locator('.cx-more').getByRole('button', { name: 'Kanton', exact: true }).click();
+    await page.locator('.cx-case select.cx-select').first().selectOption('ZH');
+    await expect.poll(() => bodies.length).toBeGreaterThan(0);
 
     const panel = page.getByRole('region', { name: 'Impfausweis' });
     await expect(panel.getByText('Shingrix')).toBeVisible();
@@ -735,6 +742,11 @@ test.describe('booklet scans on the Impfberatung', () => {
     await page.locator('input[name="counter-scans"]').setInputFiles(SCAN);
     await expect(page.getByText(SUMMARY)).toBeVisible();
     await page.getByRole('button', { name: 'Beurteilen' }).click();
+    // the booklet never sets the canton: give it, so the engine is asked and sees the booklet's doses
+    await page.getByRole('button', { name: /Angabe ergänzen/ }).click();
+    await page.locator('.cx-more').getByRole('button', { name: 'Kanton', exact: true }).click();
+    await page.locator('.cx-case select.cx-select').first().selectOption('ZH');
+    await expect.poll(() => bodies.at(-1)?.patient.history?.length).toBe(1);
     const panel = page.getByRole('region', { name: 'Impfausweis' });
     await expect(panel.getByText('Shingrix')).toBeVisible();
 
@@ -753,7 +765,9 @@ test.describe('booklet scans on the Impfberatung', () => {
       bodies.slice(before).map(() => history),
     );
 
+    const sent = bodies.length;
     await panel.getByRole('button', { name: 'Streichen' }).click();
+    await expect.poll(() => bodies.length).toBeGreaterThan(sent);
     await expect.poll(() => bodies.at(-1)?.patient.history ?? []).toEqual([]);
     // the first request after the strike is the sure dose's: the struck entry was never sent, not even late
     expect(bodies[before].patient.history ?? []).toEqual([]);

@@ -461,14 +461,14 @@ function agreed(values: (string | null | undefined)[]): string | null {
   return found.size === 1 ? [...found][0]! : null;
 }
 
-/** The booklet's exact birth date and canton fill the facts the question left open; the typed facts win. */
+/**
+ * The booklet's exact birth date fills the age when the question left it open; the typed facts win. The booklet's
+ * canton is the patient's home address, not the canton where the vaccination is given, so it never fills the canton.
+ */
 export function withBooklet(facts: Facts, booklet: BookletState): Facts {
   const birth = agreed(booklet.persons.map((p) => (p.birth_date && isIsoDate(p.birth_date) ? p.birth_date : null)));
-  const canton = agreed(booklet.persons.map((p) => p.canton));
-  let out = facts;
-  if (birth && out.age_years == null && !out.birth_date) out = { ...out, birth_date: birth };
-  if (canton && !out.canton) out = { ...out, canton };
-  return out;
+  if (birth && facts.age_years == null && !facts.birth_date) return { ...facts, birth_date: birth };
+  return facts;
 }
 
 /** The facts still to ask for before the engine can answer: the canton, and the age (or a birth date). */

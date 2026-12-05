@@ -142,9 +142,12 @@ export function CounterPage() {
   const engineAnswer = hasCase && !s.decision && !s.busy && (!s.missing.length || s.outside) && !s.error ? s.answer : null;
   const scopeOnly = !s.vaccines.length && s.outOfScope.length > 0;
 
+  /** The last question sent (typed or an example): a retry after a failed first read sends it again. */
+  const lastText = useRef('');
   /** Starts the case from the typed question, the booklet read so far, or both; a read still running joins the case. */
   async function submit(text: string) {
     if (text.trim()) {
+      lastText.current = text;
       const qlang = await ask(text);
       if (qlang === undefined) return;
       if (qlang !== lang) await setLocale(API_LOCALE[qlang]);
@@ -339,7 +342,10 @@ export function CounterPage() {
                 </div>
               </form>
             </section>
-            {s.error ? <ErrorNote error={s.error} onRetry={retry} /> : null}
+            {/* a first question that failed has no case yet: retry sends it again the way "Beurteilen" does */}
+            {s.error ? (
+              <ErrorNote error={s.error} onRetry={s.askText ? retry : () => void submit(lastText.current)} />
+            ) : null}
             <div className="cx-examples">
               <h2 className="cx-examples-h">{t('examples')}</h2>
               <ul>
