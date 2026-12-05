@@ -1309,6 +1309,10 @@ test.describe('the patient sheet (I2)', () => {
     await expect(block.getByText('Ihr Impftermin')).toBeVisible();
     await expect(block.getByText('Impfung in der Apotheke: Gürtelrose', { exact: true })).toBeVisible();
     const controls = sheet.getByRole('group', { name: 'Impftermin hier in der Apotheke' });
+    // a day before the decision's date is no appointment
+    await controls.getByLabel('Datum').fill('2026-12-01');
+    await expect(block).toHaveCount(0);
+    expect(await sheet.locator('.ps-qr').getAttribute('data-link')).not.toContain('~@');
     await controls.getByLabel('Datum').fill('2026-12-09');
     await controls.getByLabel('Uhrzeit').fill('14:30');
     await expect(block.getByText('Mittwoch, 9. Dezember 2026 um 14:30')).toBeVisible();

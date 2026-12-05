@@ -282,11 +282,14 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
   const byVaccine = new Map(items.map((x) => [x.vaccine, x]));
   // the vaccination itself: a day and time for the vaccines given here, which the QR code carries to the phone
   const [when, setWhen] = useState<{ date: string; time: string } | null>(null);
-  useEffect(() => setWhen(null), [decision]);
+  useEffect(() => setWhen(null), [open]); // a new sheet starts from the proposal; a refreshed decision keeps it
   const giveNow = d ? appointmentVaccines(d) : [];
   const slot = when ?? (d ? proposedAppointment(d.today) : null);
+  // a day typed before the decision's date is no appointment (the date field's min only limits its picker)
   const appt: Appointment | null =
-    slot && giveNow.length && encodeAppointment({ ...slot, vaccines: giveNow }) ? { ...slot, vaccines: giveNow } : null;
+    d && slot && slot.date >= d.today && giveNow.length && encodeAppointment({ ...slot, vaccines: giveNow })
+      ? { ...slot, vaccines: giveNow }
+      : null;
   const page = publicPageUrl();
   const link = `${page}?l=${lang}#${[encode(items), encodeAppointment(appt)].filter(Boolean).join('~')}`;
   const qrSvg = useMemo(() => {
