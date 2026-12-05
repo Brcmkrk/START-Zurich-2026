@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Question } from '../../types/api';
 import { REFERENCE_DATE } from '../../lib/config';
 import { keepPunct } from './format';
+import { loadPharmacyCanton, savePharmacyCanton } from './pharmacy';
 import { COUNTER_NS } from './strings';
 import type { Preview } from './useCounter';
 import type { MetaLists } from './useMeta';
@@ -113,12 +114,43 @@ function CantonPicker({
 }) {
   const { t } = useTranslation(COUNTER_NS);
   const id = useId();
+  const [stored, setStored] = useState(loadPharmacyCanton);
+  const [remember, setRemember] = useState(false);
+  // only a canton the engine knows is offered; a stale or edited value shows no button
+  const home = meta?.cantons.find((c) => c.code === stored);
   return (
     <>
       <h2 id={headId} className="cx-q-text">
         <label htmlFor={id}>{t('needCanton')}</label>
       </h2>
-      <select id={id} className="cx-select" defaultValue="" onChange={(e) => e.target.value && onPick(e.target.value)}>
+      {home ? (
+        <div className="cx-inline cx-home">
+          <button type="button" className="cx-btn" onClick={() => onPick(home.code)}>
+            {t('pharmacyCanton', { name: home.name })}
+          </button>
+          <button
+            type="button"
+            className="cx-link"
+            onClick={() => {
+              savePharmacyCanton(null);
+              setStored(null);
+            }}
+          >
+            {t('pharmacyCantonChange')}
+          </button>
+        </div>
+      ) : null}
+      <select
+        id={id}
+        className="cx-select"
+        defaultValue=""
+        onChange={(e) => {
+          const c = e.target.value;
+          if (!c) return;
+          if (remember) savePharmacyCanton(c);
+          onPick(c);
+        }}
+      >
         <option value="" disabled>
           {t('chooseCanton')}
         </option>
@@ -128,6 +160,12 @@ function CantonPicker({
           </option>
         ))}
       </select>
+      {home ? null : (
+        <label className="cx-remember">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          {t('rememberCanton')}
+        </label>
+      )}
     </>
   );
 }
