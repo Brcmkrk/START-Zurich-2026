@@ -98,6 +98,12 @@ def test_a_host_that_resolves_off_this_machine_is_refused_at_request_time(monkey
     ([0.1, 0.2, 0, 0.1], dict.fromkeys("xywh", 0.0)),
     (None, dict.fromkeys("xywh", 0.0)),
     (["a", 0, 0, 0], dict.fromkeys("xywh", 0.0)),
+    (["0", 0, "0.5", 1], dict.fromkeys("xywh", 0.0)),
+    ([False, 0, True, 1], dict.fromkeys("xywh", 0.0)),
+    ([0.1, 0.2, 0.5], dict.fromkeys("xywh", 0.0)),
+    ([float("nan"), 0, 0.5, 0.5], dict.fromkeys("xywh", 0.0)),
+    ([0, 0, 1.0001, 1], {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}),
+    ([0, 0, 1.0002, 1], dict.fromkeys("xywh", 0.0)),
 ])
 def test_a_crop_outside_the_image_becomes_the_no_box_value(box, want):
     assert booklet._crop(box) == want
