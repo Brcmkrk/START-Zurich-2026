@@ -17,6 +17,7 @@ from .engine import InputError, decide
 from .facts import VACCINES, TODAY, add_months, resolve_dose_name
 from .places import MUNICIPALITIES
 from .i18n import LANG_IX, text
+from .sources import Cite
 
 CANTON_NAMES = {
     "ZH": ["zürich", "zurich", "zuerich", "winterthur", "uster", "dübendorf", "duebendorf", "dietikon", "wetzikon", "kloten", "bülach", "buelach", "horgen", "wädenswil", "waedenswil", "thalwil", "adliswil", "regensdorf", "schlieren", "opfikon", "wallisellen", "volketswil", "meilen", "küsnacht", "illnau-effretikon", "effretikon", "oerlikon", "affoltern am albis", "stäfa", "richterswil"], "BE": ["bern", "berne", "biel", "bienne", "thun", "köniz", "koeniz", "burgdorf", "langenthal", "ostermundigen", "spiez", "steffisburg", "münsingen", "interlaken", "lyss", "worb", "saint-imier", "tramelan", "biel/bienne", "ittigen", "zollikofen", "belp"],
@@ -110,6 +111,63 @@ OUT_OF_SCOPE = {
     "mpox": (r"\bmpox\b|affenpocken|variole du singe|monkeypox", ("Mpox", "Mpox", "Mpox")),
     "chikungunya": (r"chikungunya", ("Chikungunya", "Chikungunya", "Chikungunya")),
 }
+# Where to look for a vaccine outside the eight (/api/ask, read.out_of_scope[].pointer). A vaccine the Swiss plan covers
+# points to its chapter of the Schweizerischer Impfplan 2026 (D01; the DE and FR editions share their page numbers);
+# travel vaccines point to a travel-medicine consultation, because D01 3.3 a says the travel recommendations are
+# published by the EKRM and are not in the plan; the rest point to a doctor. Every quote is verbatim on its page
+# (tests/test_ask_scope.py runs the quote checker on them).
+_D01_TRAVEL = [
+    Cite("D01", 38, "3.3 a", "Für Auslandreisende bestehen internationale Impfvorschriften und Empfehlungen des Expertenkomitees "
+                            "für Reisemedizin (EKRM), welche regelmässig aktualisiert und auf www.healthytravel.ch publiziert werden."),
+    Cite("D01", 38, "3.3 a", "Diese Impfempfehlungen sind im Impfplan nicht aufgeführt.")]
+OOS_POINTER = {
+    "hpv": ("plan", [Cite("D01", 14, "1.4 b", "Impfung gegen humane Papillomviren (HPV) bei 20- bis 26-jährigen jungen Erwachsenen")]),
+    "mmr": ("plan", [Cite("D01", 16, "2", "gegen Masern, Mumps und Röteln (für alle nach 1963 geborenen Personen)")]),
+    "varicella": ("plan", [Cite("D01", 16, "2", "gegen Varizellen (für nicht-immune ungeimpfte oder unvollständig geimpfte Personen "
+                                                "jünger als 40 Jahre)"),
+                           Cite("D01", 31, "3.1 n", "Varizellen: Impfung für Personen ≥ 40 Jahre mit einem erhöhten Komplikations- "
+                                                    "oder Übertragungsrisiko")]),
+    "hepatitis": ("plan", [Cite("D01", 22, "3.1 b", "Hepatitis-A: Impfung für Personen mit einem erhöhten Expositions- oder "
+                                                    "Komplikationsrisiko"),
+                           Cite("D01", 23, "3.1 c", "Hepatitis-B: Impfung für Personen mit einem erhöhten Komplikations-, "
+                                                    "Expositions- oder Übertragungsrisiko")]),
+    "meningococcal_b": ("plan", [Cite("D01", 16, "2", "ggf. fehlende Impfung gegen Meningokokken B und ACWY (bis zum 5. bzw. bis "
+                                                      "zum 20. Geburtstag)")]),
+    "rabies": ("plan", [Cite("D01", 30, "3.1 l", "Tollwut: Impfung für Personen mit einem erhöhten Expositionsrisiko oder nach "
+                                                 "Exposition")]),
+    "yellow_fever": ("travel", _D01_TRAVEL), "typhoid": ("travel", _D01_TRAVEL), "cholera": ("travel", _D01_TRAVEL),
+    "japanese_encephalitis": ("travel", _D01_TRAVEL), "dengue": ("travel", _D01_TRAVEL),
+    "chikungunya": ("travel", _D01_TRAVEL), "travel_vaccines": ("travel", _D01_TRAVEL),
+    "mpox": ("doctor", []),
+}
+# a trip abroad named without a vaccine ('vor einer Reise nach Thailand'): one travel item, never the eight
+TRAVEL = r"\b(?:reise\w*|auslandreise\w*|voyage\w*|voyager|travel\w*|trips?|ferien|vacances|urlaub|holidays?|vacation)\b"
+ABROAD = r"\b(?:ausland\w*|(?:à|a) l'étranger|abroad|overseas|tropen\w*|tropiques|tropics|fernreise\w*)\b"
+TRAVEL_TO = (r"\s+(?:[\w'-]+\s+){0,3}?(?:nach|in|im|ins|en|au|aux|to|vers|à)\s+(?:die\s+|den\s+|der\s+|the\s+|la\s+|le\s+|les\s+|l')?"
+             r"([a-zà-ÿ][a-zà-ÿ'-]+)")
+_NOT_A_PLACE = {"hause", "haus", "home", "maison", "der", "die", "das", "ein", "eine", "the", "a", "une", "un"}
+# a question about something other than vaccination: medicines and their dosing
+OTHER_TOPIC = (r"\b(?:dosierung\w*|dosage|posologie|paracetamol|paracétamol|ibuprofen|ibuprofène|aspirin\w*|antibiotik\w*|"
+               r"antibiotique\w*|antibiotics?|schmerzmittel\w*|painkillers?|antidouleur\w*|tablette\w*|comprimés?|pills?)\b")
+# after-care ('darf er nach der Grippeimpfung Sport machen', 'effets secondaires'): not in the data of this tool
+_SHOT = r"(?:[\w-]*(?:impfung|spritze)|(?:\w+\s+)?(?:shot|jab|vaccin\w*|vaccination))"
+_CARE = r"(?:sport\w*|alkohol|alcool|alcohol|duschen|douche|shower|sauna|baden|joggen|jogging|exercise|training|trinken|boire|drink\w*)"
+AFTERCARE = (r"\b(?:nebenwirkung\w*|impfreaktion\w*|effets?\s+(?:secondaires?|indésirables?)|side[- ]effects?|"
+             r"(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r"\b[^.?!]{0,40}?\b" + _CARE + r"|"
+             + _CARE + r"\b[^.?!]{0,40}?\b(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r")\b")
+# words that ask for the vaccination verdict itself, beside an after-care question
+ELIGIBILITY = (r"\b(?:fällig|empfohlen|empfiehlt|bezahlt|zahlt|kasse|krankenkasse|heute|today|due|recommended|covered|pays?|"
+               r"insurance|rembours\w*|recommandé\w*|aujourd'hui|assurance|caisse|braucht|needs?|besoin|soll\w*|should|"
+               r"impfen\s+lassen|se\s+faire\s+vacciner|get\s+(?:the|a|her|his)\s+\w+\s+(?:shot|jab|vaccine))\b")
+# Liechtenstein: the cantonal table covers the 26 cantons only
+LIECHTENSTEIN = r"\b(?:liechtenstein\w*|vaduz|schaan|triesen\w*|balzers|ruggell)\b"
+
+
+def _pointer(name: str) -> dict:
+    kind, cites = OOS_POINTER.get(name, ("doctor", []))
+    return {"kind": kind, "citations": [c.to_json() for c in cites]}
+
+
 # a word that only asks about vaccination in general ("Welche Impfungen braucht sie?"): all eight are answered
 GENERAL_VACCINE = r"impf\w*|vaccin\w*|vaccine\w*|immuni[sz]\w*|spritze\w*|piq[uû]re\w*|rappel\w*|booster\w*|\bshots?\b|\bjabs?\b|auffrisch\w*"
 
@@ -1238,8 +1296,28 @@ def extract(question: str) -> dict:
     for name, (pat, _labels) in OUT_OF_SCOPE.items():
         mm = re.search(pat, t)
         if mm:
-            oos.append({"vaccine": name, "words": span(mm)})
+            oos.append({"vaccine": name, "words": span(mm), "pointer": _pointer(name)})
             oos_spans.append((mm.start(), mm.end()))
+    # a trip abroad: one travel item, unless a travel vaccine already points to the travel-medicine consultation
+    trip = None
+    if not any(o["pointer"]["kind"] == "travel" for o in oos):
+        for tm in list(re.finditer(ABROAD, t)) + list(re.finditer(TRAVEL, t)):
+            if _negated(t, tm.start(), tm.end()):
+                continue
+            if re.fullmatch(ABROAD, tm.group()):
+                trip = (tm.start(), tm.end())
+                break
+            dest = re.match(TRAVEL_TO, t[tm.end():tm.end() + 70])
+            if dest:
+                a, b = tm.end() + dest.start(1), tm.end() + dest.end(1)
+                word = dest.group(1)
+                upper = (question if same else t)[a:a + 1].isupper()
+                if upper and word not in _HOME_NAMES and word not in _NOT_A_PLACE:
+                    trip = (tm.start(), b)
+                    break
+        if trip:
+            words = (question if same else t)[trip[0]:trip[1]].strip()
+            oos.append({"vaccine": "travel_vaccines", "words": words, "pointer": _pointer("travel_vaccines")})
     # a confirmed COVID-19 infection and its date (the latest one counts); its words are blanked for every scanner below
     t_read = t
     infs = _infections(t)
@@ -2262,11 +2340,25 @@ def extract(question: str) -> dict:
     # 'no vaccine and no fact read' is reported as such, unless the question asks about vaccination in general
     general = re.search(GENERAL_VACCINE, t)
     recognised = bool(vaccines or oos or patient or general or not t.strip())
+    # a question about something else than the eight vaccines: a medicine, or what to do after a vaccination
+    off_topic = None
+    care = re.search(AFTERCARE, t_all)
+    other = re.search(OTHER_TOPIC, t_all)
+    if care:
+        rest = t_all[:care.start()] + " " * (care.end() - care.start()) + t_all[care.end():]
+        off_topic = {"kind": "aftercare", "words": span(care), "only": not re.search(ELIGIBILITY, rest)}
+    elif other and not vaccines and not oos and not general and not hist:
+        off_topic = {"kind": "not_vaccination", "words": span(other), "only": True}
+    outside = None
+    if "canton" not in patient:
+        li = re.search(LIECHTENSTEIN, t_all) or re.search(r"(?<![\w-])FL(?![\w-])", question)
+        if li:
+            outside = span(li)
     return {"language": _detect_lang(t_read), "vaccines": vaccines, "out_of_scope": oos, "patient": patient, "evidence": ev,
             "open": open_items, "dates": [(i, lo.isoformat(), hi.isoformat()) for i, lo, hi in dates],
             "birth_year": birth_year,
             "undated_covid_infection": any(v == "" for v, _, _ in infs),
-            "recognised": recognised}
+            "recognised": recognised, "off_topic": off_topic, "outside_switzerland": outside}
 
 
 def _years_before(d: date, n: int) -> date:
@@ -2303,13 +2395,22 @@ def ask(req: dict, table=None) -> dict:
     li = LANG_IX.get(lang, 0)
     given = {k: v for k, v in (req.get("patient") or {}).items() if v is not None}
     patient = {**x["patient"], **given}
-    oos_line = text("ask_out_of_scope", lang, {"names": ", ".join(OUT_OF_SCOPE[o["vaccine"]][1][li] for o in x["out_of_scope"])}) \
-        if x["out_of_scope"] else None
+    oos_line = _oos_answer(x["out_of_scope"], lang) or None
+    off = x.get("off_topic")
     if not x["recognised"] and not req.get("vaccines"):
         return {"language": lang, "read": x, "recognised": False, "missing": [], "decision": None,
                 "answer": text("ask_nothing", lang)}
+    if off and off["only"] and not req.get("vaccines"):
+        key = "ask_aftercare" if off["kind"] == "aftercare" else "ask_not_vaccination"
+        return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": None,
+                "answer": "\n".join(s for s in (text(key, lang), oos_line) if s)}
     if x["out_of_scope"] and not x["vaccines"] and not req.get("vaccines"):
         return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": None, "answer": oos_line}
+    if x.get("outside_switzerland") and not patient.get("canton"):
+        return {"language": lang, "read": x, "recognised": True, "missing": ["canton"], "decision": None,
+                "answer": "\n".join(s for s in (text("ask_liechtenstein", lang), oos_line) if s)}
+    if off and off["kind"] == "aftercare":
+        oos_line = "\n".join(s for s in (oos_line, text("ask_aftercare", lang)) if s)
     vaccines = req.get("vaccines") or x["vaccines"] or VACCINES
     base = {"patient": patient, "vaccines": vaccines, "language": lang}
     for k in ("product_has_ipv",):
@@ -2433,6 +2534,34 @@ def ask(req: dict, table=None) -> dict:
         out["question"] = top
     answer = compose(out, lang) + ("\n" + oos_line if oos_line else "")
     return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": out, "answer": answer}
+
+
+def _oos_answer(items: list, lang: str) -> str:
+    """Each item outside the eight is named with where to check it: its plan chapter and page, a travel-medicine
+    consultation, or a doctor."""
+    li = LANG_IX.get(lang, 0)
+
+    def name(o):
+        return OUT_OF_SCOPE[o["vaccine"]][1][li] if o["vaccine"] in OUT_OF_SCOPE else o["words"]
+
+    def where(cites):
+        return "; ".join(text("ask_oos_where", lang, {"section": c["section"], "page": str(c["page"])}) for c in cites)
+
+    lines = []
+    named = [o for o in items if o["vaccine"] in OUT_OF_SCOPE]
+    if named:
+        lines.append(text("ask_out_of_scope", lang, {"names": ", ".join(name(o) for o in named)}))
+    for o in items:
+        if o["pointer"]["kind"] == "plan":
+            lines.append(text("ask_oos_plan", lang, {"names": name(o), "where": where(o["pointer"]["citations"])}))
+    travel = [o for o in items if o["pointer"]["kind"] == "travel"]
+    if travel:
+        lines.append(text("ask_oos_travel", lang, {"names": ", ".join(name(o) for o in travel),
+                                                   "where": where(travel[0]["pointer"]["citations"][:1])}))
+    doctor = [o for o in items if o["pointer"]["kind"] == "doctor"]
+    if doctor:
+        lines.append(text("ask_oos_doctor", lang, {"names": ", ".join(name(o) for o in doctor)}))
+    return "\n".join(lines)
 
 
 def _sig(o: dict) -> dict:
