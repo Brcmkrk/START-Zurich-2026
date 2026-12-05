@@ -301,6 +301,9 @@ def main(argv=None):
     ap.add_argument("--monitor", action="store_true",
                     help="live call monitor: a page on 127.0.0.1 with the transcript, facts and verdicts (memory only)")
     ap.add_argument("--monitor-port", type=int, default=8765, help="port of the live monitor on 127.0.0.1")
+    ap.add_argument("--app-port", type=int, action="append", default=None,
+                    help="port of the app (frontend/) on localhost that may press the call buttons; repeatable "
+                         "(default: 5173 and 4173, the Vite dev server and preview)")
     ap.add_argument("--standby", action="store_true",
                     help="with the monitor: wait; the page shows an incoming call and a person starts the agent, "
                          "confirms fields and hangs up there. Call after call until Ctrl+C")
@@ -334,7 +337,8 @@ def main(argv=None):
     if args.monitor or args.standby or args.callback:
         from voice.monitor import Monitor
         try:
-            monitor = Monitor(port=args.monitor_port).start()
+            ports = {"app_ports": args.app_port} if args.app_port else {}
+            monitor = Monitor(port=args.monitor_port, **ports).start()
         except OSError as e:
             ap.error(f"--monitor: cannot listen on 127.0.0.1:{args.monitor_port} ({e})")
         print(f"live monitor: {monitor.url} (this laptop only, nothing is stored)")

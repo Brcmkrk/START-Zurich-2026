@@ -428,10 +428,10 @@ class Inbox(unittest.TestCase):
         self.mon = Monitor(port=0).start()
         self.addCleanup(self.mon.close)
 
-    def request(self, path, origin=None, body=None, method=None):
+    def request(self, path, origin=None, body=None, method=None, ctype="application/json"):
         headers = {"Origin": origin} if origin else {}
-        if body is not None:
-            headers["Content-Type"] = "application/json"
+        if body is not None and ctype:
+            headers["Content-Type"] = ctype
         req = urllib.request.Request(self.mon.url + path, data=body, headers=headers, method=method)
         try:
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=5) as r:
@@ -471,16 +471,16 @@ class Inbox(unittest.TestCase):
         self.assertEqual(len(self.mon.hub.calls), 1)
 
     def test_the_app_on_localhost_presses_the_call_buttons(self):
-        """The app's Voice agent view posts through its /voice-desk proxy: Origin is the app (any loopback port),
-        Host is this server."""
+        """The app's Voice agent view posts through its /voice-desk proxy: Origin is the app (Vite dev 5173 or
+        preview 4173 on loopback), Host is this server."""
         pressed = []
         for name in ("answer", "hangup", "confirm"):
             self.mon.actions[name] = lambda body, name=name: pressed.append((name, body))
-        for origin in (self.APP, "http://127.0.0.1:5174", "http://[::1]:5173"):
+        for origin in (self.APP, "http://127.0.0.1:4173", "http://[::1]:5173"):
             self.assertEqual(self.request("/answer", origin, b"{}")[0], 204, origin)
         status, headers, _ = self.request("/confirm", self.APP, b'{"line": "age_years=55"}')
         self.assertEqual((status, headers["Access-Control-Allow-Origin"]), (204, self.APP))
-        self.assertEqual(self.request("/hangup", "http://127.0.0.1:5174", b"{}")[0], 204)
+        self.assertEqual(self.request("/hangup", "http://127.0.0.1:4173", b"{}")[0], 204)
         self.assertEqual(self.request("/hangup", self.APP, method="OPTIONS")[0], 204)
         self.assertEqual([p[0] for p in pressed], ["answer"] * 3 + ["confirm", "hangup"])
         self.assertEqual(pressed[3][1], {"line": "age_years=55"})
@@ -500,6 +500,47 @@ class Inbox(unittest.TestCase):
             self.assertEqual(cm.exception.code, 403)  # a rebinding page names another host: refused
             cm.exception.close()
         self.assertEqual(pressed, [])
+
+    def test_other_pages_on_localhost_and_simple_posts_cannot_press_buttons(self):
+        """Another page on this laptop (another dev server, a notebook) is not the app, and a text/plain or form POST
+        (no CORS preflight) is refused even from the app's origin: nobody skips the pharmacist's check."""
+        pressed = []
+        for name in ("answer", "hangup", "confirm", "calls/done"):
+            self.mon.actions[name] = lambda body, name=name: pressed.append(name)
+        body = b'{"line": "immunodeficiency=none"}'
+        for origin in ("http://localhost:9999", "https://localhost:1", "https://localhost:5173",
+                       "http://[::1]:3000", "http://127.0.0.1:8888", "http://localhost"):
+            for name in ("answer", "hangup", "confirm", "calls/done"):
+                self.assertEqual(self.request("/" + name, origin, body)[0], 403, (name, origin))
+            self.assertEqual(self.request("/confirm", origin, method="OPTIONS")[0], 403, origin)
+            self.assertIsNone(self.request("/calls", origin)[1]["Access-Control-Allow-Origin"], origin)
+        for ctype in ("text/plain", "text/plain;charset=UTF-8", "application/x-www-form-urlencoded",
+                      "multipart/form-data; boundary=x", None):
+            for origin in (self.APP, "http://localhost:9999"):
+                self.assertEqual(self.request("/confirm", origin, body, ctype=ctype)[0], 403, (ctype, origin))
+        own = self.mon.url
+        self.assertEqual(self.request("/confirm", own, body, ctype="text/plain")[0], 403)  # own page sends JSON
+        self.assertEqual(self.request("/confirm", own, body)[0], 204)
+        self.assertEqual(self.request("/confirm", self.APP, body, ctype="application/json; charset=utf-8")[0], 204)
+        self.assertEqual(pressed, ["confirm", "confirm"])
+
+    def test_the_app_ports_can_be_changed(self):
+        mon = Monitor(port=0, app_ports=(5191,)).start()
+        self.addCleanup(mon.close)
+        pressed = []
+        mon.actions["answer"] = pressed.append
+        url = mon.url + "/answer"
+        for origin, want in (("http://127.0.0.1:5191", 204), (self.APP, 403)):
+            req = urllib.request.Request(url, data=b"{}", method="POST",
+                                         headers={"Origin": origin, "Content-Type": "application/json"})
+            try:
+                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=5) as r:
+                    got = r.status
+            except urllib.error.HTTPError as e:
+                e.close()
+                got = e.code
+            self.assertEqual(got, want, origin)
+        self.assertEqual(len(pressed), 1)
 
     def test_a_tab_opened_mid_call_rebuilds_the_whole_state(self):
         """Two tabs show the same call: a second page gets the inbox, then the current call's events in order."""

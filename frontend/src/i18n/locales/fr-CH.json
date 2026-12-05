@@ -1505,7 +1505,7 @@
   "voiceAgent": {
     "title": "Agent vocal",
     "intro": "L'agent téléphonique de cet ordinateur : suivre un appel en direct, vérifier les données avant d'interroger le moteur, et rappeler.",
-    "privacy": "Affiché sur cet ordinateur seulement. Rien n'est enregistré ; l'appel est oublié à la fin.",
+    "privacy": "Affiché sur cet ordinateur seulement, en mémoire uniquement. Rien n'est écrit sur le disque ; avec les rappels, les réponses restent sous « Appels entrants » jusqu'à ce que vous les cochiez ou que la boucle vocale s'arrête.",
     "statusLabel": "Statut",
     "status": {
       "off": "Agent arrêté",
@@ -1539,7 +1539,8 @@
     "conversation": "Conversation",
     "noCall": "Pas encore d'appel.",
     "waitingGreeting": "En attente de la salutation …",
-    "ended": "Appel terminé. Rien n'a été gardé.",
+    "ended": "Appel terminé.",
+    "endedQueued": "Appel terminé. Les réponses sont sous « Appels entrants », en mémoire uniquement.",
     "who": {
       "agent": "Agent",
       "caller": "Personne appelante"

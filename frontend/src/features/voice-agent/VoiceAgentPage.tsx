@@ -130,7 +130,7 @@ function DeskStatusPanel({
       ? t('voiceAgent.offText')
       : s.status === 'idle'
         ? s.ended
-          ? t('voiceAgent.ended')
+          ? t(s.queued ? 'voiceAgent.endedQueued' : 'voiceAgent.ended')
           : t('voiceAgent.idleText')
         : s.status === 'standby'
           ? t('voiceAgent.standbyText')
@@ -196,7 +196,11 @@ function Conversation({ state: s }: { state: DeskState }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [s.lines.length]);
   const empty =
-    s.status === 'call' ? t('voiceAgent.waitingGreeting') : s.ended ? t('voiceAgent.ended') : t('voiceAgent.noCall');
+    s.status === 'call'
+      ? t('voiceAgent.waitingGreeting')
+      : s.ended
+        ? t(s.queued ? 'voiceAgent.endedQueued' : 'voiceAgent.ended')
+        : t('voiceAgent.noCall');
   return (
     <section aria-labelledby={headingId} className="min-w-0">
       <h2 id={headingId} className="mb-3 text-xl font-semibold text-ink">

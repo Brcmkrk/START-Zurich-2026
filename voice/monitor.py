@@ -24,16 +24,27 @@ MAX_EVENTS = 2000  # one call; a call that long drops its oldest events
 MAX_CALLS = 50     # the call inbox; the oldest entry goes first
 
 
-def loopback(origin) -> bool:
-    """An Origin header of a page served from this laptop (the pharmacist's screen on localhost)."""
+APP_PORTS = (5173, 4173)  # the app (frontend/): Vite dev server and preview, see frontend/vite.config.ts
+
+
+def loopback(origin, ports=APP_PORTS) -> bool:
+    """An Origin header of the app's page on this laptop: http on 127.0.0.1, localhost or [::1], on one of the app's
+    ports. Another page on localhost (another dev server, a notebook, a tool on another port) is not the app."""
     try:
         u = urlparse(origin or "")
+        port = u.port
     except ValueError:
         return False
-    return u.scheme in ("http", "https") and u.hostname in (HOST, "localhost", "::1")
+    return u.scheme == "http" and u.hostname in (HOST, "localhost", "::1") and port in ports
 
 
-# POST routes a page on localhost may use: the call buttons (phone_loop --standby) and the inbox tick-off. The app's
+def json_body(ctype) -> bool:
+    """Content-Type application/json. A browser sends it cross-origin only after the OPTIONS preflight, so a page
+    cannot reach the buttons with a plain form or text/plain POST."""
+    return (ctype or "").split(";")[0].strip().lower() == "application/json"
+
+
+# POST routes the app's page may use: the call buttons (phone_loop --standby) and the inbox tick-off. The app's
 # Voice agent view (frontend/) reaches them same-origin through its /voice-desk proxy, which keeps the browser's
 # Origin (http://127.0.0.1:<app port>) and names this server in Host.
 APP_ACTIONS = ("answer", "hangup", "confirm", "calls/done")
@@ -98,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
     def head(self, status: int, ctype: str, length: int | None = None, cors: bool = False):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
-        if cors and loopback(self.headers.get("Origin")):  # the call inbox, for the pharmacist's screen on localhost
+        if cors and loopback(self.headers.get("Origin"), self.server.app_ports):  # the inbox, for the app's page
             self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin"))
             self.send_header("Access-Control-Allow-Methods", "GET, POST")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
@@ -133,9 +144,10 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_address[1]
         name, origin = self.path.strip("/"), self.headers.get("Origin")
         ours = origin in (f"http://{HOST}:{port}", f"http://localhost:{port}")
-        # Our own page, or a page on localhost (the app's Voice agent view) for the buttons and the inbox. No Origin,
-        # "null" or another site: refused.
-        if not self.local() or not (ours or (name in APP_ACTIONS and loopback(origin))):
+        # Our own page, or the app's page on localhost (its Voice agent view) for the buttons and the inbox, always
+        # with a JSON body. No Origin, "null", another site or another port on localhost: refused.
+        app = name in APP_ACTIONS and loopback(origin, self.server.app_ports)
+        if not self.local() or not (ours or app) or not json_body(self.headers.get("Content-Type")):
             return self.plain(403, "local only")
         action = self.server.actions.get(name)
         if action is None:
@@ -151,7 +163,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         """The browser's question before the app on localhost posts to the inbox or presses a button."""
-        if not self.local() or self.path.strip("/") not in APP_ACTIONS or not loopback(self.headers.get("Origin")):
+        if (not self.local() or self.path.strip("/") not in APP_ACTIONS
+                or not loopback(self.headers.get("Origin"), self.server.app_ports)):
             return self.plain(403, "local only")
         self.head(204, "text/plain; charset=utf-8", 0, cors=True)
 
@@ -201,7 +214,7 @@ class Monitor:
     """The server. Monitor(port=0) picks a free port; .start() serves on a daemon thread; .publish(event) is the
     sink for voice.events.Tap; .close() stops it and forgets everything."""
 
-    def __init__(self, host: str = HOST, port: int = 8765):
+    def __init__(self, host: str = HOST, port: int = 8765, app_ports=APP_PORTS):
         if host != HOST:
             raise ValueError(f"the call monitor binds to {HOST} only, not {host!r}: nothing from a call leaves "
                              "this laptop")
@@ -209,6 +222,7 @@ class Monitor:
         self.server = ThreadingHTTPServer((HOST, port), Handler)
         self.server.daemon_threads = True
         self.server.hub = self.hub
+        self.server.app_ports = tuple(app_ports)  # the app's ports on localhost that may press the buttons
         self.actions = self.server.actions = {}  # name -> callable(body dict), for POST /<name>
         self.actions["calls/done"] = lambda body: self.call_done(body.get("id"))
         self.port = self.server.server_address[1]

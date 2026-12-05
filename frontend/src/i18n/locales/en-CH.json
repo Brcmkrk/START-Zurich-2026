@@ -1505,7 +1505,7 @@
   "voiceAgent": {
     "title": "Voice agent",
     "intro": "The phone agent on this laptop: follow a call as it happens, check the facts before the engine is asked, and call people back.",
-    "privacy": "Shown on this laptop only. Nothing is stored; the call is forgotten when it ends.",
+    "privacy": "Shown on this laptop only, in memory. Nothing is written to disk; with callbacks on, the answers stay under “Incoming calls” until you tick them off or the voice loop stops.",
     "statusLabel": "Status",
     "status": {
       "off": "Agent off",
@@ -1539,7 +1539,8 @@
     "conversation": "Conversation",
     "noCall": "No call yet.",
     "waitingGreeting": "Waiting for the greeting …",
-    "ended": "Call ended. Nothing was kept.",
+    "ended": "Call ended.",
+    "endedQueued": "Call ended. The answers are under “Incoming calls”, in memory only.",
     "who": {
       "agent": "Agent",
       "caller": "Caller"

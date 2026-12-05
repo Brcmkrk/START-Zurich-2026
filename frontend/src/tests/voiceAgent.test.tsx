@@ -263,6 +263,22 @@ describe('voice desk reducer', () => {
     expect(s.status).toBe('call');
   });
 
+  it('marks an ended call as queued only when its entry reaches the callback queue (--callback)', () => {
+    // without a callback inbox: the call ended and nothing went into a queue
+    expect(replay([...CALL, { type: 'call_ended' }])).toMatchObject({ ended: true, queued: false });
+    // an older entry was already waiting: a re-sent list without a new entry is not this call
+    const old = replay([{ type: 'inbox', calls: [ENTRY] }, ...CALL, { type: 'call_ended' }, { type: 'inbox', calls: [ENTRY] }]);
+    expect(old).toMatchObject({ ended: true, queued: false });
+    // --callback: the loop puts the finished call into the inbox right after call_ended
+    const next = { ...ENTRY, id: 'e5f6a7b8' };
+    let s = replay([{ type: 'inbox', calls: [ENTRY] }, ...CALL, { type: 'call_ended' }, { type: 'inbox', calls: [ENTRY, next] }]);
+    expect(s).toMatchObject({ ended: true, queued: true });
+    s = deskReducer(s, { type: 'event', event: { type: 'call_started', lang: 'en' } });
+    expect(s).toMatchObject({ ended: false, queued: false });
+    // a new entry outside the end of a call (no call ended) is not a claim about a call on screen
+    expect(replay([{ type: 'inbox', calls: [next] }])).toMatchObject({ ended: false, queued: false });
+  });
+
   it('drops everything when the stream goes away and ignores events while offline', () => {
     const s = deskReducer(replay([{ type: 'inbox', calls: [ENTRY] }, ...CALL]), { type: 'offline' });
     expect(s).toEqual(OFFLINE);
@@ -364,6 +380,38 @@ describe('Voice agent view', { timeout: 20_000 }, () => {
     await act(async () => loop.publish({ type: 'call_ended' }));
     expect(screen.queryByRole('button', { name: t('voiceAgent.hangup') })).not.toBeInTheDocument();
     expect(screen.getAllByText(t('voiceAgent.ended')).length).toBeGreaterThan(0);
+  });
+
+  it('never says "nothing was kept" while the ended call sits in the callback queue, in both tabs', async () => {
+    const loop = new FakeLoop();
+    stubFetch(loop);
+    loop.publish({ type: 'standby', ringing: false });
+    render(<Tab loop={loop} label="one" />);
+    render(<Tab loop={loop} label="two" />);
+    await act(async () => {});
+    await act(async () => CALL.forEach((e) => loop.publish(e)));
+    await act(async () => {
+      loop.publish({ type: 'call_ended' });
+      loop.addCall(ENTRY); // phone_loop --callback: the finished call goes into the inbox
+    });
+    for (const name of ['one', 'two']) {
+      const tab = screen.getByRole('region', { name });
+      expect(within(tab).getAllByText(t('voiceAgent.endedQueued')).length).toBeGreaterThan(0);
+      expect(within(tab).queryByText(t('voiceAgent.ended'))).not.toBeInTheDocument();
+      expect(within(tab).getByText(t('incomingCalls.caller', { time: '15:40' }))).toBeInTheDocument();
+    }
+  });
+
+  it('privacy texts claim no "nothing kept" and name the callback queue, in every language', async () => {
+    for (const locale of ['de-CH', 'fr-CH', 'en-CH'] as const) {
+      await setLocale(locale);
+      for (const key of ['voiceAgent.privacy', 'voiceAgent.ended', 'voiceAgent.endedQueued']) {
+        expect(t(key)).not.toMatch(/nothing (is stored|was kept)|nichts wird gespeichert|nichts wurde behalten|rien n'est enregistré|rien n'a été gardé/i);
+      }
+      expect(t('voiceAgent.privacy')).toContain(t('incomingCalls.title'));
+      expect(t('voiceAgent.endedQueued')).toContain(t('incomingCalls.title'));
+    }
+    await setLocale('en-CH');
   });
 
   it('shows a name instead of "Caller" if a queue entry ever carries one', async () => {

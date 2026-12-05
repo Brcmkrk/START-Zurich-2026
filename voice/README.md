@@ -173,8 +173,10 @@ same stream inside the main frontend; both read the state from this server, so a
   is ended in the phone app. After a call the page goes back to standby for the next one. Ctrl+C on the console quits.
 - The buttons are POST requests that the server accepts only from a page on this laptop: its own page, or the app's
   **Voice agent** view (`frontend/`, through its same-origin `/voice-desk` proxy). `Host` must name this server on
-  127.0.0.1 or localhost, and `Origin` must be `http://127.0.0.1`, `http://localhost` or `http://[::1]` (any port);
-  no `Origin`, `null` or another site is refused.
+  127.0.0.1 or localhost, `Origin` must be this server's own page or the app on `http://127.0.0.1`,
+  `http://localhost` or `http://[::1]` at the app's ports (5173 and 4173, the Vite dev server and preview;
+  `--app-port N`, repeatable, to change them), and the body must be sent as `application/json`, so a browser asks
+  first (CORS preflight). No `Origin`, `null`, another site or another page on localhost (another port) is refused.
 
 **Language question (`--ask-language`):** the agent first asks in English "Which language would you like: English,
 German or French?" and goes on in the language the caller names (asked up to three times, then `--lang`). All three

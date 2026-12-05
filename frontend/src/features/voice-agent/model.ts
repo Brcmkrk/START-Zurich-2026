@@ -71,8 +71,10 @@ export interface DeskState {
   connected: boolean;
   status: DeskStatus;
   call: CallInfo | null;
-  /** The last call ended (until the next one starts): "Nothing was kept." */
+  /** The last call ended (until the next one starts). */
   ended: boolean;
+  /** The ended call went into the callback queue (--callback): its answers stay in the loop's memory until ticked off. */
+  queued: boolean;
   /** "Let the AI agent answer" was pressed; cleared by the next standby or call_started event. */
   answering: boolean;
   lines: Line[];
@@ -116,7 +118,7 @@ const NO_CALL = {
   timings: [] as Timing[],
 };
 
-export const OFFLINE: DeskState = { connected: false, status: 'off', ended: false, calls: [], ...NO_CALL };
+export const OFFLINE: DeskState = { connected: false, status: 'off', ended: false, queued: false, calls: [], ...NO_CALL };
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const record = (v: unknown): Record<string, unknown> =>
@@ -163,8 +165,14 @@ function verdictCards(raw: unknown): VerdictCard[] {
 /** One event of voice/events.py or voice/standby.py onto the state. Unknown event types change nothing. */
 export function applyEvent(state: DeskState, e: DeskEvent): DeskState {
   switch (e.type) {
-    case 'inbox':
-      return Array.isArray(e.calls) ? { ...state, calls: e.calls as IncomingCallEntry[] } : state;
+    case 'inbox': {
+      if (!Array.isArray(e.calls)) return state;
+      const calls = e.calls as IncomingCallEntry[];
+      // a new entry right after a call ended: that call's answers were put into the callback queue
+      const known = new Set(state.calls.map((c) => c.id));
+      const queued = state.queued || (state.ended && calls.some((c) => !known.has(c.id)));
+      return { ...state, calls, queued };
+    }
     case 'standby':
       if (state.status === 'call') return state; // a late ring report during a call: the call wins
       return { ...state, ...NO_CALL, status: e.ringing ? 'ringing' : 'standby', answering: false };
@@ -174,10 +182,11 @@ export function applyEvent(state: DeskState, e: DeskEvent): DeskState {
         ...NO_CALL,
         status: 'call',
         ended: false,
+        queued: false,
         call: { lang: str(e.lang) ?? '', canton: str(e.canton) ?? '', brain: str(e.brain) ?? '', mode: str(e.mode) ?? '' },
       };
     case 'call_ended':
-      return { ...state, ...NO_CALL, status: 'idle', ended: true };
+      return { ...state, ...NO_CALL, status: 'idle', ended: true, queued: false };
     case 'language': {
       const lang = str(e.lang) ?? '';
       const next = state.call ? { ...state, call: { ...state.call, lang } } : state;

@@ -1505,7 +1505,7 @@
   "voiceAgent": {
     "title": "Sprachagent",
     "intro": "Der Telefonagent auf diesem Laptop: einen Anruf live verfolgen, die Angaben prüfen, bevor die Engine gefragt wird, und zurückrufen.",
-    "privacy": "Nur auf diesem Laptop sichtbar. Nichts wird gespeichert; der Anruf wird am Ende vergessen.",
+    "privacy": "Nur auf diesem Laptop sichtbar, nur im Arbeitsspeicher. Nichts wird auf die Festplatte geschrieben; mit Rückrufen bleiben die Antworten unter «Eingehende Anrufe», bis Sie sie abhaken oder die Sprachschleife endet.",
     "statusLabel": "Status",
     "status": {
       "off": "Agent aus",
@@ -1539,7 +1539,8 @@
     "conversation": "Gespräch",
     "noCall": "Noch kein Anruf.",
     "waitingGreeting": "Warten auf die Begrüssung …",
-    "ended": "Anruf beendet. Nichts wurde behalten.",
+    "ended": "Anruf beendet.",
+    "endedQueued": "Anruf beendet. Die Antworten sind unter «Eingehende Anrufe», nur im Arbeitsspeicher.",
     "who": {
       "agent": "Agent",
       "caller": "Anrufende Person"
