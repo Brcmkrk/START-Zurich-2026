@@ -41,12 +41,11 @@ export function OpenQuestion({
   // What the card asks. When it changes and the control that answered went away with the old card (focus on
   // <body>), the new card's heading takes focus, so a keyboard or screen-reader user stays at the question.
   const asks = missing.length ? `missing:${missing[0]}` : question ? `q:${question.field}` : 'done';
-  const first = useRef(true);
+  // the value asked before: compared, not counted, so React's double run of effects in development changes nothing
+  const before = useRef(asks);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (before.current === asks) return;
+    before.current = asks;
     const a = document.activeElement;
     if (a && a !== document.body) return;
     document.getElementById(headId)?.focus();
