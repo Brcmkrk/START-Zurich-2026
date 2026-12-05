@@ -62,6 +62,7 @@ export const LABELS = {
     sourceWord: "Quelle", sep: ": ", pageWord: "S.", docs: {},
     source: "Quelle: Schweizerischer Impfplan 2026 (BAG/EKIF)", scan: "Mit dem Handy scannen, um dies zu sehen und eine Kalendererinnerung hinzuzufügen.",
     ics: "Kalendererinnerung hinzufügen", calQr: "Mit dem Handy scannen: Termin in den Kalender", reminder: "Impfung", empty: "Dieser Link enthält keine Informationen.",
+    appt: "Ihr Impftermin", apptSummary: "Impfung in der Apotheke", apptIcs: "Impftermin in den Kalender eintragen", at: "um",
   },
   fr: {
     pha: {"allowed": "Ici, en pharmacie", "doctor_needed": "Chez le médecin", "followup_doses_only": "Doses suivantes ici", "needs_info": "Ouvert", "due_later": "Plus tard, pas aujourd’hui"},
@@ -91,6 +92,7 @@ export const LABELS = {
     },
     source: "Source : Plan de vaccination suisse 2026 (OFSP/CFV)", scan: "Scannez pour voir cette page sur votre téléphone et ajouter un rappel au calendrier.",
     ics: "Ajouter un rappel au calendrier", calQr: "Scanner avec le téléphone : rendez-vous dans le calendrier", reminder: "Vaccination", empty: "Ce lien ne contient aucune information.",
+    appt: "Votre rendez-vous de vaccination", apptSummary: "Vaccination à la pharmacie", apptIcs: "Ajouter le rendez-vous au calendrier", at: "à",
   },
   en: {
     pha: {"allowed": "Here, at the pharmacy", "doctor_needed": "At the doctor", "followup_doses_only": "Follow-up doses here", "needs_info": "Open", "due_later": "Later, not today"},
@@ -119,6 +121,7 @@ export const LABELS = {
     },
     source: "Source: Swiss vaccination schedule 2026 (FOPH/FCV)", scan: "Scan to see this on your phone and add a calendar reminder.",
     ics: "Add a calendar reminder", calQr: "Scan with your phone: the date goes into your calendar", reminder: "Vaccination", empty: "This link holds no information.",
+    appt: "Your vaccination appointment", apptSummary: "Vaccination at the pharmacy", apptIcs: "Add the appointment to your calendar", at: "at",
   },
 };
 
@@ -159,6 +162,79 @@ export function veventQr(item, lang) {
   const d = item.next.replaceAll('-', '');
   return ['BEGIN:VEVENT', `SUMMARY:${L.reminder}: ${L.vaccine[item.vaccine]}`, `DTSTART:${d}T090000`, `DTEND:${d}T091500`,
     'END:VEVENT'].join('\r\n');
+}
+
+// ---- the vaccination appointment ------------------------------------------------------------------------------
+// The day and time the pharmacist gives the person for the vaccination itself, and the vaccines given then. In the
+// fragment it is one more part, '@202612070900.flu.hz' (local date and time, no zone); pages that do not know it
+// drop it like any other unknown part.
+
+const APPT = /^@(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})((?:\.[a-z]+)+)$/;
+
+/** True for a real calendar day and a time of day (2026-02-30 and 24:00 are not). */
+function realDayTime(y, mo, d, h, mi) {
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d && h < 24 && mi < 60;
+}
+
+/** {date: 'YYYY-MM-DD', time: 'HH:MM', vaccines: [VaccineId]} -> '@202612070900.flu.hz'; '' when anything is missing. */
+export function encodeAppointment(a) {
+  if (!a) return '';
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a.date ?? '');
+  const tm = /^(\d{2}):(\d{2})$/.exec(a.time ?? '');
+  const vs = (a.vaccines ?? []).filter((v) => own(VAC, v)).map((v) => own(VAC, v));
+  if (!dm || !tm || !vs.length || !realDayTime(+dm[1], +dm[2], +dm[3], +tm[1], +tm[2])) return '';
+  return `@${dm[1]}${dm[2]}${dm[3]}${tm[1]}${tm[2]}.${vs.join('.')}`;
+}
+
+/** The appointment in a fragment, or null; a part with an impossible date or an unknown vaccine is dropped. */
+export function decodeAppointment(fragment) {
+  for (const part of String(fragment || '').replace(/^#/, '').split('~')) {
+    const m = APPT.exec(part);
+    if (!m || !realDayTime(+m[1], +m[2], +m[3], +m[4], +m[5])) continue;
+    const codes = m[6].slice(1).split('.');
+    if (!codes.every((c) => own(VAC_I, c))) continue;
+    return { date: `${m[1]}-${m[2]}-${m[3]}`, time: `${m[4]}:${m[5]}`, vaccines: codes.map((c) => VAC_I[c]) };
+  }
+  return null;
+}
+
+/** The event's title in the patient's language: where, and which vaccines. */
+function apptSummary(a, lang) {
+  const L = LABELS[lang];
+  return `${L.apptSummary}: ${a.vaccines.map((v) => L.vaccine[v] ?? v).join(', ')}`;
+}
+
+/** Start and end of the appointment as local floating times (20261207T090000), the end 30 minutes later. */
+function apptTimes(a) {
+  const [y, mo, d] = a.date.split('-').map(Number);
+  const [h, mi] = a.time.split(':').map(Number);
+  const f = (t) => t.toISOString().slice(0, 19).replace(/[-:]/g, '');
+  return [f(new Date(Date.UTC(y, mo - 1, d, h, mi))), f(new Date(Date.UTC(y, mo - 1, d, h, mi + 30)))];
+}
+
+/** The appointment as a calendar file (RFC 5545): local time, reminders the day before and two hours before. */
+export function appointmentIcs(a, lang) {
+  const [start, end] = apptTimes(a);
+  const summary = apptSummary(a, lang);
+  const alarm = (trigger) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${summary}`, `TRIGGER:${trigger}`, 'END:VALARM'];
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//VaxGuide CH//patient page//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    `UID:appointment-${start}-${a.vaccines.join('-')}@vaxguide.ch`, `DTSTAMP:${start.slice(0, 8)}T080000Z`, `DTSTART:${start}`,
+    `DTEND:${end}`, `SUMMARY:${summary}`, ...alarm('-P1D'), ...alarm('-PT2H'), 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+
+/** The text of the appointment's calendar QR code: one event a phone's camera adds without a page or a network. */
+export function appointmentQr(a, lang) {
+  const [start, end] = apptTimes(a);
+  return ['BEGIN:VEVENT', `SUMMARY:${apptSummary(a, lang)}`, `DTSTART:${start}`, `DTEND:${end}`, 'END:VEVENT'].join('\r\n');
+}
+
+/** 'Monday, 7 December 2026 at 09:00' in the patient's language. */
+export function appointmentLine(a, lang) {
+  const [y, mo, d] = a.date.split('-').map(Number);
+  const day = new Intl.DateTimeFormat(lang + '-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(Date.UTC(y, mo - 1, d));
+  return `${day} ${LABELS[lang].at} ${a.time}`;
 }
 
 /**

@@ -4,7 +4,10 @@ import { apiClient } from '../../lib/api/client';
 import type { Decision, VaccineId } from '../../types/api';
 import type { Lang } from './format';
 import { patientBody, type Facts } from './model';
-import { aboutKey, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone, veventQr, type LinkItem } from './patientLink.js';
+import {
+  aboutKey, appointmentIcs, appointmentLine, appointmentQr, encode, encodeAppointment, ics, LABELS, longDate, nextLine, sheetNext,
+  sourceLine, tone, veventQr, type Appointment, type LinkItem,
+} from './patientLink.js';
 import { Mark } from './Mark';
 
 /** Product names never reach the patient's sheet: the engine's reasons may name one ('Shingrix'); the sheet says the vaccine. */
@@ -40,6 +43,10 @@ const SHEET_CSS = `
 .ps-cal-qr { flex:none; width:84px; height:84px; }
 .ps-cal-qr svg { display:block; width:100%; height:100%; }
 .ps-cal small { font-size:12px; font-weight:600; color:var(--ink-2); line-height:1.2; }
+.ps-appt { border-top:6px solid var(--ink); padding:16px 0 18px; display:flex; align-items:center; justify-content:space-between; gap:20px; break-inside:avoid; }
+.ps-appt h3 { font-size:15px; font-weight:700; color:var(--ink-2); margin:0 0 4px; }
+.ps-appt-when { font-size:32px; line-height:1.05; font-weight:850; font-stretch:108%; margin:0 0 6px; }
+.ps-appt .ps-cal { margin-top:0; flex:none; max-width:200px; }
 .ps-stub strong { font-size:30px; line-height:1.05; font-weight:850; font-stretch:108%; }
 .ps-foot { display:flex; justify-content:space-between; gap:16px; font-size:12px; color:var(--ink-2); margin:14px 0 0; }
 .ps-foot span:last-child { white-space:nowrap; }
@@ -48,6 +55,7 @@ const SHEET_CSS = `
   .ps-vac { grid-template-columns: 1fr; }
   .ps-facts { border-left:0; padding-left:0; border-top:2px solid var(--ink); padding-top:12px; margin-top:12px; }
   .ps-stub strong { font-size:22px; }
+  .ps-appt { flex-direction:column; align-items:flex-start; } .ps-appt-when { font-size:24px; }
 }
 @media print { .ps-vac { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .ps-facts { border-left:2px solid var(--ink); padding-left:18px; border-top:0; padding-top:0; margin-top:0; }
   .ps-title { font-size:50px; } .ps-name { font-size:50px; } }
@@ -110,16 +118,19 @@ const SHEET: Record<Lang, Record<string, string>> = {
   de: { print: 'Drucken oder als PDF', close: 'Schliessen',
     loading: 'Wird in der Sprache der Person geladen', failed: 'Konnte nicht in dieser Sprache geladen werden.',
     reminders: 'Kalendererinnerung für die nächste Dosis',
+    appt: 'Impftermin hier in der Apotheke', apptDate: 'Datum', apptTime: 'Uhrzeit',
     local: 'Der QR-Code zeigt auf diesen Rechner (localhost) und öffnet sich auf keinem Handy: Es wurde kein lokales Netz gefunden. Mit dem WLAN verbinden und die App neu starten, oder VITE_PATIENT_PAGE_URL setzen.',
     lan: 'Der QR-Code öffnet sich auf jedem Handy im selben WLAN wie dieser Rechner.' },
   fr: { print: 'Imprimer ou PDF', close: 'Fermer',
     loading: 'Chargement dans la langue de la personne', failed: 'Impossible de charger dans cette langue.',
     reminders: 'Rappel de calendrier pour la prochaine dose',
+    appt: 'Rendez-vous de vaccination ici, en pharmacie', apptDate: 'Date', apptTime: 'Heure',
     local: 'Le code QR pointe vers cet ordinateur (localhost) et ne s’ouvre sur aucun téléphone : aucun réseau local n’a été trouvé. Se connecter au Wi-Fi et redémarrer l’application, ou régler VITE_PATIENT_PAGE_URL.',
     lan: 'Le code QR s’ouvre sur tout téléphone connecté au même Wi-Fi que cet ordinateur.' },
   en: { print: 'Print or PDF', close: 'Close',
     loading: 'Loading in the patient’s language', failed: 'Could not load in this language.',
     reminders: 'Calendar reminder for the next dose',
+    appt: 'Vaccination appointment here at the pharmacy', apptDate: 'Date', apptTime: 'Time',
     local: 'The QR code points to this computer (localhost) and opens on no phone: no local network was found. Join the Wi-Fi and restart the app, or set VITE_PATIENT_PAGE_URL.',
     lan: 'The QR code opens on any phone on the same Wi-Fi as this computer.' },
 };
@@ -167,16 +178,43 @@ export function calendarQr(item: LinkItem & { next: string }, lang: Lang): strin
   return qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
 }
 
-/** Saves the calendar reminder for one vaccine's next date as an .ics file on this device. */
-function saveIcs(item: LinkItem & { next: string }, lang: Lang) {
-  const url = URL.createObjectURL(new Blob([ics(item, lang)], { type: 'text/calendar' }));
+/** The calendar QR code of the vaccination appointment as SVG. */
+export function appointmentQrSvg(a: Appointment, lang: Lang): string {
+  const qr = qrcode(0, 'M');
+  qr.addData(appointmentQr(a, lang));
+  qr.make();
+  return qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+}
+
+/** Saves a calendar file on this device. */
+function saveFile(text: string, name: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${item.vaccine}-${item.next}.ics`;
+  a.download = name;
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Saves the calendar reminder for one vaccine's next date as an .ics file on this device. */
+const saveIcs = (item: LinkItem & { next: string }, lang: Lang) => saveFile(ics(item, lang), `${item.vaccine}-${item.next}.ics`);
+
+/** Statuses of a vaccine the person gets now; with the pharmacy allowed, it is given at the appointment here. */
+const NOW = new Set(['due_now', 'booster_due', 'catch_up', 'on_request']);
+
+/** The vaccines of a decision given at a pharmacy appointment: due now (or asked for) and allowed here. */
+export function appointmentVaccines(d: Decision): string[] {
+  return d.vaccines.filter((v) => NOW.has(v.status) && v.pharmacy.value === 'allowed').map((v) => v.vaccine);
+}
+
+/** The appointment the sheet proposes: the next working day after the decision's date, at 09:00; the pharmacist edits it. */
+export function proposedAppointment(today: string): { date: string; time: string } {
+  const t = new Date(`${today}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + 1);
+  while (t.getUTCDay() === 0 || t.getUTCDay() === 6) t.setUTCDate(t.getUTCDate() + 1);
+  return { date: t.toISOString().slice(0, 10), time: '09:00' };
 }
 
 interface Props {
@@ -242,8 +280,15 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
     ...(v.status === 'doctor_needed' && v.pharmacy.value !== 'doctor_needed' ? { doctor: true as const } : {}),
   }));
   const byVaccine = new Map(items.map((x) => [x.vaccine, x]));
+  // the vaccination itself: a day and time for the vaccines given here, which the QR code carries to the phone
+  const [when, setWhen] = useState<{ date: string; time: string } | null>(null);
+  useEffect(() => setWhen(null), [decision]);
+  const giveNow = d ? appointmentVaccines(d) : [];
+  const slot = when ?? (d ? proposedAppointment(d.today) : null);
+  const appt: Appointment | null =
+    slot && giveNow.length && encodeAppointment({ ...slot, vaccines: giveNow }) ? { ...slot, vaccines: giveNow } : null;
   const page = publicPageUrl();
-  const link = `${page}?l=${lang}#${encode(items)}`;
+  const link = `${page}?l=${lang}#${[encode(items), encodeAppointment(appt)].filter(Boolean).join('~')}`;
   const qrSvg = useMemo(() => {
     const qr = qrcode(0, 'M');
     qr.addData(link);
@@ -300,6 +345,21 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
                 {L.title}
               </h2>
               <p className="ps-lead">{L.lead}</p>
+              {appt ? (
+                <section className="ps-appt" aria-labelledby="ps-appt-h">
+                  <div>
+                    <h3 id="ps-appt-h">{L.appt}</h3>
+                    <p className="ps-appt-when">{appointmentLine(appt, lang)}</p>
+                    <p className="ps-why">
+                      {L.apptSummary}: {appt.vaccines.map((v) => L.vaccine[v] ?? v).join(', ')}
+                    </p>
+                  </div>
+                  <span className="ps-cal">
+                    <span className="ps-cal-qr" dangerouslySetInnerHTML={{ __html: appointmentQrSvg(appt, lang) }} />
+                    <small>{L.calQr}</small>
+                  </span>
+                </section>
+              ) : null}
               {d.vaccines.map((v) => {
                 const pay = v.coverage.today?.value ?? 'needs_info';
                 const pay27 = v.coverage.from_2027_01_01?.value;
@@ -356,7 +416,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
                 );
               })}
               <div className="ps-stub">
-                <span className="ps-qr" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+                <span className="ps-qr" data-link={link} dangerouslySetInnerHTML={{ __html: qrSvg }} />
                 <div>
                   <strong>{L.stub}</strong>
                   <p className="ps-why">{L.scan}</p>
@@ -366,6 +426,38 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
                 <span>{d.disclaimer ? unbrand(d.disclaimer) : ''}</span>
                 <span>{longDate(d.today, lang)}</span>
               </p>
+            </div>
+          ) : null}
+          {d && giveNow.length ? (
+            <div className="cx-ps-ics cx-ps-appt" role="group" aria-label={S.appt}>
+              <p className="cx-ps-ics-h">{S.appt}</p>
+              <label>
+                {S.apptDate}
+                <input
+                  type="date"
+                  value={slot?.date ?? ''}
+                  min={d.today}
+                  onChange={(e) => setWhen({ date: e.target.value, time: slot?.time ?? '09:00' })}
+                />
+              </label>
+              <label>
+                {S.apptTime}
+                <input
+                  type="time"
+                  step={300}
+                  value={slot?.time ?? ''}
+                  onChange={(e) => setWhen({ date: slot?.date ?? '', time: e.target.value })}
+                />
+              </label>
+              {appt ? (
+                <button
+                  type="button"
+                  className="cx-btn"
+                  onClick={() => saveFile(appointmentIcs(appt, lang), `appointment-${appt.date}.ics`)}
+                >
+                  {L.apptIcs}
+                </button>
+              ) : null}
             </div>
           ) : null}
           {d && items.some((x) => x.next) ? (

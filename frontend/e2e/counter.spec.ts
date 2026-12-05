@@ -1288,6 +1288,55 @@ test.describe('the patient sheet (I2)', () => {
     await noSevereA11y(page, 'patient sheet with reminders');
   });
 
+  test('the vaccination itself: a day and time the pharmacist sets, on the sheet, in the QR link and on the phone', async ({ page }) => {
+    await mockApi(page);
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de', recognised: true, missing: [], answer: '',
+          read: { language: 'de', vaccines: ['influenza', 'herpes_zoster'], out_of_scope: [], open: [], recognised: true,
+            patient: { canton: 'ZH', age_years: 66 }, evidence: { age_years: 'bin 66', canton: 'Zürich' } },
+          decision: sheetDecision(),
+        },
+      }),
+    );
+    await page.route('**/api/decide', (r) => r.fulfill({ json: { ...sheetDecision(), language: r.request().postDataJSON().language } }));
+    await askExample(page, 'Ich bin 66 und wohne in Zürich. Gürtelrose und Grippe?');
+    await page.getByRole('button', { name: 'Für die Person (Deutsch)', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Ihre Impfübersicht' });
+    const block = sheet.locator('.ps-appt');
+    // shingles is given here now; the flu goes to the doctor and stays out of the appointment
+    await expect(block.getByText('Ihr Impftermin')).toBeVisible();
+    await expect(block.getByText('Impfung in der Apotheke: Gürtelrose', { exact: true })).toBeVisible();
+    const controls = sheet.getByRole('group', { name: 'Impftermin hier in der Apotheke' });
+    await controls.getByLabel('Datum').fill('2026-12-09');
+    await controls.getByLabel('Uhrzeit').fill('14:30');
+    await expect(block.getByText('Mittwoch, 9. Dezember 2026 um 14:30')).toBeVisible();
+    const link = (await sheet.locator('.ps-qr').getAttribute('data-link'))!;
+    expect(link).toContain('~@202612091430.hz');
+    // the calendar file on this device
+    const download = page.waitForEvent('download');
+    await controls.getByRole('button', { name: 'Impftermin in den Kalender eintragen' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('appointment-2026-12-09.ics');
+    const text = await (await import('node:fs/promises')).readFile((await file.path())!, 'utf8');
+    expect(text).toContain('DTSTART:20261209T143000');
+    expect(text).toContain('SUMMARY:Impfung in der Apotheke: Gürtelrose');
+    // the print copy still has no controls
+    await expect(sheet.locator('.ps button, .ps input')).toHaveCount(0);
+    await noSevereA11y(page, 'patient sheet with the appointment');
+    // the phone page the QR code opens: the appointment first, with its own calendar reminder
+    await page.goto(`/p/index.html${link.slice(link.indexOf('?'))}`);
+    await expect(page.getByRole('heading', { name: 'Ihr Impftermin' })).toBeVisible();
+    await expect(page.getByText('Mittwoch, 9. Dezember 2026 um 14:30')).toBeVisible();
+    const phone = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Impftermin in den Kalender eintragen' }).click();
+    expect((await phone).suggestedFilename()).toBe('appointment-2026-12-09.ics');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page.getByText('Wednesday, 9 December 2026 at 14:30')).toBeVisible();
+    await expect(page.getByText('Vaccination at the pharmacy: Shingles')).toBeVisible();
+  });
+
   test('a dose already overdue gives the date after a dose today, never the date it fell due', async ({ page }) => {
     await mockApi(page);
     await page.route('**/api/ask', (r) =>

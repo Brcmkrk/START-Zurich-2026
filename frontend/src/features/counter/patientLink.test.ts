@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { aboutKey, decode, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone, veventQr } from './patientLink.js';
-import { pointsToLan, pointsToLoopback, publicPageUrl, unbrand } from './PatientSheet';
+import {
+  aboutKey, appointmentIcs, appointmentLine, appointmentQr, decode, decodeAppointment, encode, encodeAppointment, ics, LABELS, longDate,
+  nextLine, sheetNext, sourceLine, tone, veventQr,
+} from './patientLink.js';
+import { pointsToLan, pointsToLoopback, proposedAppointment, publicPageUrl, unbrand } from './PatientSheet';
 
 const items = [
   { vaccine: 'influenza', recommended: 'recommended', pharmacy: 'allowed', coverage: 'covered_pharmacy', next: null },
@@ -259,5 +262,57 @@ describe('a first dose that is the doctor\'s (pa-preg-fr: pertussis in pregnancy
     expect(doctor).toBe(true);
     expect(decode('#dtp.RFM')).toEqual([plain]);
     expect(encode([plain])).toBe('dtp.RFM');
+  });
+});
+
+describe('the vaccination appointment', () => {
+  const appt = { date: '2026-12-07', time: '09:00', vaccines: ['influenza', 'herpes_zoster'] };
+
+  it('travels in the QR fragment beside the vaccines, and older pages drop it', () => {
+    const frag = `#${encode([{ vaccine: 'influenza', recommended: 'recommended', pharmacy: 'allowed', coverage: 'covered_pharmacy', next: null }])}~${encodeAppointment(appt)}`;
+    expect(encodeAppointment(appt)).toBe('@202612070900.flu.hz');
+    expect(decodeAppointment(frag)).toEqual(appt);
+    expect(decode(frag)).toHaveLength(1);
+  });
+
+  it('carries no impossible date, no time past midnight and no unknown vaccine', () => {
+    expect(encodeAppointment({ ...appt, date: '2026-02-30' })).toBe('');
+    expect(encodeAppointment({ ...appt, time: '24:00' })).toBe('');
+    expect(encodeAppointment({ ...appt, vaccines: [] })).toBe('');
+    expect(encodeAppointment(null)).toBe('');
+    expect(decodeAppointment('#@202602300900.flu')).toBeNull();
+    expect(decodeAppointment('#@202612070900.flu.toString')).toBeNull();
+    expect(decodeAppointment('#flu.RAP')).toBeNull();
+  });
+
+  it('is a timed calendar event at the given local time, with reminders the day before and two hours before', () => {
+    const text = appointmentIcs(appt, 'de');
+    expect(text).toContain('DTSTART:20261207T090000\r\n');
+    expect(text).toContain('DTEND:20261207T093000\r\n');
+    expect(text).toContain('SUMMARY:Impfung in der Apotheke: Grippe, Gürtelrose');
+    expect(text).toContain('TRIGGER:-P1D');
+    expect(text).toContain('TRIGGER:-PT2H');
+    expect(appointmentIcs({ ...appt, time: '23:45' }, 'en')).toContain('DTEND:20261208T001500');
+    const qr = appointmentQr(appt, 'fr');
+    expect(qr).toBe('BEGIN:VEVENT\r\nSUMMARY:Vaccination à la pharmacie: Grippe, Zona\r\nDTSTART:20261207T090000\r\nDTEND:20261207T093000\r\nEND:VEVENT');
+  });
+
+  it('names the day in the patient language', () => {
+    expect(appointmentLine(appt, 'en')).toBe('Monday, 7 December 2026 at 09:00');
+    expect(appointmentLine(appt, 'de')).toBe('Montag, 7. Dezember 2026 um 09:00');
+    expect(appointmentLine(appt, 'fr')).toMatch(/^lundi,? 7 décembre 2026 à 09:00$/);
+  });
+
+  it('has every appointment label in every language', () => {
+    for (const l of ['de', 'fr', 'en'] as const) for (const k of ['appt', 'apptSummary', 'apptIcs', 'at'] as const) expect(LABELS[l][k]).toBeTruthy();
+  });
+});
+
+describe('the appointment the sheet proposes', () => {
+  it('is the next working day at 09:00, editable by the pharmacist', () => {
+    expect(proposedAppointment('2026-12-04')).toEqual({ date: '2026-12-07', time: '09:00' }); // Friday -> Monday
+    expect(proposedAppointment('2026-12-05')).toEqual({ date: '2026-12-07', time: '09:00' }); // Saturday -> Monday
+    expect(proposedAppointment('2026-12-07')).toEqual({ date: '2026-12-08', time: '09:00' });
+    expect(proposedAppointment('2026-12-31')).toEqual({ date: '2027-01-01', time: '09:00' });
   });
 });

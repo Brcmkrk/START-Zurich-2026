@@ -40,6 +40,16 @@ interface Labels {
   open: string;
   about: Record<string, string>;
   calendar: string;
+  appt: string;
+  apptSummary: string;
+  apptIcs: string;
+  at: string;
+}
+/** The vaccination appointment: local date and time, and the vaccines given then. */
+export interface Appointment {
+  date: string;
+  time: string;
+  vaccines: string[];
 }
 /** Colour family of a verdict value: yes, cond, no, later or open. */
 export function tone(value: string): 'yes' | 'cond' | 'no' | 'later' | 'open';
@@ -67,3 +77,8 @@ export function sheetNext(
   v: { next_due?: string | null; next_if_given_today?: string | null },
   today?: string | null,
 ): { next: string | null; ifToday?: true };
+export function encodeAppointment(a: Appointment | null): string;
+export function decodeAppointment(fragment: string): Appointment | null;
+export function appointmentIcs(a: Appointment, lang: Lang3): string;
+export function appointmentQr(a: Appointment, lang: Lang3): string;
+export function appointmentLine(a: Appointment, lang: Lang3): string;

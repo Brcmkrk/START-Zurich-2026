@@ -2493,6 +2493,27 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   white-space: normal;
   text-align: left;
 }
+/* the vaccination appointment: date and time the pharmacist gives, then its calendar file */
+.cx-ps-appt {
+  align-items: flex-end;
+}
+.cx-ps-appt label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.cx-ps-appt input {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 8px 10px;
+  border: 1px solid var(--rule-strong, var(--ink-2));
+  background: var(--paper, #fff);
+  min-height: 40px;
+}
 
 /* ---------- the product as written (pneumococcal type), a date before birth, a refused date (repair round) ---------- */
 .cx-doseform-hint {
