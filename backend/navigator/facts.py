@@ -161,6 +161,9 @@ class Patient:
     history: tuple[Dose, ...] = field(default_factory=tuple)
     heart_failure_covid_criterion: bool | None = None  # NT-proBNP > 125 pg/ml or cardiomyopathy (D01 p29, D02 4.16)
     birth_range: tuple[date, date] | None = None  # without a birth date: the dates the stated age allows (inclusive)
+    # latest confirmed SARS-CoV-2 infection (D01 p16 and p30): None unknown, "none_recent" none in the six months
+    # before the case date, "YYYY-MM" (day unknown) or "YYYY-MM-DD". Never a dose: it only moves the next COVID dose.
+    covid19_infection: str | None = None
 
     def with_(self, **kw) -> "Patient":
         return replace(self, **kw)
@@ -225,6 +228,19 @@ class Patient:
     def doses(self, vaccine: str, confirmed_only: bool = True) -> list[Dose]:
         ds = [d for d in self.history if d.counts_for == vaccine and (d.confirmed or not confirmed_only)]
         return sorted(ds, key=lambda d: d.date)
+
+    def infection_days(self) -> tuple[date, date] | None:
+        """The first and last day the confirmed infection can fall on; None when unknown or none in the last six
+        months. A month that contains the case date ends on the case date."""
+        v = self.covid19_infection
+        if not v or v == "none_recent":
+            return None
+        if len(v) == 7:
+            y, m = int(v[:4]), int(v[5:])
+            end = date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)
+            return date(y, m, 1), min(end, TODAY)
+        d = date.fromisoformat(v)
+        return d, d
 
     def unconfirmed(self) -> list[Dose]:
         return [d for d in self.history if not d.confirmed]

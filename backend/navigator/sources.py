@@ -90,6 +90,8 @@ D01_PCV_PPV23 = c("D01", 16, "1.5 d", "Nur Polysaccharidimpfstoff (PPV23) bisher
 D01_COVID_65 = c("D01", 16, "1.5 e", "Die Impfung gegen Covid-19 wird jährlich im Herbst / Winter (idealerweise zwischen Mitte Oktober und Dezember) für alle Personen ab 65 Jahren als ergänzende Impfung empfohlen")
 D01_COVID_6M = c("D01", 16, "1.5 e", "erfolgt frühestens sechs Monate nach der letzten Impfung gegen Covid-19 oder bestätigten Infektion mit SARS-CoV-2")
 D01_COVID_RISK = c("D01", 29, "3.1 k", "Personen im Alter von ≥ 16 Jahren mit bestimmten Vorerkrankungen")
+# risk persons from 16: the interval to the last dose or confirmed infection (Impfschemata Covid-19, D01 p30)
+D01_COVID_RISK_6M = c("D01", 30, "3.1 k", "Minimalabstand von 6 Monaten zur letzten Impfung oder bestätigten Covid-19-Infektion")
 D01_COVID_PREG = c("D01", 29, "3.1 k", "Schwangeren Frauen (2. oder 3. Trimester)")
 D01_TBE_AREA = c("D01", 22, "3.1 a", "Die ganze Schweiz, mit Ausnahme des Kantons Tessin, gilt als FSME-Risikogebiet")
 D01_TBE_WHO = c("D01", 22, "3.1 a", "die in einem Risikogebiet wohnen oder sich dort zeitweise aufhalten")

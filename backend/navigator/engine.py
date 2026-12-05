@@ -60,7 +60,8 @@ DOSE_SOURCES = ("booklet", "patient", "pharmacist")
 REQUEST_FIELDS = ("patient", "vaccines", "language", "today", "product_has_ipv")
 PATIENT_FIELDS = ("canton", "birth_date", "age_years", "pregnant", "pregnancy_week", "due_date", "immunodeficiency",
                   "conditions", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
-                  "stays_in_tbe_area", "injury", "dt_basic_complete", "history", "heart_failure_covid_criterion")
+                  "stays_in_tbe_area", "injury", "dt_basic_complete", "history", "heart_failure_covid_criterion",
+                  "covid19_infection")
 DOSE_FIELDS = ("vaccine", "date", "product", "source", "confirmed")
 
 
@@ -89,6 +90,31 @@ def _dose(h, i: int) -> Dose:
                          "(dT, dTpa, dTpa-IPV, PCV20, PPV23, MenC), a product name, or 'other' for a vaccine "
                          "outside the eight.", f + ".vaccine")
     return Dose(h["vaccine"], _date(h["date"], f + ".date"), product, src, conf)
+
+
+_INFECTION = re.compile(r"(\d{4})-(\d{2})(?:-(\d{2}))?")
+
+
+def _infection(v, birth: date | None) -> str | None:
+    """covid19_infection: null (unknown), "none_recent", "YYYY-MM" or "YYYY-MM-DD"; a real date, not after the case
+    date and not before a known birth date (a month counts when any of its days qualifies)."""
+    f = "patient.covid19_infection"
+    if v is None or v == "none_recent":
+        return v
+    m = _INFECTION.fullmatch(v) if isinstance(v, str) else None
+    if not m:
+        raise InputError("covid19_infection must be none_recent, YYYY-MM, YYYY-MM-DD or null.", f)
+    y, mo, d = int(m.group(1)), int(m.group(2)), m.group(3)
+    try:
+        lo = date(y, mo, int(d) if d else 1)
+    except ValueError:
+        raise InputError(f"covid19_infection '{v}' is not a calendar date.", f)
+    if lo > TODAY:
+        raise InputError("covid19_infection is after today.", f)
+    hi = lo if d else date(y + (mo == 12), mo % 12 + 1, 1) - timedelta(days=1)
+    if birth and hi < birth:
+        raise InputError("covid19_infection is before birth_date.", f)
+    return v
 
 
 def parse_patient(d: dict) -> Patient:
@@ -134,6 +160,7 @@ def parse_patient(d: dict) -> Patient:
         raise InputError("Give birth_date or age_years.", "patient.birth_date")
     if p.birth_date and p.birth_date > TODAY:
         raise InputError("birth_date is after today.", "patient.birth_date")
+    p = p.with_(covid19_infection=_infection(d.get("covid19_infection"), p.birth_date))
     if p.birth_date is None:
         p = p.with_(birth_range=birth_window(p.age_years))
     return p

@@ -309,24 +309,54 @@ def covid19(p: Patient, table, on: date = TODAY) -> Result:
                 [S.D01_COVID_HF, S.D02_COVID_HF])
     else:
         rec = V("not_recommended", "covid.rec.none", "covid_not_rec", {}, [S.D01_COVID_65, S.D01_COVID_RISK])
+    # D01 p16 and p30: at least six months after the last COVID-19 dose or confirmed infection, whichever is later,
+    # then annually in autumn/winter. A month-only infection is read at its first and last day; the last day is used
+    # (never call a dose due that might be early), and the reason says the day was unknown when the two differ.
+    six = S.D01_COVID_RISK_6M if rec.rule_id == "covid.rec.risk" else S.D01_COVID_6M
     last = p.doses("covid19")
-    due, nd = "due", None
-    if last:
-        nd = add_months(last[-1].date, 6)
-        if (3, 1) <= (nd.month, nd.day) < (10, 15):  # annual dose in autumn/winter, ideally from mid-October (D01 p16)
-            nd = date(nd.year, 10, 15)
+    dose = last[-1].date if last else None
+    inf = p.infection_days()
+    month_only = inf is not None and len(p.covid19_infection) == 7
+    shown = p.covid19_infection if month_only else (inf[0] if inf else None)  # "2026-10" renders as 10.2026
+    due, nd, by_inf, day_unknown = "due", None, False, False
+    if dose or inf:
+        readings = [_covid_next(dose, i) for i in (inf or (None,))]
+        ev, nd = readings[-1]
+        by_inf = inf is not None and (dose is None or ev > dose)  # on equal dates the dose sets it, as before
+        day_unknown = len({(n <= TODAY, n <= REFORM) for _, n in readings}) > 1
         if nd > on:
             due = "due_later"
-        calc.append(("covid_6m", {"last": last[-1].date, "next": nd}, "covid.interval6m"))
+        if inf:
+            calc.append(("covid_6m_inf", {"last": dose, "infection": shown, "min6": add_months(ev, 6), "next": nd},
+                         "covid.interval6m"))
+        else:
+            calc.append(("covid_6m", {"last": dose, "next": nd}, "covid.interval6m"))
+    if rec.value == "recommended" and by_inf:
+        key = rec.key + "+covid_inf_sets" + ("+covid_inf_day_unknown" if day_unknown else "")
+        rec = V(rec.value, rec.rule_id, key, {**rec.params, "infection": shown, "next": nd},
+                list(dict.fromkeys(rec.cites + [six])))
+    elif rec.value == "recommended" and due == "due" and p.covid19_infection is None:
+        # the pharmacist may still hear of a recent infection: the reason names the rule so it is caught at the counter
+        rec = V(rec.value, rec.rule_id, rec.key + "+covid_inf_unknown", rec.params, list(dict.fromkeys(rec.cites + [six])))
     ind = {"recommended": True, "needs_info": None}.get(rec.value, False)
     ph = pharmacy(p, "covid19", table, first_dose=None, on=on)
     rows = {"covid.rec.age65": [S.D02_COVID_65], "covid.rec.risk": [S.D02_COVID_RISK],
             "covid.rec.pregnant": [S.D02_COVID_PREG]}.get(rec.rule_id) if ind else None
     today, new = coverage(p, ind, rows or [S.D02_COVID_65, S.D02_COVID_RISK, S.D02_COVID_PREG], ph, on=on)
     if ind:
-        today, new = _not_due(today, new, due, nd, [S.D01_COVID_6M, S.D02_COVID_SEASON])
+        today, new = _not_due(today, new, due, nd, [six, S.D02_COVID_SEASON], "okp_not_due_infection" if by_inf else None)
     return Result("covid19", rec, ph, today, new, _status(rec, ph, due),
                   nd if due == "due_later" else (b65 if rec.value == "due_later" else None), calc, indication=ind)
+
+
+def _covid_next(dose: date | None, infection: date | None) -> tuple[date, date]:
+    """(the later of the last dose and the infection, the next dose date): six months later, and a date from 1 March to
+    14 October moves to 15 October (annual dose in autumn/winter, ideally from mid-October, D01 p16)."""
+    ev = max(d for d in (dose, infection) if d)
+    nd = add_months(ev, 6)
+    if (3, 1) <= (nd.month, nd.day) < (10, 15):
+        nd = date(nd.year, 10, 15)
+    return ev, nd
 
 
 def tbe(p: Patient, table, on: date = TODAY) -> Result:

@@ -53,6 +53,16 @@ T = {
     "need_pregnancy_week": ("Schwangerschaftswoche fehlt.", "Semaine de grossesse manquante.", "Pregnancy week missing."),
     "covid_need_risk": ("Unter 65 nur mit Risikoerkrankung empfohlen: klären.", "Avant 65 ans seulement avec maladie à risque : clarifier.", "Under 65 only with a risk condition: ask."),
     "covid_due_65": ("Ab dem 65. Geburtstag ({date}) empfohlen.", "Recommandé dès le 65e anniversaire ({date}).", "Recommended from the 65th birthday ({date})."),
+    # appended to the COVID recommendation (D01 p16 and p30: six months after the last dose or confirmed infection)
+    "covid_inf_sets": ("Die bestätigte Covid-19-Infektion ({infection}) bestimmt den Mindestabstand von 6 Monaten: nächste Dosis ab {next}.",
+                       "L'infection Covid-19 confirmée ({infection}) fixe l'intervalle minimal de 6 mois : prochaine dose dès le {next}.",
+                       "The confirmed COVID-19 infection ({infection}) sets the 6-month minimum interval: next dose from {next}."),
+    "covid_inf_day_unknown": ("Tag der Infektion unbekannt: gerechnet ab dem letzten Tag des Monats.",
+                              "Jour de l'infection inconnu : calcul à partir du dernier jour du mois.",
+                              "Day of the infection unknown: counted from the last day of the month."),
+    "covid_inf_unknown": ("Frühestens 6 Monate nach einer bestätigten Covid-19-Infektion.",
+                          "Au plus tôt 6 mois après une infection Covid-19 confirmée.",
+                          "At the earliest 6 months after a confirmed COVID-19 infection."),
     "covid_not_rec": ("Unter 65 ohne Risikoerkrankung nicht empfohlen.", "Pas recommandé avant 65 ans sans maladie à risque.", "Not recommended under 65 without a risk condition."),
     # --- tbe
     "tbe_need_ticino": ("Tessin ist kein FSME-Risikogebiet: hält sich die Person in Risikogebieten auf?", "Le Tessin n'est pas une zone à risque : séjours en zone à risque ?", "Ticino is not a TBE risk area: does the person stay in risk areas?"),
@@ -130,6 +140,9 @@ T = {
     "okp_need_record": ("Ab 2027 in der Apotheke abrechenbar, ausser ohne Impfausweis (unbekannter Status): Impfausweis?", "Dès 2027 facturable en pharmacie, sauf sans carnet (statut inconnu) : carnet ?", "From 2027 billable by the pharmacy unless there is no vaccination record (unknown status): record?"),
     "okp_need_pregnancy": ("Ab 2027 in der Apotheke abrechenbar, ausser in der Schwangerschaft (dann ärztliche Anordnung): Schwangerschaft?", "Dès 2027 facturable en pharmacie, sauf grossesse (alors ordre médical) : grossesse ?", "From 2027 billable by the pharmacy except in pregnancy (then a doctor's order): pregnant?"),
     "okp_not_due": ("Jetzt ist keine Dosis fällig, also keine bezahlte Dosis; die nächste Dosis ab {next} ist gedeckt.", "Aucune dose n'est due maintenant, donc pas de dose remboursée ; la prochaine dès le {next} est prise en charge.", "No dose is due now, so a dose now is not a covered dose; the next one from {next} is covered."),
+    "okp_not_due_infection": ("Jetzt ist keine Dosis fällig (6 Monate Abstand zur bestätigten Infektion), also keine bezahlte Dosis; die nächste Dosis ab {next} ist gedeckt.",
+                              "Aucune dose n'est due maintenant (6 mois d'intervalle après l'infection confirmée), donc pas de dose remboursée ; la prochaine dès le {next} est prise en charge.",
+                              "No dose is due now (6 months after the confirmed infection), so a dose now is not a covered dose; the next one from {next} is covered."),
     "okp_series_done": ("Impfschema abgeschlossen: eine weitere Dosis ist keine bezahlte Leistung.", "Schéma terminé : une dose de plus n'est pas remboursée.", "Schedule complete: a further dose is not a covered service."),
     "okp_flu_season_done": ("Diese Saison schon geimpft: bezahlt wird 1 Dosis pro Grippesaison.", "Déjà vacciné cette saison : 1 dose par saison grippale est remboursée.", "Already vaccinated this season: OKP pays one dose per flu season."),
     "okp_pharmacy_canton_note": ("Ab 1.1.2027 von der OKP bezahlt, ohne ärztliche Anordnung in der Apotheke. Die Kantonsangabe «Patient zahlt» ({canton}, {date}) stammt von vor dieser Bundesänderung.", "Dès le 1.1.2027 remboursé par l'AOS en pharmacie sans ordre médical. L'indication cantonale « payé par le patient » ({canton}, {date}) date d'avant ce changement fédéral.", "From 1 Jan 2027 paid by OKP in the pharmacy without a doctor's order. The cantonal note that the patient pays ({canton}, {date}) predates this federal change."),
@@ -200,6 +213,9 @@ CALC = {
     "flu_basis": ("Grundlage", "Base", "Basis"),
     "flu_season": ("Saison 2026/27 schon geimpft?", "Déjà vacciné saison 2026/27 ?", "Already vaccinated in 2026/27 season?"),
     "covid_6m": ("Letzte Covid-Dosis: frühestens 6 Monate danach, in der nächsten Herbst/Winter-Saison", "Dernière dose Covid : au plus tôt 6 mois après, à la saison automne/hiver suivante", "Last COVID dose: at least 6 months later, in the next autumn/winter season"),
+    "covid_6m_inf": ("Letzte Covid-Dosis und bestätigte Infektion: frühestens 6 Monate nach dem späteren Datum, in der nächsten Herbst/Winter-Saison",
+                     "Dernière dose Covid et infection confirmée : au plus tôt 6 mois après la date la plus récente, à la saison automne/hiver suivante",
+                     "Last COVID dose and confirmed infection: at least 6 months after the later date, in the next autumn/winter season"),
     "tbe_doses": ("FSME-Dosen, letzte, nächste fällig", "Doses FSME, dernière, prochaine", "TBE doses, last, next due"),
     "hz_rule": ("65. Geburtstag, Immunstatus", "65e anniversaire, statut immunitaire", "65th birthday, immune status"),
     "hz_doses": ("Shingrix-Dosen, nächste", "Doses Shingrix, prochaine", "Shingrix doses, next"),
@@ -224,6 +240,8 @@ PARAM = {
     "years": ("Schwelle (Jahre)", "seuil (ans)", "threshold (years)"), "due": ("fällig ab", "due dès", "due from"),
     "fact": ("Angabe", "information", "fact"), "term": ("Geburtstermin", "terme", "due date"),
     "ga": ("Woche", "semaine", "week"),
+    "infection": ("bestätigte Infektion", "infection confirmée", "confirmed infection"),
+    "min6": ("Ende der 6 Monate", "fin des 6 mois", "end of the 6 months"),
 }
 VALUE = {True: ("ja", "oui", "yes"), False: ("nein", "non", "no"), "none": ("keine", "aucune", "none"),
          "moderate": ("mässig", "modérée", "moderate"), "severe": ("schwer", "sévère", "severe")}
@@ -280,10 +298,14 @@ LANG_IX = {"de": 0, "fr": 1, "en": 2}
 def fmt_date(d, lang):
     if isinstance(d, date):
         return d.strftime("%d.%m.%Y") if lang in ("de", "fr") else d.isoformat()
+    if isinstance(d, str) and len(d) == 7 and d[4] == "-" and d[:4].isdigit() and d[5:].isdigit():  # a month: 2026-10
+        return f"{d[5:]}.{d[:4]}" if lang in ("de", "fr") else d
     return d
 
 
 def text(key: str, lang: str, params: dict | None = None) -> str:
+    if key not in T and "+" in key:  # a reason with appended clauses: "covid_age65+covid_inf_unknown"
+        return " ".join(text(k, lang, params) for k in key.split("+"))
     tpl = T.get(key)
     if tpl is None:
         return key
