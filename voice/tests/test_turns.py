@@ -565,3 +565,59 @@ class AsksForAPerson(unittest.TestCase):
         from voice.collect import PERSON_RX
         for text in ("I am 72 and want the flu shot", "une personne de 70 ans", "Gürtelrose, ich bin 55"):
             self.assertIsNone(PERSON_RX.search(text), text)
+
+
+class OneQuestion(unittest.TestCase):
+    """Efe, 5 Dec evening: language, then ONE question for everything; 'repeat' asks it again and keeps what was
+    said; then the callback promise and the caller waits in the queue."""
+
+    def call(self, lang, lines, answers):
+        from voice.collect import OneQuestionCall
+        io = ScriptIO(lines)
+        c = OneQuestionCall(lang, "ZH", FakeReader(), CostEngine(), io, FakeLLM(answers), log=lambda s: None,
+                            conditions=CONDITIONS)
+        c.run()
+        return c, io
+
+    def test_one_answer_then_the_callback(self):
+        from voice.collect import CLOSING, ONE_HELLO, ONE_QUESTION
+        c, io = self.call("de", ["Gürtelrose, ich bin 55, nicht schwanger, kein Immunproblem."],
+                          [ans("Danke.", vaccines=["herpes_zoster"], age_years=55, pregnant=False,
+                               immunodeficiency="none")])
+        self.assertEqual(io.said[0], ONE_HELLO["de"] + " " + ONE_QUESTION["de"])
+        self.assertEqual(io.said[-1], CLOSING["de"])
+        self.assertEqual(len(io.said), 2)  # no question per field, no verdict
+        entry = summary(c, "de")
+        self.assertEqual((entry["vaccines"], entry["patient"]["age_years"]), (["herpes_zoster"], 55))
+
+    def test_repeat_asks_the_same_question_again(self):
+        from voice.collect import ONE_QUESTION
+        for lang, word in (("en", "Repeat, please."), ("de", "Bitte wiederholen."), ("fr", "Pouvez-vous répéter ?")):
+            c, io = self.call(lang, [word, "more"], [ans("ok", vaccines=["influenza"], age_years=70)])
+            self.assertEqual(io.said[1], ONE_QUESTION[lang], lang)
+
+    def test_facts_before_repeat_are_kept_and_the_rest_is_filled(self):
+        c, io = self.call("en", ["It is about the flu shot, can you repeat that?", "I am 70."],
+                          [ans("ok", vaccines=["influenza"]), ans("ok", age_years=70)])
+        entry = summary(c, "en")
+        self.assertEqual((entry["vaccines"], entry["patient"]["age_years"]), (["influenza"], 70))
+        self.assertEqual(sum(1 for s in io.said if "repeat" in s.lower()), 2)  # asked twice, closing once
+
+    def test_silence_asks_once_then_closes(self):
+        c, io = self.call("fr", [NO_ANSWER, NO_ANSWER], [])
+        self.assertTrue(io.said[1].startswith(TEXT["fr"]["still_there"]))
+        self.assertEqual(io.said[-1], TEXT["fr"]["no_answer"])
+        self.assertTrue(summary(c, "fr")["no_answer"])
+
+    def test_a_person_request_ends_with_the_callback(self):
+        from voice.collect import TO_PERSON
+        c, io = self.call("en", ["Can I talk to a real person?"], [])
+        self.assertEqual(io.said[-1], TO_PERSON["en"])
+        self.assertTrue(summary(c, "en")["wants_person"])
+
+    def test_nothing_usable_asks_again(self):
+        from voice.collect import NOT_GOT
+        c, io = self.call("en", ["hmm well", "Shingles, I am 66."],
+                          [ans("ok"), ans("ok", vaccines=["herpes_zoster"], age_years=66)])
+        self.assertTrue(io.said[1].startswith(NOT_GOT["en"]))
+        self.assertEqual(summary(c, "en")["patient"]["age_years"], 66)

@@ -17,9 +17,12 @@ from __future__ import annotations
 import re
 import time
 
-from voice.brain import REPEAT_RX, YES_ONLY_RX, LLMCall
-from voice.dialogue import PATIENT_KEYS, ask_text, volunteered
+from concurrent.futures import ThreadPoolExecutor
+
+from voice.brain import REPEAT_RX, YES_ONLY_RX, LLMCall, validate_facts
+from voice.dialogue import PATIENT_KEYS, ask_text, numbers, redact, verdicts, volunteered
 from voice.events import CELLS, safe
+from voice.llm import LLMError
 
 class NoAnswer(str):
     """What io.listen() returns when nobody spoke within the no-answer time: empty text, so code that does not know
@@ -162,6 +165,157 @@ class CollectCall(LLMCall):
                 if not self.turn(text):
                     break
             self.speak([("fixed", self.t("bye"))])
+        except KeyboardInterrupt:
+            self.log("hung up by the Operator (Ctrl+C)")
+        finally:
+            self.heard.clear()
+            self.history.clear()
+
+
+# ---- one question (Efe, 5 Dec evening: "simplification") ----------------------------------------------------------
+# After the language question the caller hears ONE question that asks for everything at once. "repeat" asks it again;
+# what was said before is kept and the next answer only fills what is missing. Then the callback promise, and the
+# caller waits in the pharmacist's callback queue. No question per field on the phone, never a verdict.
+ONE_QUESTION = {
+    "en": "Please tell me everything in one go: which vaccination it is about, your age, whether you are pregnant, "
+          "whether you have a weakened immune system or take medicines that weaken it, and whether you have your "
+          "vaccination booklet. If you did not understand, say: repeat.",
+    "de": "Bitte sagen Sie mir alles auf einmal: um welche Impfung es geht, Ihr Alter, ob Sie schwanger sind, ob Sie "
+          "ein geschwächtes Immunsystem haben oder Medikamente nehmen, die es schwächen, und ob Sie Ihr Impfbüchlein "
+          "haben. Wenn Sie etwas nicht verstanden haben, sagen Sie: wiederholen.",
+    "fr": "Dites-moi tout en une fois : de quel vaccin il s'agit, votre âge, si vous êtes enceinte, si vous avez un "
+          "système immunitaire affaibli ou prenez des médicaments qui l'affaiblissent, et si vous avez votre carnet "
+          "de vaccination. Si vous n'avez pas compris, dites : répéter.",
+}
+ONE_HELLO = {
+    "en": "Hello, this is the pharmacy's automatic assistant. Nothing is recorded; please do not say your name.",
+    "de": "Grüezi, hier ist der automatische Assistent der Apotheke. Es wird nichts aufgezeichnet; bitte nennen Sie "
+          "keinen Namen.",
+    "fr": "Bonjour, ici l'assistant automatique de la pharmacie. Rien n'est enregistré ; merci de ne pas dire votre "
+          "nom.",
+}
+NOT_GOT = {
+    "en": "Sorry, I did not get that.",
+    "de": "Entschuldigung, das habe ich nicht verstanden.",
+    "fr": "Pardon, je n'ai pas compris.",
+}
+REPEAT_ONLY_RX = re.compile(r"^\W*(?:(?:please|bitte|s'il vous pla[iî]t|pardon|sorry|entschuldigung|"
+                            r"can you|could you|können sie|pouvez-vous|"
+                            r"noch ?(?:ein)?mal|wiederholen|repeat(?: that| it| please)?|say (?:that|it) again|"
+                            r"once more|r[ée]p[ée]ter|r[ée]p[ée]tez|encore une fois)\W*)+$", re.I)
+
+
+class OneQuestionCall(CollectCall):
+    """CollectCall with one open question instead of the engine's question per field (Efe, 5 Dec evening)."""
+
+    def ask(self, first: bool = False, before=()):
+        self.speak(list(before) + ([("fixed", ONE_HELLO[self.lang])] if first else [])
+                   + [("fixed", ONE_QUESTION[self.lang])])
+
+    def absorb(self, text: str) -> bool:
+        """Facts from one answer, folded into what is known (reader and LLM, the usual guards; a disagreement is kept
+        in to_check for the pharmacist). Nothing is spoken. Returns whether personal data was removed."""
+        info = {"dropped": [], "llm_ms": None}
+        before = (list(self.vaccines), dict(self.patient))
+        state = self.state_for_llm()
+        clean_preview = redact(numbers(text, self.lang))[0]
+        with ThreadPoolExecutor(max_workers=1) as ex:
+            fut = ex.submit(self.ask_llm, clean_preview, state) if clean_preview else None
+            notes, removed = self.hear(text)
+            clean = self.heard[-1]
+            try:
+                out = fut.result() if fut else {}
+            except LLMError as e:
+                out = None
+                notes.append(f"LLM failed ({e}): reader facts only this turn")
+        out = out if isinstance(out, dict) else None
+        facts, dropped = validate_facts((out or {}).get("facts"), self.conditions)
+        reader_now = {k: v for k, v in self.patient.items() if v != before[1].get(k)
+                      and k not in ("canton", "immunodeficiency_present")}
+        pause = self.merge(facts, clean, info, reader_now)
+        fix = self.corrected_age(clean)
+        if fix is not None and self.patient["age_years"] != fix:
+            pause.append(f"correction heard: age_years {self.patient['age_years']} -> {fix}: check")
+            self.patient["age_years"] = fix
+        for k, v in reader_now.items():
+            if k not in facts and self.patient.get(k) == v:
+                pause.append(f"{k} heard only by the reader, not by the LLM: check")
+        pause += [n for n in notes if n.startswith(("several ages", "immunosuppressive therapy", "reader failed"))]
+        pause += [f"LLM fact dropped: {d}" for d in dropped]
+        if pause:
+            self.confirm(pause)
+        self.log(f"one question: facts now vaccines={self.vaccines} patient={self.patient}")
+        return removed
+
+    def usable(self) -> bool:
+        return bool(self.vaccines) or self.patient.get("age_years") is not None
+
+    def finish(self, removed: bool):
+        """The callback promise. The engine runs once, silently, so the pharmacist's queue shows its verdict."""
+        if self.vaccines and self.patient.get("age_years") is not None:
+            res = self.decide()
+            if res is not None:
+                self.last = verdicts(res)
+        self.closed = True
+        self.speak(([("fixed", self.t("no_id"))] if removed else []) + [("fixed", CLOSING[self.lang])])
+
+    def run(self):
+        self.ask(first=True)
+        misses = silences = 0
+        removed_any = False
+        try:
+            while True:
+                text = self.io.listen()
+                if text is None:
+                    break  # the caller hung up: the queue gets what was said
+                if isinstance(text, NoAnswer):
+                    silences += 1
+                    if silences < 2:
+                        self.log("no answer in time: are you still there?")
+                        self.speak([("fixed", self.t("still_there")), ("fixed", ONE_QUESTION[self.lang])])
+                        continue
+                    self.log("no answer twice: closing the call")
+                    if self.usable():
+                        self.finish(removed_any)
+                    else:
+                        self.speak([("fixed", self.t("no_answer"))])
+                        self.no_answer = True
+                    return
+                silences = 0
+                if not text.strip():
+                    misses += 1
+                    if misses >= 3:
+                        self.log("three unreadable answers: closing the call")
+                        self.speak([("fixed", self.t("no_answer"))])
+                        self.no_answer = True
+                        return
+                    self.ask(before=[("fixed", NOT_GOT[self.lang])])
+                    continue
+                if PERSON_RX.search(text):
+                    self.log("the caller asks for a person: the pharmacy calls back")
+                    self.wants_person = True
+                    self.speak([("fixed", TO_PERSON[self.lang])])
+                    return
+                low = redact(numbers(text, self.lang))[0].lower()
+                if REPEAT_ONLY_RX.match(low):
+                    self.log("the caller asks to repeat")
+                    self.ask()
+                    continue
+                removed_any = self.absorb(text) or removed_any
+                if re.search(REPEAT_RX, low):  # some facts, then "repeat": keep them and ask again
+                    self.log("facts kept, the caller asks to repeat")
+                    self.ask()
+                    continue
+                if not self.usable():
+                    misses += 1
+                    if misses >= 3:
+                        self.speak([("fixed", self.t("no_answer"))])
+                        self.no_answer = True
+                        return
+                    self.ask(before=[("fixed", NOT_GOT[self.lang])])
+                    continue
+                self.finish(removed_any)
+                return
         except KeyboardInterrupt:
             self.log("hung up by the Operator (Ctrl+C)")
         finally:

@@ -472,6 +472,9 @@ def main(argv=None):
                          "--text; 0 = off (say 'repeat' instead)")
     ap.add_argument("--stt-device", choices=("auto", "cpu", "cuda"), default="auto",
                     help="where Whisper runs: auto = the NVIDIA GPU if its libraries are installed, else the CPU")
+    ap.add_argument("--one-question", action=argparse.BooleanOptionalAction, default=True,
+                    help="callback mode: after the language question ONE question asks for everything; 'repeat' "
+                         "asks it again (default; Efe, 5 Dec). --no-one-question asks the engine's question per field")
     ap.add_argument("--callback", action=argparse.BooleanOptionalAction, default=None,
                     help="collect only (default with the llm brain): ask the engine's questions, read no verdict, "
                          "tell the caller the pharmacist calls back, and put the answers into the monitor's call "
@@ -519,11 +522,11 @@ def main(argv=None):
     # Whisper and Piper load once, before the first call
     raw_io = TextIO(no_answer=args.no_answer or None) if args.text else AudioIO(args, langs)
     if not args.text:
-        from voice.collect import CLOSING, TO_PERSON
+        from voice.collect import CLOSING, NOT_GOT, ONE_HELLO, ONE_QUESTION, TO_PERSON
         print("preparing the fixed sentences ...")
         raw_io.prepare({lang: [ASK_LANGUAGE[lang]] for lang in langs})
         raw_io.prepare({lang: [TEXT[lang]["hello"], TEXT[lang]["repeat"], TEXT[lang]["bye"], TEXT[lang]["no_answer"],
-                               TEXT[lang]["still_there"], CLOSING[lang], TO_PERSON[lang]]
+                               TEXT[lang]["still_there"], CLOSING[lang], TO_PERSON[lang], ONE_HELLO[lang], ONE_QUESTION[lang], NOT_GOT[lang]]
                         for lang in (langs or (args.lang,))})
     if args.standby:
         from voice.standby import Desk, mic_users
@@ -565,8 +568,9 @@ def main(argv=None):
                     call = Call(lang, args.canton.upper(), reader, engine, io, log=log)
                 else:
                     from voice.brain import LLMCall
-                    from voice.collect import CollectCall, summary
-                    call = (CollectCall if args.callback else LLMCall)(
+                    from voice.collect import CollectCall, OneQuestionCall, summary
+                    kind = (OneQuestionCall if args.one_question else CollectCall) if args.callback else LLMCall
+                    call = kind(
                         lang, args.canton.upper(), reader, engine, io, llm,
                         log=log, auto_confirm=args.auto_confirm, conditions=conditions)
                 try:
