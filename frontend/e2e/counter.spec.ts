@@ -267,6 +267,40 @@ test.describe('counter screen', () => {
     }
   });
 
+  test('a click that does not focus the answer (Safari, Firefox on macOS) docks the sheet as a focused click does', async ({ page }) => {
+    test.skip(test.info().project.name === 'phone', 'tablet and desktop widths');
+    await mockApi(page);
+    await askExample(page);
+    for (const width of [1024, 1216, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const v of DECIDE.vaccines as { vaccine: string }[]) {
+        const key = `${v.vaccine}.recommended`;
+        // Safari does not move focus to a button on a mouse click: the page's focus stays where it was.
+        await page.locator(`[data-key="${key}"] .cx-answer`).evaluate((el: HTMLElement) => {
+          (document.activeElement as HTMLElement | null)?.blur();
+          el.click();
+        });
+        await expect(page.getByRole('dialog')).toBeVisible();
+        const r = await page.evaluate((k) => {
+          const c = document.querySelector(`[data-key="${k}"]`)!.getBoundingClientRect();
+          const d = document.querySelector('dialog[open]')!.getBoundingClientRect();
+          const x = Math.max(0, Math.min(c.right, d.right) - Math.max(c.left, d.left));
+          const y = Math.max(0, Math.min(c.bottom, d.bottom) - Math.max(c.top, d.top));
+          return { covered: x * y, dock: (document.querySelector('dialog[open]') as HTMLElement).dataset.dock };
+        }, key);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toBeHidden();
+        // The same dock as a click that focuses the answer (Chromium, keyboard users).
+        await page.locator(`[data-key="${key}"] .cx-answer`).click();
+        const focused = await page.evaluate(() => (document.querySelector('dialog[open]') as HTMLElement).dataset.dock);
+        expect(r.covered, `${width} px, ${key}`).toBe(0);
+        expect(r.dock, `${width} px, ${key} dock`).toBe(focused);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toBeHidden();
+      }
+    }
+  });
+
   test('phone: the source sheet fills the screen', async ({ page }) => {
     test.skip(test.info().project.name !== 'phone', 'phone layout only');
     await mockApi(page);

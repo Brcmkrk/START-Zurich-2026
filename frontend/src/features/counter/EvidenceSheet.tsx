@@ -62,9 +62,14 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
     const d = ref.current;
     if (!d) return;
     if (selection && !d.open) {
-      // The control that opened the sheet still has focus: keep the answer it explains in view.
+      // Keep the answer it explains in view. The cell is found by its key: Safari and Firefox on macOS leave focus
+      // where it was on a mouse click, so the focused control is only a fallback (the 'calc' link has no cell).
+      const key = selection.row === 'coadmin' ? 'coadministration' : `${selection.vaccine}.${selection.row}`;
       const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      const cell = from?.closest<HTMLElement>('[data-key]') ?? from;
+      const cell =
+        document.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ??
+        from?.closest<HTMLElement>('[data-key]') ??
+        from;
       const dock = place(d, cell);
       d.showModal();
       if (dock === 'bottom' && cell) keepAbove(d, cell);
