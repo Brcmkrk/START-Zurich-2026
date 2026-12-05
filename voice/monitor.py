@@ -94,6 +94,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         """The page's buttons (answer, confirm, hangup), when phone_loop --standby registered them."""
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            size = -1
+        # Read the body before any refusal: closing with unread data resets the connection and the refusal is lost.
+        raw = self.rfile.read(min(max(size, 0), 65536))
         port = self.server.server_address[1]
         if not self.local() or self.headers.get("Origin") not in (f"http://{HOST}:{port}", f"http://localhost:{port}"):
             return self.plain(403, "local only")  # only our own page may press a button
@@ -101,8 +107,6 @@ class Handler(BaseHTTPRequestHandler):
         if action is None:
             return self.plain(404, "not found")
         try:
-            size = int(self.headers.get("Content-Length") or 0)
-            raw = self.rfile.read(min(max(size, 0), 65536))  # read it even if too long, so the refusal arrives
             body = json.loads(raw or b"{}") if 0 <= size <= 2000 else None
         except ValueError:
             body = None
