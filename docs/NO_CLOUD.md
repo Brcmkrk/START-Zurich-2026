@@ -1,83 +1,113 @@
 # No cloud: what runs where
 
-## The guarantee
+This document describes the guards that are on `main`. It is an operational guarantee only when the local model
+files are installed and the services are started with the local settings below. The phone network and ordinary
+operating-system traffic are separate limits; see [Known limits](#known-limits).
 
-Patient data stays on the pharmacy device. That covers the facts typed or spoken, the call audio, transcripts, booklet photos and the text read from them. No such data is sent to any cloud service, in the demo or in production. Every model runs on the device: speech-to-text (faster-whisper), text-to-speech (Piper), the voice dialogue LLM and the booklet reader (both through Ollama), and the decision engine, which is deterministic Python. Each of our components talks to other processes on the same machine over `127.0.0.1` only. Wherever a guard below is marked *to do*, the guarantee depends on configuration until that guard lands.
-
-## Components, where they run, which hosts they may reach
+## Components, where they run, and which hosts they may reach
 
 | Component | Runs | Listens on | May connect to |
 |---|---|---|---|
-| Decision engine (`backend/`, `python -m navigator.server`) | this device | `127.0.0.1:8000` | `127.0.0.1:11434` (Ollama, booklet reader) |
-| Booklet reader (`backend/navigator/booklet.py`) | inside the engine | n/a | `127.0.0.1:11434` only |
-| Frontend (Vite dev or preview server, browser) | this device | `localhost:5173` (dev), `localhost:4173` (preview) | relative `/api`, proxied to `127.0.0.1:8000` |
-| Voice loop (`voice/phone_loop.py`) | this device | n/a | `127.0.0.1:8000` (engine), `127.0.0.1:11434` (LLM), `127.0.0.1:5055` (Piper) |
-| Speech-to-text (faster-whisper, in-process) | this device | n/a | none (model loaded from a local folder) |
-| Text-to-speech (Piper, separate process) | this device | `127.0.0.1:5055` | none in use (see known limits) |
-| Ollama (vision and dialogue models) | this device | `127.0.0.1:11434` | none for inference, once hardened (below) |
-| Patient QR page (`frontend/public/p/`) | the patient's phone | n/a | the page's own origin. The data sits in the URL `#fragment`, which is never sent in a request. |
+| Decision engine (`backend/`, `python -m navigator.server`) | this device | `127.0.0.1:8000` | local Ollama at `127.0.0.1:11434` for booklet reading |
+| Booklet reader (`backend/navigator/booklet.py`) | inside the engine | n/a | a loopback Ollama endpoint only |
+| Frontend (Vite dev or preview, browser) | this device | `localhost:5173` (dev), `localhost:4173` (preview) | same-origin `/api` and `/voice-desk` proxies |
+| Backend voice routes (`/api/voice/*`) | this device | inside the engine | faster-whisper model files or the local Hugging Face cache |
+| Phone loop (`voice/phone_loop.py`) | this device | n/a | a loopback engine URL only |
+| Speech-to-text (`voice/audio.py`) | this device | n/a | local model files only; no network is used by the audio helper |
+| Text-to-speech (Piper, `voice/audio.py`) | this device | `127.0.0.1:5055` | no remote host in the configured flow |
+| Patient QR page (`frontend/public/p/`) | patient's phone | n/a | the page's own origin; data is in the URL `#fragment`, not a request |
 
-## How it is enforced in code
+## Guards that exist on `main`
 
-Guards that exist today:
-- **Booklet reader host check:** `provider_settings()` in `backend/navigator/booklet.py` refuses a `BOOKLET_BASE_URL` whose host is not `127.0.0.1`, `localhost` or `::1` (`LOCAL_HOSTS`). The default is Ollama on `127.0.0.1:11434`.
-- **Voice engine URL check:** `voice/phone_loop.py` refuses an `--engine` URL whose host is not in `LOCAL_HOSTS`.
-- **Voice LLM client:** `voice/llm.py` (`Ollama` class) refuses a non-local URL and opens requests through `ProxyHandler({})`, so no proxy is used. `check()` refuses a model that is not installed locally.
-- **Speech-to-text offline:** `voice/audio.py` sets `HF_HUB_OFFLINE=1` and loads faster-whisper from a local folder (`VOICE_MODELS_DIR`).
-- **Piper loopback bind:** `voice/audio.py` starts Piper with `--host 127.0.0.1`, overriding Piper's own default of `0.0.0.0`.
-- **No proxy for voice audio calls:** `voice/audio.py` sets `NO_PROXY=127.0.0.1,localhost`.
-- **Frontend warnings:** `ApiTargetWarning` shows a banner when `VITE_API_BASE` points to a host that is not loopback, and `vite.config.ts` prints a console warning for a non-loopback `VITE_API_PROXY_TARGET`. Both only warn; they do not block.
+### Booklet reader — PR #96 and PR #98
 
-To do:
-- Remove the `BOOKLET_ALLOW_CLOUD` switch and the Anthropic and remote OpenAI-compatible providers from the booklet reader, and drop the `anthropic` extra. *(jr)*
-- Booklet reader: refuse Ollama cloud models (a name containing `cloud`, or an `/api/show` entry with `remote_host`). *(jr)*
-- Booklet reader: use a no-proxy, no-redirect HTTP opener and check that the host resolves to a loopback address. *(jr)*
-- Voice LLM: refuse cloud model names and `/api/tags` entries with `remote_host`/`remote_model`, with tests. *(efe)*
-- Voice loop engine calls: use a no-proxy opener, and add `::1` to `NO_PROXY`. *(efe)*
-- Live voice tests: refuse a non-local `ENGINE_URL`. *(efe)*
-- Piper: refuse a stale server on 5055, tie its lifetime to the voice loop, and clear its last-synthesis text at hang-up. *(efe)*
-- Eval Whisper adapter: force `HF_HUB_OFFLINE=1` and load from a local folder. *(cem)*
-- Eval HTTP client: use a no-proxy opener and refuse a non-loopback base. *(cem)*
-- Frontend: Vite refuses to start with a non-loopback `VITE_API_PROXY_TARGET`. *(merouane)*
-- Frontend: the API client throws before `fetch` when `API_BASE` is remote. *(merouane)*
-- Frontend: add a CSP `connect-src 'self'`. *(merouane)*
-- Design prototype (PR #54): accept `?api=` only for loopback hosts. *(jr)*
+`backend/navigator/booklet.py` now has the relevant enforcement in the reader itself:
 
-## Ollama hardening
+- only the local `ollama` and `openai` provider names are accepted; the old cloud-provider override is not a bypass;
+- a non-loopback `BOOKLET_BASE_URL` is refused, and the hostname is resolved and checked at request time so DNS cannot
+  turn an apparently local URL into a remote address;
+- model names containing `cloud` or `/` are refused;
+- Ollama `/api/show` metadata is checked and remote models (`remote_host` or `remote_model`) are refused;
+- requests use an opener with proxies disabled and redirects disabled.
 
-A model request sent to the local Ollama server at `127.0.0.1` can still be forwarded to ollama.com when the model is a cloud model. Checking the URL is therefore not enough. On every device that runs the tool:
+The tests in `backend/tests/test_booklet_local.py` cover the cloud switch, remote providers/models, DNS resolution,
+proxy bypass and redirect refusal.
 
-1. Pull every model you need (`ollama pull ...`) while online.
-2. Turn off Ollama cloud: create `~/.ollama/server.json` containing `{"disable_ollama_cloud": true}`, and set the user environment variable `OLLAMA_NO_CLOUD=1`.
-3. Quit Ollama completely (the tray app and the server), then start it again. The server log must say `Ollama cloud disabled: true`.
-4. In the Ollama settings, turn on Airplane mode and turn off automatic updates. Do not sign in to ollama.com; if signed in, run `ollama signout`.
-5. Keep `OLLAMA_HOST` unset (the default is `127.0.0.1:11434`). Never set `OLLAMA_REMOTES` or `OLLAMA_CLOUD_BASE_URL`, and never pull a `:cloud` or `-cloud` tag.
-6. Optionally, from an admin shell, block outbound traffic for `ollama app.exe`, `ollama.exe` and `llama-server.exe` with Windows Firewall. Loopback traffic is not affected. Lift the rule only to pull a model.
-7. Check that a request naming a cloud model is refused with HTTP 403.
+### Backend voice routes — PR #98
+
+`backend/navigator/server.py` exposes `/api/voice/status` and `/api/voice/transcribe`; `backend/navigator/voice.py`
+uses in-process faster-whisper on the CPU. If `VOICE_MODEL_DIR` is set, the CTranslate2 model is loaded from that
+folder only. If `HF_HUB_OFFLINE=1` (or an equivalent true value) is set, the named model is loaded from the local
+cache with `local_files_only=True`.
+
+The route does not force either setting when neither is configured. Therefore a deployment that must be offline must
+set `VOICE_MODEL_DIR` or `HF_HUB_OFFLINE=1` before starting the backend; this is an explicit known limit below.
+
+### Frontend — PR #90
+
+`frontend/vite.config.ts` refuses non-loopback `VITE_API_PROXY_TARGET`, `VITE_VOICE_DESK_PROXY_TARGET` and absolute
+`VITE_API_BASE` values at start/build time. `frontend/src/lib/config.ts` and the API clients call
+`assertLocalApiBase()` before a request, so a remote absolute API base throws before `fetch`. The browser CSP in
+`frontend/index.html` also limits `connect-src` to `'self'`. The normal API and voice-desk paths are relative and
+therefore stay on the frontend origin.
+
+### Voice helper on `main`
+
+`voice/audio.py` sets `HF_HUB_OFFLINE=1` for the audio helper, loads Whisper from its local model directory, starts
+Piper on `127.0.0.1`, and keeps local audio calls out of the proxy. `voice/phone_loop.py` rejects an engine URL whose
+host is not `127.0.0.1`, `localhost` or `::1`.
+
+The additional callback/monitor hardening from **PR #76 is not on `main` yet**. Do not describe PR #76's guards as
+landed until that PR is merged.
+
+### Evaluation harness — PR #100 where applicable
+
+The booklet evaluation audit is on `main`, but the generic `eval/voice_score.py` local Whisper adapter still accepts
+the model name and relies on the caller's cache/offline setup. Do not claim that the evaluation harness itself forces
+offline loading unless its invocation sets `HF_HUB_OFFLINE=1` and points at a local model.
+
+## Local Ollama setup
+
+Pull required models while online, then run the demo with the local Ollama endpoint. The booklet reader refuses cloud
+model names and remote model metadata, so a cloud model cannot silently pass through the application. For a genuinely
+offline rehearsal, also set Ollama's own cloud-disable option, stop automatic updates, and disconnect the network
+before starting the services. Keep `OLLAMA_HOST` local and do not configure remote Ollama endpoints.
 
 ## How to verify it yourself
 
-1. Start the engine, the frontend, Ollama and the voice loop as usual.
-2. List every TCP connection of these processes and confirm that each remote address is `127.0.0.1` or `::1`:
-   ```powershell
-   $ids = Get-Process python,ollama,"ollama app",node,llama-server -ErrorAction SilentlyContinue | Select-Object -Expand Id
-   Get-NetTCPConnection | Where-Object { $ids -contains $_.OwningProcess -and $_.RemoteAddress -notin '0.0.0.0','::','127.0.0.1','::1' } |
-     Select-Object LocalPort,RemoteAddress,RemotePort,State,OwningProcess
-   ```
-   Run it in a loop (for example every second) during a full session: a voice call, a decision and a booklet read. The output should be empty. On macOS or Linux, use `lsof -i -P -n` or `netstat -anp`.
-3. Check the listening sockets: `Get-NetTCPConnection -State Listen` should show ports 8000, 5055, 11434 and 5173 on `127.0.0.1` only.
-4. **Wi-Fi-off run:** disconnect all networks (Wi-Fi off, cable out), then do the whole flow again: a voice call, a booklet photo and a decision. Everything must work the same. Anything that fails offline depends on the network and is a bug.
+From the repository root:
+
+```powershell
+python -m pytest backend/tests/test_booklet_local.py backend/tests/test_voice.py
+```
+
+For the frontend guard, set a non-loopback `VITE_API_PROXY_TARGET` or `VITE_API_BASE` and run the Vite command; it must
+fail before serving/building. For an end-to-end check, run the app with the model files present, disconnect Wi-Fi and
+the network cable, and exercise a booklet read, a decision, and the local voice route. The voice route must be started
+with `VOICE_MODEL_DIR` or `HF_HUB_OFFLINE=1` for this to be an offline test.
+
+On Windows, inspect active connections while the flow runs:
+
+```powershell
+$ids = Get-Process python,ollama,"ollama app",node,llama-server -ErrorAction SilentlyContinue |
+  Select-Object -Expand Id
+Get-NetTCPConnection |
+  Where-Object { $ids -contains $_.OwningProcess -and $_.RemoteAddress -notin '0.0.0.0','::','127.0.0.1','::1' } |
+  Select-Object LocalPort,RemoteAddress,RemotePort,State,OwningProcess
+```
+
+The output should be empty during the local flow. On macOS or Linux, use `lsof -i -P -n` or `netstat -anp`.
 
 ## Known limits
 
-- **The phone call itself crosses the phone network.** When a caller rings the pharmacy, the call audio travels over the telephone operator's network to the device, as any phone call does. Speech recognition, the dialogue and speech synthesis all happen on the device; we add no further hop.
-- **The patient QR code:** the summary in the QR code (vaccine codes, verdicts, next date; no name, age, canton or condition) reaches the patient's phone optically, through the camera. If a public page URL is configured, the phone fetches that page, but the summary stays in the `#fragment`, which is never sent. By default the link points to the device itself.
-- **Background traffic with no patient data:**
-  - Ollama update checks and model pulls.
-  - Package installs (npm, Playwright).
-  - Piper's unused voice-download routes.
-  - Operating-system telemetry (for example onnxruntime ETW events through Windows diagnostics).
-
-  None of these carries patient data. Hardening, firewall rules and an offline run remove them.
-- **Configuration switches:** until the *to do* guards land, a few environment variables can still point a component at a remote host. They are `BOOKLET_*`, `VITE_API_BASE`, `VITE_API_PROXY_TARGET`, `VITE_PATIENT_PAGE_URL`, `HTTP_PROXY` and a cloud model name. Leave them unset.
-- **Not covered:** a compromised device, or another local program reading local ports. Piper's `/info` endpoint returns the last sentence it spoke.
+- The phone call itself crosses the telephone operator's network. The application adds no further hop after the call
+  reaches the device.
+- The backend voice route can download a model when neither `VOICE_MODEL_DIR` nor `HF_HUB_OFFLINE=1` is configured.
+  Set one of them for the no-cloud deployment claim.
+- PR #76 is not merged, so callback/monitor-specific voice guards are not part of `main`.
+- Ollama model pulls, package installs, operating-system telemetry and Piper's unused voice-download routes can make
+  background connections without patient data. An offline run and local firewall policy remove those connections.
+- The QR summary reaches the patient's phone optically. If a public page origin is configured, the phone may fetch that
+  page, but the summary remains in the URL fragment, which is not sent in the request.
+- A compromised device or another local program that reads local ports is outside this guarantee. Piper's `/info`
+  endpoint returns the last sentence it spoke.
