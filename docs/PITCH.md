@@ -44,6 +44,15 @@ no company branding, no vaccine brand names, on slides or in speech. Every numbe
 **Slide 5, at the pharmacy from January 2027, and a pilot (4:00-4:40).**
 - Runs in the browser at the counter; nothing about the patient is stored.
 - The rules carry the date of their sources; when a source changes, one rule file changes and the tests rerun.
+- The built phone channel answers the call and says that it is automatic. It asks only which vaccine the caller wants,
+  the caller's age, and the one question the engine needs; the engine decides. Only call audio crosses the phone
+  network. Transcription uses faster-whisper and voice uses Piper on the laptop. The production path is the pharmacy
+  PBX forwarding unanswered calls to a SIP extension on a local box (`docs/PHONE.md`).
+- In the telephone eval, synthetic voices with simulated 8 kHz telephone audio produced 37.2% German WER and 4.9%
+  French WER; the eval covers eight clips per language, has no noise, echo, packet loss or Bluetooth codec, and does
+  not cover Swiss German. These are a cautious lab result, not a real-call guarantee (`eval/results/2026-12-05-voice-telephone.md`).
+- A local LLM conversation brain is in progress (`task/43-voice-llm`); the decision engine remains the source of the
+  verdict.
 - Pilot proposal: a few pharmacies in two cantons (one German-speaking, one French-speaking) for the first weeks
   of 2027. Measure time per question, how often the tool asked or said "I don't know", and how often the
   pharmacist disagreed with it.
