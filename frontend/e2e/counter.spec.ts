@@ -105,6 +105,37 @@ async function noHorizontalScroll(page: Page, where: string) {
 }
 
 test.describe('counter screen', () => {
+  test('a vaccine outside the eight shows the engine answer, no object text and no all-known line', async ({ page }) => {
+    const answer = 'Masern/Mumps/Röteln: gehört nicht zu den acht Impfungen dieses Werkzeugs, dazu gibt es hier keine Antwort.';
+    await page.route('**/api/meta', (r) => r.fulfill({ json: META }));
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de',
+          recognised: true,
+          missing: [],
+          read: {
+            language: 'de',
+            vaccines: [],
+            out_of_scope: [{ vaccine: 'mmr', words: 'Masernimpfung' }],
+            patient: { canton: 'ZH', age_years: 30 },
+            evidence: { age_years: '30-jährige', canton: 'Zürich' },
+            open: [],
+            recognised: ['age_years', 'canton'],
+          },
+          decision: null,
+          answer,
+        },
+      }),
+    );
+    await openCounter(page);
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('Masernimpfung für eine 30-jährige Frau in Zürich?');
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    await expect(page.getByText(answer)).toBeVisible();
+    await expect(page.getByText('[object Object]')).toHaveCount(0);
+    await expect(page.getByText('Alles Nötige ist bekannt')).toHaveCount(0);
+  });
+
   test('question in, every answer with its source, the read words editable in the sentence', async ({ page }) => {
     await mockApi(page);
     await askExample(page);

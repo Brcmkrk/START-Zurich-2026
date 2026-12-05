@@ -280,7 +280,11 @@ export function CounterPage() {
           </div>
 
           {!s.recognised ? <p className="cx-note">{t('nothingRead')}</p> : null}
-          {s.outOfScope.length ? <p className="cx-note">{t('outOfScope', { list: s.outOfScope.join(', ') })}</p> : null}
+          {s.outOfScope.length ? (
+            <p className="cx-note" role="status">
+              {s.scopeAnswer ?? t('outOfScope', { list: s.outOfScope.join(', ') })}
+            </p>
+          ) : null}
           {s.error ? <ErrorNote error={s.error} onRetry={retry} /> : null}
 
           <div className="cx-body">
@@ -346,7 +350,7 @@ export function CounterPage() {
                   busy={s.busy}
                   onResolve={resolveCheck}
                 />
-              ) : (
+              ) : s.scopeAnswer && !s.decision ? null : (
               <OpenQuestion
                 question={q}
                 openCount={openCount}

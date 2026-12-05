@@ -52,6 +52,8 @@ export interface CounterState {
   askText: string;
   evidence: Evidence;
   outOfScope: string[];
+  /** The engine's own answer when the question names only vaccines outside the eight (no decision to show). */
+  scopeAnswer: string | null;
   recognised: boolean;
   facts: Facts;
   vaccines: VaccineId[];
@@ -73,6 +75,7 @@ const initial = (): CounterState => ({
   askText: '',
   evidence: {},
   outOfScope: [],
+  scopeAnswer: null,
   recognised: true,
   facts: blankFacts(),
   vaccines: [],
@@ -242,7 +245,8 @@ export function useCounter(lang: Lang) {
           askText: question,
           patientLang: o.read.language ?? o.language,
           evidence: o.read.evidence ?? {},
-          outOfScope: o.read.out_of_scope ?? [],
+          outOfScope: (o.read.out_of_scope ?? []).map((x) => (typeof x === 'string' ? x : x.words || x.vaccine)),
+          scopeAnswer: !o.decision && o.read.out_of_scope?.length ? o.answer ?? null : null,
           recognised: o.recognised,
           facts,
           vaccines,
