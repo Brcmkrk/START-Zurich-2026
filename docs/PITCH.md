@@ -130,7 +130,7 @@ These are rule outcomes from the demo inputs, not measured accuracy or timing nu
 - DE and FR returned the same statuses, verdict values and rule IDs for these requests; only explanatory text and
   labels changed. The booklet route `POST /api/booklet/read` is implemented on main. In the demo it reads the
   photo with gemma4:e4b on a dedicated NVIDIA L40S GPU (DACHS, through the tunnel; docs/NO_CLOUD.md), about 3-4 s per
-  two-page photo after warm-up. The laptop's local reader and the fixed synthetic replay stay as the fallbacks. No source conflict was returned
+  two-page photo after warm-up. The laptop's local reader stays as the fallback; the fixed synthetic replay is a recorded engine decision, not a booklet read. No source conflict was returned
   by the French tricky input; do not narrate a conflict unless that exact scenario is rehearsed.
 
 **Part B, booklet reader (first in the counter flow).**
@@ -184,42 +184,49 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
   Only when no rule settles it do we say: I don't know, check X." (CASE.md)
 - **Missing information.** "The engine asks only for unknowns that change a verdict. If the sources do not answer,
   it says so and names where to check. A wrong answer is worse than no answer." (brief)
-- **Privacy (stage line).** "Every vaccine decision is made on this laptop by coded rules, not by an AI model, and
-  nothing is stored. The booklet photo is read by an open model on a dedicated private GPU, never by a cloud AI
-  service. In a pharmacy, that model would run on a machine in the back office, so the photo would stay in the
-  pharmacy." The patient's name is never asked. On the phone path only the call audio crosses the phone network;
-  transcription and the decision run on the laptop (`voice/README.md`). No phone number or transcript is stored.
+- **Privacy (stage line).** "This laptop applies coded rules to produce every vaccine verdict, and the pharmacist
+  makes the final decision. Our app saves no patient data. The booklet photo is read by an open model on a dedicated
+  private GPU, never by a cloud AI service. In a pharmacy, that model would run on a machine in the back office, so
+  the photo would stay in the pharmacy." Run the engine without `DECISION_LOG` (unset by default): when it is set, the
+  server writes typed questions and patient facts to that file. The app never asks for the patient's name. On the
+  phone path the call uses the phone network; in the local phone setup, transcription and the rules engine run on the
+  laptop. The callback queue keeps selected answers in memory for the pharmacist, with no phone number or transcript;
+  recognized speech is printed to the local console, and the phone keeps its own call list.
 - **Privacy questions from the jury.**
   - "Does the photo leave the laptop?" "In this demo, yes. It goes to a dedicated GPU in a university data centre,
-    where an open model reads it. No cloud AI service sees it, and nothing is stored. In a pharmacy, the model would
-    run in the back office."
-  - "Isn't a university cluster just a cloud?" "No. It is a university GPU cluster, not a commercial cloud. The model
-    is open-weights and runs in our own job, not as someone's AI service. Our reader refuses cloud models, with no
-    override."
+    where an open model reads it. No cloud AI service sees it, and our app does not save the photo. In a pharmacy,
+    the model would run in the back office."
+  - "Isn't a university cluster just a cloud?" "It is a university GPU cluster, not a commercial cloud. We run the
+    open-weights model in our own job there. Our reader only connects to an address on its own machine, and on the
+    setup we run it rejects cloud models and models served from elsewhere. There is no setting to bypass that."
   - "Where is the GPU, and who sees the photo?" "One NVIDIA L40S assigned to our job on a German university's
     cluster. No AI company sees the photo, and every booklet in the demo is fictional." Only if pressed: "The
     university operates the machines, like any data centre. That is why the pharmacy design moves the reader into
     the back office."
-  - "Could a pharmacy run this?" "Reading a two-page photo used about 5.7 GiB of graphics memory, less than an 8 GB
-    graphics card has. Measuring speed on such a card is our next step."
+  - "Could a pharmacy run this?" "On our GPU the reader showed about 5.7 GiB of graphics memory in use, below what an
+    8 GB card has. Whether it fits and how fast it runs on an 8 GB card is still to be tested."
   - "Is it encrypted?" "From the laptop into the cluster, it runs through an encrypted SSH tunnel. The last step
     inside the cluster's network is not encrypted, so we say encrypted to the cluster, not end to end."
-  - "What if the internet drops?" "Decisions, typed questions and French all run offline. For the photo, we switch
-    to the laptop's own reader or to a replay of an earlier reading, and we say which one you are seeing."
-  - "Is this GDPR or Swiss-law compliant?" "We make no legal claim. The design keeps privacy by default: no patient
-    name asked, nothing stored, no cloud AI. In a pharmacy, photos would stay in-house."
+  - "What if the internet drops?" "Decisions, typed questions and French all run offline. For the photo, we can
+    switch to a laptop with the local reader already set up. If we use the built-in replay, we label it as a recorded
+    decision for a fictional case."
+  - "Is this GDPR or Swiss-law compliant?" "We make no legal claim. The app never asks for the patient's name, saves
+    no patient data and uses no cloud AI. In this demo the booklet photo goes to the university GPU; in a pharmacy it
+    would stay in-house."
   - Never say: "nothing leaves the device" or "on this device" for the booklet read; "fully encrypted" or "end to
     end"; "no third party", "our own machine" or "hardware we control" for DACHS; "the only AI step" (the phone
     agent and speech recognition also use models); "runs on any pharmacy PC", "pharmacies already have the
-    hardware", any price, or "GDPR compliant".
-- **Cloud model.** No commercial cloud model anywhere. The booklet reader refuses a base URL that leaves the machine or
-  a cloud model name, with no override; in the demo its local address is a tunnel to DACHS, our university's private GPU
-  cluster (docs/NO_CLOUD.md). That the case partner allows no cloud model is our team's
+    hardware", any price, or "GDPR compliant"; "a model decides" (models supply facts; coded rules produce the
+    verdicts; the pharmacist decides).
+- **Cloud model.** No commercial cloud model anywhere. The booklet reader requires a loopback address, and on the
+  Ollama path it rejects cloud model names and models Ollama marks as remote, with no setting to bypass those checks;
+  in the demo its loopback address is a tunnel to DACHS, our university's private GPU cluster (docs/NO_CLOUD.md). That the case partner allows no cloud model is our team's
   reading, recorded in the engine docstring (CASE.md, open question 2); do not present it as a quote from the
   partner.
-- **Sources for the privacy answers.** The GPU-memory figure: nvidia-smi in DACHS job 179136 on 5 Dec 2026 reported
-  5,829 MiB used of 46,068 MiB on the L40S after a gemma4:e4b image read at a 16,384-token context (the job's server
-  default); the model is the 7.5B Q4_K_M release (Apache 2.0); an 8 GB card has 8,192 MiB. Fit and speed on an 8 GB
+- **Sources for the privacy answers.** On 5 Dec 2026, nvidia-smi showed 5,829 MiB in use out of 46,068 MiB on the L40S
+  in DACHS job 179136 after a gemma4:e4b image request at the job's default 16,384-token context reached its output
+  cap (a snapshot, not a measured peak). The model was the 7.5B Q4_K_M release under Apache 2.0. An 8 GB card has
+  8,192 MiB. Fit and speed on an 8 GB
   card are untested, so give no speed for one. Measured: 2.6-3.8 s per two-page photo on the L40S after warm-up
   (through the counter's backend, 5 Dec 2026); 22.0 and 23.9 s for one read per photo on a battery-powered laptop
   with qwen3-vl:4b-instruct (Cem on #19). These are rehearsal measurements, not `eval/` script results. The tunnel:

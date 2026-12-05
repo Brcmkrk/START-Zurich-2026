@@ -53,7 +53,7 @@ commercial cloud service sees it. The engine, the counter's answers, voice and t
   read on this device (`frontend/src/lib/config.ts`, `READER_CONTEXT`).
 - Needs: internet at the venue, the tunnel on JR's Mac, and a DACHS job running (one runs until Sunday 6 Dec about 15:50, a second covers Sunday 12:00 to 20:00; after 12:00 the
   tunnel is re-pointed to the job that ends last).
-- Fallback if the tunnel or the internet fails: the local reader on the laptop, or the pre-read replay. The wording is
+- Fallback if the tunnel or the internet fails: the local reader on a laptop that has it set up; the built-in replay shows a recorded engine decision for a fictional case, not a booklet read. The wording is
   fixed when the frontend starts, so start the fallback laptop's frontend with `VITE_BOOKLET_READER=local` before the
   demo; re-pointing only `BOOKLET_BASE_URL` leaves the screen naming the GPU.
 
