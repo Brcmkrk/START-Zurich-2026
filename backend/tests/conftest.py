@@ -41,3 +41,10 @@ def synth_table():
         for v in VACCINES:
             t.rules[(code, v)] = CantonRule(code, v, perms.get(v, "allowed"), 16, "", "", "", "test", "synthetic", "", "01.01.2026")
     return t
+
+
+@pytest.fixture(autouse=True)
+def _no_row_locating(monkeypatch):
+    """booklet.read locates rows through a second local model call; tests that read a booklet stub the reader only, so
+    locating stays off unless a test turns it on (test_booklet_locate)."""
+    monkeypatch.setenv("BOOKLET_LOCATE", "0")

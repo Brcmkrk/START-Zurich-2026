@@ -182,11 +182,26 @@ function OverlayShape({ overlay, width, height }: { overlay: OverlayRegion; widt
   };
   const title = <title>{label}</title>;
   if (region.polygon && region.polygon.length >= 3) {
-    const points = region.polygon.map(([x, y]) => `${x * width},${y * height}`).join(' ');
-    return (
-      <polygon data-testid="evidence-overlay" data-region-id={region.id} data-tone={tone} points={points} {...paint}>
+    const corners = region.polygon.map(([x, y]) => [x * width, y * height] as const);
+    const shape = (
+      <polygon
+        data-testid="evidence-overlay"
+        data-region-id={region.id}
+        data-tone={tone}
+        data-dim-outside={dimOutside ? 'true' : undefined}
+        points={corners.map(([x, y]) => `${x},${y}`).join(' ')}
+        {...paint}
+      >
         {title}
       </polygon>
+    );
+    if (!dimOutside) return shape;
+    const inside = `M${corners.map(([x, y]) => `${x} ${y}`).join('L')}Z`;
+    return (
+      <g>
+        <path data-testid="evidence-overlay-dim" d={`M0 0H${width}V${height}H0Z ${inside}`} fillRule="evenodd" fill="#0f172a" fillOpacity={0.28} />
+        {shape}
+      </g>
     );
   }
   const b = region.boundingBox;

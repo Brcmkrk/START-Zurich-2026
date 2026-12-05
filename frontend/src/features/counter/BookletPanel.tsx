@@ -331,10 +331,10 @@ export function BookletPanel({
   };
   const doseTarget = (d: Dose, key: string): LensTarget | null => {
     const y = yearOf(key);
-    const src = booklet.sources[key] ?? (y ? { page: y.page, crop: y.crop ?? null, half: y.half } : null);
+    const src = booklet.sources[key] ?? (y ? { page: y.page, crop: y.crop ?? null, half: y.half, outline: y.outline } : null);
     if (!src) return null;
     const label = `${meta?.vaccineLabel(d.vaccine, lang) ?? d.vaccine} · ${dateOf(d, key)}`;
-    return { key: `dose:${key}`, page: src.page, crop: src.crop, half: src.half, label };
+    return { key: `dose:${key}`, page: src.page, crop: src.crop, half: src.half, outline: src.outline, label };
   };
   /** The dose being corrected (its key), or "add" for a dose the reader missed. */
   const [editing, setEditing] = useState<string | null>(null);
@@ -449,7 +449,7 @@ export function BookletPanel({
                   </span>
                   <span className="cx-dose-lens">
                     <ShowInBookletButton
-                      target={{ key: `year:${y.id}`, page: y.page, crop: y.crop, half: y.half, label: `${what} · ${date}` }}
+                      target={{ key: `year:${y.id}`, page: y.page, crop: y.crop, half: y.half, outline: y.outline, label: `${what} · ${date}` }}
                       onShow={setShown}
                     />
                   </span>
@@ -481,7 +481,7 @@ export function BookletPanel({
                   {c.remark ? <span className="cx-dose-note">{t('bookletNote', { note: c.remark })}</span> : null}
                   <span className="cx-dose-lens">
                     <ShowInBookletButton
-                      target={{ key: `crossed:${c.id}`, page: c.page, crop: c.crop, half: c.half, label: `${what} · ${date}` }}
+                      target={{ key: `crossed:${c.id}`, page: c.page, crop: c.crop, half: c.half, outline: c.outline, label: `${what} · ${date}` }}
                       onShow={setShown}
                     />
                   </span>
@@ -507,7 +507,7 @@ export function BookletPanel({
                   </span>
                   <span className="cx-dose-lens">
                     <ShowInBookletButton
-                      target={{ key: `other:${k}`, page: o.page, crop: o.crop, half: o.half, label: `${what} · ${date}` }}
+                      target={{ key: `other:${k}`, page: o.page, crop: o.crop, half: o.half, outline: o.outline, label: `${what} · ${date}` }}
                       onShow={setShown}
                     />
                   </span>
@@ -534,7 +534,7 @@ export function BookletPanel({
                 onDismiss={onDismiss}
                 lens={
                   <ShowInBookletButton
-                    target={{ key: `unread:${u.id}`, page: u.page, crop: u.crop, half: u.half, label: u.text }}
+                    target={{ key: `unread:${u.id}`, page: u.page, crop: u.crop, half: u.half, outline: u.outline, label: u.text }}
                     onShow={setShown}
                   />
                 }

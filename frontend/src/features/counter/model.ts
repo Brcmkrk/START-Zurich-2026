@@ -353,6 +353,8 @@ export interface OtherEntry {
   crop?: BookletCrop | null;
   /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
   half?: BookletCrop | null;
+  /** The table row that holds the entry (contract row_outline): four corners as fractions of the photo. */
+  outline?: [number, number][];
 }
 
 export interface UnreadEntry {
@@ -372,6 +374,8 @@ export interface UnreadEntry {
   crop: BookletCrop | null;
   /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
   half?: BookletCrop | null;
+  /** The table row that holds the entry (contract row_outline): four corners as fractions of the photo. */
+  outline?: [number, number][];
 }
 
 /**
@@ -383,6 +387,8 @@ export interface EntrySource {
   crop: BookletCrop | null;
   /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
   half?: BookletCrop | null;
+  /** The table row that holds the entry (contract row_outline): four corners as fractions of the photo. */
+  outline?: [number, number][];
   dateRaw: string;
   product: string | null;
 }
@@ -417,6 +423,8 @@ export interface CheckEntry {
   crop: BookletCrop | null;
   /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
   half?: BookletCrop | null;
+  /** The table row that holds the entry (contract row_outline): four corners as fractions of the photo. */
+  outline?: [number, number][];
   /** Only this year is written: no day is offered as a reading, the pharmacist types the date or strikes the entry. */
   year?: number;
   /** For a year-only entry: the answers (cell keys) that differ between the first and the last possible day. */
@@ -446,6 +454,8 @@ export interface CrossedEntry {
   crop?: BookletCrop | null;
   /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
   half?: BookletCrop | null;
+  /** The table row that holds the entry (contract row_outline): four corners as fractions of the photo. */
+  outline?: [number, number][];
 }
 
 /**
@@ -470,6 +480,8 @@ export interface YearEntry {
   depends: string[];
   /** The half of the photo the reader cut and read this entry from (contract photo_half); absent when unknown. */
   half?: BookletCrop | null;
+  /** The table row that holds the entry (contract row_outline): four corners as fractions of the photo. */
+  outline?: [number, number][];
 }
 
 export interface BookletState {
@@ -635,6 +647,7 @@ export function bookletDoses(
         dateRaw: e.date_raw,
         ...(e.crop ? { crop: e.crop } : {}),
         ...(e.photo_half ? { half: e.photo_half } : {}),
+        ...(e.row_outline ? { outline: e.row_outline } : {}),
       });
       continue;
     }
@@ -645,7 +658,7 @@ export function bookletDoses(
     const box = cropOf(e.crop);
     const crop = box ? { crop: box } : {};
     // the half of the photo the reader cut and read the entry from, when it made the cut
-    const half = e.photo_half ? { half: e.photo_half } : {};
+    const half = { ...(e.photo_half ? { half: e.photo_half } : {}), ...(e.row_outline ? { outline: e.row_outline } : {}) };
     if (e.unclear && doubtsOf(e.unclear_reason).includes('crossed')) {
       // struck out in the booklet: listed apart, never a dose and never a question
       const rest = clauses(e.unclear_reason).filter((c) => !c.startsWith(CROSSED));
@@ -732,6 +745,7 @@ export function bookletSources(entries: BookletEntry[], page: number): Record<st
         page,
         crop: e.crop ?? null,
         ...(e.photo_half ? { half: e.photo_half } : {}),
+        ...(e.row_outline ? { outline: e.row_outline } : {}),
         dateRaw: e.date_raw,
         product: e.product ?? null,
       };
@@ -988,6 +1002,7 @@ export const yearCheck = (y: YearEntry): CheckEntry => ({
   note: y.note,
   crop: y.crop ?? null,
   ...(y.half ? { half: y.half } : {}),
+  ...(y.outline ? { outline: y.outline } : {}),
   year: y.year,
   depends: y.depends,
 });

@@ -13,6 +13,7 @@ import {
   CounterLensProvider,
   CounterLensViewer,
   halfLocation,
+  rowOutline,
   type LensTarget,
 } from '../features/evidence-lens/counter/CounterLens';
 
@@ -195,5 +196,58 @@ describe('CounterLensViewer with a half', () => {
       expect(lens).toHaveTextContent(text);
       unmount();
     }
+  });
+});
+
+describe('row_outline: the exact row', () => {
+  const ROW: [number, number][] = [
+    [0.55, 0.3],
+    [0.95, 0.32],
+    [0.95, 0.37],
+    [0.55, 0.35],
+  ];
+
+  it('is kept by the response schema and travels with a counted dose', () => {
+    const read = parseBookletRead({ booklet_id: 'b', entries: [entry({ crop: { x: 0.55, y: 0.3, w: 0.4, h: 0.07 }, row_outline: ROW })] });
+    expect(read.entries[0]!.row_outline).toEqual(ROW);
+    const d = bookletDoses(read.entries, 1).doses[0]!;
+    expect(bookletSources(read.entries, 1)[doseKey(d)]!.outline).toEqual(ROW);
+    expect(() => parseBookletRead({ booklet_id: 'b', entries: [entry({ row_outline: ROW.slice(0, 3) })] })).toThrow();
+  });
+
+  it('is drawn only when all four corners lie on the image', () => {
+    expect(rowOutline(ROW)).toEqual(ROW);
+    expect(rowOutline(null)).toBeNull();
+    expect(rowOutline(ROW.slice(0, 3))).toBeNull();
+    expect(rowOutline([...ROW.slice(0, 3), [1.2, 0.35]])).toBeNull();
+    expect(rowOutline([...ROW.slice(0, 3), [Number.NaN, 0.35]])).toBeNull();
+  });
+
+  it('outlines the row itself and tints the rest of the page', async () => {
+    render(
+      <CounterLensProvider images={[scan(1, UPRIGHT)]}>
+        <CounterLensViewer target={target({ crop: { x: 0.55, y: 0.3, w: 0.4, h: 0.07 }, outline: ROW })} />
+      </CounterLensProvider>,
+    );
+    const lens = screen.getByTestId('counter-lens');
+    await waitFor(() => expect(lens).toHaveAttribute('data-location', 'reader'));
+    loadImage();
+    const shape = screen.getByTestId('evidence-overlay');
+    expect(shape.tagName.toLowerCase()).toBe('polygon');
+    // corners of a 2000 x 1000 scan
+    expect(shape).toHaveAttribute('points', '1100,300 1900,320 1900,370 1100,350');
+    expect(shape).toHaveAttribute('data-dim-outside', 'true');
+    expect(screen.getByTestId('evidence-overlay-dim')).toHaveAttribute('fill-rule', 'evenodd');
+  });
+
+  it('falls back to the row box when the outline is unusable', async () => {
+    render(
+      <CounterLensProvider images={[scan(1, UPRIGHT)]}>
+        <CounterLensViewer target={target({ crop: { x: 0.55, y: 0.3, w: 0.4, h: 0.07 }, outline: [[0, 0]] })} />
+      </CounterLensProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('counter-lens')).toHaveAttribute('data-location', 'reader'));
+    loadImage();
+    expect(screen.getByTestId('evidence-overlay').tagName.toLowerCase()).toBe('rect');
   });
 });

@@ -536,6 +536,7 @@ export function useCounter(lang: Lang) {
         page: entry.page,
         crop: entry.crop ?? null,
         ...(entry.half ? { half: entry.half } : {}),
+        ...(entry.outline ? { outline: entry.outline } : {}),
         dateRaw: entry.dateRaw,
         product: entry.product,
       };
@@ -638,6 +639,7 @@ export function useCounter(lang: Lang) {
               page: year.page,
               crop: year.crop ?? null,
               ...(year.half ? { half: year.half } : {}),
+              ...(year.outline ? { outline: year.outline } : {}),
               dateRaw: year.dateRaw,
               product: year.product,
             }
@@ -710,6 +712,7 @@ export function useCounter(lang: Lang) {
               page: c.page,
               crop: c.crop ?? null,
               ...(c.half ? { half: c.half } : {}),
+              ...(c.outline ? { outline: c.outline } : {}),
               dateRaw: c.dateRaw,
               product: c.product,
             },
@@ -725,7 +728,7 @@ export function useCounter(lang: Lang) {
         return;
       }
       const crop = c.crop ? { crop: c.crop } : {};
-      const half = c.half ? { half: c.half } : {};
+      const half = { ...(c.half ? { half: c.half } : {}), ...(c.outline ? { outline: c.outline } : {}) };
       const booklet: BookletState =
         year != null
           ? {

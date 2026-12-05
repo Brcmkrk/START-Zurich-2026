@@ -312,6 +312,11 @@ export interface BookletEntry {
    * the reader cut the photo into its two pages itself; null or absent otherwise. A page region, never a row box.
    */
   photo_half?: BookletCrop | null;
+  /**
+   * The table row that holds the entry's date: its four corners [x, y] as fractions of the photo (top left, top right,
+   * bottom right, bottom left), following the ruling lines; crop is its bounds. Absent when the row was not found.
+   */
+  row_outline?: [number, number][];
 }
 
 /** v0.5: the owner's details as printed in the booklet, for the pharmacist to compare with the person present. */
