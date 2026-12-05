@@ -8,9 +8,11 @@ fictional examples only; the private case data pack is never committed.
 
 ### Counter assistant
 
-The pharmacist enters the facts that affect a patient's question: age or birth date, canton, conditions, pregnancy
-information when relevant, vaccination history and the vaccines to consider. The assistant returns a clear status,
-the next decisive question when a fact is missing, and the evidence behind each result.
+The counter view is the landing view and starts with the booklet when one is available. The pharmacist uploads the
+booklet photos first. The reader proposes entries; only entries it marks as unsure are shown to the pharmacist for
+Keep, Correct or Remove. Nothing still unsure is sent to the decision engine. After that review, the normal engine
+questions collect the remaining facts and the assistant returns a cited verdict. With no booklet, the pharmacist goes
+straight to those questions.
 
 ### Patient explainer (Part A)
 
@@ -19,9 +21,17 @@ underlying values, rule IDs or citations.
 
 ### Booklet reader (Part B)
 
-The booklet workflow turns a photo into candidate vaccination entries, highlights uncertain readings and requires the
-pharmacist to confirm them before they affect a decision. A confirmed history can then be evaluated with the same
-explicit rules as a counter question.
+The booklet workflow turns photos into candidate vaccination entries, highlights uncertain readings and requires the
+pharmacist to Keep, Correct or Remove each unsure entry before it can affect a decision. Clear entries and confirmed
+corrections continue into the same explicit rules as a counter question; removed or unresolved entries do not.
+
+### Incoming phone calls
+
+The pharmacist's screen includes an incoming-call panel for a local voice-desk queue. An available entry shows the call
+time, selected vaccines, collected answers and any open question. Opening a call puts those facts into the normal
+assessment, where the pharmacist sees the engine verdict and evidence, then marks the call as called back. The queue
+is local and in-memory: no name, phone number or transcript is stored. Live population from the phone loop and the
+callback rehearsal are in progress (#55).
 
 ## How a decision is made
 
@@ -57,9 +67,8 @@ directories.
 
 ### Backend
 
-The backend is not on `main` yet: it lives on the branch `task/2-engine` until that is merged, so run these commands
-from a checkout of that branch. It is a standard-library HTTP server on `127.0.0.1:8000`. Set the external data-pack
-directory before starting it:
+The backend is on `main` and is a standard-library HTTP server on `127.0.0.1:8000`. Set the external data-pack
+directory before starting it. The data pack stays outside the repository and is not included in the public ZIP:
 
 ```sh
 cd backend
@@ -74,13 +83,16 @@ $env:DATAPACK_DIR = "C:\path\to\data-pack"
 python -m navigator.server --port 8000
 ```
 
-The engine serves `GET /api/meta`, `POST /api/decide`, `POST /api/ask` and `POST /api/booklet/read`.
-`/api/voice/transcribe` is not implemented by the engine; the phone voice loop runs separately in [`voice/`](voice/README.md).
+The engine serves `GET /api/meta`, `POST /api/decide`, `POST /api/ask` and `POST /api/booklet/read`, and the
+optional `GET /api/voice/status` and `POST /api/voice/transcribe` (local faster-whisper; without it they answer 503
+and the frontend hides the microphone). The phone voice loop runs separately in [`voice/`](voice/README.md).
 The frontend development server proxies `/api` to `http://localhost:8000` (override with `VITE_API_PROXY_TARGET`).
 
 The booklet reader calls a local Ollama server (`BOOKLET_PROVIDER=ollama`, `http://127.0.0.1:11434`, model
-`qwen3-vl:4b-instruct` by default). It refuses a provider or base URL that leaves the machine unless
-`BOOKLET_ALLOW_CLOUD=1` is set.
+`gemma4:e4b` by default). It refuses a base URL that leaves the machine and any cloud model name;
+there is no switch to turn this off. Install Pillow (`pip install -e ".[booklet]"`): the reader splits a double page
+into its two pages with it, and without it every read entry is marked unclear. For voice, install
+`pip install -e ".[voice]"` and set `VOICE_MODEL_DIR` to a local faster-whisper model folder with `HF_HUB_OFFLINE=1`.
 
 ### Frontend
 
@@ -90,6 +102,14 @@ npm install
 npm run dev
 ```
 
+On Windows PowerShell, use `npm.cmd` if the execution policy blocks `npm.ps1`:
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
+
 The Vite development server uses port 5173. For a production build or the frontend test suite:
 
 ```sh
@@ -97,8 +117,26 @@ npm run build
 npm test
 ```
 
-The full integration path depends on the active backend and frontend branches. TODO(owner): document the final
-combined demo command once the integration branch is available.
+The PowerShell equivalents are `npm.cmd run build` and `npm.cmd test`.
+
+### Full local demo
+
+Run the backend and frontend in two terminals from the repository root. Keep the data pack and any Ollama models
+outside the repository:
+
+```powershell
+# Terminal 1
+cd backend
+$env:DATAPACK_DIR = "C:\path\to\data-pack"
+python -m navigator.server --port 8000
+
+# Terminal 2
+cd frontend
+npm.cmd run dev
+```
+
+The browser is then available at `http://localhost:5173`; its `/api` requests proxy to the local engine. The backend
+can start without a data pack for route smoke tests, but `/api/decide` needs `DATAPACK_DIR` for real decisions.
 
 ## Team
 
@@ -111,8 +149,8 @@ combined demo command once the integration branch is available.
 
 ## Open-source licences used
 
-No third-party source code is copied into this repository. Dependencies are declared in `backend/pyproject.toml` (on
-`task/2-engine`) and `frontend/package.json`. What the repo bundles or tells you to download:
+No third-party source code is copied into this repository. Dependencies are declared in `backend/pyproject.toml` and
+`frontend/package.json`. What the repo bundles or tells you to download:
 
 | Component | Licence | How used |
 |---|---|---|

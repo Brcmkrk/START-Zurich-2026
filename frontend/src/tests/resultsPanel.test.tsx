@@ -263,7 +263,33 @@ describe('vaccine accordion', () => {
     expect(within(panel).getByText(t('results.medicalOrder.notSupplied'))).toBeInTheDocument();
     expect(within(panel).getByText(t('results.nextDueView.notDeterminable'))).toBeInTheDocument();
     expect(within(panel).getByText('Empfohlen ab 65 Jahren.')).toBeInTheDocument();
-    expect(within(panel).getByText(t('results.rule', { rule: 'rec.rule' }))).toBeInTheDocument();
+  });
+
+  it('shows a rule id only as a folded technical reference after the reason and the sources button', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    const row = screen.getByRole('article', { name: 'Grippe (Influenza)' });
+    await user.click(within(row).getByRole('button', { expanded: false }));
+    const reason = within(row).getByText('Empfohlen ab 65 Jahren.');
+    const reasonBlock = reason.closest('div')!;
+    expect(reasonBlock.textContent).not.toContain('rec.rule');
+    // No "Regel <id>" line any more.
+    expect(within(row).queryByText(/^Regel /)).toBeNull();
+
+    const id = within(row).getByText('rec.rule', { exact: true });
+    const fold = id.closest('details')!;
+    expect(fold).not.toHaveAttribute('open');
+    expect(fold.querySelector('summary')).toHaveTextContent(t('results.ruleReference.details'));
+    expect(within(fold).getByText(t('results.ruleReference.label'))).toBeInTheDocument();
+    expect(within(fold).getByText(t('results.ruleReference.hint'))).toBeInTheDocument();
+    const sources = within(row).getByRole('button', {
+      name: t('results.sourcesButtonFor', { n: 1, conclusion: t('results.dimension.recommendation') }),
+    });
+    const after = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(reason, sources)).toBe(true);
+    expect(after(sources, fold)).toBe(true);
+    // Only the dimension that has a rule id gets the fold.
+    expect(row.querySelectorAll('details')).toHaveLength(1);
   });
 
   it('"Quellen anzeigen" opens the drawer with that dimension\'s passage only', async () => {

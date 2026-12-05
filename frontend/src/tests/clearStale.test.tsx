@@ -46,6 +46,8 @@ describe('clear: cancels the request and drops a late answer', () => {
       </AppProviders>,
     );
 
+    // The app opens on the Impfberatung; the five-section form is the navigation item next to it.
+    await user.click(await screen.findByRole('button', { name: t('nav.assessment') }));
     await user.click(await screen.findByRole('radio', { name: t('history.completeness.unknown') }));
     await user.type(screen.getByRole('combobox', { name: label('patient.canton.label') }), 'ZH');
     await user.keyboard('{Enter}');

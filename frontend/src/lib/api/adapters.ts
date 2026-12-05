@@ -61,12 +61,14 @@ export const RECOMMENDATION_PRESENTATION: Record<RecommendationValue, Presentati
   needs_info: { labelKey: 'presentation.recommendation.needs_info', tone: 'attention' },
 };
 
-export type PharmacyValue = 'allowed' | 'doctor_needed' | 'followup_doses_only' | 'needs_info';
+export type PharmacyValue = 'allowed' | 'doctor_needed' | 'followup_doses_only' | 'needs_info' | 'due_later';
 export const PHARMACY_PRESENTATION: Record<PharmacyValue, Presentation> = {
   allowed: { labelKey: 'presentation.pharmacy.allowed', tone: 'confirmed' },
   followup_doses_only: { labelKey: 'presentation.pharmacy.followup_doses_only', tone: 'restriction' },
   doctor_needed: { labelKey: 'presentation.pharmacy.doctor_needed', tone: 'restriction' },
   needs_info: { labelKey: 'presentation.pharmacy.needs_info', tone: 'attention' },
+  // the canton allows it, but not today: a severe acute illness postpones the dose (rule contra.acute_illness)
+  due_later: { labelKey: 'presentation.pharmacy.due_later', tone: 'attention' },
 };
 
 export type CoverageValue = 'covered_pharmacy' | 'covered_with_medical_order' | 'not_covered' | 'needs_info';
@@ -178,6 +180,7 @@ export function toEvidenceRef(
   const extras = citation as Citation & CitationExtras;
   const entry = ctx.catalogue[citation.doc_id];
   const url = httpsUrl(citation.url);
+  const approved = (u: URL | null) => (u && isApprovedSourceUrl(u.toString(), ctx.catalogue) ? u.toString() : null);
   const supplied = extras.verification_status ?? null;
   const quality: SourceQuality =
     ctx.quality ?? (supplied && (SOURCE_QUALITIES as readonly string[]).includes(supplied) ? (supplied as SourceQuality) : 'not_supplied');
@@ -196,7 +199,20 @@ export function toEvidenceRef(
     section_reference: citation.section ?? null,
     table_reference: citation.doc_id === 'T01' ? t01Sheet(citation.section) : null,
     row_key: extras.row_key ?? null,
-    source_url: url && isApprovedSourceUrl(url.toString(), ctx.catalogue) ? url.toString() : null,
+    source_url: approved(url),
+    local:
+      citation.quote_local && citation.doc_local
+        ? {
+            source_id: citation.doc_local.doc_id,
+            document_title: citation.doc_local.title,
+            publisher: citation.doc_local.publisher ?? null,
+            version: citation.doc_local.version || null,
+            exact_excerpt: citation.quote_local,
+            page_number: citation.page_local ?? null,
+            source_url: approved(httpsUrl(citation.doc_local.url)),
+            language: citation.doc_local.doc_id.endsWith('_FR') ? 'fr' : null,
+          }
+        : null,
     quality,
     rule_id: ctx.rule_id,
     supports: ctx.supports,
@@ -390,9 +406,12 @@ function notEvaluated(id: VaccineId): VaccineResult {
   };
 }
 
-/** "datapack-2026-12-02 / engine 0.1.0" -> "2026-12-02". Only this exact form; otherwise null. */
+/**
+ * "datapack-2026-12-02 / engine 0.1.0" or "datapack-2026-12-02+a342edde / engine 0.1.0" (the pack's file hash after
+ * the date) -> "2026-12-02". Only these forms; otherwise null. The engine also sends dataset_date, which wins.
+ */
 export function datasetDateFrom(rulesVersion: string): string | null {
-  return /(?:^|\s)datapack-(\d{4}-\d{2}-\d{2})(?:\s|$)/.exec(rulesVersion)?.[1] ?? null;
+  return /(?:^|\s)datapack-(\d{4}-\d{2}-\d{2})(?:\+[0-9a-f]+)?(?:\s|$)/.exec(rulesVersion)?.[1] ?? null;
 }
 
 export interface AssessmentContext {

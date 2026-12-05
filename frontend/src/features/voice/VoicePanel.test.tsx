@@ -18,4 +18,13 @@ describe('VoicePanel availability probe', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/voice/transcribe', expect.objectContaining({ method: 'HEAD' })));
     expect(screen.queryByRole('heading', { name: i18n.t('voice.title') })).not.toBeInTheDocument();
   });
+
+  it('shows the panel when GET /api/voice/status returns available: true', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ available: true }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<VoicePanel onFields={() => {}} />);
+
+    expect(await screen.findByRole('heading', { name: i18n.t('voice.title') })).toBeInTheDocument();
+  });
 });

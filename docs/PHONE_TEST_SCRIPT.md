@@ -76,12 +76,13 @@ Persona: 55, Zurich, asks about shingles, healthy.
   Apothekerin kann Sie gern beraten, wenn Sie vorbeikommen."
 
 Fields: canton `ZH`, `age_years` 55 (the restart "fünfund..." must not produce a second age; two candidates = ask),
-`vaccines` [`herpes_zoster`], then `immunodeficiency` `none` and `conditions` `[]`. If the caller only answers
-"Nein" to the immune-status question, `conditions` stays `null` and the engine asks about chronic conditions.
+`vaccines` [`herpes_zoster`], then `immunodeficiency` `none` and `conditions` `[]`. The English equivalent is
+"No. I have no chronic conditions." If the caller only says "Nein", `conditions` stays `null` and the engine
+asks about chronic conditions.
 
-Engine result after the question: status `not_recommended`. recommended `not_recommended` (`hz.rec.age65`) /
+Engine result after the caller gives both answers: status `not_recommended`. recommended `not_recommended` (`hz.rec.age65`) /
 pharmacy `allowed` (`canton.ZH.herpes_zoster`) / coverage today `not_covered` (`okp.no_indication`), from
-2027-01-01 `not_covered` (`okp.no_indication`). No further question.
+2027-01-01 `not_covered` (`okp.no_indication`).
 (First call, before the answer: recommended `needs_info`, pharmacy `needs_info`, coverage `needs_info`.)
 
 Check: [ ] transcript "55" / "fünfundfünfzig", "Gürtelrose" [ ] one age, not two [ ] fields [ ] verdict
@@ -100,7 +101,10 @@ Continue the call from B without hanging up.
   empfohlen. In Zürich gibt es bei Immunschwäche keine Apothekenimpfung, ein Arzt ist nötig. Bitte sprechen Sie
   zuerst mit Ihrer Ärztin oder Ihrem Arzt."
 
-Fields: as B, `immunodeficiency` `none` -> `moderate`, `conditions` `[]` -> `["immunosuppressive_therapy"]`.
+Fields: as B, with `conditions` `[]` -> `["immunosuppressive_therapy"]` when the reader recognizes
+Methotrexat. The Operator can set `immunodeficiency` to `moderate`. If the caller only mentions an unnamed
+medication while the chronic-conditions question is open, `conditions` stays `null` when the Operator sets
+`moderate`.
 
 Engine result: status `doctor_needed`, headline "Gürtelrose (Herpes Zoster): über den Arzt".
 recommended `recommended` (`hz.rec.age50_immunodeficiency`) / pharmacy `doctor_needed`
@@ -127,19 +131,23 @@ Persona: 55, pharmacy in Vaud (set canton `VD` for this call), speaks French.
 - **Assistant:** "Merci, cela change la réponse. Zona : via le médecin. Recommandé dès 50 ans en cas
   d'immunodéficience. Parlez d'abord à votre médecin, s'il vous plaît."
 
-Fields: canton `VD`, `age_years` 55, `vaccines` [`herpes_zoster`], `immunodeficiency` `none` -> `moderate`,
-`conditions` `[]` -> `["immunosuppressive_therapy"]`.
+Fields: canton `VD`, `age_years` 55, `vaccines` [`herpes_zoster`], `immunodeficiency` `none` -> `moderate`
+if set by the Operator, and `conditions` `[]` -> `["immunosuppressive_therapy"]` when the reader recognizes
+méthotrexate.
 
 Engine results, VD:
 | Step | recommended | pharmacy | coverage today / from 2027-01-01 |
 |---|---|---|---|
-| "non" | `not_recommended` (`hz.rec.age65`) | `followup_doses_only` (`canton.VD.herpes_zoster.followup`) | `not_covered` / `not_covered` (`okp.no_indication`) |
+| After both answers | `not_recommended` (`hz.rec.age65`) | `followup_doses_only` (`canton.VD.herpes_zoster.followup`) | `not_covered` / `not_covered` (`okp.no_indication`) |
 | méthotrexate | `recommended` (`hz.rec.age50_immunodeficiency`) | `doctor_needed` (`canton.VD.immunodeficiency`) | `covered_with_medical_order` (`okp.before_reform`) / `covered_with_medical_order` (`okp.art4a_1bis.immuno`) |
 
-Compare with B and C: `recommended` and `coverage` values and rule_ids must be **identical**. Before methotrexate,
-the pharmacy verdict is `allowed` in ZH and `followup_doses_only` in VD. After methotrexate, both give
-`doctor_needed` under their canton rules. The same French call with canton `ZH` gives `allowed` before methotrexate
-and `doctor_needed` (`canton.ZH.immunodeficiency`) after it.
+Compare with B and C: `recommended` and `coverage` values and rule_ids must be **identical**. `pharmacy` differs by
+canton (ZH `allowed` then `doctor_needed`; VD `followup_doses_only` then `doctor_needed` with rule
+`canton.VD.immunodeficiency`): expected, not a bug. (Until 5 Dec this table said `followup_doses_only` for
+the méthotrexate step too; the running engine, same `rules_version`, gives the VD immunodeficiency rule,
+re-checked with a direct `POST /api/decide`.) Cross-check if
+time allows: the same French call with canton `ZH` gave exactly the German ZH verdicts (`allowed` then
+`doctor_needed`, rule `canton.ZH.immunodeficiency`), only the text was French.
 
 Check: [ ] `language="fr"` used [ ] "cinquante-cinq" -> 55 [ ] "zona" -> `herpes_zoster` [ ] recommended + coverage
 equal B/C [ ] latency ____ s

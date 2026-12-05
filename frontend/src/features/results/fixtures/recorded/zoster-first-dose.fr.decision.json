@@ -43,7 +43,16 @@
             "page": 15,
             "section": "1.5 b",
             "quote": "Immunkompetente Personen ab dem Alter von 65 Jahren profitieren von der Impfung gegen Herpes Zoster",
-            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15",
+            "quote_local": "Les personnes immunocompétentes âgées de 65 ans et plus bénéficient de la vaccination contre le zona",
+            "page_local": 15,
+            "doc_local": {
+              "doc_id": "D01_FR",
+              "title": "Plan de vaccination suisse 2026",
+              "version": "Février 2026",
+              "url": "https://www.bag.admin.ch/dam/fr/sd-web/Oj0BSN-w-Ggs/Plan%20de%20vaccination%20suisse_2026_FR_Web_final%20(3).pdf#page=15",
+              "publisher": "OFSP / CFV"
+            }
           },
           {
             "doc_id": "D01",
@@ -51,8 +60,17 @@
             "version": "Stand Februar 2026",
             "page": 15,
             "section": "1.5 b",
-            "quote": "2 Dosen des adjuvantierten Subunit-Impfstoffs (Shingrix®) zu den Zeitpunkten 0 und 2 Monate.",
-            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+            "quote": "2 Dosen des adjuvantierten Subunit-Impfstoffs […] zu den Zeitpunkten 0 und 2 Monate.",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15",
+            "quote_local": "2 doses du vaccin sous-unitaire adjuvanté […] aux temps 0 et 2 mois.",
+            "page_local": 15,
+            "doc_local": {
+              "doc_id": "D01_FR",
+              "title": "Plan de vaccination suisse 2026",
+              "version": "Février 2026",
+              "url": "https://www.bag.admin.ch/dam/fr/sd-web/Oj0BSN-w-Ggs/Plan%20de%20vaccination%20suisse_2026_FR_Web_final%20(3).pdf#page=15",
+              "publisher": "OFSP / CFV"
+            }
           }
         ]
       },
@@ -129,8 +147,17 @@
               "version": "Stand Februar 2026",
               "page": 15,
               "section": "1.5 b",
-              "quote": "2 Dosen des adjuvantierten Subunit-Impfstoffs (Shingrix®) zu den Zeitpunkten 0 und 2 Monate.",
-              "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+              "quote": "2 Dosen des adjuvantierten Subunit-Impfstoffs […] zu den Zeitpunkten 0 und 2 Monate.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15",
+              "quote_local": "2 doses du vaccin sous-unitaire adjuvanté […] aux temps 0 et 2 mois.",
+              "page_local": 15,
+              "doc_local": {
+                "doc_id": "D01_FR",
+                "title": "Plan de vaccination suisse 2026",
+                "version": "Février 2026",
+                "url": "https://www.bag.admin.ch/dam/fr/sd-web/Oj0BSN-w-Ggs/Plan%20de%20vaccination%20suisse_2026_FR_Web_final%20(3).pdf#page=15",
+                "publisher": "OFSP / CFV"
+              }
             },
             {
               "doc_id": "D02",

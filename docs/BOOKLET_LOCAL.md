@@ -1,18 +1,21 @@
 # Booklet reading, fully on-device: which vision model (proposal)
 
 Status: proposal and test plan, 5 Dec 2026 (sources opened on 5 Dec 2026). Sister doc of `docs/VOICE_LOCAL.md`.
-**Nothing below is measured by us**, except the two single runs in section 6 (observed once, not an eval result). Sizes, licences and benchmark scores are copied from the named page; scores
+**No number below was produced by a script in this repository.** Sizes, licences and benchmark scores are copied from the named page; scores
 on model cards are **vendor claims**; every speed figure is our **estimate** until section 4 has been run.
 
 ## 0. What the reader needs, and why these photos are hard
 
-jr's reader (`backend/navigator/booklet.py` on `origin/task/2-engine`) asks a vision model for one JSON object: per
-filled row the table heading, the date character for character, the product text, sticker lot/EXP, a legibility
-flag and a bounding box. Code then maps rows to vaccines and dates, and two reads must agree or the entry is
-"unclear". The local path is the reader's default: `BOOKLET_PROVIDER=ollama` calls Ollama's native chat API on
-`http://127.0.0.1:11434` (`BOOKLET_BASE_URL`) with the image, JSON format and temperature 0. `BOOKLET_MODELS` lists one
-model per read (default `qwen3-vl:4b-instruct`, a single read) and the reads run in parallel; `BOOKLET_NUM_CTX` sets the
-context (default 16384). A provider or base URL that leaves the machine is refused unless `BOOKLET_ALLOW_CLOUD=1`
+jr's reader (`backend/navigator/booklet.py` on `main`) asks a vision model for one JSON object: per filled row the
+table heading, the date character for character, the product text, sticker lot/EXP, a legibility flag and a note.
+Code then maps rows to vaccines and dates, and two reads must agree or the entry is "unclear". The local path is the
+reader's default: `BOOKLET_PROVIDER=ollama` calls Ollama's native chat API on `http://127.0.0.1:11434`
+(`BOOKLET_BASE_URL`) with the image, a JSON schema and temperature 0. With Pillow installed (`pip install -e
+".[booklet]"`), each page of the spread is read on its own at 1024 px and read again at 1400 px; without Pillow the
+whole photo is read and every entry is marked unclear. `BOOKLET_MODELS` lists one model per read (default
+`gemma4:e4b`), and the reads run one after the other. The output cap (`BOOKLET_NUM_PREDICT`) holds a full page by
+default (2,200 tokens per page), and `BOOKLET_NUM_CTX` defaults to that cap plus 3,072. Model boxes are not used.
+A base URL that leaves the machine and any cloud model are refused, with no override
 (team decision: local only; the engine docstring records it, see CASE.md open question 2).
 
 What we saw on the photos (looked at locally, not copied anywhere): 12 double-page spreads (B1-B5), each about
@@ -52,6 +55,10 @@ and CPU, which is slower (estimate). "Speed" = our estimate for one booklet read
 
 ## 2. Recommendation
 
+The recommendation below is the proposal from the morning of 5 Dec. Since #98, the reader's default is `gemma4:e4b`,
+and its second read is the same model on the page at a second resolution (1400 px instead of 1024 px), not a second
+model. `BOOKLET_MODELS` still accepts the models listed here.
+
 - **Primary: `qwen3-vl:4b-instruct`** (Apache-2.0, 3.3 GB, no thinking mode, one call gives jr's JSON incl. boxes).
 - **Fallback and second read: `qwen3-vl:2b-instruct`** (Apache-2.0, 1.9 GB), also if the 4B is too slow.
   `qwen3.5:4b` is dropped: its read was dropped in our one observed run (see section 6).
@@ -79,7 +86,8 @@ Machine today: RTX 2050 4096 MiB, driver 555.97, 75 GB free on C:, Python 3.11.9
 
 1. **(0-12 min) Install and pull.** Run OllamaSetup.exe; then in PowerShell:
    `ollama --version` (need ≥ 0.12.7), `ollama pull qwen3-vl:4b-instruct`, `ollama pull qwen3-vl:2b-instruct`.
-   No Modelfile: the reader sends `num_ctx` itself on the native API (`BOOKLET_NUM_CTX`, default 16384).
+   No Modelfile: the reader sends `num_ctx` itself on the native API (`BOOKLET_NUM_CTX`, default the output cap plus
+   3,072).
 2. **(12-15 min) Go offline.** Turn Wi-Fi off. `ollama ps` after a first call shows the GPU/CPU split
    (record it). Ollama must listen on `127.0.0.1:11434` only (do not set `OLLAMA_HOST=0.0.0.0`).
 3. **(15-18 min) Start jr's server** from a checkout of `origin/task/2-engine` (`backend/`):
@@ -113,28 +121,22 @@ Machine today: RTX 2050 4096 MiB, driver 555.97, 75 GB free on C:, Python 3.11.9
   as written, code (not the model) parses it, a slash-or-1 gives both readings, and any disagreement makes the
   entry unclear. That rule only works if the two reads can disagree: **use two different models**.
 - **Thinking mode.** Qwen3.5 thinks by default ([HF](https://huggingface.co/Qwen/Qwen3.5-4B)); thinking tokens count
-  against the output cap and cost minutes. The native Ollama call caps output with `num_predict` 8000 and sends no
-  thinking switch, the likely reason the qwen3.5 read was dropped; use the Qwen3-VL instruct models, which do not think.
+  against the output cap and cost minutes. The reader now sends `think: false` and caps output at a full page
+  (`BOOKLET_NUM_PREDICT`, 2,200 tokens per page by default), so a read that runs past the cap fails instead of running on.
 - **VRAM.** 3.3 GB of weights + image + KV cache will likely exceed 4 GB, so Ollama offloads part to CPU (estimate:
   several times slower). The two reads are sent in parallel, but on one 4 GB GPU Ollama may load the models one
   after the other (estimate). A page could take minutes (estimate): fine for a back-office check, not for a live stage demo. For the demo,
   pre-read the photo or use the 2B model.
 - **Context and resolution.** A ~1920x1400 photo becomes thousands of image tokens for Qwen-style encoders
   (estimate); with prompt and an answer for ~10 rows this can pass a small default context and the JSON gets cut
-  (reader returns 502). Hence `BOOKLET_NUM_CTX` (default 16384). Shrinking the photo saves time but small handwriting suffers;
-  cropping left and right page into two calls would help resolution but needs code.
+  (reader returns 502). Hence `BOOKLET_NUM_CTX` (default the output cap plus 3,072). The reader now crops the left
+  and right page into two calls (needs Pillow).
 - **Boxes.** Small models give rough or invented boxes; the UI crop may point at the wrong row. Check visually.
 - **Privacy.** Local only if: no `:cloud` model tag, Ollama on 127.0.0.1, test once with Wi-Fi off.
 
-## 6. First observations (5 Dec, one spread, single runs, not an eval result)
+## 6. First observations (5 Dec)
 
-Efe's laptop (RTX 2050 4 GB), the engine's default `ollama` provider, one booklet spread, each pair run once:
-
-| `BOOKLET_MODELS` | Time | Reads kept | Entries |
-|---|---|---|---|
-| `qwen3-vl:4b-instruct,qwen3.5:4b` | 741 s | 1 (the `qwen3.5:4b` read was dropped) | - |
-| `qwen3-vl:4b-instruct,qwen3-vl:2b-instruct` | 474 s | 2 | 5, of which 2 unclear |
-
-Lesson: `qwen3.5:4b` thinks by default and its read was dropped, so the pair gave only one read and nothing to
-compare. Two sizes of `qwen3-vl` gave two reads. Use the `qwen3-vl` pair until section 4 has been run in full and
-scored by a script in `eval/`.
+Efe ran two model pairs once each on one spread, on his laptop (RTX 2050 4 GB). Their times and counts are not kept
+here, because no script produced them. One finding does not depend on those numbers: `qwen3.5:4b` thinks by default,
+and its read was dropped, so the pair gave only one read and nothing to compare. Two sizes of `qwen3-vl` gave two
+reads. Any number for the pitch comes from a script in `eval/`.

@@ -19,6 +19,8 @@
       "vaccine": "influenza",
       "label": "Grippe (saisonal)",
       "status": "due_now",
+      "status_text": "Jetzt fällig",
+      "status_note": null,
       "recommended": {
         "value": "optional_on_request",
         "rule_id": "flu.rec.on_request",
@@ -51,6 +53,7 @@
         }
       },
       "next_due": null,
+      "next_if_given_today": null,
       "calculation": [
         {"step": "Alter am 05.12.2026", "value": "55 Jahre (geboren 14.03.1971)", "rule_id": null},
         {"step": "Ergänzende Empfehlung ab", "value": "65 Jahre: nicht erfüllt", "rule_id": "flu.rec.age65"},
@@ -63,6 +66,8 @@
       "vaccine": "herpes_zoster",
       "label": "Gürtelrose (Herpes Zoster)",
       "status": "info_missing",
+      "status_text": "Angabe fehlt",
+      "status_note": null,
       "recommended": {
         "value": "needs_info",
         "rule_id": "hz.rec.age50_immunodeficiency",
@@ -99,6 +104,7 @@
         }
       },
       "next_due": null,
+      "next_if_given_today": null,
       "calculation": [
         {"step": "Alter am 05.12.2026", "value": "55 Jahre", "rule_id": null},
         {"step": "Ab 65 (immunkompetent)", "value": "nicht erfüllt, erreicht am 14.03.2036", "rule_id": "hz.rec.age65"},

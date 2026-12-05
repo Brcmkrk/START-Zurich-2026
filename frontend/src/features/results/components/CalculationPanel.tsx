@@ -6,6 +6,7 @@ import type { ApiLang } from '../../../types/api';
 import type { CalcStep, NextDue } from '../types';
 import { uiApiLang } from './DimensionList';
 import { EvidenceList } from './EvidenceList';
+import { TechnicalReference } from './TechnicalReference';
 
 export interface CalculationPanelProps {
   /** The assessment service's steps, in its order. */
@@ -21,9 +22,9 @@ export interface CalculationPanelProps {
 }
 
 /**
- * "Show calculation": the assessment service's steps exactly as supplied (label, value, rule id, the step's own
- * sources), then the service's result. The app computes nothing here: no date arithmetic, no interval, no
- * reordering. Dates are only formatted for reading; a partial date ("2019", "03.2021") is shown as given.
+ * "Show calculation": the assessment service's steps exactly as supplied (label, value, the step's own sources), then
+ * the service's result and, folded last, each step's rule id as a technical reference. The app computes nothing
+ * here: no date arithmetic, no interval, no reordering. Dates are only formatted for reading; a partial date ("2019", "03.2021") is shown as given.
  */
 export function CalculationPanel({ steps, nextDue, missing, headingLevel = 4, language }: CalculationPanelProps): JSX.Element {
   const { t, i18n } = useTranslation();
@@ -88,6 +89,10 @@ export function CalculationPanel({ steps, nextDue, missing, headingLevel = 4, la
           )}
         </div>
       )}
+
+      <TechnicalReference
+        refs={steps.flatMap((s) => (s.rule_id ? [{ id: s.rule_id, label: t('calculation.step', { index: s.index }) }] : []))}
+      />
     </section>
   );
 }
@@ -113,9 +118,6 @@ function CalculationStep({
         <p lang={language} className="mt-1 whitespace-pre-line font-semibold leading-snug text-ink">
           {step.value}
         </p>
-      )}
-      {step.rule_id && (
-        <p className="mt-1 font-mono text-[14px] leading-snug text-ink-muted">{t('calculation.ruleId', { id: step.rule_id })}</p>
       )}
       {step.evidence.length > 0 && (
         <div className="mt-2">

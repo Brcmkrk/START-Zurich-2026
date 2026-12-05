@@ -5,7 +5,7 @@ import { Alert, Button, Field, Panel, cx, fieldDescribedBy } from '../../compone
 import { controlClass } from '../../components/ui/TextInput';
 import { ServiceUnavailableError } from '../../lib/api/client';
 import { transcribeAudio } from '../../lib/api/voice';
-import { API_BASE } from '../../lib/config';
+import { API_BASE, assertLocalApiBase } from '../../lib/config';
 import { formatIsoDate } from '../../lib/date';
 import { DEFAULT_LOCALE, LOCALE_TO_API, isLocale } from '../../i18n';
 import type { VoiceFieldValues } from '../assessment/voiceBridge';
@@ -55,18 +55,33 @@ export function VoicePanel({ onFields }: { onFields: (values: VoiceFieldValues) 
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
 
-  // The engine currently has no voice route. Probe once so the optional panel does not offer a button that cannot work.
+  // Probe GET /api/voice/status (added with backend/navigator/voice.py); fall back to HEAD /api/voice/transcribe.
   useEffect(() => {
+    assertLocalApiBase();
     const controller = new AbortController();
-    fetch(`${API_BASE}/voice/transcribe`, {
-      method: 'HEAD',
+    fetch(`${API_BASE}/voice/status`, {
+      method: 'GET',
       cache: 'no-store',
       credentials: 'same-origin',
       signal: controller.signal,
     })
-      .then((response) => {
-        if (response.status === 404 || response.status === 501) setAvailability('missing');
-        else setAvailability('available');
+      .then(async (response) => {
+        if (response.ok) {
+          const body = (await response.json().catch(() => null)) as { available?: unknown } | null;
+          setAvailability(body?.available === true ? 'available' : 'missing');
+          return;
+        }
+        if (response.status === 404 || response.status === 501) {
+          const head = await fetch(`${API_BASE}/voice/transcribe`, {
+            method: 'HEAD',
+            cache: 'no-store',
+            credentials: 'same-origin',
+            signal: controller.signal,
+          });
+          setAvailability(head.status === 404 || head.status === 501 ? 'missing' : 'available');
+          return;
+        }
+        setAvailability('available');
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === 'AbortError') return;

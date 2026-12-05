@@ -1,7 +1,7 @@
 """parse -> decide -> reply logic of the phone loop, with a fake reader and a fake engine (stdlib unittest)."""
 import unittest
 
-from voice.dialogue import Call, ages, answer, numbers, readback, redact, volunteered
+from voice.dialogue import TEXT, Call, ages, answer, first_sentence, numbers, readback, redact, volunteered
 
 IMMUNO_Q = {"field": "immunodeficiency", "text": "Hat die Person eine Immunschwäche ...?",
             "options": [{"value": "none", "label": "Nein"}, {"value": "moderate", "label": "Ja (z. B. Methotrexat)"},
@@ -115,6 +115,45 @@ class Parsing(unittest.TestCase):
         self.assertNotIn("756", clean)
         self.assertEqual(ages(clean), [55])
 
+    def test_names_birth_dates_and_addresses_are_redacted(self):
+        for said, lang, secrets in (
+                ("Hi, this is Hans Mueller, born 1956, insurance number 756.123.456.78, I want the flu shot.", "en",
+                 ("Hans", "Mueller", "1956", "756")),
+                ("Grüezi, hier ist Hans Müller, geboren am 3. März 1956, ich möchte die Grippeimpfung.", "de",
+                 ("Hans", "Müller", "März", "1956")),
+                ("I am Hans Mueller from Bahnhofstrasse 12, Zurich.", "en", ("Hans", "Mueller", "Bahnhofstrasse")),
+                ("Hallo, hier spricht Anna Meier, ich möchte die Grippeimpfung, ich bin 70", "de", ("Anna", "Meier")),
+                ("Hi, this is John Smith, I am 70, flu shot", "en", ("John", "Smith")),
+                ("Bonjour, ici Marie Dupont, j'ai 70 ans", "fr", ("Marie", "Dupont")),
+                ("Ich bin Anna Meier und 70", "de", ("Anna", "Meier")),
+                ("my date of birth is March 3rd 1955", "en", ("March", "1955")),
+                ("I live at Bahnhofstrasse 12 in Zurich", "en", ("Bahnhofstrasse",)),
+                ("Please call me Mr. Mueller.", "en", ("Mueller",)),
+                ("J'habite rue de Lausanne 5.", "fr", ("Lausanne",))):
+            clean, removed = redact(numbers(said, lang))
+            self.assertTrue(removed, said)
+            for secret in secrets:
+                self.assertNotIn(secret, clean, said)
+        clean, _ = redact("Hallo, hier spricht Anna Meier, ich bin 70")
+        self.assertEqual(ages(clean), [70])
+
+    def test_vaccines_and_ages_survive_redaction(self):
+        for said in ("Ich bin 67 Jahre alt.", "Es geht um die Gürtelrose. Ich bin 55 Jahre alt.",
+                     "Ich bin Diabetiker, 60 Jahre.", "It's Covid, I am 70.", "Ich bin Rentnerin und 70 Jahre alt.",
+                     "Bonjour. Euh, c'est pour le vaccin contre le zona. J'ai 55 ans.", "Hello, I'm 72."):
+            self.assertEqual(redact(said), (said, False))
+
+    def test_english_and_french_cut_off_tens(self):
+        self.assertEqual(ages(numbers("I am fifty... no, wait: I am fifty-five.", "en")), [55])
+        self.assertEqual(ages(numbers("J'ai cinquante... non, cinquante-cinq ans.", "fr")), [55])
+        self.assertEqual(ages(numbers("I am fifty-five", "en")), [55])
+
+    def test_first_sentence_keeps_abbreviations(self):
+        self.assertEqual(first_sentence("Keine OKP-Indikation nach Art. 12a KLV: Selbstzahler. Zweiter Satz."),
+                         "Keine OKP-Indikation nach Art. 12a KLV: Selbstzahler.")
+        self.assertEqual(first_sentence("Vor dem 1.1.2027 zahlt die OKP nur. Ab 2027 anders."),
+                         "Vor dem 1.1.2027 zahlt die OKP nur.")
+
     def test_plain_text_is_not_redacted(self):
         self.assertEqual(redact("Ich bin 67 Jahre alt."), ("Ich bin 67 Jahre alt.", False))
 
@@ -184,7 +223,9 @@ class Dialogue(unittest.TestCase):
         _, io, engine, _ = call(["Gürtelrose, ich bin 55.", "Ich nehme ein Rheumamittel.", ""],
                                 fixes=[{}, {"immunodeficiency": "moderate"}])
         self.assertEqual(engine.requests[-1]["patient"]["immunodeficiency"], "moderate")
-        self.assertIn("über den Arzt", io.said[-2])
+        self.assertIn("über den Arzt", io.said[-3])
+        # one empty turn after the answer no longer ends the call: "anything else?" first, then the goodbye
+        self.assertEqual(io.said[-2], TEXT["de"]["anything_else"])
 
     def test_nothing_reaches_engine_without_confirm(self):
         _, io, engine, _ = call(["Gürtelrose, ich bin 55."], fixes=[None])  # Operator hangs up at confirm
