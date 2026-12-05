@@ -66,7 +66,11 @@ describe('locale files', () => {
     // The About page says the opposite; no string may claim validation.
     for (const [locale, map] of Object.entries(flat)) {
       for (const [key, value] of map) {
-        expect(/clinically validated|klinisch validiert|validées sur le plan clinique/i.test(value) && !/not|nicht|n’ont pas|n'ont pas/i.test(value), `${locale}:${key}`).toBe(false);
+        expect(
+          /clinically validated|klinisch validiert|validées sur le plan clinique/i.test(value) &&
+            !/not|nicht|n’ont pas|n'ont pas/i.test(value),
+          `${locale}:${key}`,
+        ).toBe(false);
       }
     }
   });
