@@ -24,6 +24,7 @@ import {
   submit,
   switchLanguage,
   tr,
+  uploadImages,
   type Locale,
 } from './support';
 
@@ -186,4 +187,110 @@ test('the lens passes an accessibility scan and needs no horizontal scrolling', 
     innerWidth: window.innerWidth,
   }));
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// The real upload path: a photo file through the upload button and "Read booklet". The reader's answer is a recorded
+// contract-shaped response (no model runs in CI), so this proves the path from the uploaded file to the box on that
+// file. How well a real model places its boxes is measured separately (eval, #82), not claimed here.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A test photo drawn in the browser (canvas), returned as file bytes. */
+async function drawnPhoto(page: Page, type: 'image/png' | 'image/jpeg'): Promise<Buffer> {
+  const b64 = await page.evaluate(async (mime) => {
+    const c = document.createElement('canvas');
+    c.width = 1200;
+    c.height = 800;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#f7f3e8';
+    g.fillRect(0, 0, 1200, 800);
+    g.strokeStyle = '#8899aa';
+    for (let y = 100; y < 800; y += 80) g.strokeRect(60, y, 1080, 80);
+    g.fillStyle = '#1a2a6c';
+    g.font = '40px monospace';
+    g.fillText('Boostrix   12.3.18   1/2', 90, 230);
+    const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), mime, 0.9));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let s = '';
+    for (const b of bytes) s += String.fromCharCode(b);
+    return btoa(s);
+  }, type);
+  return Buffer.from(b64, 'base64');
+}
+
+/** Inserts an APP1 Exif block with the given orientation right after the JPEG's SOI marker (big-endian TIFF). */
+function withExifOrientation(jpeg: Buffer, orientation: number): Buffer {
+  const app1 = Buffer.from([
+    0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, 0x00,
+    0x01, 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  ]);
+  return Buffer.concat([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]);
+}
+
+/** Answers POST /api/booklet/read with one entry whose crop is the given row box (contract v0.5 shape, two reads). */
+async function recordedReader(page: Page, crop: { x: number; y: number; w: number; h: number }) {
+  await page.route('**/api/booklet/read', (route) =>
+    route.fulfill({
+      json: {
+        booklet_id: 'upload',
+        reads: 2,
+        person: null,
+        entries: [
+          {
+            id: 'e1',
+            vaccine: 'dtp_booster',
+            counts_for: 'dtp_booster',
+            section_heading: 'Diphtherie, Tetanus, Pertussis',
+            date: '2018-03-12',
+            date_raw: '12.3.18',
+            product: 'Boostrix',
+            lot: null,
+            expiry_raw: null,
+            confidence: 0.95,
+            unclear: false,
+            unclear_reason: null,
+            alternatives: [],
+            note: null,
+            crop,
+          },
+        ],
+      },
+    }),
+  );
+}
+
+async function uploadAndRead(page: Page, name: string, mimeType: string, buffer: Buffer) {
+  await historyMode(page, L, 'upload');
+  await uploadImages(page, L, [{ name, mimeType, buffer }]);
+  await step(page, 1).getByRole('button', { name: tr(L, 'extraction.read'), exact: true }).click();
+  await expect(step(page, 1).getByText(tr(L, 'extraction.doneTitle'))).toBeVisible({ timeout: 20_000 });
+}
+
+test('uploaded photo: the reader box is drawn on that photo, aligned, labelled as estimated', async ({ page }) => {
+  const crop = { x: 0.06, y: 0.225, w: 0.88, h: 0.1 };
+  await recordedReader(page, crop);
+  const photo = await drawnPhoto(page, 'image/png');
+  await uploadAndRead(page, 'seite-1.png', 'image/png', photo);
+
+  const panel = await showEntry(page, 'Boostrix');
+  await expect(panel.getByText(tr(L, 'evidenceLens.precision.record')).first()).toBeVisible();
+  await expect(panel.getByText(tr(L, 'evidenceLens.origin.reader')).first()).toBeVisible();
+  const overlay = overlays(page).first();
+  await expect(overlay).toBeVisible();
+  await page.waitForTimeout(300);
+  await expectAligned(page, overlay);
+  // The stage shows the uploaded photo (an in-memory object URL), not the synthetic demo page.
+  await expect(stage(page).locator('img')).toHaveAttribute('src', /^blob:/);
+  await expect(step(page, 2).getByText(tr(L, 'evidenceLens.demo.badge'))).toHaveCount(1); // only the loader's badge
+});
+
+test('uploaded photo with an EXIF rotation: page shown, no box, and the reason is said', async ({ page }) => {
+  await recordedReader(page, { x: 0.06, y: 0.225, w: 0.88, h: 0.1 });
+  const photo = withExifOrientation(await drawnPhoto(page, 'image/jpeg'), 6);
+  await uploadAndRead(page, 'gedreht.jpg', 'image/jpeg', photo);
+
+  const panel = await showEntry(page, 'Boostrix');
+  await expect(panel.getByText(tr(L, 'evidenceLens.unusable.orientation_unknown'))).toBeVisible();
+  await expect(stage(page).locator('img')).toBeVisible();
+  await expect(overlays(page)).toHaveCount(0);
 });
