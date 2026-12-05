@@ -49,6 +49,15 @@ def safe(value):
     return None
 
 
+QUOTED_RX = re.compile(r"""(['"])(.*?)\1""")
+
+
+def safe_note(note) -> str:
+    """An Operator note for the page: every quoted value that is not a contract id becomes '…', so raw model text
+    and dropped model values never reach the page or /events (the console on this laptop keeps the full note)."""
+    return QUOTED_RX.sub(lambda m: m[0] if ID_RX.fullmatch(m[2]) else f"{m[1]}…{m[1]}", str(note))[:200]
+
+
 def safe_fields(raw) -> dict:
     """Only contract fields with a value that was said, each through safe()."""
     out = {}

@@ -364,6 +364,20 @@ class Standby(unittest.TestCase):
         mon.actions["hangup"]({})
         self.assertIsNone(desk.confirm(state, []))
 
+    def test_the_page_never_gets_raw_model_text_in_operator_notes(self):
+        desk, mon = self.desk()
+        mon.actions["confirm"]({"line": ""})
+        desk.confirm({"age_years": 55}, [
+            "LLM fact dropped: immunodeficiency='I take Methotrexat since my Dr. Muster said so'",
+            "LLM failed (model answer is not JSON: 'Sure! You are eligible, see you at Hauptstrasse 5')",
+            "DISAGREE immunodeficiency: reader 'none' / model 'moderate'"])
+        notes = [e for e in mon.events if e["type"] == "operator_needed"][0]["notes"]
+        text = " ".join(notes)
+        for word in ("Methotrexat", "Muster", "eligible", "Hauptstrasse"):
+            self.assertNotIn(word, text)
+        self.assertEqual(notes[0], "LLM fact dropped: immunodeficiency='…'")
+        self.assertEqual(notes[2], "DISAGREE immunodeficiency: reader 'none' / model 'moderate'")  # ids stay
+
     def test_hang_up_from_the_page_ends_the_call(self):
         desk, mon = self.desk()
         io = desk.attach(ScriptIO(["Gürtelrose, ich bin 55 Jahre alt.", "Nein."]))

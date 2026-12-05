@@ -183,7 +183,7 @@ this laptop's microphone and hangs up when it stops. Seen in Windows' own microp
 Desktop is on that list; Phone Link did not appear on it during a call on 5 Dec 2026, so with Phone Link a person
 presses the button.
 
-**Callback mode (`--callback`):** the agent collects and the pharmacist answers.
+**Callback mode (default with the llm brain):** the agent collects and the pharmacist answers. `--no-callback` (or `--brain rules`) reads the engine's verdict to the caller: for tests only, never on a phone line (decision on issue #43).
 
 ```powershell
 & $py -m voice.phone_loop --lang en --canton ZH --standby --ask-language --callback --output "CABLE Input"

@@ -308,17 +308,24 @@ def main(argv=None):
                     help="the agent first asks in English: English, German or French? Loads all three voices")
     ap.add_argument("--stt-device", choices=("auto", "cpu", "cuda"), default="auto",
                     help="where Whisper runs: auto = the NVIDIA GPU if its libraries are installed, else the CPU")
-    ap.add_argument("--callback", action="store_true",
-                    help="collect only: ask the engine's questions, read no verdict, tell the caller the pharmacist "
-                         "calls back, and put the answers into the monitor's call inbox (needs the llm brain)")
+    ap.add_argument("--callback", action=argparse.BooleanOptionalAction, default=None,
+                    help="collect only (default with the llm brain): ask the engine's questions, read no verdict, "
+                         "tell the caller the pharmacist calls back, and put the answers into the monitor's call "
+                         "inbox. --no-callback reads the engine's verdict to the caller: for tests only, not on a "
+                         "phone line (decision on issue #43)")
     ap.add_argument("--auto-answer", action=argparse.BooleanOptionalAction, default=True,
                     help="standby with audio: start the agent when a call app (WhatsApp, Phone Link) starts to use "
                          "the microphone of this laptop, and hang up when it stops (default on)")
     args = ap.parse_args(argv)
     no_proxy_for_local()
 
+    if args.callback is None:
+        args.callback = args.brain == "llm"
     if args.callback and args.brain != "llm":
         ap.error("--callback needs --brain llm")
+    if not args.callback:
+        print("NOTE: --no-callback / --brain rules read the engine's verdict to the caller. Tests only: on a phone "
+              "line the agent collects and the pharmacist calls back (issue #43).")
     base = args.engine.rstrip("/")
     if urlparse(base).hostname not in LOCAL_HOSTS:
         ap.error("--engine must be a local address (127.0.0.1): nothing from the call leaves this laptop")
