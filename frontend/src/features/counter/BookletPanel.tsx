@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Dose } from '../../types/api';
-import { ACCEPTED_IMAGE_TYPES } from '../../lib/config';
+import { ACCEPTED_IMAGE_TYPES, READER_CONTEXT } from '../../lib/config';
 import { fmtDate, type Lang } from './format';
 import { doseKey, type BookletState } from './model';
 import type { MetaLists } from './useMeta';
@@ -59,7 +59,9 @@ export function BookletStatus({ booklet, counted }: { booklet: BookletState; cou
     return (
       <>
         <p className="cx-booklet-note" role="status">
-          {p ? t('bookletProgress', { page: Math.min(p.done + 1, p.total), total: p.total }) : t('bookletReading')}
+          {p
+            ? t('bookletProgress', { page: Math.min(p.done + 1, p.total), total: p.total, ...READER_CONTEXT })
+            : t('bookletReading', READER_CONTEXT)}
         </p>
         <BookletReading booklet={booklet} />
       </>

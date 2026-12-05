@@ -27,7 +27,8 @@
   },
   "footer": {
     "disclaimer": "Hackathon-Prototyp, kein offizieller Dienst des Bundes oder der Kantone. Allgemeine Information aus offiziellen Quellen: Die Apothekerin oder der Apotheker entscheidet.",
-    "privacy": "Fiktive Daten. Nichts wird gespeichert, nichts verlässt das Gerät."
+    "privacy": "Fiktive Daten. Nichts wird gespeichert. Nur die Fotos des Impfausweises werden auf einer eigenen NVIDIA-L40S-GPU gelesen, nie in einer kommerziellen Cloud.",
+    "privacy_local": "Fiktive Daten. Nichts wird gespeichert, nichts verlässt das Gerät."
   },
   "common": {
     "optional": "optional",
@@ -718,7 +719,8 @@
     "prototypeTitle": "Prototyp",
     "prototype": "Prototyp, entwickelt am START Hack League Zürich 2026. Nur fiktive Patientendaten. Kein offizieller Dienst. Die Entscheidung trifft immer die Fachperson.",
     "privacyTitle": "Datenschutz",
-    "privacy": "Angaben bleiben nur im Arbeitsspeicher dieses Browserfensters. Gespeichert wird nur die gewählte Sprache. Keine Analyse- oder Tracking-Dienste.",
+    "privacy": "Angaben bleiben nur im Arbeitsspeicher dieses Browserfensters; Fotos des Impfausweises werden auf einer eigenen NVIDIA-L40S-GPU gelesen, nie in einer kommerziellen Cloud. Gespeichert wird nur die gewählte Sprache. Keine Analyse- oder Tracking-Dienste.",
+    "privacy_local": "Angaben bleiben nur im Arbeitsspeicher dieses Browserfensters. Gespeichert wird nur die gewählte Sprache. Keine Analyse- oder Tracking-Dienste.",
     "translationsTitle": "Übersetzungen",
     "translations": "Die Übersetzungen der Benutzeroberfläche sind nicht klinisch validiert.",
     "rulesTitle": "Regeln und Quellen",
@@ -809,7 +811,8 @@
     "choose": "Bilder auswählen",
     "camera": "Foto aufnehmen",
     "limits": "JPG oder PNG, bis {{size}} MB pro Bild, höchstens {{pages}} Seiten.",
-    "privacy": "Die Bilder bleiben im Speicher dieses Browserfensters. Sie werden erst gesendet, wenn Sie «Impfausweis auslesen» wählen, und nur an den Ausweisleser dieser Anwendung.",
+    "privacy": "Die Bilder bleiben im Speicher dieses Browserfensters. Sie werden erst gesendet, wenn Sie «Impfausweis auslesen» wählen, und nur an den Ausweisleser dieser Anwendung, der sie auf einer eigenen NVIDIA-L40S-GPU liest.",
+    "privacy_local": "Die Bilder bleiben im Speicher dieses Browserfensters. Sie werden erst gesendet, wenn Sie «Impfausweis auslesen» wählen, und nur an den Ausweisleser dieser Anwendung.",
     "empty": "Noch keine Seite hinzugefügt.",
     "pagesList": "Seiten des Impfausweises ({{count}})",
     "pageLabel": "Seite {{page}}",

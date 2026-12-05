@@ -75,7 +75,7 @@ give it in my canton?" Plus a booklet scan with one unclear entry.
 3. **Neutral:** no brand preference.
 4. **General information only:** no diagnoses; refer to a doctor when the sources say so; the pharmacist decides.
 5. **Multilingual:** German and French with identical results; English and Italian are a bonus.
-6. **Private by design:** fictional data only, nothing stored, nothing leaves the device.
+6. **Private by design:** fictional data only, nothing stored, nothing leaves the device (demo exception: the booklet photo is read on DACHS, see open question 2).
 
 ## Scope
 
@@ -126,8 +126,9 @@ schedule rules must be explicit, not left to the model.
 
 1. (Answered by the app: the data pack is frozen on 2 Dec and uses the 2027 reference document.)
 2. "Nothing leaves the device": is a cloud LLM call acceptable when only fictional data is sent, or do they want a
-   model that runs locally? (Current state, team decision in the engine: we run local only. The booklet reader uses
-   a local Ollama model on `127.0.0.1` and refuses any cloud provider or cloud model, with no override; its docstring
+   model that runs locally? (Current state: no cloud model anywhere. The booklet reader requires a loopback endpoint and uses Ollama at `127.0.0.1:11434` in the demo
+   and refuses any cloud provider or cloud model, with no override; in the demo that address is a tunnel to DACHS, our
+   university's private GPU cluster (team decision on #19, docs/NO_CLOUD.md); its docstring
    records that the case partner allows no cloud model. `/api/ask` uses no model.)
 3. Do the unseen test booklets look like the 5 fictional ones (same layout, handwriting, stickers)?
 4. For "covered", is OKP coverage from January 2027 the rule to apply, or today's rules?

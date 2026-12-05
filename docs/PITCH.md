@@ -128,9 +128,9 @@ These are rule outcomes from the demo inputs, not measured accuracy or timing nu
   dT booster selected. No question. Status is `doctor_needed` with
   `recommended / doctor_needed / covered_with_medical_order / covered_with_medical_order`.
 - DE and FR returned the same statuses, verdict values and rule IDs for these requests; only explanatory text and
-  labels changed. The booklet route `POST /api/booklet/read` is implemented on main and reads the photo
-  with a local vision model on the demo laptop. Reads take minutes on the demo laptop (one observed run), so the
-  photo is read before the demo; the fixed synthetic replay stays as the fallback. No source conflict was returned
+  labels changed. The booklet route `POST /api/booklet/read` is implemented on main. In the demo it reads the
+  photo with gemma4:e4b on a dedicated NVIDIA L40S GPU (DACHS, through the tunnel; docs/NO_CLOUD.md), about 3-4 s per
+  two-page photo after warm-up. For booklet photos, the fallback is a laptop with the local reader already set up. The built-in replay shows a recorded engine decision for a fictional case. No source conflict was returned
   by the French tricky input; do not narrate a conflict unless that exact scenario is rehearsed.
 
 **Part B, booklet reader (first in the counter flow).**
@@ -184,13 +184,54 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
   Only when no rule settles it do we say: I don't know, check X." (CASE.md)
 - **Missing information.** "The engine asks only for unknowns that change a verdict. If the sources do not answer,
   it says so and names where to check. A wrong answer is worse than no answer." (brief)
-- **Privacy.** "Fictional data only, nothing stored. The rules run locally; the patient's name is never asked.
-  On the phone path only the call audio crosses the phone network; transcription and the decision run on the
-  laptop (`voice/README.md`). No phone number or transcript is stored."
-- **Cloud model.** The booklet reader runs a local model only and refuses a base URL that leaves the machine or a
-  cloud model name, with no override. That the case partner allows no cloud model is our team's
+- **Privacy (stage line).** "This laptop applies coded rules to produce every vaccine verdict, and the pharmacist
+  makes the final decision. The app keeps patient data in memory only. The booklet photo is read by an open model on a dedicated
+  private GPU, never by a cloud AI service. In a pharmacy, that model would run on a machine in the back office, so
+  the photo would stay in the pharmacy." Run the engine without `DECISION_LOG` (unset by default): when it is set, the
+  server writes typed questions and patient facts to that file. The app never asks for the patient's name. On the
+  phone path the call uses the phone network; in the local phone setup, transcription and the rules engine run on the
+  laptop. The callback queue keeps selected answers in memory for the pharmacist, with no phone number or transcript;
+  recognized speech is printed to the local console, and the phone keeps its own call list.
+- **Privacy questions from the jury.**
+  - "Does the photo leave the laptop?" "In this demo, yes. It goes to a dedicated GPU in a university data centre,
+    where an open model reads it. No cloud AI service sees it, and our app does not save the photo. In a pharmacy,
+    the model would run in the back office."
+  - "Isn't a university cluster just a cloud?" "It is a university GPU cluster, not a commercial cloud. We run the
+    open-weights model in our own job there. The booklet reader requires a loopback address; in the demo that
+    address is an SSH tunnel to our university GPU job. On the Ollama path, the reader rejects cloud model names and
+    models Ollama marks as remote. There is no setting to turn off those checks on that path."
+  - "Where is the GPU, and who sees the photo?" "One NVIDIA L40S assigned to our job on a German university's
+    cluster. No AI company sees the photo, and every booklet in the demo is fictional." Only if pressed: "The
+    university operates the machines, like any data centre. That is why the pharmacy design moves the reader into
+    the back office."
+  - "Could a pharmacy run this?" "We ran the reader on the university GPU. We still need to test whether it fits and
+    how fast it runs on an 8 GB card." (The 5.7 GiB snapshot in the sources is a rehearsal probe, not an `eval/`
+    result, so it is not a pitch number.)
+  - "Is it encrypted?" "From the laptop into the cluster, it runs through an encrypted SSH tunnel. The last step
+    inside the cluster's network is not encrypted, so we say encrypted to the cluster, not end to end."
+  - "What if the internet drops?" "Decisions, typed questions and French all run offline. For the photo, we can
+    switch to a laptop with the local reader already set up. If we use the built-in replay, we label it as a recorded
+    decision for a fictional case."
+  - "Is this GDPR or Swiss-law compliant?" "We make no legal claim. In this demo, the app does not ask for the patient's
+    name, decision logging is off, and we use no commercial cloud AI service. In this demo the booklet photo goes to the university GPU; in a pharmacy it
+    would stay in-house."
+  - Never say: "nothing leaves the device" or "on this device" for the booklet read; "fully encrypted" or "end to
+    end"; "no third party", "our own machine" or "hardware we control" for DACHS; "the only AI step" (the phone
+    agent and speech recognition also use models); "runs on any pharmacy PC", "pharmacies already have the
+    hardware", any price, or "GDPR compliant"; "a model decides" (models supply facts; coded rules produce the
+    verdicts; the pharmacist decides).
+- **Cloud model.** The demo uses no commercial cloud AI service. The booklet reader requires a loopback address, and on the
+  Ollama path it rejects cloud model names and models Ollama marks as remote, with no setting to bypass those checks;
+  in the demo its loopback address is a tunnel to DACHS, our university's private GPU cluster (docs/NO_CLOUD.md). That the case partner allows no cloud model is our team's
   reading, recorded in the engine docstring (CASE.md, open question 2); do not present it as a quote from the
   partner.
+- **Sources for the privacy answers.** On 5 Dec 2026, nvidia-smi showed 5,829 MiB in use out of 46,068 MiB on the L40S
+  in DACHS job 179136 after a gemma4:e4b image request at the job's default 16,384-token context reached its output
+  cap (a snapshot, not a measured peak). The model was the 7.5B Q4_K_M release under Apache 2.0. Fit and speed on an 8 GB
+  card are untested, so give no speed for one. Measured: 2.6-3.8 s per two-page photo on the L40S after warm-up
+  (through the counter's backend, 5 Dec 2026); 22.0 and 23.9 s for one read per photo on a battery-powered laptop
+  with qwen3-vl:4b-instruct (Cem on #19). These are rehearsal measurements, not `eval/` script results. See the DACHS demo setup in
+  `docs/NO_CLOUD.md` for the loopback endpoint and SSH tunnel.
 - **Neutrality.** "No brand names on screen or in the explainer; the pharmacist chooses the product." Booklets
   contain brand names; the reader maps them to the vaccine, not the other way round.
 - **Keeping rules up to date.** "Each rule is tagged with its document and edition, and the cantonal table with its
