@@ -48,26 +48,79 @@ def find_output(spec: str | None):
     return sc.default_speaker() if not spec else sc.get_speaker(spec)
 
 
-def record_turn(device, wait=20.0, silence=0.8, longest=25.0, log=print):
-    """One caller turn: wait for speech, stop after `silence` s of quiet. Returns float32 audio or None (nothing)."""
+MIN_LEVEL = 0.006   # RMS below this is never speech (the ring watch in standby.py uses the same level)
+DRAIN = 0.3         # s after play() returns before we listen again
+
+
+class NoiseFloor:
+    """The line's noise level between turns: the 20th percentile of the RMS of the last `keep` 0.1 s blocks heard
+    while nobody spoke. Kept from turn to turn (one per call input), so a turn needs no quiet calibration at its start
+    and a caller who talks at once is heard."""
+
+    def __init__(self, keep: int = 30, pct: float = 20.0):
+        self.levels, self.keep, self.pct = [], keep, pct
+
+    def add(self, level: float):
+        self.levels = (self.levels + [level])[-self.keep:]
+
+    def reset(self, levels):
+        self.levels = list(levels)[-self.keep:]
+
+    def level(self) -> float:
+        return float(np.percentile(self.levels, self.pct)) if self.levels else 0.0
+
+
+def rms(block) -> float:
+    return float(np.sqrt(np.mean(np.square(block, dtype=np.float64))))
+
+
+def steady(levels, ratio=2.0) -> bool:
+    """Blocks of the same loudness: line or comfort noise. Speech goes up and down by far more than 2x in 0.7 s."""
+    return min(levels) > 0 and max(levels) < ratio * min(levels)
+
+
+def record_turn(device, wait=20.0, silence=0.7, longest=12.0, floor=None, log=print, clock=time.monotonic):
+    """One caller turn: wait up to `wait` s for speech, stop after `silence` s of quiet. Returns float32 audio, or None
+    when nobody spoke within `wait` s.
+
+    Speech starts on a block louder than max(MIN_LEVEL, 3 x the noise floor). The turn ends when the last `silence` s
+    are quiet: each block below max(that start level, 0.3 x the speech level of this turn (75th percentile)), or all of them
+    steady (noise) and below 0.6 x the speech level, so line noise that got louder after the turn started does not
+    hold the turn open until `longest`. Sound that stays steady for 1.5 s from its start is noise, not a caller: the
+    floor moves up to it and we keep waiting."""
+    floor = NoiseFloor() if floor is None else floor
+    n_quiet = max(1, round(silence / 0.1))
     with device.recorder(samplerate=RATE, channels=1, blocksize=BLOCK) as rec:
-        noise = float(np.sqrt(np.mean(rec.record(numframes=RATE // 4) ** 2)))
-        thr = max(0.006, 3 * noise)
-        pre, out, quiet, t0 = [], [], 0.0, time.monotonic()
+        pre, out, t0 = [], [], clock()
         while True:
             block = rec.record(numframes=BLOCK)[:, 0]
-            loud = float(np.sqrt(np.mean(block ** 2))) > thr
+            level = rms(block)
+            start = max(MIN_LEVEL, 3 * floor.level())
             if not out:
-                pre = (pre + [block])[-3:]  # keep 0.3 s before the first loud block
-                if loud:
-                    out, quiet = pre[:], 0.0
-                elif time.monotonic() - t0 > wait:
+                pre = (pre + [(block, level)])[-3:]  # keep 0.3 s before the first loud block
+                if level > start:
+                    out, loud = pre[:], []
+                elif clock() - t0 > wait:
+                    return None
+                else:
+                    floor.add(level)
+                    continue
+            else:
+                out.append((block, level))
+            if level > start:
+                loud.append(level)
+            if len(loud) >= 15 and len(loud) == len(out) - (len(pre) - 1) and steady(loud):
+                floor.reset(loud)  # 1.5 s of one steady level from the start: the line got louder, nobody spoke
+                out, pre = [], []
+                if clock() - t0 > wait:
                     return None
                 continue
-            out.append(block)
-            quiet = 0.0 if loud else quiet + 0.1
-            if quiet >= silence or len(out) * 0.1 >= longest:
-                return np.concatenate(out).astype(np.float32)
+            speech = float(np.percentile(loud, 75))  # the level of this caller's voice on this line
+            tail = [lv for _, lv in out[-n_quiet:]]
+            quiet = len(tail) >= n_quiet and (all(lv <= max(start, 0.3 * speech) for lv in tail)
+                                              or (steady(tail) and max(tail) < 0.6 * speech))
+            if quiet or len(out) * 0.1 >= longest - 1e-9:
+                return np.concatenate([b for b, _ in out]).astype(np.float32)
 
 
 class Whisper:
@@ -123,4 +176,4 @@ class Piper:
 
 def play(speaker, audio, rate: int):
     speaker.play(audio, samplerate=rate, channels=1)
-    time.sleep(0.3)  # let the device drain before we listen again (STT stays muted while we speak)
+    time.sleep(DRAIN)  # let the device drain before we listen again (STT stays muted while we speak)

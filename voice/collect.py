@@ -9,7 +9,7 @@ The inbox entry holds what POST /api/decide gets and nothing else: canton, age i
 enum answers. No name, no phone number, no transcript, no audio. The pharmacist finds the number in the pharmacy
 phone's own call list, by the time of the call.
 
-brain.py is not edited: CollectCall overrides one method of LLMCall.
+brain.py is not edited: CollectCall overrides two methods of LLMCall (engine_turn, run).
 """
 from __future__ import annotations
 
@@ -18,6 +18,13 @@ import time
 from voice.brain import LLMCall
 from voice.dialogue import PATIENT_KEYS, ask_text, volunteered
 from voice.events import CELLS, safe
+
+class NoAnswer(str):
+    """What io.listen() returns when nobody spoke within the no-answer time: empty text, so code that does not know
+    it treats it as 'nothing heard', but CollectCall closes the call on it."""
+
+
+NO_ANSWER = NoAnswer("")
 
 CLOSING = {
     "en": "Thank you. I have noted your answers and passed them to the pharmacy. Your pharmacist will call you "
@@ -58,6 +65,38 @@ class CollectCall(LLMCall):
             self.pending = None
             self.speak(prefix + [("fixed", CLOSING[self.lang])])
             return False  # run() says goodbye
+
+    def run(self):
+        """LLMCall.run, plus: a question that gets no answer in time (listen() returns NO_ANSWER) ends the call with
+        one closing sentence (no 'bye' after it). The inbox entry is written by the caller of run(), as for any call
+        that ends. Text that Whisper could not read ('') is still met with 'repeat'."""
+        self.speak([("fixed", self.t("hello"))])
+        misses = 0
+        try:
+            while True:
+                text = self.io.listen()
+                if text is None:
+                    break
+                if isinstance(text, NoAnswer):
+                    self.log("no answer in time: closing the call")
+                    self.speak([("fixed", self.t("no_answer"))])
+                    self.no_answer = True
+                    return
+                if not text.strip():
+                    misses += 1
+                    if self.last is not None or misses >= 3:
+                        break
+                    self.speak([("fixed", self.t("repeat"))])
+                    continue
+                misses = 0
+                if not self.turn(text):
+                    break
+            self.speak([("fixed", self.t("bye"))])
+        except KeyboardInterrupt:
+            self.log("hung up by the Operator (Ctrl+C)")
+        finally:
+            self.heard.clear()
+            self.history.clear()
 
 
 def summary(call, lang: str) -> dict | None:

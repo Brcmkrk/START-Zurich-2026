@@ -63,20 +63,30 @@ def mic_users() -> set:
 class Desk:
     """monitor: voice.monitor.Monitor. parse(line) -> (fixes, words not understood), phone_loop.parse_fixes."""
 
-    def __init__(self, monitor, parse, log=print, mic_users=None, call_apps=CALL_APPS, poll=0.5):
+    def __init__(self, monitor, parse, log=print, mic_users=None, call_apps=CALL_APPS, poll=0.2, clock=time.monotonic):
         self.publish, self.parse, self.log = monitor.publish, parse, log
         self.answer, self.hang = threading.Event(), threading.Event()
         self.waiting = False
+        self.clock = clock
+        self.answered_at = None  # clock() when the call was answered (button or call app): the greeting counts from it
         if mic_users is not None:  # auto-answer: the agent takes a call accepted on this laptop
             threading.Thread(target=self.watch_calls, args=(mic_users, call_apps, poll), name="call-watch",
                              daemon=True).start()
         self.lines = queue.Queue()
-        monitor.actions.update(answer=lambda body: self.answer.set(), hangup=lambda body: self.hangup(),
+        monitor.actions.update(answer=lambda body: self.answered("the answer button on the page"),
+                               hangup=lambda body: self.hangup(),
                                confirm=lambda body: self.lines.put(str(body.get("line", ""))[:200]))
 
     def hangup(self):
         self.hang.set()
         self.lines.put("q")
+
+    def answered(self, how: str):
+        if self.answer.is_set():
+            return
+        self.answered_at = self.clock()
+        self.log(f"t={self.answered_at:.2f}: call answered ({how})")
+        self.answer.set()
 
     def watch_calls(self, mic_users, call_apps, poll, rounds=None):
         """A call app starts to use the microphone while we wait: answer. It stops during a call: hang up.
@@ -93,8 +103,7 @@ class Desk:
                 self.log("microphone in use by: " + (", ".join(sorted(now)) or "nobody"))
             call = any(app in name.lower() for name in now for app in call_apps)
             if call and not on_call and self.waiting:
-                self.log("a call was accepted on this laptop: the agent answers")
-                self.answer.set()
+                self.answered("a call was accepted on this laptop")
             elif not call and on_call and not self.waiting:
                 self.log("the call app released the microphone: hanging up")
                 self.hangup()
@@ -117,6 +126,7 @@ class Desk:
         there is sound on the call input."""
         self.answer.clear()
         self.hang.clear()
+        self.answered_at = None
         while not self.lines.empty():
             self.lines.get_nowait()
         self.publish({"type": "standby", "ringing": False})

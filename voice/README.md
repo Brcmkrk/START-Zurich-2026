@@ -3,7 +3,7 @@
 A caller on a phone call, the pharmacy laptop answering. Each turn:
 
 ```
-caller speaks -> WASAPI loopback (or mic) -> energy VAD (0.8 s silence ends the turn)
+caller speaks -> WASAPI loopback (or mic) -> energy VAD (0.7 s of quiet ends the turn, see "Turn-taking")
   -> faster-whisper small, int8, CPU, language fixed by --lang
   -> numbers ("5 und 50" -> 55) and redaction (names, ID numbers) in this process
   -> the engine's own reader, POST 127.0.0.1:8000/api/ask (via eval/voice_score.py VoiceAdapter)
@@ -28,6 +28,7 @@ caller speaks -> WASAPI loopback (or mic) -> energy VAD (0.8 s silence ends the 
 | `tests/test_scenes_live.py` | scenes A to E of `docs/PHONE_TEST_SCRIPT.md` against the running engine (skipped if it is down) |
 | `tests/test_brain.py` | the LLM brain with a fake model: greeting first, fact validation, guard, Operator on disagreement |
 | `tests/test_monitor.py` | the event hook around a fake call, the SSE server on a random port, loopback-only bind |
+| `tests/test_turns.py` | turn-taking with fakes and a fake clock: greeting delay, the three-language question, end of turn, no answer |
 | `tests/test_brain_live.py` | scenes A, B+C in English and German with the real model and engine (skipped unless both answer) |
 
 The voice loop decides nothing: every verdict comes from the engine (`docs/VOICE.md`).
@@ -165,18 +166,20 @@ HTML, CSS and JS with no build step, so the view can move into the main frontend
 - The page shows "Waiting for a call" and the button **Let the AI agent answer**. While there is sound on the call
   input (the ring tone on the laptop speaker) it shows "Incoming call". That is a hint from the sound level only: the
   loop cannot see the phone or WhatsApp, and any sound on the speaker looks the same.
-- A person accepts the call in the phone app (WhatsApp Desktop, Phone Link), then presses the button. The agent
-  greets at once.
+- A person accepts the call in the phone app (WhatsApp Desktop, Phone Link), then presses the button. The agent's
+  first sentence plays `--greet-delay` seconds (default 1.0) after the button or the auto-answer.
 - When the Operator must check the fields, the page shows the notes and a line to type corrections in
   (`immunodeficiency=moderate`; empty = confirm). **Hang up** ends the call at the next turn; the phone call itself
   is ended in the phone app. After a call the page goes back to standby for the next one. Ctrl+C on the console quits.
 - The buttons are POST requests that the server accepts only from its own page (`Origin` and `Host` must be this
   server on 127.0.0.1).
 
-**Language question (`--ask-language`):** the agent first asks in English "Which language would you like: English,
-German or French?" and goes on in the language the caller names (asked up to three times, then `--lang`). All three
-voices load at start, about a minute. The language Whisper thinks it heard is not used: on a noisy clip it writes
-sentences nobody said.
+**Language question (`--ask-language`):** the agent first asks "Which language would you like: English, German or
+French?" in English, then in German, then in French, each in its own voice, `--language-gap` seconds apart (default
+1.0), and goes on in the language the caller names (asked up to twice, then `--lang`). Nobody speaks for
+`--no-answer` seconds: the closing sentence in the three languages, and the call ends. All three voices load at
+start, about a minute. The language Whisper thinks it heard is not used: on a noisy clip it writes sentences nobody
+said.
 
 **Auto-answer (standby with audio, default on, `--no-auto-answer`):** the agent starts when a call app starts to use
 this laptop's microphone and hangs up when it stops. Seen in Windows' own microphone list (names only). WhatsApp
@@ -222,8 +225,9 @@ presses the button.
 - The fixed greeting still says "nothing is recorded". That is true for the audio; with `--callback` the answers are
   kept for the pharmacist until the callback. The greeting text is in `dialogue.py` and should say so (open).
 
-Speed: fixed sentences (language question, greeting, callback sentence, goodbye) are synthesized before the first
-call, so the caller does not wait for them. Whisper small on this laptop's CPU takes about 4.3 s per turn however
+Speed: fixed sentences (language question, greeting, callback sentence, no-answer closing, goodbye) are synthesized
+before the first call, so the caller does not wait for them; other sentences are synthesized once per call and reused
+(an engine question asked again). Whisper small on this laptop's CPU takes about 4.3 s per turn however
 short the answer is (measured 5 Dec 2026, RTX 2050 laptop, 20 threads); that was most of the wait.
 
 **Whisper on the GPU (`--stt-device auto`, the default):** with an NVIDIA GPU and the CUDA libraries in the venv,
@@ -235,6 +239,44 @@ Whisper runs there; otherwise on the CPU as before (`--stt-device cpu` forces th
 
 Measured on the same laptop (RTX 2050, float16, a synthesized test sentence, 5 Dec 2026): 0.25 s for a short answer
 and 0.6-0.9 s for an 8 s sentence, against 4.3-4.4 s on the CPU.
+
+### Turn-taking (issue #95)
+
+| Flag | Default | What |
+|---|---|---|
+| `--greet-delay` | 1.0 | seconds from the answer (button or auto-answer) to the first sentence |
+| `--language-gap` | 1.0 | seconds between the English, German and French language question |
+| `--silence-end` | 0.7 | seconds of quiet that end the caller's turn |
+| `--max-turn` | 12 | longest caller turn in seconds |
+| `--no-answer` | 10 with audio, off with `--text` | seconds without an answer: one closing sentence ("I am ending the call now. Your pharmacist will call you back.", in the call language) and the call ends; the inbox entry is still written. `0` = off ("repeat" after 20 s, as before) |
+
+- **End of a turn** (`audio.record_turn`): the noise floor is the 20th percentile of the last 3 s of blocks heard while
+  nobody spoke, kept from turn to turn, so there is no quiet calibration at the start of a turn and a caller who
+  talks at once is heard. Speech starts above max(0.006, 3 x floor). The turn ends after `--silence-end` s in which
+  every block is below max(that, 0.3 x the caller's speech level in this turn), or the blocks are steady (line
+  noise) and below 0.6 x the speech level. Sound that stays steady for 1.5 s from its start is line noise: the floor
+  moves up to it and the agent keeps waiting.
+- The console prints `[t=...] call answered`, `[t=...] first sound, N s after the answer` (monotonic seconds), and as
+  before the Whisper time per turn and `[latency] end of speech -> first sound`.
+- On the CPU, Whisper is the largest part of the wait after each answer; the loop prints a WARNING when it falls back
+  to the CPU.
+- With `--text`, `--no-answer N` applies to typed lines (off by default so piped scripts are not cut off).
+
+Measured on this laptop (RTX 2050), 5 Dec 2026, without a phone call or an audio device: the speaker was a fake that
+records when `play()` is called, the line a fake recorder that plays a synthesized sentence with Gaussian line noise
+(scripts outside the repo, numbers not from `eval/`):
+
+| What | Before (7bccb33) | After |
+|---|---|---|
+| answer -> first `play()` of the prepared greeting | as soon as the loop runs (no fixed delay) | 1.00 s (3 of 3 runs) |
+| language question | English only | EN 4.14 s, DE 4.28 s, FR 4.25 s of sound, gaps 1.00-1.01 s, 14.7 s for the round |
+| end of turn after a 4.1 s sentence, quiet line | +0.81 s | +0.46 s |
+| same, line noise 0.007 rising after a 0.001 start | +19.9 s (25 s cap) | +0.46 s |
+| caller talks from the first sample | not heard (None after 20 s) | heard, turn ends +0.51 s |
+| line noise rises to 0.008, nobody speaks, 10 s wait | a 25 s "turn" of noise | None after 10.1 s |
+| Whisper small on the GPU on that clip (3 runs) | - | 816 / 864 / 879 ms |
+Not measured: the time between WhatsApp accepting a call and Windows listing it as using the microphone, the time
+WhatsApp needs to connect the audio, and a real caller on a real line.
 
 Privacy of the monitor:
 - The server binds to `127.0.0.1` only and refuses any other address or `Host` name. The page loads nothing from the
@@ -267,6 +309,12 @@ the live LLM scenes also need Ollama with the model (`VOICE_LLM_MODEL` to change
   memory for the call and is cleared at hang-up.
 
 ## Known limits
+
+- **The agent cannot hang up the phone app.** After the no-answer closing the loop ends the call on its side and goes
+  back to standby; the WhatsApp or Phone Link call itself is ended by a person (or by the caller).
+- In standby, the page's **Hang up** is not honoured during the language question; it is from the first turn on.
+- In callback mode the first decision and every change of a fact that changes the answer still wait for the Operator
+  (console or page) with no time limit; that pause is part of the caller's wait (open decision on issue #43).
 
 - **Language is fixed per call** (`--lang`). A caller who switches language mid-call comes out garbled, because
   Whisper is told the language (cem's telephone measurement, #58). The Operator restarts the loop in the other language.
