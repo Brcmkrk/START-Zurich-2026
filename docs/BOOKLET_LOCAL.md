@@ -90,10 +90,10 @@ Machine today: RTX 2050 4096 MiB, driver 555.97, 75 GB free on C:, Python 3.11.9
    $env:BOOKLET_MODELS="bk-qwen3vl,bk-qwen35"; $env:BOOKLET_TIMEOUT="900"
    $env:DATAPACK_DIR="C:\Users\EFE\Desktop\GSK_Data_pack\GSK_Data_Pack"; python -m navigator.server --port 8000
    ```
-4. **(18-25 min) One spread first** (`B1_Meier_p3-4.jpg`) to time it; output goes to a folder **outside the repo**:
+4. **(18-25 min) One spread first** (`*.jpg`) to time it; output goes to a folder **outside the repo**:
    ```powershell
    $out="C:\Users\EFE\Desktop\GSK_Data_pack\local_reads"; mkdir $out -Force
-   Get-ChildItem C:\Users\EFE\Desktop\GSK_Data_pack\GSK_Data_Pack\03_Vaccination_booklets\B1_Meier_p3-4.jpg | % {
+   Get-ChildItem C:\Users\EFE\Desktop\GSK_Data_pack\GSK_Data_Pack\03_Vaccination_booklets\*.jpg | % {
      $t=Measure-Command { curl.exe -s -F "image=@$($_.FullName)" http://127.0.0.1:8000/api/booklet/read -o "$out\$($_.BaseName).json" }
      "$($_.BaseName),$([int]$t.TotalSeconds)" | Add-Content "$out\times.csv" }
    ```
