@@ -126,7 +126,7 @@ schedule rules must be explicit, not left to the model.
 
 1. (Answered by the app: the data pack is frozen on 2 Dec and uses the 2027 reference document.)
 2. "Nothing leaves the device": is a cloud LLM call acceptable when only fictional data is sent, or do they want a
-   model that runs locally? (Current state: no cloud model anywhere. The booklet reader talks to an Ollama model on `127.0.0.1` only
+   model that runs locally? (Current state: no cloud model anywhere. The booklet reader requires a loopback endpoint and uses Ollama at `127.0.0.1:11434` in the demo
    and refuses any cloud provider or cloud model, with no override; in the demo that address is a tunnel to DACHS, our
    university's private GPU cluster (team decision on #19, docs/NO_CLOUD.md); its docstring
    records that the case partner allows no cloud model. `/api/ask` uses no model.)

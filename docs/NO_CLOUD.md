@@ -39,14 +39,15 @@ proxy bypass and redirect refusal.
 
 ### Booklet reader on DACHS (demo)
 
-The reader's guards above still hold: it talks to `127.0.0.1:11434` only. In the demo that port is an SSH tunnel from
+The reader's guards above still hold: it requires a loopback endpoint. The demo uses `127.0.0.1:11434`, and that port is an SSH tunnel from
 the presenting Mac to an Ollama server in a GPU job on DACHS (the bwHPC cluster at Hochschule Esslingen, reached with
 JR's university login). So the booklet photo leaves this device, to the university cluster and nowhere else; no
 commercial cloud service sees it. The engine, the counter's answers, voice and the phone agent stay on this device.
 
 - Why: a two-page photo is read in about 3-4 s there after warm-up (measured through the counter's backend on
   5 Dec 2026), against 22-24 s for one read on the demo laptop (Cem's measurement on #19, battery, qwen3-vl:4b-instruct).
-- What the screen says: the booklet step, the reading line, the upload notice, the About page and the footer say the photo is read on a dedicated NVIDIA L40S GPU, never on a commercial cloud.
+- What the screen says: the booklet step, the reading messages, the upload notice, the About page and the footer name a
+  dedicated NVIDIA L40S GPU; the booklet step, the footer and the About page also say never on a commercial cloud.
   Build with `VITE_BOOKLET_READER=local` on a laptop that reads with its own Ollama; the screen then says the photo is
   read on this device (`frontend/src/lib/config.ts`, `READER_CONTEXT`).
 - Needs: internet at the venue, the tunnel on JR's Mac, and a DACHS job running (one runs until Sunday 6 Dec about 15:50, a second covers Sunday 12:00 to 20:00; after 12:00 the
