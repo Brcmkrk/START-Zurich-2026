@@ -129,7 +129,7 @@ T = {
     "men_not_rec": ("Ohne Risiko nicht empfohlen (Reise/Beruf: empfohlen, aber nicht OKP).", "Sans risque pas recommandé (voyage/profession : recommandé mais non remboursé).", "Not recommended without risk (travel/work: recommended but not OKP)."),
     # --- rsv
     "rsv_need_maternal": ("Schwangerschaftswoche und Geburtstermin fehlen.", "Semaine de grossesse et terme manquants.", "Pregnancy week and due date missing."),
-    "rsv_maternal": ("Woche {week}, Termin Oktober bis März: 1 Dosis Abrysvo, mind. 14 Tage vor Termin, sofern das Neugeborene nicht den Antikörper erhalten soll (gleichwertige Alternative).", "Semaine {week}, terme octobre à mars : 1 dose d'Abrysvo, au moins 14 jours avant le terme, sauf si le nouveau-né doit recevoir l'anticorps (alternative équivalente).", "Week {week}, due Oct to Mar: one Abrysvo dose at least 14 days before term, unless the newborn is to get the antibody (equivalent alternative)."),
+    "rsv_maternal": ("Woche {week}, Termin Oktober bis März: 1 Dosis des RSV-Impfstoffs für Schwangere, mind. 14 Tage vor Termin, sofern das Neugeborene nicht den Antikörper erhalten soll (gleichwertige Alternative).", "Semaine {week}, terme octobre à mars : 1 dose du vaccin VRS pour femmes enceintes, au moins 14 jours avant le terme, sauf si le nouveau-né doit recevoir l'anticorps (alternative équivalente).", "Week {week}, due Oct to Mar: one dose of the RSV vaccine for pregnant women at least 14 days before term, unless the newborn is to get the antibody (equivalent alternative)."),
     "rsv_maternal_later": ("Woche {week}: ab Woche 32+0 empfohlen ({date}).", "Semaine {week} : recommandé dès 32+0 ({date}).", "Week {week}: recommended from week 32+0 ({date})."),
     "rsv_maternal_window": ("Ausserhalb von Woche 32+0 bis 36+0, weniger als 14 Tage vor Termin oder Termin nicht Oktober bis März.", "Hors semaines 32+0 à 36+0, moins de 14 jours avant le terme ou terme hors octobre à mars.", "Outside weeks 32+0 to 36+0, under 14 days before term, or due date not October to March."),
     "rsv_done": ("Bereits geimpft: Schutz mindestens 3 Jahre.", "Déjà vacciné : protection d'au moins 3 ans.", "Already vaccinated: protection at least 3 years."),
@@ -197,6 +197,75 @@ T = {
     "ask_out_of_scope": ("{names}: gehört nicht zu den acht Impfungen dieses Werkzeugs, dazu gibt es hier keine Antwort.",
                          "{names} : ne fait pas partie des huit vaccins de cet outil, pas de réponse ici.",
                          "{names}: not one of the eight vaccines this tool covers, so no answer here."),
+    "ask_italian": ("Frage auf Italienisch gelesen; dieses Werkzeug antwortet nur auf Deutsch, Französisch oder Englisch. Domanda letta in italiano: lo strumento risponde solo in tedesco, francese o inglese.",
+                    "Question lue en italien ; cet outil ne répond qu'en allemand, en français ou en anglais. Domanda letta in italiano: lo strumento risponde solo in tedesco, francese o inglese.",
+                    "Question read in Italian; this tool answers in German, French or English only. Domanda letta in italiano: lo strumento risponde solo in tedesco, francese o inglese."),
+    "ask_pharmacy_canton": ("Wohnkanton {home}, Apotheke im Kanton {pharmacy}: was die Apotheke darf, richtet sich nach den Regeln des Kantons {pharmacy}.",
+                            "Canton de domicile {home}, pharmacie dans le canton {pharmacy} : ce que la pharmacie peut faire suit les règles du canton {pharmacy}.",
+                            "Home canton {home}, pharmacy in canton {pharmacy}: what the pharmacy may do follows the rules of canton {pharmacy}."),
+    "ask_home_ticino": ("Wohnkanton Tessin: das Tessin ist kein FSME-Risikogebiet. Empfohlen ist die FSME-Impfung für Personen, die in einem Risikogebiet wohnen oder sich dort zeitweise aufhalten (Impfplan 2026, Kapitel 3.1 a, Seite 22); prüfen, ob das zutrifft.",
+                        "Canton de domicile Tessin : le Tessin n'est pas une zone à risque FSME. Le vaccin FSME est recommandé aux personnes qui vivent dans une zone à risque ou y séjournent temporairement (plan de vaccination 2026, chapitre 3.1 a, page 22) ; vérifier si c'est le cas.",
+                        "Home canton Ticino: Ticino is not a TBE risk area. The TBE vaccination is recommended for people who live in a risk area or stay there at times (vaccination plan 2026, chapter 3.1 a, page 22); check whether that applies."),
+    "ask_permission_allowed": ("{vaccine}: im Kanton {canton} darf die Apotheke ab {min_age} Jahren impfen.",
+                               "{vaccine} : dans le canton {canton}, la pharmacie peut vacciner dès {min_age} ans.",
+                               "{vaccine}: in canton {canton}, the pharmacy may vaccinate from age {min_age}."),
+    "ask_permission_followup": ("{vaccine}: im Kanton {canton} darf die Apotheke ab {min_age} Jahren nur Folgedosen geben; die erste Dosis gibt die Ärztin oder der Arzt.",
+                                "{vaccine} : dans le canton {canton}, la pharmacie ne peut donner que les doses de suivi, dès {min_age} ans ; la première dose est donnée par le médecin.",
+                                "{vaccine}: in canton {canton}, the pharmacy may give follow-up doses only, from age {min_age}; a doctor gives the first dose."),
+    "ask_permission_doctor": ("{vaccine}: der Kanton {canton} führt diese Impfung nicht auf der Apothekenliste; sie gibt die Ärztin oder der Arzt.",
+                              "{vaccine} : le canton {canton} ne liste pas ce vaccin pour la pharmacie ; il est donné par le médecin.",
+                              "{vaccine}: canton {canton} does not list this vaccine for pharmacies; a doctor gives it."),
+    "ask_permission_unknown": ("{vaccine}: für den Kanton {canton} hat die Kantonstabelle keine Zeile; beim Kanton prüfen.",
+                               "{vaccine} : le tableau cantonal n'a pas de ligne pour le canton {canton} ; vérifier auprès du canton.",
+                               "{vaccine}: the cantonal table has no row for canton {canton}; check with the canton."),
+    "ask_permission_conditions": ("Allgemeine Bedingungen im Kanton {canton}: {conditions}.",
+                                  "Conditions générales dans le canton {canton} : {conditions}.",
+                                  "General conditions in canton {canton}: {conditions}."),
+    "ask_permission_cond_healthy": ("nur gesunde Personen", "personnes en bonne santé seulement", "healthy persons only"),
+    "ask_permission_cond_pregnancy": ("keine Schwangeren", "pas de femmes enceintes", "no pregnant women"),
+    "ask_permission_cond_immuno": ("keine Personen mit Immunschwäche", "pas de personnes immunodéficientes", "no immunocompromised persons"),
+    "ask_permission_cond_autoimmune": ("keine Autoimmunerkrankung unter Immunsuppression", "pas de maladie auto-immune sous immunosuppression", "no autoimmune disease under immunosuppression"),
+    "ask_permission_assumed": ("Die Kantonstabelle hat die allgemeinen Bedingungen des Kantons {canton} nicht bestätigt; sie nimmt gesunde, nicht schwangere Personen an.",
+                               "Le tableau cantonal n'a pas confirmé les conditions générales du canton {canton} ; il suppose des personnes en bonne santé et non enceintes.",
+                               "The cantonal table has not confirmed the general conditions of canton {canton}; it assumes healthy, non-pregnant persons."),
+    "ask_permission_person": ("Ob die Impfung für eine bestimmte Person empfohlen ist und bezahlt wird, hängt von ihrem Alter und ihrer Gesundheit ab: dafür Alter oder Geburtsdatum angeben.",
+                              "Si le vaccin est recommandé et remboursé pour une personne donnée dépend de son âge et de sa santé : pour cela, indiquer l'âge ou la date de naissance.",
+                              "Whether the vaccination is recommended and paid for a given person depends on their age and health: for that, give the age or birth date."),
+    "ask_oos_plan": ("{names}: im Schweizerischen Impfplan 2026 nachschlagen ({where}).",
+                     "{names} : à consulter dans le Plan de vaccination suisse 2026 ({where}).",
+                     "{names}: look it up in the Swiss vaccination plan 2026 ({where})."),
+    "ask_oos_where": ("Kapitel {section}, Seite {page}", "chapitre {section}, page {page}", "chapter {section}, page {page}"),
+    "ask_oos_travel": ("{names}: Reiseimpfungen stehen nicht im Schweizerischen Impfplan und nicht in diesem Werkzeug. Zuständig ist eine reisemedizinische Beratung; die Empfehlungen des Expertenkomitees für Reisemedizin (EKRM) stehen auf www.healthytravel.ch (Impfplan 2026, {where}).",
+                       "{names} : les vaccins de voyage ne figurent ni dans le Plan de vaccination suisse ni dans cet outil. Une consultation de médecine des voyages est compétente ; les recommandations du Comité d'experts en médecine des voyages (CEMV) sont publiées sur www.healthytravel.ch (plan de vaccination 2026, {where}).",
+                       "{names}: travel vaccines are not in the Swiss vaccination plan or in this tool. A travel-medicine consultation is the place to ask; the Swiss expert committee for travel medicine (EKRM) publishes its recommendations on www.healthytravel.ch (vaccination plan 2026, {where})."),
+    "ask_oos_doctor": ("{names}: dazu die Ärztin oder den Arzt fragen.", "{names} : à voir avec le médecin.", "{names}: ask a doctor about it."),
+    "ask_not_vaccination": ("Diese Frage betrifft keine Impfung. Dieses Werkzeug beantwortet nur Fragen zu acht Impfungen; zu Arzneimitteln und ihrer Dosierung die Fachinformation des Arzneimittels prüfen oder die Ärztin oder den Arzt fragen.",
+                            "Cette question ne porte pas sur une vaccination. Cet outil ne répond qu'aux questions sur huit vaccins ; pour un médicament et sa posologie, consulter l'information professionnelle du médicament ou le médecin.",
+                            "This question is not about a vaccination. This tool answers questions about eight vaccines only; for a medicine and its dosing, check the medicine's product information or ask a doctor."),
+    "ask_aftercare": ("Was nach der Impfung gilt (zum Beispiel Sport, Alkohol, Nebenwirkungen), steht nicht in den Daten dieses Werkzeugs: die Fachinformation des Impfstoffs prüfen oder die Ärztin oder den Arzt fragen.",
+                      "Ce qui s'applique après la vaccination (par exemple sport, alcool, effets secondaires) ne figure pas dans les données de cet outil : consulter l'information professionnelle du vaccin ou le médecin.",
+                      "What applies after the vaccination (for example sport, alcohol, side effects) is not in this tool's data: check the vaccine's product information or ask a doctor."),
+    "ask_liechtenstein": ("Liechtenstein steht nicht in der Kantonstabelle; sie deckt die 26 Schweizer Kantone ab. Ob eine Apotheke in Liechtenstein impfen darf, bei der zuständigen Behörde in Liechtenstein prüfen. Für eine Apotheke in der Schweiz den Kanton der Apotheke angeben.",
+                          "Le Liechtenstein ne figure pas dans le tableau cantonal, qui couvre les 26 cantons suisses. Pour savoir si une pharmacie au Liechtenstein peut vacciner, se renseigner auprès de l'autorité compétente du Liechtenstein. Pour une pharmacie en Suisse, indiquer le canton de la pharmacie.",
+                          "Liechtenstein is not in the cantonal table, which covers the 26 Swiss cantons. Whether a pharmacy in Liechtenstein may vaccinate is for the Liechtenstein authority to answer. For a pharmacy in Switzerland, give the pharmacy's canton."),
+    "ask_birth_conflict": ("Der Text nennt zwei Geburtsdaten ({words}). Welches stimmt?",
+                           "Le texte donne deux dates de naissance ({words}). Laquelle est juste ?",
+                           "The text gives two birth dates ({words}). Which one is right?"),
+    "ask_pregnant_conflict": ("Der Text sagt beides: {words}. Ist die Person schwanger? Es ändert die Antwort.",
+                              "Le texte dit les deux : {words}. La personne est-elle enceinte ? Cela change la réponse.",
+                              "The text says both: {words}. Is the person pregnant? It changes the answer."),
+    "ask_pregnant_male": ("Der Text nennt einen Mann und eine Schwangerschaft ({words}). Ist die Person schwanger? Es ändert die Antwort.",
+                          "Le texte mentionne un homme et une grossesse ({words}). La personne est-elle enceinte ? Cela change la réponse.",
+                          "The text names a man and a pregnancy ({words}). Is the person pregnant? It changes the answer."),
+    "ask_fact_conflict_reason": ("Hängt von widersprüchlichen Angaben im Text ab: klären.",
+                                 "Dépend d'informations contradictoires dans le texte : clarifier.",
+                                 "Depends on contradictory statements in the text: ask."),
+    "ask_conflict_same": ("Der Text widerspricht sich ({words}); die Antwort ist in beiden Fällen gleich.",
+                          "Le texte se contredit ({words}) ; la réponse est la même dans les deux cas.",
+                          "The text contradicts itself ({words}); the answer is the same either way."),
+    "ask_dose_before_birth": ("Ein Impfdatum liegt vor der Geburt ({words}) und wurde nicht verwendet: Datum im Impfausweis prüfen.",
+                              "Une date de vaccination précède la naissance ({words}) et n'a pas été utilisée : vérifier la date dans le carnet.",
+                              "A dose date is before the birth ({words}) and was not used: check the date in the vaccination record."),
     "ask_condition_detail": ("«{words}»: welche Angabe trifft zu? Es ändert die Antwort.",
                              "« {words} » : laquelle de ces précisions s'applique ? Elle change la réponse.",
                              "\"{words}\": which of these applies? It changes the answer."),
@@ -221,8 +290,26 @@ T = {
     "ans_today": ("Heute:", "Aujourd'hui :", "Today:"),
     "ans_2027": ("Ab 1.1.2027:", "Dès le 1.1.2027 :", "From 1 Jan 2027:"),
     "ans_question": ("Noch zu klären:", "À clarifier :", "Still to ask:"),
+    # --- contraindications (D01 p43, 5 c)
+    "contra_anaphylaxis": ("Anaphylaxie nach einer früheren Impfung oder auf einen Impfstoffbestandteil: Kontraindikation für alle Impfungen. Nicht in der Apotheke impfen, ärztlich abklären.",
+                           "Anaphylaxie après une vaccination antérieure ou à un composant du vaccin : contre-indication pour tous les vaccins. Ne pas vacciner en pharmacie, faire évaluer par un médecin.",
+                           "Anaphylaxis after an earlier vaccination or to a vaccine component: a contraindication for all vaccines. Do not vaccinate in the pharmacy; refer to a doctor."),
+    "okp_contra_doctor": ("Bezahlt, aber wegen der Kontraindikation nur über den Arzt (ärztliche Anordnung).",
+                          "Remboursé, mais en raison de la contre-indication seulement via le médecin (ordre médical).",
+                          "Covered, but because of the contraindication only via a doctor (doctor's order)."),
+    "contra_acute_illness": ("Schwere akute Erkrankung: Impfung verschieben und nach der Genesung impfen.",
+                             "Maladie aiguë sévère : reporter la vaccination et vacciner après la guérison.",
+                             "Severe acute illness: postpone the vaccination and give it after recovery."),
+    "contra_acute_today": ("Heute nicht impfen: schwere akute Erkrankung.",
+                           "Ne pas vacciner aujourd'hui : maladie aiguë sévère.",
+                           "Do not vaccinate today: severe acute illness."),
+    "contra_egg_note": ("Eiallergie: Kontraindikation ist nur eine anaphylaktische Reaktion auf eine frühere Impfung oder einen Impfstoffbestandteil; Bestandteile in der Fachinformation prüfen.",
+                        "Allergie aux œufs : seule une réaction anaphylactique à une vaccination antérieure ou à un composant du vaccin est une contre-indication ; vérifier les composants dans l'information professionnelle.",
+                        "Egg allergy: only an anaphylactic reaction to an earlier vaccination or to a vaccine component is a contraindication; check the components in the product information."),
     # --- co-administration and disclaimer
     "coadmin_ok": ("Gleichzeitig möglich: zwischen inaktivierten Impfstoffen ist kein Abstand nötig (verschiedene Injektionsstellen).", "Possible le même jour : aucun intervalle nécessaire entre vaccins inactivés (sites d'injection différents).", "Can be given together: no interval needed between inactivated vaccines (separate sites)."),
+    # a cited passage is no longer on its page of the loaded pack (quotes.finish): the verdict is held
+    "source_changed": ("Quelle geändert: {source} prüfen, bevor diese Angabe verwendet wird.", "Source modifiée : vérifier {source} avant d'utiliser cette indication.", "Source changed: check {source} before using this answer."),
     "disclaimer": ("Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet.", "Information générale issue de sources officielles (état 02.12.2026). Le/la pharmacien·ne décide.", "General information from official sources (data frozen 2 Dec 2026). The pharmacist decides."),
 }
 
@@ -245,15 +332,30 @@ CALC = {
     "covid_6m_inf": ("Letzte Covid-Dosis und bestätigte Infektion: frühestens 6 Monate nach dem späteren Datum, in der nächsten Herbst/Winter-Saison",
                      "Dernière dose Covid et infection confirmée : au plus tôt 6 mois après la date la plus récente, à la saison automne/hiver suivante",
                      "Last COVID dose and confirmed infection: at least 6 months after the later date, in the next autumn/winter season"),
-    "tbe_doses": ("FSME-Dosen, letzte, nächste fällig", "Doses FSME, dernière, prochaine", "TBE doses, last, next due"),
+    "tbe_doses": ("FSME-Schema 0, 1 und 6–12 Monate, danach alle 10 Jahre", "Schéma FSME 0, 1 et 6–12 mois, puis tous les 10 ans",
+                  "TBE schedule 0, 1 and 6–12 months, then every 10 years"),
     "hz_rule": ("65. Geburtstag, Immunstatus", "65e anniversaire, statut immunitaire", "65th birthday, immune status"),
-    "hz_doses": ("Gürtelrose-Impfdosen, nächste", "Doses contre le zona, prochaine", "Shingles vaccine doses, next"),
+    "hz_doses": ("Gürtelrose-Schema: 2 Dosen im Abstand von 2 Monaten", "Schéma zona : 2 doses à 2 mois d'intervalle",
+                 "Shingles schedule: 2 doses 2 months apart"),
+    "contra_anaphylaxis": ("Kontraindikation: Anaphylaxie nach einer früheren Impfung oder auf einen Impfstoffbestandteil",
+                           "Contre-indication : anaphylaxie après une vaccination antérieure ou à un composant du vaccin",
+                           "Contraindication: anaphylaxis after an earlier vaccination or to a vaccine component"),
+    "contra_acute": ("Schwere akute Erkrankung: Impfung verschieben", "Maladie aiguë sévère : reporter la vaccination",
+                     "Severe acute illness: postpone the vaccination"),
+    "if_today": ("Falls heute geimpft: nächste Dosis", "Si vacciné aujourd'hui : prochaine dose", "If vaccinated today: next dose"),
     "dtp_interval": ("Letzte Dosis, Alter damals, Intervall, nächste fällig", "Dernière dose, âge alors, intervalle, prochaine", "Last dose, age then, interval, next due"),
     "men_doses": ("MenACWY-Dosen (MenC zählt nicht)", "Doses MenACWY (MenC ne compte pas)", "MenACWY doses (MenC does not count)"),
     "rsv_ga": ("Geburtstermin, Schwangerschaftswoche an diesem Datum", "Terme, semaine de grossesse à cette date", "Due date, pregnancy week on this date"),
     "dtp_series": ("Tetanus-Grundimmunisierung (Tabelle 4)", "Primovaccination tétanos (tableau 4)", "Tetanus basic series (Table 4)"),
     "dtp_wound": ("Verletzung: Schwelle nach Tabelle 10", "Blessure : seuil selon le tableau 10", "Wound: threshold per Table 10"),
     "unknown_pregnant": ("Schwangerschaft offen: beide Fälle geprüft", "Grossesse inconnue : les deux cas vérifiés", "Pregnancy unknown: both cases checked"),
+    "unknown_immunodeficiency": ("Schweregrad der Immunschwäche offen: mässig und schwer beide geprüft",
+                                 "Degré de l'immunodéficience inconnu : modéré et sévère vérifiés",
+                                 "Severity of the immunodeficiency unknown: moderate and severe both checked"),
+    "unknown_history_confirmed": ("Impfausweis-Eintrag noch nicht bestätigt: mit und ohne ihn geprüft",
+                                  "Inscription du carnet pas encore confirmée : vérifié avec et sans elle",
+                                  "Record entry not confirmed yet: checked with and without it"),
+    "unknown_fact": ("Angabe offen: beide Fälle geprüft", "Information inconnue : les deux cas vérifiés", "Fact unknown: both cases checked"),
     "unknown_dt_basic_complete": ("Grundimmunisierung offen: Auffrischung und Nachholimpfung beide geprüft", "Primovaccination inconnue : rappel et rattrapage vérifiés", "Basic series unknown: booster and catch-up both checked"),
 }
 
@@ -271,6 +373,8 @@ PARAM = {
     "ga": ("Woche", "semaine", "week"),
     "infection": ("bestätigte Infektion", "infection confirmée", "confirmed infection"),
     "min6": ("Ende der 6 Monate", "fin des 6 mois", "end of the 6 months"),
+    "first": ("1. Dosis", "1re dose", "first dose"),
+    "interval_months": ("Abstand (Monate)", "intervalle (mois)", "interval (months)"),
 }
 VALUE = {True: ("ja", "oui", "yes"), False: ("nein", "non", "no"), "none": ("keine", "aucune", "none"),
          "moderate": ("mässig", "modérée", "moderate"), "severe": ("schwer", "sévère", "severe")}
@@ -283,7 +387,29 @@ STATUS = {
     "doctor_needed": ("über den Arzt", "via le médecin", "doctor needed"), "on_request": ("auf Wunsch", "sur demande", "on request"),
 }
 
+# a catch-up or a booster whose date has passed: the status line says since when (next_due before today)
+STATUS_SINCE = {
+    "catch_up": ("nachholen, fällig seit {date}", "rattrapage, dû depuis le {date}", "catch-up, due since {date}"),
+    "booster_due": ("Auffrischung fällig seit {date}", "rappel dû depuis le {date}", "booster due since {date}"),
+}
+
 # options of the question about an unconfirmed booklet entry ("history[i].confirmed"); no means remove the entry
+# the clause after the status in the headline and VaccineDecision.status_text (engine.status_note)
+STATUS_NOTE = {
+    "order_pregnancy": ("ärztliche Anordnung nötig für die OKP (Schwangerschaft)", "ordre médical nécessaire pour l'AOS (grossesse)",
+                        "doctor's order needed for OKP (pregnancy)"),
+    "order_unknown_status": ("ärztliche Anordnung nötig für die OKP (kein Impfausweis, Status unbekannt)",
+                             "ordre médical nécessaire pour l'AOS (sans carnet, statut inconnu)",
+                             "doctor's order needed for OKP (no record, status unknown)"),
+    "order_catchup": ("ärztliche Anordnung nötig für die OKP (Nachholen der Grundimmunisierung)",
+                      "ordre médical nécessaire pour l'AOS (rattrapage de la primovaccination)",
+                      "doctor's order needed for OKP (catch-up of the basic series)"),
+    "order_post_exposure": ("ärztliche Anordnung nötig für die OKP (nach Exposition)", "ordre médical nécessaire pour l'AOS (après exposition)",
+                            "doctor's order needed for OKP (after exposure)"),
+    "contra_anaphylaxis": ("Kontraindikation (Anaphylaxie)", "contre-indication (anaphylaxie)", "contraindication (anaphylaxis)"),
+    "contra_acute": ("schwere akute Erkrankung: heute nicht impfen", "maladie aiguë sévère : ne pas vacciner aujourd'hui",
+                     "severe acute illness: do not vaccinate today"),
+}
 CONFIRM_OPTIONS = {True: ("Ja, Eintrag stimmt", "Oui, l'inscription est correcte", "Yes, the entry is correct"),
                    False: ("Nein, Eintrag streichen", "Non, supprimer l'inscription", "No, remove the entry")}
 
@@ -325,13 +451,21 @@ QUESTIONS = {
 }
 
 LANG_IX = {"de": 0, "fr": 1, "en": 2}
+# contract I1: the date of the last dose when the record shows none (Question.input "date")
+LAST_DOSE_Q = {
+    "dtp_booster": ("Wann war die letzte Tetanusimpfung (dT, dTpa)? Datum aus dem Impfausweis.",
+                    "Quand a eu lieu le dernier vaccin contre le tétanos (dT, dTpa) ? Date du carnet de vaccination.",
+                    "When was the last tetanus dose (dT, dTpa)? Date from the vaccination record."),
+}
+LAST_DOSE_UNKNOWN = ("Datum unbekannt (Impfstatus unbekannt)", "Date inconnue (statut vaccinal inconnu)",
+                     "Date unknown (vaccination status unknown)")
 
 
 def fmt_date(d, lang):
     if isinstance(d, date):
-        return d.strftime("%d.%m.%Y") if lang in ("de", "fr") else d.isoformat()
+        return d.strftime("%d.%m.%Y") if lang in ("de", "fr") else f"{d.day} {d.strftime('%b %Y')}"
     if isinstance(d, str) and len(d) == 7 and d[4] == "-" and d[:4].isdigit() and d[5:].isdigit():  # a month: 2026-10
-        return f"{d[5:]}.{d[:4]}" if lang in ("de", "fr") else d
+        return f"{d[5:]}.{d[:4]}" if lang in ("de", "fr") else date(int(d[:4]), int(d[5:]), 1).strftime("%b %Y")
     return d
 
 

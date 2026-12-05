@@ -1,7 +1,13 @@
 """Source registry and citations. Quotes are verbatim from public BAG documents (checked by tests/test_quotes.py
-against the data pack copies when DATAPACK_DIR is set). Cantonal citations are filled at runtime from the table."""
+against the data pack copies when DATAPACK_DIR is set, and by quotes.source_check() when the engine starts).
+Cantonal citations are filled at runtime from the table.
+
+A product name inside a quoted passage is replaced by ELISION ("[…]"): an answer names no brand, and the checker
+accepts the elided passage only when the cut-out text is one of ELIDED_NAMES. The Swiss plan (D01) is also in the
+pack in French; LOCAL at the end holds the same passage from that edition, shown next to the German one in a French
+answer."""
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
 SOURCES = {
@@ -21,10 +27,19 @@ SOURCES = {
             "publisher": "BAG / EKIF", "version": "publiziert 29.09.2026",
             "url": "https://www.bag.admin.ch/de/bag-bulletin-2026-1-36",
             "file": "BAG_Bulletin_2026_RSV_Impfempfehlung.pdf"},
+    # The same plan in French (BAG publishes one plan in three languages; same size as the file on the BAG page).
+    "D01_FR": {"title": "Plan de vaccination suisse 2026", "publisher": "OFSP / CFV", "version": "Février 2026",
+               "url": "https://www.bag.admin.ch/dam/fr/sd-web/Oj0BSN-w-Ggs/Plan%20de%20vaccination%20suisse_2026_FR_Web_final%20(3).pdf",
+               "file": "BAG_Plan_de_vaccination_2026_FR.pdf", "language": "fr", "edition_of": "D01"},
     "T01": {"title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
             "publisher": "START Global, aus kantonalem Recht und pharmaSuisse", "version": "Stand 02.12.2026",
             "url": "", "file": "02_Cantonal_table.xlsx"},
 }
+
+
+ELISION = "[…]"
+ELIDED_NAMES = ("Shingrix", "Abrysvo")  # the only text an elision may stand for (quotes.check enforces it)
+EDITIONS = {"D01": {"fr": "D01_FR"}}  # doc_id -> language -> doc_id of the same document in that language
 
 
 @dataclass(frozen=True)
@@ -34,18 +49,39 @@ class Cite:
     section: str | None
     quote: str
     url: str | None = None  # overrides the registry URL (cantonal sources)
+    # the same passage in the French edition (EDITIONS); not part of the identity of the citation
+    quote_fr: str | None = field(default=None, compare=False)
+    page_fr: int | None = field(default=None, compare=False)
 
-    def to_json(self) -> dict:
+    def local(self, lang: str | None) -> tuple[str, int, str] | None:
+        """(doc_id, page, quote) of this passage in the edition for lang, if the registry has one."""
+        doc = EDITIONS.get(self.doc_id, {}).get(lang or "")
+        quote = getattr(self, f"quote_{lang}", None) if doc else None
+        return (doc, getattr(self, f"page_{lang}"), quote) if doc in SOURCES and quote else None
+
+    def to_json(self, lang: str | None = None) -> dict:
         s = SOURCES[self.doc_id]
-        return {"doc_id": self.doc_id, "title": s["title"], "version": s["version"], "page": self.page,
-                "section": self.section, "quote": self.quote, "url": self.url or document_url(self.doc_id, self.page)}
+        out = {"doc_id": self.doc_id, "title": s["title"], "version": s["version"], "page": self.page,
+               "section": self.section, "quote": self.quote, "url": self.url or document_url(self.doc_id, self.page)}
+        loc = self.local(lang)
+        if loc:  # additive: doc_id, page and quote stay the original's, so answers stay comparable across languages
+            doc, page, quote = loc
+            ls = SOURCES[doc]
+            out.update({"quote_local": quote, "page_local": page,
+                        "doc_local": {"doc_id": doc, "title": ls["title"], "version": ls["version"],
+                                      "publisher": ls.get("publisher"),
+                                      "url": document_url(doc, page)}})
+        return out
 
 
-@lru_cache(maxsize=1)
 def _pack_urls() -> dict:
+    return _pack_urls_for(os.environ.get("DATAPACK_DIR") or "")
+
+
+@lru_cache(maxsize=4)
+def _pack_urls_for(d: str) -> dict:
     """The original URL of each pack document, from the pack's own 04_Sources_metadata.xlsx (sheet Sources, column
     "Source URL"); read at runtime like the cantonal table. Empty without DATAPACK_DIR."""
-    d = os.environ.get("DATAPACK_DIR")
     path = os.path.join(d or "", "04_Sources_metadata.xlsx")
     if not d or not os.path.exists(path):
         return {}
@@ -74,12 +110,12 @@ def c(doc, page, section, quote):
 D01_FLU_65 = c("D01", 15, "1.5 c", "Die jährliche Impfung gegen saisonale Influenza wird Personen im Alter von ≥ 65 Jahre als ergänzende Impfung primär für den individuellen Schutz empfohlen.")
 D01_FLU_WISH = c("D01", 25, "3.1 e", "Die Grippeimpfung kann auch für alle Personen in Betracht gezogen werden, die ihr Risiko für eine Grippe aus privaten und / oder beruflichen Gründen vermindern möchten.")
 D01_FLU_PREG = c("D01", 25, "3.1 e", "Schwangere Frauen und Frauen, die in den letzten 4 Wochen entbunden haben")
-D01_FLU_CHRONIC = c("D01", 25, "3.1 e", "mit einer oder mehreren der folgenden chronischen Erkrankungen")
+D01_FLU_CHRONIC = c("D01", 25, "3.1 e", "Personen (ab dem Alter von 6 Monaten) mit einer oder mehreren der folgenden chronischen Erkrankungen: – Herzerkrankung, – Lungenerkrankung (insbesondere Asthma bronchiale), – Stoffwechselstörungen mit Auswirkung auf die Funktion von Herz, Lungen oder Nieren (wie zum Beispiel Diabetes oder morbide Adipositas [BMI ≥ 40]), – Neurologische (wie zum Beispiel M. Parkinson, zerebrovaskuläre Erkrankungen) oder muskuloskelettale Erkrankung mit Auswirkung auf die Funktion von Herz, Lungen oder Nieren, – Hepatopathie, – Niereninsuffizienz, – Asplenie oder Funktionsstörung der Milz (inklusive Hämoglobinopathien), – Immundefizienz (wie zum Beispiel HIV-Infektion, Krebs, immunsuppressive Therapie)")
 D01_FLU_NURSING = c("D01", 25, "3.1 e", "Patientinnen und Patienten in Pflegeheimen und in Einrichtungen für Personen mit chronischen Erkrankungen")
 D01_FLU_CONTACT = c("D01", 25, "3.1 e", "Tätigkeiten regelmässigen Kontakt haben mit")
 D01_FLU_SEASON = c("D01", 25, "3.1 e", "Impfung jährlich wiederholen, vorzugsweise zwischen Mitte Oktober und dem Beginn der Grippewelle.")
 D01_HZ_65 = c("D01", 15, "1.5 b", "Immunkompetente Personen ab dem Alter von 65 Jahren profitieren von der Impfung gegen Herpes Zoster")
-D01_HZ_SCHEME = c("D01", 15, "1.5 b", "2 Dosen des adjuvantierten Subunit-Impfstoffs (Shingrix®) zu den Zeitpunkten 0 und 2 Monate.")
+D01_HZ_SCHEME = c("D01", 15, "1.5 b", "2 Dosen des adjuvantierten Subunit-Impfstoffs […] zu den Zeitpunkten 0 und 2 Monate.")
 D01_HZ_50 = c("D01", 24, "3.1 d", "Personen im Alter von ≥ 50 Jahren mit einer aktuellen oder zukünftigen (insbesondere zellulären) Immunschwäche")
 D01_HZ_18 = c("D01", 24, "3.1 d", "Personen im Alter von ≥ 18 Jahren, die derzeit an einer schweren Immunschwäche leiden")
 D01_DT_ADULT = c("D01", 19, "Tabelle 2", "Mit 25 Jahren eine einmalige Impfdosis dTpa. Weitere dT-Auffrischimpfungen alle 20 Jahre bis zum Alter von 65 Jahren und danach alle 10 Jahre.")
@@ -101,8 +137,9 @@ D01_MEN_TEEN = c("D01", 6, "Tabelle 1", "bei Jugendlichen bis zum 20. Geburtstag
 
 D01_COADMIN = c("D01", 43, "Abstände", "Bei inaktivierten Impfstoffen oder sequentieller Gabe von inaktivierten und Lebendimpfstoffen ist ein solcher Abstand nicht nötig")
 D01_RSV_FRAIL = c("D05", 9, "Tabelle 3", "Gebrechliche Personen und Personen, die in Pflegeheimen oder anderen Langzeit-Pflegeeinrichtungen leben")
-D01_PERT_PREG = c("D01", 26, "3.1 g", "sie kann aber bis 14 Tage vor Geburtstermin nachgeholt werden")
+D01_PERT_PREG = c("D01", 26, "3.1 g", "1 Dosis einer Pertussisimpfung (dTpa) wird schwangeren Frauen in jeder Schwangerschaft ab dem 2. Trimenon (13. SSW) empfohlen, unabhängig vom Zeitpunkt der letzten Pertussis-Impfung oder Infektion [20, 38]. Idealerweise soll die Impfung bis zum Ende des 2. Trimenon erfolgen (bis 26. SSW), sie kann aber bis 14 Tage vor Geburtstermin nachgeholt werden.")
 D01_TBE_BOOST = c("D01", 22, "3.1 a", "Eine Auffrischimpfung wird alle 10 Jahre empfohlen.")
+D01_TBE_SCHEME = c("D01", 22, "3.1 a", "3 Dosen zu den Zeitpunkten 0, 1 und 6 – 12 Monate")
 D02_PCV_EXTRA = c("D02", 10, "4.8", "seit dem 01.01.2023 bis 31.12.2025 mit einem 13-")
 D02_RSV_PREG = c("D02", 21, "4.20", "bis und mit 36 0/7 Schwangerschaftswochen zur")
 D02_PAYERS = c("D02", 2, "2", "Bei beruflichen und reisemedizinischen Indikationen erfolgt keine Kostenübernahme durch die OKP.")
@@ -150,7 +187,11 @@ D03_PHARMACY = c("D03", 3, "2.1", "von einzelnen Ausnahmen abgesehen bei Versich
 D03_IN_FORCE = c("D03", 4, "2.1", "Diese Änderung tritt per 1. Januar 2027 in Kraft.")
 D03_CANTON = c("D03", 3, "2.1", "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.")
 D03_EX_IMMUNO = c("D03", 3, "2.1", "Versicherte mit Immunschwäche")
-T01_DOCTOR_CASES = Cite("T01", None, "National_2027!B5", "")
+# cell B5 of sheet National_2027 in the cantonal table (row "Medical order needed for OKP cost coverage"); its source
+# cell C5 names the BAG commentary (D03) with this URL. quotes.check reads the cell from the pack.
+T01_DOCTOR_CASES = Cite("T01", None, "National_2027!B5 · Medical order needed for OKP cost coverage",
+                        "Immunodeficiency; unknown vaccination status without vaccination record; pregnancy; live vaccines (especially first dose); post-exposure vaccinations (except tetanus prophylaxis after injury with complete basic immunisation); catch-up of basic immunisation against diphtheria, tetanus and/or polio; mpox.",
+                        "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf")
 D03_EX_UNKNOWN = c("D03", 3, "2.1", "Versicherte mit unbekanntem Impfstatus")
 D03_EX_PREG = c("D03", 4, "2.1", "Schwangerschaft: Schwangere sind in der Schweiz engmaschig ärztlich betreut.")
 D03_EX_CATCHUP = c("D03", 4, "2.1", "Nachholimpfungen der Grundimmunisierung gegen Diphtherie, Tetanus und/oder Poliomyelitis")
@@ -167,7 +208,7 @@ D05_NOT_PAID = c("D05", 11, "Vergütung", "Per 2026 und bis auf weiteres nicht v
 D05_MAT_18 = c("D05", 4, "Schwangere", "Die EKIF und das BAG empfehlen die Impfung von Schwangeren ab 18 Jahren")
 D05_MAT_MAB = c("D05", 4, "Schwangere", "sofern nicht vorgesehen ist, dass das Neugeborene mAB erhalten wird")
 D05_MAT_14D = c("D05", 4, "Schwangere", "Die Impfung soll mindestens 14 Tage (idealerweise ≥5 Wochen) vor dem errechneten Geburtstermin verabreicht werden.")
-D05_MAT_ONCE = c("D05", 4, "Schwangere", "In Fällen, in denen eine schwangere Frau bereits während einer früheren Schwangerschaft Abrysvo® erhalten hatte, soll daher keine erneute Dosis Abrysvo® verabreicht werden.")
+D05_MAT_ONCE = c("D05", 4, "Schwangere", "In Fällen, in denen eine schwangere Frau bereits während einer früheren Schwangerschaft […] erhalten hatte, soll daher keine erneute Dosis […] verabreicht werden.")
 D05_TABLE3 = c("D05", 10, "Tabelle 3", "Tabelle 3: Impfempfehlungen gegen RSV für Personen mit hohem und sehr hohem Risiko für schwere RSV-Erkrankungen.")
 D01_DT_T4 = c("D01", 21, "Tabelle 4", "dT(pa)-IPV-Nachholimpfschemata für unvollständig geimpfte Erwachsenen oder bei unbekanntem Impfstatus")
 D01_DOCUMENTED = c("D01", 45, "Serologische Schutzkorrelate", "Generell ist der nachgeführte Impfausweis mit den dokumentierten Impfungen ausreichend und gilt als Nachweis für Impfschutz.")
@@ -191,5 +232,67 @@ D03_UNDER16 = c("D03", 3, "2.1", "Für die Kostenübernahme gilt das Mindestalte
 D03_UNDER16_DOCTOR = c("D03", 3, "2.1", "Bei jüngeren Versicherten überprüfen Kinderärztinnen und Schulärzte im Rahmen der Vorsorgeuntersuchungen den Impfstatus und führen Impfungen durch.")
 D01_MEN_1115 = c("D01", 14, "1.4 d", "allen Jugendlichen im Alter von 11– 15 Jahren als ergänzende Impfung empfohlen")
 D01_MEN_CATCHUP = c("D01", 16, "2", "ggf. fehlende Impfung gegen Meningokokken B und ACWY (bis zum 5. bzw. bis zum 20. Geburtstag)")
-D05_MAT_WINDOW = c("D05", 4, "Schwangere", "Abrysvo® soll allen Schwangeren zwischen der 32+0 und 36+0 SSW (Schwangerschaftswoche) angeboten und verabreicht werden, wenn der voraussichtliche Geburtstermin zwischen Anfang Oktober und Ende März liegt")
+D05_MAT_WINDOW = c("D05", 4, "Schwangere", "[…] soll allen Schwangeren zwischen der 32+0 und 36+0 SSW (Schwangerschaftswoche) angeboten und verabreicht werden, wenn der voraussichtliche Geburtstermin zwischen Anfang Oktober und Ende März liegt")
+# contraindications for all vaccines and a severe acute illness (D01 p43, 5. Allgemeine Hinweise, c)
+D01_CONTRA = c("D01", 43, "5 c", "Kontraindikationen für alle Impfungen: anaphylaktische Reaktion auf eine frühere Impfung oder einen Impfstoffbestandteil.")
+D01_ACUTE = c("D01", 43, "5 c", "Bei einer schweren, akuten Erkrankung ist die Impfung zu verschieben.")
 D01_TBE_AGE = c("D01", 22, "3.1 a", "Die Impfung wird allen Erwachsenen und Kindern im Allgemeinen neu bereits ab 3 Jahren empfohlen")
+
+
+# ---- The same passages in the French plan (D01_FR, "Plan de vaccination suisse 2026"): name -> (page, quote) ----
+# Verbatim from BAG_Plan_de_vaccination_2026_FR.pdf, located by the same chapter or table as the German passage.
+LOCAL_FR = {
+    "D01_FLU_65": (15, "La vaccination annuelle contre la grippe saisonnière est recommandée aux personnes de ≥ 65 ans à titre complémentaire, en premier lieu à des fins de protection individuelle."),
+    "D01_FLU_WISH": (25, "La vaccination contre la grippe saisonnière peut également être envisagée pour toutes les personnes qui désirent limiter leur risque d’infection grippale pour des raisons privées et / ou professionnelles."),
+    "D01_FLU_PREG": (25, "les femmes enceintes ou ayant accouché au cours des 4 semaines précédentes"),
+    "D01_FLU_CHRONIC": (25, "les personnes (dès 6 mois) ayant, de façon chronique : – une affection cardiaque, – une affection pulmonaire (en particulier asthme bronchique), – des troubles métaboliques avec répercussions sur la fonction cardiaque, pulmonaire ou rénale (par exemple diabète ou obésité morbide [IMC ≥ 40]), – une affection neurologique (p. ex. maladie de Parkinson, affection vasculaire cérébrale) ou musculosquelettique avec répercussions sur la fonction cardiaque, pulmonaire ou rénale, – une hépatopathie, – une insuffisance rénale, – une asplénie ou dysfonction splénique (y compris hémoglobinopathies), – un déficit immunitaire (p. ex. infection VIH, cancer, traitement immunosuppresseur)"),
+    "D01_FLU_NURSING": (25, "les patients résidant dans une maison de soins ou dans un établissement pour malades chroniques"),
+    "D01_FLU_CONTACT": (25, "sont en contact régulier avec"),
+    "D01_FLU_SEASON": (25, "Vaccination à renouveler chaque année de préférence entre mi-octobre et le début de la vague de grippe."),
+    "D01_HZ_65": (15, "Les personnes immunocompétentes âgées de 65 ans et plus bénéficient de la vaccination contre le zona"),
+    "D01_HZ_SCHEME": (15, "2 doses du vaccin sous-unitaire adjuvanté […] aux temps 0 et 2 mois."),
+    "D01_HZ_50": (24, "Les personnes de ≥ 50 ans avec une immunodéficience actuelle ou prévisible (notamment cellulaire)"),
+    "D01_HZ_18": (24, "Les patients de ≥ 18 ans qui présentent actuellement une immunodéficience sévère"),
+    "D01_DT_ADULT": (19, "25 ans, administrer une dose unique de dTpa. Puis rappels dT supplémentaires tous les 20 ans jusqu’au 65e anniversaire puis tous les 10 ans."),
+    "D01_DT_NO_CATCHUP": (19, "Le rattrapage des vaccinations de rappel non effectuées n’est pas nécessaire."),
+    "D01_DT_65": (15, "À partir de 65 ans, l’intervalle des rappels n’est plus de 20 ans, mais de 10 ans en raison de la persistance réduite des anticorps chez les personnes âgées. Si une dose a été administrée avant cet âge, un intervalle de 20 ans est à respecter jusqu’au rappel suivant."),
+    "D01_PCV_65": (15, "Depuis 2024, une dose unique d’un vaccin conjugué contre les pneumocoques (PCV), autorisé et remboursé, est recommandée comme vaccination complémentaire pour toutes les personnes de 65 ans et plus"),
+    "D01_PCV_PPV23": (16, "Jusqu’à présent uniquement vaccinée avec un vaccin polysaccharidique (PPV23) (il y a ≥ 12 mois) : 1 dose d’un PCV de valence supérieure."),
+    "D01_COVID_65": (16, "La vaccination contre le COVID-19 est recommandée en automne / hiver (idéalement entre mi-octobre et décembre) pour toutes les personnes à partir de 65 ans à titre de vaccination complémentaire"),
+    "D01_COVID_6M": (16, "a lieu au plus tôt six mois après la dernière dose contre le COVID 19 ou une infection confirmée au SARS-CoV-2"),
+    "D01_COVID_RISK": (29, "les personnes âgées de ≥ 16 ans présentant certaines maladies préexistantes"),
+    "D01_COVID_RISK_6M": (30, "Intervalle minimal de 6 mois depuis la dernière vaccination ou infection Covid-19 confirmée"),
+    "D01_COVID_PREG": (29, "les femmes enceintes (2e ou 3e trimestre)"),
+    "D01_COVID_HF": (29, "Insuffisance cardiaque : dyspnée de classe fonctionnelle NYHA II-IV et NT-Pro BNP > 125 pg / ml ; toute cause de cardiomyopathie"),
+    "D01_TBE_AREA": (22, "À l’exception du Tessin, l’ensemble de la Suisse est considéré comme zone à risque"),
+    "D01_TBE_WHO": (22, "habitant ou séjournant temporairement dans une zone à risque"),
+    "D01_TBE_NONE": (22, "Une vaccination n’est pas nécessaire pour les personnes qui ne présentent pas de risque d’exposition."),
+    "D01_TBE_BOOST": (22, "Une dose de rappel est recommandée tous les 10 ans."),
+    "D01_TBE_AGE": (22, "La vaccination est désormais recommandée pour tous les adultes et enfants en général dès 3 ans"),
+    "D01_TBE_SCHEME": (22, "3 doses aux temps 0, 1, 6 – 12 mois"),
+    "D01_CONTRA": (43, "Contre-indication valable pour tous les vaccins : réaction anaphylactique à un vaccin administré précédemment ou à un composant vaccinal."),
+    "D01_ACUTE": (43, "Il est recommandé de différer les vaccinations en cas de maladie aiguë sévère."),
+    "D01_MEN_RISK": (25, "sont recommandées dès l’âge de 2 mois pour les personnes présentant un risque accru de maladie invasive (MIM) pour des raisons médicales ou un risque accru d’exposition"),
+    "D01_MEN_TEEN": (6, "jusqu’au 20e anniversaire chez les adolescents"),
+    "D01_MEN_1115": (14, "Schéma de vaccination recommandé pour la vaccination complémentaire contre les méningocoques des sérogroupes A, C, W, Y avec MCV-ACWY chez les adolescent.e.s de 11 – 15 ans"),
+    "D01_MEN_CATCHUP": (16, "vaccinations éventuellement manquantes contre les méningocoques du sérogroupe B et des sérogroupes A, C, W et Y (respectivement jusqu’au 5e et au 20e anniversaire)"),
+    "D01_COADMIN": (43, "Dans le cas des vaccins inactivés ou de l’administration séquentielle de vaccins inactivés et à virus vivants atténués, un tel intervalle n’est pas nécessaire"),
+    "D01_PERT_PREG": (26, "une dose de vaccin contre la coqueluche (dTpa) est recommandée pour les femmes enceintes lors de chaque grossesse dès le 2e trimestre (13e SG), indépendamment de la date de la dernière vaccination contre, ou infection par, la coqueluche [20, 38]. Idéalement, cette dose de vaccin devrait être administrée avant la fin du 2e trimestre de grossesse (jusqu’à la 26e SG) mais peut encore être rattrapée jusqu’à 14 jours avant le terme."),
+    "D01_DT_T4": (21, "Schémas pour les vaccinations de rattrapage dT(pa)-IPV chez les adultes incomplètement vaccinés ou au statut vaccinal inconnu"),
+    "D01_DT_T4_SERO": (21, "contrôle des anticorps antitétaniques quatre semaines après l’injection"),
+    "D01_DT_T4_25": (21, "dTpa à 25 ans"),
+    "D01_DOCUMENTED": (45, "En général, le carnet de vaccination mis à jour avec les vaccinations documentées est suffisant et fait office de preuve de la protection vaccinale."),
+    "D01_TET_T10": (42, "Prophylaxie antitétanique en cas de plaies"),
+    "D01_TET_SHORT": (42, "si la dernière vaccination remonte à plus de 5 ans (> 10 ans en cas de plaie superficielle non souillée)"),
+    "D01_TET_DOUBLE": (42, "Pour les adultes de 26 à 64 ans, l’intervalle des rappels est doublé"),
+    "D01_TET_INCOMPLETE": (42, "En cas de vaccination incomplète, que des immunoglobulines aient été administrées ou non, la protection vaccinale doit être complétée"),
+    "D01_TET_SUVA": (42, "La SUVA rembourse la vaccination dTpa pour les adultes dans les cas où une vaccination post-expositionnelle contre le tétanos est indiquée après un accident"),
+    "D01_DT_AGE_AT_DOSE": (14, "L’âge auquel un rappel a été administré détermine l’intervalle entre deux vaccinations : si une personne a été vaccinée à 16 – 24 ans, le rappel suivant sera recommandé 10 ans plus tard"),
+}
+for _name, (_page, _quote) in LOCAL_FR.items():
+    globals()[_name] = replace(globals()[_name], quote_fr=_quote, page_fr=_page)
+
+
+def registry() -> dict[str, Cite]:
+    """Every fixed citation of this module by name (cantonal row citations are built at runtime and are not here)."""
+    return {k: v for k, v in globals().items() if isinstance(v, Cite)}

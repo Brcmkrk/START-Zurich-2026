@@ -4,6 +4,10 @@ export interface LinkItem {
   pharmacy: string;
   coverage: string;
   next: string | null;
+  /** The next date holds only if the vaccine is given today (I2 next_if_given_today). */
+  ifToday?: boolean;
+  /** The first dose is the doctor's (status doctor_needed) while the pharmacy gives follow-up doses. */
+  doctor?: boolean;
 }
 type Lang3 = 'de' | 'fr' | 'en';
 interface Labels {
@@ -20,11 +24,21 @@ interface Labels {
   none: string;
   from2027: string;
   sourceWord: string;
+  /** Between the word "Source" and the document: ": " or the French " : ". */
+  sep: string;
+  pageWord: string;
+  /** The document by its id, in this language (empty for German: the engine's own title is used). */
+  docs: Record<string, string>;
   scan: string;
   ics: string;
   reminder: string;
   source: string;
   empty: string;
+  ifToday: string;
+  doctor: string;
+  open: string;
+  about: Record<string, string>;
+  calendar: string;
 }
 /** Colour family of a verdict value: yes, cond, no, later or open. */
 export function tone(value: string): 'yes' | 'cond' | 'no' | 'later' | 'open';
@@ -33,3 +47,21 @@ export function encode(items: LinkItem[]): string;
 export function decode(fragment: string): LinkItem[];
 export function ics(item: LinkItem & { next: string }, lang: Lang3): string;
 export function longDate(iso: string, lang: Lang3): string;
+export function aboutKey(recommended: string, status: string): string | null;
+export function sourceLine(
+  cite: {
+    doc_id: string;
+    title: string;
+    version?: string | null;
+    page?: number | null;
+    /** The page of the same passage in the French plan, sent with doc_local in a French answer. */
+    page_local?: number | null;
+    doc_local?: object | null;
+  } | null,
+  lang: Lang3,
+): string;
+export function nextLine(item: LinkItem, lang: Lang3): { date: string; note: string | null };
+export function sheetNext(
+  v: { next_due?: string | null; next_if_given_today?: string | null },
+  today?: string | null,
+): { next: string | null; ifToday?: true };

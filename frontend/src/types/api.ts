@@ -56,6 +56,8 @@ export interface Patient {
   injury?: Injury | null;
   contact_with_risk_persons?: boolean | null;
   stays_in_tbe_area?: boolean | null;
+  /** Where the person lives when it differs from the pharmacy canton: decides the TBE risk area only. */
+  home_canton?: string | null;
   dt_basic_complete?: boolean | null;
   /** Only with heart failure: NT-proBNP above 125 pg/ml or a cardiomyopathy (COVID-19 criterion). */
   heart_failure_covid_criterion?: boolean | null;
@@ -89,6 +91,22 @@ export interface Citation {
   page: number | null;
   section?: string | null;
   quote: string;
+  url?: string;
+  /**
+   * Contract addition (Citation.quote_local, page_local, doc_local): in a French answer, a plan (D01) citation also
+   * carries the same passage verbatim from the French edition of the plan. doc_id, page and quote stay the original's.
+   */
+  quote_local?: string;
+  page_local?: number | null;
+  doc_local?: LocalEdition;
+}
+
+/** The edition a citation's quote_local comes from (contract Citation.doc_local). */
+export interface LocalEdition {
+  doc_id: string;
+  title: string;
+  version: string;
+  publisher?: string;
   url?: string;
 }
 
@@ -138,6 +156,11 @@ export interface VaccineDecision {
   vaccine: VaccineId;
   label?: string;
   status: VaccineStatus;
+  /** The status line in the decision language, with the date a catch-up fell due and a doctor case's clause. */
+  status_text?: string | null;
+  /** The clause's code: order_pregnancy | order_unknown_status | order_catchup | order_post_exposure |
+   *  contra_anaphylaxis | contra_acute; null = none. */
+  status_note?: string | null;
   /** value: recommended | optional_on_request | not_recommended | due_later | needs_info */
   recommended: Verdict;
   /** value: allowed | doctor_needed | followup_doses_only | needs_info */
@@ -145,6 +168,8 @@ export interface VaccineDecision {
   /** value: covered_pharmacy | covered_with_medical_order | not_covered | needs_info */
   coverage: { today?: Verdict; from_2027_01_01?: Verdict };
   next_due?: string | null;
+  /** I1/I2: the next dose date if the vaccine is given today (a series dose 1, a booster interval); null = none. */
+  next_if_given_today?: string | null;
   calculation: CalculationStep[];
   conflicts?: SourceConflict[];
 }
@@ -160,6 +185,8 @@ export interface Question {
   text: string;
   options?: QuestionOption[];
   changes?: string[];
+  /** "date": answered with a date input (I1: field last_dose.<vaccine_id>); the options are the other answers. */
+  input?: string | null;
 }
 
 export interface Decision {
@@ -172,6 +199,8 @@ export interface Decision {
   vaccines: VaccineDecision[];
   coadministration?: Verdict | null;
   disclaimer?: string;
+  /** The data pack's freeze date (contract Decision.dataset_date); null without a pack. */
+  dataset_date?: string | null;
 }
 
 export interface Meta {
@@ -181,6 +210,19 @@ export interface Meta {
   conditions?: Record<string, unknown>[];
   languages?: string[];
   sources?: Citation[];
+  /** Same value as Decision.rules_version: the pack's freeze date and file hash, and the engine version. */
+  rules_version?: string;
+  dataset_date?: string | null;
+  /** Every cited passage checked against the loaded pack once at start (contract Meta.source_check). */
+  source_check?: SourceCheck;
+}
+
+export interface SourceCheck {
+  status: 'ok' | 'partial' | 'changed' | 'unchecked';
+  extractor?: string | null;
+  checked: number;
+  unchecked: number;
+  changed: unknown[];
 }
 
 export interface ApiErrorBody {
@@ -211,7 +253,12 @@ export interface AskOpenItem {
 export interface AskRead {
   language: ApiLang;
   vaccines: VaccineId[];
-  out_of_scope: { vaccine: string; words: string }[];
+  /** I3: pointer says where to check (plan chapter, travel medicine), when the engine has one. */
+  out_of_scope: {
+    vaccine: string;
+    words: string;
+    pointer?: string | { kind?: string; citations?: Citation[] } | null;
+  }[];
   patient: Partial<Patient>;
   evidence: Record<string, unknown>;
   open: AskOpenItem[];

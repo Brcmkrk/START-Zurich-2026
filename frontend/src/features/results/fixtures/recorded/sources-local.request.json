@@ -1,0 +1,16 @@
+{
+  "today": "2026-12-05",
+  "patient": {
+    "canton": "ZH",
+    "age_years": 70,
+    "immunodeficiency": "none",
+    "conditions": [],
+    "vaccination_record_available": true,
+    "nursing_home_resident": false
+  },
+  "vaccines": [
+    "influenza",
+    "herpes_zoster"
+  ],
+  "language": "de"
+}
