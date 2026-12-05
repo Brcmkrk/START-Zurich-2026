@@ -211,7 +211,7 @@ export function useCounter(lang: Lang) {
         setS({
           ...initial(),
           askText: question,
-          patientLang: (o.read?.language ?? o.language ?? null) as Lang | null,
+          patientLang: o.read.language ?? o.language,
           evidence: o.read.evidence ?? {},
           outOfScope: o.read.out_of_scope ?? [],
           recognised: o.recognised,

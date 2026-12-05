@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { decode, encode, ics, LABELS, tone } from './patientLink.js';
+import { decode, encode, ics, LABELS, longDate, tone } from './patientLink.js';
 import { unbrand } from './PatientSheet';
 
 const items = [
@@ -57,12 +57,18 @@ describe('patient link', () => {
     for (const L of Object.values(LABELS)) {
       for (const k of ['recommended', 'optional_on_request', 'not_recommended', 'due_later', 'needs_info'])
         expect(L.rec[k], k).toBeTruthy();
-      for (const k of ['allowed', 'doctor_needed', 'followup_doses_only', 'needs_info']) expect(L.big.pha[k], k).toBeTruthy();
+      for (const k of ['allowed', 'doctor_needed', 'followup_doses_only', 'needs_info']) expect(L.pha[k], k).toBeTruthy();
       for (const k of ['covered_pharmacy', 'covered_with_medical_order', 'not_covered', 'needs_info'])
-        expect(L.big.pay[k], k).toBeTruthy();
+        expect(L.pay[k], k).toBeTruthy();
     }
     expect(tone('doctor_needed')).toBe('no');
     expect(tone('needs_info')).toBe('open');
+  });
+
+  it('writes the next date in the patient\'s language and leaves a non-date as it is', () => {
+    expect(longDate('2027-01-02', 'fr')).toBe('2 janvier 2027');
+    expect(longDate('2027-01-02', 'de')).toBe('2. Januar 2027');
+    expect(longDate('bald', 'de')).toBe('bald');
   });
 
   it('ships the same code to the public page as the counter uses', () => {

@@ -1,3 +1,4 @@
+import { InstallButton } from '../../components/layout/InstallButton';
 import { viewHeadingId } from '../../app/views';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -126,6 +127,7 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
             </button>
           </nav>
         ) : null}
+        <InstallButton />
         <LanguageSwitcher />
         {hasCase ? (
           <button

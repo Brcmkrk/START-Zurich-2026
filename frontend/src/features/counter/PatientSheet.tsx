@@ -4,7 +4,8 @@ import { apiClient } from '../../lib/api/client';
 import type { Decision, VaccineId } from '../../types/api';
 import type { Lang } from './format';
 import { patientBody, type Facts } from './model';
-import { encode, LABELS, tone } from './patientLink.js';
+import { encode, LABELS, longDate, tone } from './patientLink.js';
+import { Mark } from './Mark';
 
 /** Product names never reach the patient's sheet: the engine's reasons may name one ('Shingrix'); the sheet says the vaccine. */
 const BRANDS =
@@ -14,7 +15,7 @@ export const unbrand = (s: string) =>
 
 /** The sheet's own styles travel inside it, so the screen, the PDF and the printout are one design. */
 const SHEET_CSS = `
-.ps { --ink:#0b0b0c; --ink-2:#3d4148; --rule:#e3e4e6; --accent:#1455c3; --yes:#0e7a43; --cond:#945800; --no:#b42318; --later:#475467;
+.ps { --ink:#0b0b0c; --ink-2:#3d4148; --accent:#1455c3; --yes:#0e7a43; --cond:#945800; --no:#b42318; --later:#475467;
   font-family: "Archivo Variable", "Helvetica Neue", Arial, sans-serif; color: var(--ink); font-feature-settings: 'tnum' 1; line-height: 1.3; }
 .ps-head { display:flex; align-items:center; gap:10px; font-weight:800; font-size:26px; font-stretch:105%; padding-bottom:12px; border-bottom:6px solid var(--ink); }
 .ps-head svg { width:34px; height:34px; flex:none; }
@@ -113,20 +114,6 @@ export function publicPageUrl(): string {
   return (import.meta.env.VITE_PATIENT_PAGE_URL as string | undefined) || `${window.location.origin}/p/index.html`;
 }
 
-function fmtDate(iso: string, lang: Lang) {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Intl.DateTimeFormat(`${lang}-CH`, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    Date.UTC(y!, m! - 1, d!),
-  );
-}
-
-const Check = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <rect width="24" height="24" fill="#1455c3" />
-    <path d="M5.5 12.5l4.2 4.2 8.8-9.4" fill="none" stroke="#fff" strokeWidth="3" />
-  </svg>
-);
-
 interface Props {
   open: boolean;
   decision: Decision;
@@ -146,8 +133,8 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
   const ref = useRef<HTMLDialogElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [lang, setLang] = useState<Lang>(patientLang);
-  const [localized, setLocalized] = useState<Decision | null>(null);
-  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+  // The engine's answer in another language than the counter's, keyed by that language.
+  const [fetched, setFetched] = useState<{ lang: Lang; decision: Decision | null } | null>(null);
 
   useEffect(() => setLang(patientLang), [patientLang, open]);
 
@@ -160,37 +147,30 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
 
   // The counter's decision is in the screen's language; the sheet asks the engine again in the patient's language.
   useEffect(() => {
-    if (!open || decision.language === lang) {
-      setLocalized(null);
-      setState('idle');
-      return;
-    }
+    if (!open || decision.language === lang) return;
     let live = true;
-    setState('loading');
     apiClient
       .post<Decision>('/decide', { language: lang, vaccines: vaccines.length ? vaccines : null, patient: patientBody(facts) })
-      .then((d) => live && (setLocalized(d), setState('idle')))
-      .catch(() => live && setState('failed'));
+      .then((d) => live && setFetched({ lang, decision: d }))
+      .catch(() => live && setFetched({ lang, decision: null }));
     return () => {
       live = false;
     };
   }, [open, lang, decision, facts, vaccines]);
 
-  const d = decision.language === lang ? decision : localized;
+  const mine = fetched?.lang === lang ? fetched : null;
+  const d = decision.language === lang ? decision : (mine?.decision ?? null);
+  const state = d ? 'idle' : mine ? 'failed' : 'loading';
   const S = SHEET[lang];
   const L = LABELS[lang];
 
-  const items = useMemo(
-    () =>
-      (d?.vaccines ?? []).map((v) => ({
-        vaccine: v.vaccine,
-        recommended: v.recommended.value,
-        pharmacy: v.pharmacy.value,
-        coverage: v.coverage.today?.value ?? 'needs_info',
-        next: v.next_due ?? null,
-      })),
-    [d],
-  );
+  const items = (d?.vaccines ?? []).map((v) => ({
+    vaccine: v.vaccine,
+    recommended: v.recommended.value,
+    pharmacy: v.pharmacy.value,
+    coverage: v.coverage.today?.value ?? 'needs_info',
+    next: v.next_due ?? null,
+  }));
   const link = `${publicPageUrl()}?l=${lang}#${encode(items)}`;
   const qrSvg = useMemo(() => {
     const qr = qrcode(0, 'M');
@@ -211,7 +191,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
     >
       {open ? (
         <div className="cx-ps">
-          <div className="cx-ps-bar" data-print-hide="">
+          <div className="cx-ps-bar">
             <div className="cx-lang" role="group" aria-label="Sprache / Langue / Language">
               {(['de', 'fr', 'en'] as Lang[]).map((l) => (
                 <button key={l} type="button" aria-pressed={l === lang} onClick={() => setLang(l)}>
@@ -241,7 +221,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
             <div ref={sheetRef} className="ps" lang={lang}>
               <style>{SHEET_CSS}</style>
               <div className="ps-head">
-                <Check />
+                <Mark size={34} />
                 VaxGuide CH
               </div>
               <h2 id="cx-ps-title" className="ps-title">
@@ -264,26 +244,26 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
                     <dl className="ps-facts">
                       <div>
                         <dt>{L.where}</dt>
-                        <dd className={tone(v.pharmacy.value)}>{L.big.pha[v.pharmacy.value] ?? v.pharmacy.value}</dd>
+                        <dd className={tone(v.pharmacy.value)}>{L.pha[v.pharmacy.value] ?? v.pharmacy.value}</dd>
                       </div>
                       <div>
                         <dt>{L.pays}</dt>
                         <dd className={tone(pay)}>
-                          {L.big.pay[pay] ?? pay}
+                          {L.pay[pay] ?? pay}
                           {pay27 && pay27 !== pay && pay27 !== 'needs_info' ? (
                             <small>
-                              {L.from2027}: {L.big.pay[pay27] ?? pay27}
+                              {L.from2027}: {L.pay[pay27] ?? pay27}
                             </small>
                           ) : null}
                         </dd>
                       </div>
                       <div>
                         <dt>{L.next}</dt>
-                        <dd>{v.next_due ? fmtDate(v.next_due, lang) : L.none}</dd>
+                        <dd>{v.next_due ? longDate(v.next_due, lang) : L.none}</dd>
                       </div>
                     </dl>
                     <p className="ps-src">
-                      {L.sourceWord}: {cite ? `${cite.title}, ${cite.version}${cite.page ? `, ${S.page} ${cite.page}` : ''}` : L.source}
+                      {cite ? `${L.sourceWord}: ${cite.title}, ${cite.version}${cite.page ? `, ${S.page} ${cite.page}` : ''}` : L.source}
                     </p>
                   </article>
                 );
@@ -297,7 +277,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
               </div>
               <p className="ps-foot">
                 <span>{d.disclaimer ? unbrand(d.disclaimer) : ''}</span>
-                <span>{fmtDate(d.today, lang)}</span>
+                <span>{longDate(d.today, lang)}</span>
               </p>
             </div>
           ) : null}
