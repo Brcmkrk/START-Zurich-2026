@@ -48,6 +48,18 @@ export const citationSchema = z.object({
   row_key: optionalNullableString,
   verification_status: optionalNullableString,
   source_date: optionalNullableString,
+  // Contract Citation.quote_local: the same passage in the French edition of the plan (French answers only).
+  quote_local: z.string().optional(),
+  page_local: z.number().int().nullable().optional(),
+  doc_local: z
+    .object({
+      doc_id: z.string().min(1),
+      title: z.string(),
+      version: z.string(),
+      publisher: z.string().optional(),
+      url: z.string().optional(),
+    })
+    .optional(),
 });
 
 export const verdictSchema = z.object({
@@ -76,6 +88,9 @@ export const vaccineDecisionSchema = z.object({
   vaccine: z.enum(VACCINE_IDS),
   label: z.string().optional(),
   status: z.enum(STATUS_VALUES),
+  // The status line with its clause and the code of that clause (status chip words and colour).
+  status_text: optionalNullableString,
+  status_note: optionalNullableString,
   recommended: verdictSchema,
   pharmacy: verdictSchema,
   coverage: z.object({
@@ -83,6 +98,7 @@ export const vaccineDecisionSchema = z.object({
     from_2027_01_01: verdictSchema.optional(),
   }),
   next_due: optionalNullableString,
+  next_if_given_today: optionalNullableString,
   calculation: z.array(calculationStepSchema),
   conflicts: z.array(conflictSchema).optional(),
   // Requested on #56 (a window instead of one date, and an explicit overdue flag; never computed here):
@@ -96,6 +112,7 @@ export const questionSchema = z.object({
   text: z.string(),
   options: z.array(z.object({ value: z.unknown(), label: z.string() })).optional(),
   changes: z.array(z.string()).optional(),
+  input: z.string().nullable().optional(),
 });
 
 export const decisionSchema = z.object({
@@ -160,6 +177,17 @@ export const metaSchema = z.object({
   conditions: z.array(z.record(z.unknown())).optional(),
   languages: z.array(z.string()).optional(),
   sources: z.array(metaSourceSchema).optional(),
+  rules_version: z.string().optional(),
+  dataset_date: optionalNullableString,
+  source_check: z
+    .object({
+      status: z.enum(['ok', 'partial', 'changed', 'unchecked']),
+      extractor: optionalNullableString,
+      checked: z.number().int(),
+      unchecked: z.number().int(),
+      changed: z.array(z.unknown()),
+    })
+    .optional(),
 });
 export type ValidatedMeta = z.infer<typeof metaSchema>;
 
@@ -201,6 +229,7 @@ const bookletEntrySchema = z.object({
   counts_for: optionalNullableString,
   note: optionalNullableString,
   crop: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
+  photo_half: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).nullable().optional(),
 });
 
 export const bookletReadSchema = z.object({

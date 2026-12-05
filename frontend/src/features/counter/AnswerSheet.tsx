@@ -6,6 +6,7 @@ import { fmtDate, type Lang, keepPunct } from './format';
 import { COUNTER_NS } from './strings';
 import { Glyph } from './Glyph';
 import type { MetaLists } from './useMeta';
+import { headTone, statusChip } from './statusChip';
 
 /** Statuses the "recommended" row already says in words; the header pill would only repeat it. */
 const REPEATS_ROW_ONE = new Set(['info_missing', 'on_request', 'not_recommended']);
@@ -102,18 +103,23 @@ export function AnswerSheet({ decision, lang, canton, meta, changed, preview, as
     <>
       {scrolls ? (
         <nav className="cx-vnav" aria-label={t('vaccineNav', { count: n })}>
-          {decision.vaccines.map((v) => (
-            <button
-              key={v.vaccine}
-              type="button"
-              className="cx-vnav-item"
-              aria-current={inView?.has(v.vaccine) || undefined}
-              onClick={() => go(v.vaccine)}
-            >
-              <Glyph tone={statusTone(v.status)} />
-              {v.label ?? v.vaccine}
-            </button>
-          ))}
+          {decision.vaccines.map((v) => {
+            // the same tone as the column's status chip: a doctor-order case is amber here too, never green
+            const tone = headTone(v, REPEATS_ROW_ONE);
+            return (
+              <button
+                key={v.vaccine}
+                type="button"
+                className="cx-vnav-item"
+                data-tone={tone}
+                aria-current={inView?.has(v.vaccine) || undefined}
+                onClick={() => go(v.vaccine)}
+              >
+                <Glyph tone={tone} />
+                {v.label ?? v.vaccine}
+              </button>
+            );
+          })}
         </nav>
       ) : null}
       <div className="cx-sheet-wrap" ref={wrap} data-many={scrolls || undefined}>
@@ -181,6 +187,7 @@ function VaccineColumn({
 }) {
   const { t } = useTranslation(COUNTER_NS);
   const tone = statusTone(v.status);
+  const chip = statusChip(v, tone, REPEATS_ROW_ONE);
   const headId = `vx-${v.vaccine}`;
   return (
     <section className="cx-vx" aria-labelledby={headId} data-vaccine={v.vaccine} style={{ ['--col' as string]: col }}>
@@ -188,10 +195,10 @@ function VaccineColumn({
         <h3 id={headId} className="cx-vx-name">
           {v.label ?? v.vaccine}
         </h3>
-        {REPEATS_ROW_ONE.has(v.status) ? null : (
-          <p className="cx-status" data-tone={tone}>
-            <Glyph tone={tone} />
-            <span>{t(`status.${v.status}`)}</span>
+        {chip === null ? null : (
+          <p className="cx-status" data-tone={chip.tone} data-note={v.status_note ?? undefined}>
+            <Glyph tone={chip.tone} />
+            <span>{chip.text ?? t(`status.${v.status}`)}</span>
             {v.next_due && v.status === 'due_later' ? (
               <span className="cx-status-date">{t('nextDue', { date: fmtDate(v.next_due, lang) })}</span>
             ) : null}

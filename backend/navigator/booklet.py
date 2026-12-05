@@ -29,6 +29,7 @@ Requests ignore HTTP(S)_PROXY and never follow a redirect.
 from __future__ import annotations
 
 import base64
+import difflib
 import io
 import json
 import os
@@ -36,13 +37,22 @@ import re
 import ipaddress
 import socket
 import time
+import unicodedata
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from urllib.parse import urlparse
 
+from . import i18n
 from .facts import DOSE_ALIASES, PRODUCTS, TODAY, resolve_dose_name
+
+# The reader's own note on an entry, in the request language (DE, FR, EN; i18n.text falls back to German). The
+# unclear_reason stays English: the counter reads its clauses to pick the translated doubt it shows.
+i18n.T.setdefault("booklet_note_other_table", (
+    "Im Impfausweis in der Tabelle «{table}» eingetragen, nicht in der Tabelle dieses Impfstoffs.",
+    "Inscrit dans le carnet dans le tableau « {table} », pas dans celui de ce vaccin.",
+    "Written in the booklet's {table} table, not in the table for this vaccine."))
 
 LOCAL_MODELS = "gemma4:e4b"
 
@@ -113,13 +123,73 @@ def _year(y: str, birth: date | None) -> list[int]:
     return out or [2000 + int(y), 1900 + int(y)]  # no plausible century: both readings, so the entry is unclear
 
 
+# Month words of stamped and typed dates ('12. MRZ. 2024', '02. JUNI 1996', '7.Mai76', '5 mars 2019', '22 APR 2021'):
+# the full names and the usual abbreviations in German, French, Italian and English, compared after accents are
+# dropped and case is folded. Only these exact words count: 'JUI' (juin or juillet) and 'MA' (Maerz or Mai) name
+# two months and stay unread, as does any word that is no month ('28.SSW').
+_MONTH_WORDS = {
+    1: "jan januar janner jaenner janv janvier gen genn gennaio january",
+    2: "feb febr februar fev fevr fevrier febbr febbraio february",
+    3: "mar mrz marz maerz mars marzo march",
+    4: "apr april avr avril aprile",
+    5: "mai mag magg maggio may",
+    6: "jun juni juin giu giugno june",
+    7: "jul juli juil juillet lug luglio july",
+    8: "aug august aout ago agosto",
+    9: "sep sept september septembre set sett settembre",
+    10: "okt oktober oct octobre ott ottobre october",
+    11: "nov november novembre",
+    12: "dez dezember dec decembre dic dicembre december",
+}
+MONTHS = {w: m for m, words in _MONTH_WORDS.items() for w in words.split()}
+# a Roman numeral month, as on some stamps ('12. III. 2024')
+MONTHS.update({r: m for m, r in enumerate("i ii iii iv v vi vii viii ix x xi xii".split(), 1)})
+_WORD = r"([^\W\d_]+)"
+# after spaces are removed: day, an ordinal ending ('1er mars', '1st'), the month word, the year ('12.MRZ.2024',
+# '5mars2019', '7.Mai76'); an English month-first date ('Mar 12, 2024'); a month word and a four-digit year ('Mai 2019')
+_DAY_MONTH_YEAR = re.compile(r"(\d{1,2})(?:er|re|st|nd|rd|th|°|º)?\.?" + _WORD + r"\.?(\d{4}|\d{2})\.?")
+_MONTH_DAY_YEAR = re.compile(_WORD + r"\.?(\d{1,2})\.(\d{4}|\d{2})\.?")
+_MONTH_YEAR = re.compile(_WORD + r"\.?(\d{4})\.?")
+
+
+def month_number(word: str) -> int | None:
+    """The month a written month word names (DE, FR, IT, EN; accents and case ignored), or None."""
+    folded = "".join(c for c in unicodedata.normalize("NFKD", word.lower()) if not unicodedata.combining(c))
+    return MONTHS.get(folded)
+
+
+def _month_word_date(s: str) -> str | None:
+    """A date written with a month word, in the dotted form the number patterns read ('12.MRZ.2024' -> '12.3.2024',
+    'Mai2019' -> '5.2019'); None when there is no month word or the word is no month."""
+    for rx, order in ((_DAY_MONTH_YEAR, "dmy"), (_MONTH_DAY_YEAR, "mdy"), (_MONTH_YEAR, "my")):
+        m = rx.fullmatch(s)
+        if not m:
+            continue
+        parts = dict(zip(order, m.groups()))
+        month = month_number(parts["m"])
+        if month is None:
+            continue
+        return f"{parts['d']}.{month}.{parts['y']}" if "d" in parts else f"{month}.{parts['y']}"
+    return None
+
+
 def _readings(raw: str) -> list[str]:
-    """Normalised spellings of one written date: separators become dots. A slash between numbers in a dotted date can
-    be a separator or the stroke of a 1 ('19/1.16' is 19.1.16 or 19.11.16), so both readings are kept."""
+    """Normalised spellings of one written date: separators become dots and a month word its number. A slash between
+    numbers in a dotted date can be a separator or the stroke of a 1 ('19/1.16' is 19.1.16 or 19.11.16), so both
+    readings are kept."""
     s = re.sub(r"\s+", "", raw or "").replace(",", ".").replace("-", ".")
+    worded = _month_word_date(s.replace("/", "."))
+    if worded:
+        return [worded]
     if "/" in s and "." in s:
         return [s.replace("/", "."), s.replace("/", ".1")]
     return [s.replace("/", ".")]
+
+
+# The reasons the counter routes on by their exact words (frontend/src/features/counter/model.ts): a year-only entry
+# with no other doubt is checked against the engine, a crossed-out one is listed apart and never sent.
+YEAR_ONLY = "only the year is written"
+CROSSED = "the row may be crossed out or entered by mistake"
 
 
 def parse_date(raw: str, birth: date | None = None) -> tuple[list[str], str | None]:
@@ -145,7 +215,7 @@ def parse_date(raw: str, birth: date | None = None) -> tuple[list[str], str | No
         m = re.fullmatch(r"(19|20)\d{2}", s)
         if m:
             found.append(f"{s}-01-01")
-            why = "only the year is written"
+            why = YEAR_ONLY
     found = list(dict.fromkeys(found))
     if not found:
         return [], "the date cannot be read as a date"
@@ -216,6 +286,7 @@ def _openai_read(model: str, image: bytes, media_type: str) -> dict:
     for r in out.get("rows") or []:
         if isinstance(r, dict):
             r["box"] = None
+            r.pop("cut", None)  # only the code that cut the photo says which half a row came from, never a model
     return out
 
 
@@ -278,6 +349,11 @@ def _local_schema(page: bool) -> dict:
             "properties": {"person": person, "tables": {"type": "array", "maxItems": 12, "items": table}}}
 
 
+# Where a landscape spread is cut into its two pages, as fractions of the photo's width (after EXIF rotation): each
+# page runs 2% past the middle, so the gutter is in both. An entry read from one cut carries that cut as photo_half.
+CUTS = {"left": (0.0, 0.52), "right": (0.48, 1.0)}
+
+
 def _pages(image: bytes, max_side: int) -> list[tuple[bytes, str | None, bool]] | None:
     """The images to read as (bytes, side, one page): a landscape spread as its left and right page (each 2% past the
     middle, so the gutter is in both), a portrait photo as one page, long side at most max_side, JPEG quality 85.
@@ -291,7 +367,7 @@ def _pages(image: bytes, max_side: int) -> list[tuple[bytes, str | None, bool]] 
     parts = [(None, 0.0, 1.0)]
     split = os.environ.get("BOOKLET_SPLIT", "1") == "1"
     if split and w > h:
-        parts = [("left", 0.0, 0.52), ("right", 0.48, 1.0)]
+        parts = [(k, a, b) for k, (a, b) in CUTS.items()]
     out = []
     for side, a, b in parts:
         p = im.crop((round(a * w), 0, round(b * w), h))
@@ -384,7 +460,8 @@ def _stream(req: urllib.request.Request, limit: float) -> str | None:
 
 
 def _ollama_read(model: str, image: bytes, media_type: str, max_side: int | None = None) -> dict:
-    """One read by one local model, in PROMPT's row format: each page in turn, sides set from the half that was sent."""
+    """One read by one local model, in PROMPT's row format: each page in turn, sides set from the half that was sent.
+    'cut' is the half of the photo a row was read from, set only when the code cut the photo (never the model's side)."""
     pages = _pages(image, max_side or int(os.environ.get("BOOKLET_MAX_SIDE", "1024")))
     views = pages if pages is not None else [(image, None, False)]
     person, rows = None, []
@@ -395,7 +472,7 @@ def _ollama_read(model: str, image: bytes, media_type: str, max_side: int | None
             person = p
         for t in rd.get("tables") or []:
             for r in t.get("rows") or []:
-                rows.append({"side": side or t.get("side"), "section_heading": t.get("heading"),
+                rows.append({"side": side or t.get("side"), "cut": side, "section_heading": t.get("heading"),
                              "date_raw": r.get("date"), "date_alt": r.get("date_alt"), "product_raw": r.get("product"),
                              "sticker": bool(r.get("lot")), "lot": r.get("lot"), "expiry_raw": r.get("exp"),
                              "legible": r.get("legible"), "note": r.get("note"), "box": None})
@@ -469,9 +546,58 @@ def transcribe(image: bytes, media_type: str = "image/jpeg") -> list[dict]:
 
 # --- from transcription to entries ------------------------------------------------------------------------------
 
-def _vaccine(row: dict) -> tuple[str | None, str | None]:
-    """(name for /api/decide, the vaccine it counts for): the product decides when the engine knows it, else the
-    table it is written in."""
+def _fold(word: str) -> str:
+    """A product word with the handwriting confusion 'rn' read as 'm' undone ('Comimaty' is Comirnaty)."""
+    return word.replace("rn", "m")
+
+
+# The names a near spelling may stand for: the brand names of the product list (and the two brands the alias table
+# holds itself), never a generic word, so 'Haemophilus influenzae', a Hib dose, does not become influenza.
+_BRANDS = {_fold(k): k for k in PRODUCTS if len(k) >= 5 and (k not in DOSE_ALIASES or k in ("shingrix", "zostavax"))}
+# How close a written word must be to a brand name (difflib ratio after _fold). Measured on the 814 cached local reads
+# of the organisers' new booklets (B7 to B11, R1, R2; 24 read settings): at 0.82 and above, 112 of the 114 distinct
+# unknown spellings in a general table name a vaccine the two gold transcriptions list in that booklet ('Shingix*'
+# 0.93, 'Comimaty' 1.0, 'RSME-Immun' 0.90, 'Boostix' 0.93); the other two are 'Menvax', read as Mencevax where the
+# booklet has Menveo. At 0.80 'Booster', 'Pneumo' and 'Menvaxo' come in, and below 0.78 the 'Tetra' of 'Typhoid
+# Tetra' reads as Tetravac.
+NEAR = 0.82
+
+
+def near_product(product: str | None) -> tuple[str, str] | None:
+    """(the known product, the vaccine it counts for) that a product the list does not know is a near spelling of
+    ('Shingix*' -> shingrix, herpes_zoster); None when no word of five letters or more is that close, or the close
+    names count for different vaccines. A near spelling is a guess: the entry that uses it is always unclear."""
+    text = re.sub(r"[®™*()\[\]]", " ", (product or "").lower())
+    words = re.findall(r"[a-zà-ÿ0-9]+(?:-[a-zà-ÿ0-9]+)*", text)
+    words += [a + "-" + b for a, b in zip(words, words[1:])]  # 'Pevrenar 20' as 'pevrenar-20'
+    hits: dict[str, float] = {}
+    for w in words:
+        if len(re.sub(r"[^a-zà-ÿ]", "", w)) < 5:
+            continue
+        for k in difflib.get_close_matches(_fold(w), _BRANDS, n=5, cutoff=NEAR):
+            r = difflib.SequenceMatcher(None, _fold(w), k).ratio()
+            hits[_BRANDS[k]] = max(r, hits.get(_BRANDS[k], 0.0))
+    families = {DOSE_ALIASES.get(PRODUCTS[k], PRODUCTS[k]) for k in hits}
+    if len(families) != 1:
+        return None
+    best = max(hits, key=lambda k: (hits[k], k))
+    return best, families.pop()
+
+
+def _near(row: dict) -> tuple[str, str] | None:
+    """The near product a row's vaccine rests on: only when its product is unknown and its table names no assessed
+    vaccine (a general table such as 'Andere Impfungen'); in a named table the table decides, as before."""
+    product = (row.get("product_raw") or "").strip()
+    if not product or resolve_dose_name(re.sub(r"[()\[\]]", " ", product)):
+        return None
+    if heading_vaccine(row.get("section_heading")) not in (None, "other"):
+        return None
+    return near_product(product)
+
+
+def _vaccine(row: dict, near: bool = True) -> tuple[str | None, str | None]:
+    """(name for /api/decide, the vaccine it counts for): the product decides when the engine knows it, then a near
+    spelling of a known product in a general table (near=False leaves that out), else the table it is written in."""
     product = (row.get("product_raw") or "").strip()
     # the brand in brackets is part of the name: 'Pneumokokken (Pneumovax 23)' is PPV23, 'Zoster-Lebendimpfstoff
     # (Zostavax)' the live zoster vaccine (the product list drops bracketed text, so the brand would be lost)
@@ -486,6 +612,9 @@ def _vaccine(row: dict) -> tuple[str | None, str | None]:
         return hv, hv
     if comp:
         return product, DOSE_ALIASES.get(comp, comp)
+    guess = _near(row) if near else None
+    if guess:
+        return product, guess[1]
     return (hv, hv) if hv else (None, None)
 
 
@@ -570,21 +699,99 @@ def _key(row: dict) -> tuple:
     return (row.get("side"), heading_vaccine(row.get("section_heading")))
 
 
-def _match(rows_a: list[dict], rows_b: list[dict]) -> list[dict | None]:
-    """For each row of read A, the row of read B in the same table at the same position (None when B has no row
-    there)."""
-    groups: dict[tuple, list[dict]] = {}
+def _ratio_apart(x: str, y: str) -> float:
+    return _edits(x, y) / max(len(x), len(y), 1)
+
+
+def _date_apart(a: dict, b: dict, birth: date | None) -> float:
+    """0 when two rows' dates can be the same day, else the share of characters that differ (0 to 1)."""
+    ra, rb = ((r.get("date_raw") or "").strip() for r in (a, b))
+    if set(parse_date(ra, birth)[0]) & set(parse_date(rb, birth)[0]):
+        return 0.0
+    return _ratio_apart(re.sub(r"\s+", "", ra.lower()), re.sub(r"\s+", "", rb.lower()))
+
+
+def _product_apart(a: dict, b: dict) -> float:
+    """0 when two rows name the same known product, else the share of characters that differ (0 to 1)."""
+    ca, cb = (resolve_dose_name(re.sub(r"[()\[\]]", " ", r.get("product_raw") or "")) for r in (a, b))
+    if ca is not None and ca == cb:
+        return 0.0
+    return _ratio_apart(*(re.sub(r"[^a-z0-9]", "", (r.get("product_raw") or "").lower()) for r in (a, b)))
+
+
+# What leaving a row of one read without a partner costs in the alignment below: a pair is kept only when its date
+# and product distance together stay under twice this. Swept from 0.1 to 2.0 on the same 814 cached reads: a larger
+# gap pairs more rows, finds more gold doses and makes more of them sure, and from 0.40 on it also makes more entries
+# sure but wrong. 0.35 is the largest gap that stays below position matching on that count: 80 sure-but-wrong
+# entries against 82, 1884 gold doses found against 1548, and 5 entries offering another line's gold date as a
+# reading against 96.
+GAP = 0.35
+
+
+def _same_product(a: dict, b: dict) -> bool:
+    """Two rows name the same product: the same known product, or spellings as close as a near spelling (NEAR)."""
+    if _product_apart(a, b) == 0.0:
+        return True
+    x, y = (_fold(re.sub(r"[^a-z0-9]", "", (r.get("product_raw") or "").lower())) for r in (a, b))
+    return bool(x and y) and difflib.SequenceMatcher(None, x, y).ratio() >= NEAR
+
+
+def _align(rows_a: list[dict], rows_b: list[dict], birth: date | None) -> tuple[list[dict | None], list[bool]]:
+    """Each row of A paired with at most one row of B, in page order, so that the summed date and product distance
+    plus GAP for every row left alone is least (edit-distance alignment): the partner of each row of A (None for no
+    partner), and whether a row of either read was left alone above it."""
+    n, m = len(rows_a), len(rows_b)
+    cost = [[_date_apart(a, b, birth) + _product_apart(a, b) for b in rows_b] for a in rows_a]
+    best = [[0.0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        for j in range(m + 1):
+            if i or j:
+                best[i][j] = min(([best[i - 1][j - 1] + cost[i - 1][j - 1]] if i and j else [])
+                                 + ([best[i - 1][j] + GAP] if i else []) + ([best[i][j - 1] + GAP] if j else []))
+    out: list[dict | None] = [None] * n
+    path: list[int | None] = []  # in reverse page order: the row of A, or None for a row of B left alone
+    i, j = n, m
+    while i or j:
+        if i and j and best[i][j] == best[i - 1][j - 1] + cost[i - 1][j - 1]:
+            out[i - 1] = rows_b[j - 1]
+            path.append(i - 1)
+            i, j = i - 1, j - 1
+        elif i and best[i][j] == best[i - 1][j] + GAP:
+            path.append(i - 1)
+            i -= 1
+        else:
+            path.append(None)
+            j -= 1
+    below = [False] * n
+    gap = False
+    for a in reversed(path):
+        if a is None or out[a] is None:
+            if a is not None:
+                below[a] = gap
+            gap = True
+        else:
+            below[a] = gap
+    return out, below
+
+
+def _match(rows_a: list[dict], rows_b: list[dict], birth: date | None = None) -> tuple[list[dict | None], list[bool]]:
+    """For each row of read A, the row of read B that is the same line of the same table, aligned by date and product
+    within the table (None when B has no such row), and whether one of the two reads has a line the other lacks
+    above it in that table. Aligning by position paired a row with its neighbour as soon as one read skipped a line,
+    and offered the neighbour's date as another reading."""
+    groups_a: dict[tuple, list[int]] = {}
+    groups_b: dict[tuple, list[dict]] = {}
+    for i, r in enumerate(rows_a):
+        groups_a.setdefault(_key(r), []).append(i)
     for r in rows_b:
-        groups.setdefault(_key(r), []).append(r)
-    seen: dict[tuple, int] = {}
-    out = []
-    for r in rows_a:
-        k = _key(r)
-        i = seen.get(k, 0)
-        seen[k] = i + 1
-        g = groups.get(k, [])
-        out.append(g[i] if i < len(g) else None)
-    return out
+        groups_b.setdefault(_key(r), []).append(r)
+    out: list[dict | None] = [None] * len(rows_a)
+    shifted = [False] * len(rows_a)
+    for k, idx in groups_a.items():
+        partners, below = _align([rows_a[i] for i in idx], groups_b.get(k, []), birth)
+        for i, partner, b in zip(idx, partners, below):
+            out[i], shifted[i] = partner, b
+    return out, shifted
 
 
 def _birth(reads: list[dict]) -> date | None:
@@ -615,11 +822,35 @@ def _crop(box) -> dict:
     return {"x": x, "y": y, "w": min(w, 1 - x), "h": min(h, 1 - y)}
 
 
-# A row whose own text says it was struck out or entered by mistake ('falscher Patient', 'annulé', 'storniert'): the
+# A row whose own text says it was struck out or entered by mistake ('falsche Person', 'annulé', 'storniert'): the
 # reader often copies that remark into the note and keeps the row, so the remark alone decides it is not a given dose.
-_CANCELLED = re.compile(r"falsch|irrt[üu]m|storn|annul|gestrichen|ung[üu]ltig|\bcrossed|\bstruck|\bstrike|cancel|\bvoid\b"
-                        r"|wrong patient|erreur|\bbarr[ée]|\bray[ée]|\bbiff|\bfehler|fehleintrag|faux patient|nicht verabreicht|nicht geimpft"
-                        r"|non administr|non effectu|errore|sbagliat", re.I)
+# Whole words only, so a name that merely begins like a remark (Cancellara, Stornetta, Biffiger, Falschlunger) is none.
+_CANCELLED = re.compile(r"\bfalsch(?=(?:e[mnrs]?)?\b)|\birrt(?:[üu]|ue)m\w*|\bstorn(?:o|iert\w*|ierung|at[oaie])\b"
+                        r"|\bannul(?:é|ée|és|ées|ation|liert\w*|lierung|lat[oaie]|led)\b|\w*gestrichen\b"
+                        r"|\bung(?:[üu]|ue)ltig\w*|\bcrossed\b|\bstruck\b|\bstrike(?:through|out|d)?\b"
+                        r"|\bcancel(?:l?ed|lation|lat[oaie])?\b|\bvoid\b|\bwrong patient\b|\berreurs?\b"
+                        r"|\bfaux patient\b|\bbarr[ée](?:e|s|es)?\b|\bray[ée](?:e|s|es)?\b|\bbiff(?:[ée](?:e|s|es)?|ure)\b"
+                        r"|\bfehler(?:haft\w*)?\b|\bfehleintrag\w*|\bnicht verabreicht|\bnicht geimpft|\bnon administr"
+                        r"|\bnon effectu|\berror[ei]\b|\bsbagliat[oaie]\b", re.I)
+# The name of a doctor or a pharmacy is no remark, even when it is spelled like one ('Cachet du Dr A. Barré', 'Pharmacie
+# Barré', 'Rayé Pharmacie'), so it is taken out before the search. A remark after the name still counts ('Dr A. Barré,
+# annulé'), and so does one written where a name could follow a stamp word ('Stempel ungültig', 'Dr. Huber Storno').
+_NAME = r"[A-ZÀ-ÖØ-Þ][\w'’-]*"
+_NOT_REMARK = r"(?!(?i:" + _CANCELLED.pattern + r"))"
+_PLACE = r"(?i:apotheke|pharmacie|farmacia|pharmacy)"
+_OF = r"(?:(?:du|de|des|la|le|am|zum|zur|der|di|della|dello)\s+)*"
+_TITLE_NAME = re.compile(r"\b(?:(?i:dr|dre|drs|prof|pd|med|méd|docteur|doktor|dott)(?:\.\s*|\s+))+(?:[A-ZÀ-ÖØ-Þ]\.\s*)*"
+                         + _NAME + r"(?:\s+" + _NOT_REMARK + _NAME + r"){0,2}")
+_PLACE_NAME = re.compile(r"\b(?:" + _PLACE + r"|(?i:praxis|cabinet))\s+" + _OF + _NAME + r"(?:\s+" + _NOT_REMARK + _NAME
+                         + r"){0,2}|\b" + _NAME + r"[\s-]+(?=" + _PLACE + r"\b)")
+_STAMP_NAME = re.compile(r"\b(?i:cachet|stempel|timbro)\s+" + _OF + r"(?:" + _NOT_REMARK + _NAME + r"\s*){1,3}")
+
+
+def _cancelled(text: str) -> re.Match | None:
+    """The remark that voids the row, if its text has one outside a stamp or a doctor's name."""
+    return _CANCELLED.search(_STAMP_NAME.sub(" ", _PLACE_NAME.sub(" ", _TITLE_NAME.sub(" ", text))))
+
+
 # a dose given in the USA is written month first, so 06/05/2019 there is 5 June, not 6 May
 _US = re.compile(r"\bUSA\b|\bU\.\s?S\.|united states|[ée]tats[- ]unis|vereinigte staaten|stati uniti|\bamerica\b"
                  r"|\bamerika\b|\bam[ée]rique\b|new york", re.I)
@@ -650,13 +881,23 @@ def _month_first(raw: str, birth: date | None, us: bool) -> tuple[list[str], str
     return [], None, False
 
 
-def entries_from(reads: list[dict], birth: date | None = None) -> dict:
-    """The BookletRead answer from one or more reads of the same photo. The first read is the base; every other read
-    can only add doubt, never remove it."""
+def _photo_half(cut) -> dict | None:
+    """The half of the photo an entry was read from, as {x, y, w, h} fractions of the photo the reader got (EXIF
+    rotation applied, the frame the browser shows): only for a row read from a cut the code made, else None."""
+    if not isinstance(cut, str) or cut not in CUTS:
+        return None
+    a, b = CUTS[cut]
+    return {"x": a, "y": 0.0, "w": round(b - a, 6), "h": 1.0}
+
+
+def entries_from(reads: list[dict], birth: date | None = None, language: str = "en") -> dict:
+    """The BookletRead answer from one or more reads of the same photo, notes in `language` (de, fr, en). The first
+    read is the base; every other read can only add doubt, never remove it."""
     base = reads[0]
     rows = _ditto([_sticker(r) for r in base.get("rows") or [] if (r.get("date_raw") or r.get("product_raw"))])
     birth = birth or _birth(reads)
-    others = [_match(rows, _ditto([_sticker(r) for r in rd.get("rows") or []])) for rd in reads[1:]]
+    aligned = [_match(rows, _ditto([_sticker(r) for r in rd.get("rows") or []]), birth) for rd in reads[1:]]
+    others = [partners for partners, _ in aligned]
     # one date on the photo that only reads month first (03/14/2018) means whoever wrote there writes month first
     photo_month_first = any(_month_first(r.get("date_raw") or "", birth, False)[2] for r in rows)
     # a slash date among dotted dates was written by someone else, maybe abroad, where the month may come first
@@ -681,36 +922,73 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
         if mwhy:
             dates += [d for d in mf if d not in dates]
             why.append(mwhy)
-        hit = _CANCELLED.search(" ".join(str(r.get(k) or "") for r in [row] + matched for k in ("note", "product_raw", "date_raw")))
+        hit = _cancelled(" ".join(str(r.get(k) or "") for r in [row] + matched
+                                    for k in ("note", "product_raw", "date_raw")))
         if hit:
-            why.append(f"the row may be crossed out or entered by mistake ('{hit.group(0)}' is written next to it)")
-        for alt in [row.get("date_alt")] + [o[i].get("date_raw") for o in others if o[i]]:
+            why.append(f"{CROSSED} ('{hit.group(0)}' is written next to it)")
+        name, vacc = _vaccine(row)
+        # a second read's date is another reading of this row only when it names the same product or vaccine
+        same = [o[i] for o in others if o[i] and (_same_product(row, o[i])
+                                                  or (vacc is not None and _vaccine(o[i], near=False)[1] == vacc))]
+        for alt, second in [(row.get("date_alt"), False)] + [(o.get("date_raw"), True) for o in same]:
             if alt and alt.strip() != raw:
                 more, _ = parse_date(alt, birth)
                 new = [d for d in more if d not in dates]
                 if new:
                     dates += new
                     why.append(f"another reading of the date is {alt.strip()}")
-        name, vacc = _vaccine(row)
+                elif not more and second:
+                    # the same line read again with a date that reads as no date ('103.2019' for '8.03.2019')
+                    why.append(f"a second read gives the date as {alt.strip()}")
+        if any(shifted[i] for _, shifted in aligned):
+            # one read has a line the other lacks above this row: a read that lost a line can give a row the date or
+            # product of its neighbour, and both reads can then agree on it
+            why.append("a second read lists a different number of lines above this entry in the table, so the lines "
+                       "may be shifted")
+        written = (row.get("product_raw") or "").strip()
+        product = written or None
+        guess = _near(row)  # not None exactly when _vaccine took the vaccine from a near spelling
+        if guess:
+            why.append(f"the product '{written}' is not one the reader knows; it reads like {guess[0]}, so the vaccine "
+                       f"{vacc} is a guess")
+            # the known name first, so a confirmed entry counts as that product (PCV20 is not any pneumococcal dose),
+            # and the writing in brackets, so the check card shows both
+            name = product = f"{guess[0][:1].upper()}{guess[0][1:]} ({written})"
+        seconds = []
         for o in others:
             if o[i] is None:
                 why.append("a second read did not find this entry")
-            elif _vaccine(o[i])[1] != vacc:
+                continue
+            # a near spelling in the second read is no agreement: only a product the list knows counts
+            v2 = _vaccine(o[i], near=False)[1]
+            if v2 != vacc:
                 why.append(f"a second read gives the vaccine as {(o[i].get('product_raw') or '?').strip()}")
+            if v2 and resolve_dose_name(re.sub(r"[()\[\]]", " ", o[i].get("product_raw") or "")) \
+                    and set(parse_date(raw, birth)[0]) & set(parse_date(o[i].get("date_raw") or "", birth)[0]):
+                seconds.append((o[i], v2))
+        adopted = vacc is None and len({v for _, v in seconds}) == 1
+        if adopted:
+            # the first read wrote an unknown product, a second read of the same line on the same day a known one:
+            # that vaccine is offered, and the entry stays unclear (the 'second read gives' reason above)
+            name, vacc = (seconds[0][0].get("product_raw") or "").strip(), seconds[0][1]
+            product = f"{name} ({written})" if written else name
         if vacc is None:
             why.append("the vaccine is not recognised")
-        pd = _product_doubt(row, vacc)
+        pd = None if guess or adopted else _product_doubt(row, vacc)
         if pd:
             why.append(pd)
         if row.get("legible") in ("uncertain", "illegible"):
             why.append("the handwriting is not certain")
         exp = _expiry(row.get("expiry_raw"))
         first = dates[0] if dates else None
+        # a year alone stands for every day of that year: it lies before the birth date only when its last day does,
+        # and it is never the birth date itself (the counter checks the days from the birth date on)
+        year_only = dwhy == YEAR_ONLY and len(dates) == 1
         if first and date.fromisoformat(first) > TODAY:
             why.append("the date lies after today")
-        if first and birth and date.fromisoformat(first) < birth:
+        if first and birth and (date(int(first[:4]), 12, 31) if year_only else date.fromisoformat(first)) < birth:
             why.append("the date lies before the birth date")
-        if first and birth and date.fromisoformat(first) == birth:
+        if first and birth and not year_only and date.fromisoformat(first) == birth:
             why.append(("the date is the birth date: it may be the birth date copied into the table rather than a dose given "
                        "that day"))
         if first and exp and date.fromisoformat(first) >= exp:
@@ -725,16 +1003,17 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
             "section_heading": (row.get("section_heading") or "").strip(),
             "date": first,
             "date_raw": raw,
-            "product": (row.get("product_raw") or "").strip() or None,
+            "product": product,
             "lot": row.get("lot"),
             "expiry_raw": row.get("expiry_raw"),
             "confidence": 0.95 if not why else 0.5,
             "unclear": bool(why),
             "unclear_reason": "; ".join(why) if why else None,
             "alternatives": dates[1:],
-            "note": row.get("note") or (f"written in the {hv} table" if hv and vacc and hv not in (vacc, "other")
+            "note": row.get("note") or (_other_table_note(hv, language) if hv and vacc and hv not in (vacc, "other")
                                          and vacc != "other" else None),
             "crop": _crop(box),
+            "photo_half": _photo_half(row.get("cut")),
         })
     person = next((rd.get("person") for rd in reads if (rd.get("person") or {}).get("birth_date_raw")
                    or (rd.get("person") or {}).get("canton")), None)
@@ -744,9 +1023,18 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
             "reads": len(reads)}
 
 
-def read(image: bytes, media_type: str = "image/jpeg", birth: date | None = None) -> dict:
+def _other_table_note(hv: str, language: str) -> str:
+    """The note on a dose written in another vaccine's table, naming that table in the request language."""
+    labels = i18n.LABELS.get(hv)
+    table = labels[i18n.LANG_IX.get(language, 0)] if labels else hv
+    return i18n.text("booklet_note_other_table", language, {"table": table})
+
+
+def read(image: bytes, media_type: str = "image/jpeg", birth: date | None = None, language: str | None = None) -> dict:
+    """POST /api/booklet/read: the photo's entries, notes in the request language (German when none is sent, as in
+    /api/decide)."""
     reads = transcribe(image, media_type)
-    out = entries_from(reads, birth)
+    out = entries_from(reads, birth, language or "de")
     doubts = ([UNSPLIT] if any(rd.get("unsplit") for rd in reads) else []) + \
         (["a second read of the photo failed"] if reads[0].get("failed_reads") else [])
     for e in out["entries"] if doubts else []:

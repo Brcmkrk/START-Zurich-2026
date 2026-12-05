@@ -440,7 +440,19 @@ test.describe('STEP 3: results from recorded engine answers', () => {
       const sourceIds = await drawer
         .getByRole('article')
         .evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? '').split(':')[0]));
-      const quotes = await drawer.locator('blockquote').allInnerTexts();
+      // The cited (original) passages are the same in every language. A French answer also shows the same passage from
+      // the French edition of the plan first (Citation.quote_local, D01_FR), with the original folded beneath it, so a
+      // French-speaking pharmacist reads the source in French; the German and English answers have no such edition.
+      const quotes = await drawer
+        .locator('blockquote[lang="de"]')
+        .evaluateAll((els) => els.map((e) => e.textContent ?? ''));
+      const local = await drawer.locator('blockquote[lang="fr"]').allInnerTexts();
+      const expectedLocal = v.recommended.citations.flatMap((c) => {
+        const q = (c as { quote_local?: string }).quote_local;
+        return q ? [q] : [];
+      });
+      expect(local).toEqual(expectedLocal);
+      if (lang === 'fr') expect(local.length).toBeGreaterThan(0);
       await page.keyboard.press('Escape');
       await expect(drawer).toBeHidden();
       snapshots.push({ values: [v.status, v.recommended.value, v.pharmacy.value], dates, calcNumbers, rules, sourceIds, quotes });

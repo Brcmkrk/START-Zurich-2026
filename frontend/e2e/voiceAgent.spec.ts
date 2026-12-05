@@ -7,6 +7,7 @@
  * callback queue into the counter (the landing view). Fictional data only.
  */
 import AxeBuilder from '@axe-core/playwright';
+import { atRest } from './settle';
 import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
 import { escapeRe, h1, mockApi, nav, noBackend, tr, type Locale } from './support';
 
@@ -145,12 +146,13 @@ test.describe('Voice agent', () => {
     await expect(page.getByRole('heading', { name: tr(L, 'voiceAgent.offTitle') })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(badge(page)).toHaveCount(0);
-    // #88's backoff: one try at load, the next after 5 s, none in between; the app itself logs nothing about it
-    await page.waitForTimeout(3000);
-    expect(tries).toHaveLength(1);
-    await expect.poll(() => tries.length, { timeout: 6000 }).toBe(2);
+    // #88's backoff: one try at load, the next after 5 s, none in between (a retry in between would be the second try,
+    // less than 5 s after the first); the app itself logs nothing about it
+    await expect.poll(() => tries.length, { timeout: 10_000 }).toBe(2);
     expect(tries[1]! - tries[0]!).toBeGreaterThanOrEqual(4500);
-    // the browser's own network line, once per try; the app logs nothing (no warning, no error, no stack)
+    // the browser's own network line, once per try (it reaches the test after the request did, so wait for it); the
+    // app logs nothing (no warning, no error, no stack)
+    await expect.poll(() => logged.filter((line) => line.includes('/voice-desk/')).length).toBe(tries.length);
     expect(logged.filter((line) => !line.startsWith('Failed to load resource'))).toEqual([]);
     expect(logged.filter((line) => line.includes('/voice-desk/'))).toHaveLength(tries.length);
   });
@@ -185,6 +187,7 @@ test.describe('Voice agent', () => {
     await expect(page.locator('.cx-answer-word').first()).toBeVisible();
 
     // accessibility of the counter holding a phone call (WCAG 2.2 AA, serious and critical)
+    await atRest(page);
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     const severe = axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
@@ -243,6 +246,7 @@ test.describe('Voice agent', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(tr(L, 'incomingCalls.replace.body'));
     // the dialog is axe-clean too
+    await atRest(page);
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     const severe = axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
@@ -326,6 +330,7 @@ test.describe('Voice agent', () => {
     await expect(shown(desk, 'Sind Sie schwanger?')).toBeVisible();
 
     // accessibility of the view during a call, with the Operator box open (WCAG 2.2 AA, serious and critical)
+    await atRest(desk);
     const axe = await new AxeBuilder({ page: desk }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     const severe = axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);

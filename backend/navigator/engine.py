@@ -6,11 +6,14 @@ from dataclasses import replace
 from datetime import date, timedelta
 
 from . import ENGINE_VERSION, sources as S
+from . import quotes as Q
 from .canton import CANTONS, default_table
 from .conditions import CONDITIONS, IMMUNO_RANK, immuno_level
 from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_months, add_years, birth_window, resolve_dose_name
-from .i18n import text, LABELS, CALC, QUESTIONS, CONFIRM_OPTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date
-from .rules import RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite
+from .i18n import (text, LABELS, CALC, QUESTIONS, CONFIRM_OPTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date,
+                   LAST_DOSE_Q, LAST_DOSE_UNKNOWN, STATUS_NOTE, STATUS_SINCE)
+from .rules import (RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite, contraindications,
+                    DUE_STATUSES, next_if_given_today)
 
 CANDIDATES = {  # field -> values to try (order = priority on ties)
     "immunodeficiency": ["none", "moderate", "severe"],
@@ -23,6 +26,9 @@ CANDIDATES = {  # field -> values to try (order = priority on ties)
     "heart_failure_covid_criterion": [True, False],
 }
 INJURY = (None, "none", "clean_minor", "other_wound")
+# Verdicts that wait for the date of the last dose when the record has none of that vaccine: the counter asks for the
+# date (contract I1, field "last_dose.<vaccine>"); "unknown" there means an unknown vaccination status.
+LAST_DOSE_RULES = {"dtp_booster": ("dtp.rec.last_dose",)}
 
 
 class InputError(ValueError):
@@ -57,7 +63,7 @@ def _int(d: dict, key: str, lo: int, hi: int, field: str):
 BOOL_FIELDS = ("pregnant", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
                "stays_in_tbe_area", "dt_basic_complete", "heart_failure_covid_criterion",
                "immunodeficiency_present", "pertussis_this_pregnancy", "rsv_previous_dose", "infant_rsv_antibody",
-               "tbe_last_only")
+               "tbe_last_only", "severe_vaccine_reaction", "acute_illness", "egg_allergy")
 DOSE_SOURCES = ("booklet", "patient", "pharmacist")
 # A misspelt key ("pregnent") would otherwise drop a fact without a trace, so unknown keys are refused.
 REQUEST_FIELDS = ("patient", "vaccines", "language", "today", "product_has_ipv")
@@ -66,7 +72,8 @@ PATIENT_FIELDS = ("canton", "birth_date", "age_years", "pregnant", "pregnancy_we
                   "stays_in_tbe_area", "injury", "dt_basic_complete", "history", "heart_failure_covid_criterion",
                   "covid19_infection", "immunodeficiency_present", "pertussis_this_pregnancy",
                   "birth_month", "pregnancy_day", "delivery_date", "rsv_previous_dose", "infant_rsv_antibody",
-                  "tbe_last_only", "tbe_dose_count", "zoster_dose_count")
+                  "tbe_last_only", "tbe_dose_count", "zoster_dose_count", "severe_vaccine_reaction",
+                  "acute_illness", "egg_allergy", "home_canton")
 DOSE_FIELDS = ("vaccine", "date", "product", "source", "confirmed")
 
 
@@ -122,15 +129,48 @@ def _infection(v, birth: date | None) -> str | None:
     return v
 
 
+def _last_dose_answers(d: dict) -> dict:
+    """Contract I1 answered the way every other question is, as a patient fact named by the question's field:
+    'last_dose.<vaccine>' with a date adds the dose the patient states (confirmed), 'unknown' means an unknown
+    vaccination status. A counter that maps the answer into history itself sends neither key."""
+    keys = [k for k in d if isinstance(k, str) and k.startswith("last_dose.")]
+    if not keys:
+        return d
+    d = dict(d)
+    hist = list(d["history"]) if isinstance(d.get("history"), list) else d.get("history")
+    for k in keys:
+        value, vaccine, f = d.pop(k), k.split(".", 1)[1], "patient." + k
+        if vaccine not in VACCINES:
+            raise InputError(f"Unknown vaccine '{vaccine}' in {k}: use a vaccine id from /api/meta.", f)
+        if value is None:
+            continue
+        if value == "unknown":
+            d["vaccination_record_available"] = False
+            continue
+        _date(value, f)
+        if not isinstance(hist, list):
+            hist = []
+        hist.append({"vaccine": vaccine, "date": value, "source": "patient", "confirmed": True})
+    if hist is not None:
+        d["history"] = hist
+    return d
+
+
 def parse_patient(d: dict) -> Patient:
     if not isinstance(d, dict):
         raise InputError("patient must be an object.", "patient")
+    d = _last_dose_answers(d)
     _known_keys(d, PATIENT_FIELDS, "patient.")
     canton = d.get("canton")
     canton = canton.upper() if isinstance(canton, str) else ""
     if canton not in CANTONS:
         raise InputError(f"Unknown canton code '{d.get('canton')}'. Use one of the 26 two-letter codes from /api/meta.",
                          "patient.canton")
+    home = d.get("home_canton")
+    home = home.upper() if isinstance(home, str) else home
+    if home is not None and home not in CANTONS:
+        raise InputError(f"Unknown home canton code '{d.get('home_canton')}'. Use a two-letter code from /api/meta, or null.",
+                         "patient.home_canton")
     for k in BOOL_FIELDS:
         if d.get(k) is not None and not isinstance(d[k], bool):
             raise InputError(f"{k} must be true, false or null.", f"patient.{k}")
@@ -168,7 +208,9 @@ def parse_patient(d: dict) -> Patient:
                 infant_rsv_antibody=d.get("infant_rsv_antibody"),
                 tbe_last_only=d.get("tbe_last_only"),
                 tbe_dose_count=_int(d, "tbe_dose_count", 1, None, "patient.tbe_dose_count"),
-                zoster_dose_count=_int(d, "zoster_dose_count", 1, None, "patient.zoster_dose_count"))
+                zoster_dose_count=_int(d, "zoster_dose_count", 1, None, "patient.zoster_dose_count"),
+                severe_vaccine_reaction=d.get("severe_vaccine_reaction"), acute_illness=d.get("acute_illness"),
+                egg_allergy=d.get("egg_allergy"), home_canton=home)
     if p.delivery_date and p.delivery_date > TODAY:
         raise InputError("The delivery date cannot be after today.", "patient.delivery_date")
     if p.injury not in INJURY:
@@ -186,6 +228,21 @@ def parse_patient(d: dict) -> Patient:
                 first = date(hi.year - (month > TODAY.month), month, 1)
                 lo, hi = first, add_months(first, 1) - timedelta(days=1)
         p = p.with_(birth_range=(lo, hi))
+    earliest = p.birth_date or (p.birth_range[0] if p.birth_range else None)
+    for i, dose in enumerate(p.history):
+        # a confirmed dose cannot lie after the case date; an unconfirmed booklet reading goes through its confirm
+        # question instead (the reader of a typed question already leaves a future date out and asks for it)
+        if dose.confirmed and dose.date > TODAY:
+            raise InputError(f"The dose on {dose.date.isoformat()} is after today ({TODAY.isoformat()}). "
+                             "Check the date.", f"patient.history[{i}].date")
+        # a confirmed dose cannot predate birth (with only an age: the earliest birth date that age allows); an
+        # unconfirmed booklet reading goes through its confirm question, where "no" removes it. A dose the patient
+        # reports is often only a year or a month, stored as its first day: refused only when its year is earlier.
+        if earliest and dose.confirmed and dose.date < earliest and (
+                dose.source != "patient" or dose.date.year < earliest.year):
+            raise InputError(f"The dose on {dose.date.isoformat()} is dated before birth "
+                             f"({'birth_date' if p.birth_date else 'the earliest birth date age_years allows'}: "
+                             f"{earliest.isoformat()}). Check the date.", f"patient.history[{i}].date")
     return p
 
 
@@ -199,6 +256,7 @@ def evaluate(p: Patient, vaccines, table, ipv=False, on=TODAY) -> dict[str, Resu
             out[v] = RULES[v](p, table, product_has_ipv=ipv, on=on)
         else:
             out[v] = RULES[v](p, table, on=on)
+        contraindications(p, out[v])
     return out
 
 
@@ -304,7 +362,7 @@ def _today_version(v):
     return v
 
 
-def best_question(p: Patient, vaccines, table, ipv, base_sig):
+def best_question(p: Patient, vaccines, table, ipv, base_sig, res=None):
     """The one unknown fact whose answer changes the most verdicts (computed, not listed)."""
     best = None
     for field, values in CANDIDATES.items():
@@ -314,7 +372,7 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
             continue  # documented doses already show a record
         if field == "pregnant" and not pregnancy_open(p):
             continue
-        if field == "stays_in_tbe_area" and p.canton != "TI":
+        if field == "stays_in_tbe_area" and (p.home_canton or p.canton) != "TI":
             continue
         if field == "immunodeficiency" and immuno_level(p) == "moderate":
             values = ["moderate", "severe"]
@@ -349,6 +407,14 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
                 codes.append(code)
         if changed and (best is None or len(changed) > len(best[1])):
             best = ("conditions", changed, codes)
+    if p.record() is True:
+        # the record is there but shows no dose of a vaccine whose verdict waits for the last dose: ask for its date
+        res = res or verdicts(p, vaccines, table, ipv)
+        for v in vaccines:
+            if res[v].recommended.rule_id in LAST_DOSE_RULES.get(v, ()) and not p.doses(v):
+                changed = {k for k in base_sig if k.startswith(v + ".") and base_sig[k] == "needs_info"}
+                if changed and (best is None or len(changed) >= len(best[1])):
+                    best = (f"last_dose.{v}", changed, None)
     if "tbe" in vaccines and (field := p.tbe_series_open()):
         changed = {k for k in base_sig if k.startswith("tbe.") and base_sig[k] == "needs_info"}
         if changed:
@@ -372,25 +438,63 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
     return best
 
 
+# A dose that is due, which the canton lets the pharmacy give, but which OKP pays from 1 Jan 2027 only on a doctor's
+# order (KLV Art. 4a para 1bis exceptions, D03 p3-4): the status line names the order and why, so a case the brief
+# lists as a doctor case (pregnancy, unknown status) never reads as a plain "due" at first glance.
+MEDICAL_ORDER_NOTES = {"okp.art4a_1bis.pregnancy": "order_pregnancy", "okp.art4a_1bis.unknown_status": "order_unknown_status",
+                       "okp.art4a_1bis.catchup": "order_catchup", "okp.art4a_1bis.post_exposure": "order_post_exposure"}
+
+
+def status_note(r: Result) -> str | None:
+    """The clause the status line adds after the status: a contraindication, or the doctor's order OKP needs."""
+    if r.pharmacy.rule_id == "contra.anaphylaxis" and r.status == "doctor_needed":
+        return "contra_anaphylaxis"
+    if "+contra_acute_today" in r.pharmacy.key:
+        return "contra_acute"
+    if r.status in DUE_STATUSES and r.from_2027.value == "covered_with_medical_order":
+        return MEDICAL_ORDER_NOTES.get(r.from_2027.rule_id)
+    return None
+
+
+def status_line(r: Result, li: int, capital: bool) -> str:
+    s = STATUS[r.status][li]
+    if r.status in STATUS_SINCE and r.next_due and r.next_due < TODAY:  # a date today says nothing
+        s = STATUS_SINCE[r.status][li].format(date=fmt_date(r.next_due, ("de", "fr", "en")[li]))
+    note = status_note(r)
+    if note:
+        s += ", " + STATUS_NOTE[note][li]
+    return s[:1].upper() + s[1:] if capital else s
+
+
 def render_v(v: V, lang: str) -> dict:
     return {"value": v.value, "rule_id": v.rule_id, "reason": text(v.key, lang, v.params),
             "citations": [c.to_json() for c in dict.fromkeys(v.cites)]}
 
 
 def _val(v, lang):
+    """A yes/no or a coded value in words; a count as a number (1 is not "yes"); a date in the language's format."""
     li = LANG_IX.get(lang, 0)
-    if isinstance(v, bool) or v in VALUE:
-        return VALUE.get(v, (str(v),) * 3)[li]
+    if type(v) is bool or (isinstance(v, str) and v in VALUE):
+        return VALUE[v][li]
+    if isinstance(v, int):
+        return str(v)
     return str(fmt_date(v, lang))
 
 
-def render_calc(r: Result, lang: str) -> list:
+def render_calc(steps, lang: str) -> list:
+    """Each step: its label, the facts it used and the rule; a step that carries the passage it applies cites it.
+    A step whose facts are all unknown says nothing and is left out; an open-fact step (no facts) is its label."""
     out = []
     li = LANG_IX.get(lang, 0)
-    for key, params, rule_id in r.calc:
-        label = CALC.get(key, (key,) * 3)[li]
+    for key, params, rule_id, *rest in steps:
+        if params and all(v is None for v in params.values()):
+            continue
+        label = CALC.get(key) or (CALC["unknown_fact"] if key.startswith("unknown_") else (key,) * 3)
         val = "; ".join(f"{PARAM.get(k, (k,) * 3)[li]}: {_val(v, lang)}" for k, v in params.items() if v is not None)
-        out.append({"step": label, "value": val, "rule_id": rule_id})
+        step = {"step": label[li], "value": val, "rule_id": rule_id}
+        if rest and rest[0]:
+            step["citations"] = [c.to_json() for c in dict.fromkeys(rest[0])]
+        out.append(step)
     return out
 
 
@@ -419,10 +523,14 @@ def decide(req: dict, table=None) -> dict:
     p = parse_patient(req.get("patient") or {})
     res = verdicts(p, vaccines, table, ipv)
     sig = signature(res)
-    q = best_question(p, vaccines, table, ipv, sig)
+    q = best_question(p, vaccines, table, ipv, sig, res)
     li = LANG_IX[lang]
     question = None
-    if q:
+    if q and q[0].startswith("last_dose."):
+        field, changed, _ = q
+        question = {"field": field, "text": LAST_DOSE_Q[field.split(".", 1)[1]][li], "input": "date",
+                    "options": [{"value": "unknown", "label": LAST_DOSE_UNKNOWN[li]}], "changes": sorted(changed)}
+    elif q:
         field, changed, values = q
         m = re.fullmatch(r"history\[(\d+)\]\.confirmed", field)
         if m:
@@ -446,12 +554,15 @@ def decide(req: dict, table=None) -> dict:
     vacs = []
     for v in vaccines:
         r = res[v]
+        if_today, if_today_step = next_if_given_today(p, v, r)
         vacs.append({
-            "vaccine": v, "label": LABELS[v][li], "status": r.status,
+            "vaccine": v, "label": LABELS[v][li], "status": r.status, "status_text": status_line(r, li, True),
+            "status_note": status_note(r),
             "recommended": render_v(r.recommended, lang), "pharmacy": render_v(r.pharmacy, lang),
             "coverage": {"today": render_v(_today_version(r.today), lang), "from_2027_01_01": render_v(r.from_2027, lang)},
             "next_due": r.next_due.isoformat() if r.next_due else None,
-            "calculation": render_calc(r, lang),
+            "next_if_given_today": if_today.isoformat() if if_today else None,
+            "calculation": render_calc(r.calc + ([if_today_step] if if_today_step else []), lang),
             "conflicts": [{"winner": w.to_json(), "loser": l.to_json(), "precedence_rule": prec} for w, l, prec in r.conflicts],
         })
     co = None
@@ -460,11 +571,13 @@ def decide(req: dict, table=None) -> dict:
               "citations": [S.D01_COADMIN.to_json()]}
     core = json.dumps({"p": repr(p), "v": vaccines, "sig": sig}, sort_keys=True, default=str)
     did = "d_" + hashlib.sha256(core.encode()).hexdigest()[:12]
-    return {"decision_id": did, "today": today, "language": lang,
-            "rules_version": f"datapack-2026-12-02 / engine {ENGINE_VERSION}",
-            "headline": " · ".join(f"{LABELS[v][li]}: {STATUS[res[v].status][li]}" for v in vaccines),
+    # Q.finish: verdicts resting on a passage the loaded pack no longer contains become needs_info, and a French
+    # answer gets the French plan passage next to each plan citation
+    return Q.finish({"decision_id": did, "today": today, "language": lang,
+            "rules_version": Q.rules_version(), "dataset_date": Q.dataset_date(),
+            "headline": " · ".join(f"{LABELS[v][li]}: {status_line(res[v], li, False)}" for v in vaccines),
             "question": question, "vaccines": vacs, "coadministration": co,
-            "disclaimer": text("disclaimer", lang)}
+            "disclaimer": text("disclaimer", lang)}, lang)
 
 
 def meta(table=None) -> dict:
@@ -474,6 +587,9 @@ def meta(table=None) -> dict:
         g = table.general.get(c) if table else None
         cantons.append({"code": c, "name": g.name if g else c})
     return {"today": TODAY.isoformat(),
+            "rules_version": Q.rules_version(),  # pack freeze date + hash of its files, engine version
+            "source_check": Q.source_check().to_json(),
+            "dataset_date": Q.dataset_date(),  # the pack's freeze date on its own, as decide() sends it  # every cited passage checked against the loaded pack
             "cantons": cantons,
             "vaccines": [{"id": v, "label": {"de": LABELS[v][0], "fr": LABELS[v][1], "en": LABELS[v][2]}} for v in VACCINES],
             "conditions": [{"code": k, "label": {"de": d["de"], "fr": d["fr"], "en": d["en"]},

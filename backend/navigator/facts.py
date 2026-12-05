@@ -167,6 +167,9 @@ class Patient:
     vaccination_record_available: bool | None = None
     contact_with_risk_persons: bool | None = None
     stays_in_tbe_area: bool | None = None
+    # where the person lives when the text names a home canton other than the pharmacy's: it decides the TBE
+    # risk area (D01 p22, 'in einem Risikogebiet wohnen'); everything else follows the pharmacy canton
+    home_canton: str | None = None
     injury: str | None = None  # none | clean_minor | other_wound (D01 Table 10)
     dt_basic_complete: bool | None = None  # tetanus basic series complete (D01 Table 4); history can establish it
     history: tuple[Dose, ...] = field(default_factory=tuple)
@@ -184,6 +187,11 @@ class Patient:
     tbe_dose_count: int | None = None
     zoster_dose_count: int | None = None
     pregnancy_day: int | None = None  # day within the completed week, when given
+    # contraindications (D01 p43, 5 c): anaphylaxis after an earlier vaccination or to a vaccine component; a severe
+    # acute illness today (the vaccination is postponed); an egg allergy (only anaphylaxis to a component counts)
+    severe_vaccine_reaction: bool | None = None
+    acute_illness: bool | None = None
+    egg_allergy: bool | None = None
 
     def with_(self, **kw) -> "Patient":
         return replace(self, **kw)

@@ -28,7 +28,14 @@
   "footer": {
     "disclaimer": "Hackathon prototype, not an official federal or cantonal service. General information from official sources: the pharmacist decides.",
     "privacy": "Fictional data. Nothing is stored. Only the booklet photos are read on a dedicated NVIDIA L40S GPU, never on a commercial cloud.",
-    "privacy_local": "Fictional data. Nothing is stored, nothing leaves the device."
+    "privacy_local": "Fictional data. Nothing is stored, nothing leaves the device.",
+    "rulesVersion": "Rules version: {{version}}",
+    "sourcesOk_one": "Sources checked at start: {{count}} passage found",
+    "sourcesOk_other": "Sources checked at start: all {{count}} passages found",
+    "sourcesPartial": "Sources partly checked at start: {{checked}} of {{total}} passages",
+    "sourcesUnchecked": "Sources not checked at start",
+    "sourcesChanged_one": "Source changed: {{count}} passage no longer found; the answers that rest on it are held",
+    "sourcesChanged_other": "Source changed: {{count}} passages no longer found; the answers that rest on them are held"
   },
   "common": {
     "optional": "optional",
@@ -568,7 +575,8 @@
       "followup_doses_only": "Only follow-up doses are allowed at the pharmacy.",
       "doctor_needed": "The pharmacy cannot vaccinate without a medical assessment.",
       "needs_info": "Whether the pharmacy can vaccinate is still open.",
-      "unknown": "No information received."
+      "unknown": "No information received.",
+      "due_later": "Do not vaccinate at the pharmacy today: severe acute illness, vaccinate later."
     },
     "coverage": {
       "covered_pharmacy": "Basic health insurance can cover the costs if the conditions are met.",
@@ -1281,7 +1289,9 @@
       "body": "The assessment service supplied no passage for this conclusion, so it is not treated as supported.",
       "bodyFor": "The assessment service supplied no passage for “{{conclusion}}”, so this conclusion is not treated as supported.",
       "verify": "Check the official source under “Reference sources” before relying on it."
-    }
+    },
+    "otherEdition": "Same passage in the German edition",
+    "openOtherEdition": "Open the German edition"
   },
   "calculation": {
     "show": "Show calculation",
@@ -1363,7 +1373,8 @@
       "allowed": "Permitted in the pharmacy",
       "followup_doses_only": "Only follow-up doses permitted",
       "doctor_needed": "Doctor required",
-      "needs_info": "Information missing"
+      "needs_info": "Information missing",
+      "due_later": "Later, not today"
     },
     "coverage": {
       "covered_pharmacy": "Covered by OKP (also in the pharmacy)",
@@ -1445,7 +1456,8 @@
       "page": "Page known, location unavailable",
       "multiple": "Several possible locations: check which one is meant",
       "unavailable": "Location unavailable",
-      "manual": "Marked by pharmacist"
+      "manual": "Marked by pharmacist",
+      "half": "Read from this half of the photo"
     },
     "origin": {
       "reader": "region estimated by the booklet reader, not checked",
@@ -1462,6 +1474,7 @@
       "image_missing": "The original image is no longer available (removed or replaced), so the evidence cannot be shown."
     },
     "manualHint": "A mark shows where you found the value. It does not confirm the value.",
+    "halfHint": "The reader gives the half of the photo it read this entry from, not the row itself.",
     "locatingHint": "Draw a rectangle around the {{target}} on the image, then confirm the region.",
     "target": {
       "record": "entry"

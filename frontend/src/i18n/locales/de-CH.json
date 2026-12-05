@@ -28,7 +28,14 @@
   "footer": {
     "disclaimer": "Hackathon-Prototyp, kein offizieller Dienst des Bundes oder der Kantone. Allgemeine Information aus offiziellen Quellen: Die Apothekerin oder der Apotheker entscheidet.",
     "privacy": "Fiktive Daten. Nichts wird gespeichert. Nur die Fotos des Impfausweises werden auf einer eigenen NVIDIA-L40S-GPU gelesen, nie in einer kommerziellen Cloud.",
-    "privacy_local": "Fiktive Daten. Nichts wird gespeichert, nichts verlässt das Gerät."
+    "privacy_local": "Fiktive Daten. Nichts wird gespeichert, nichts verlässt das Gerät.",
+    "rulesVersion": "Regelstand: {{version}}",
+    "sourcesOk_one": "Quellen beim Start geprüft: {{count}} Passage gefunden",
+    "sourcesOk_other": "Quellen beim Start geprüft: alle {{count}} Passagen gefunden",
+    "sourcesPartial": "Quellen beim Start teilweise geprüft: {{checked}} von {{total}} Passagen",
+    "sourcesUnchecked": "Quellen beim Start nicht geprüft",
+    "sourcesChanged_one": "Quelle geändert: {{count}} Passage nicht mehr gefunden, die Antworten dazu werden zurückgehalten",
+    "sourcesChanged_other": "Quelle geändert: {{count}} Passagen nicht mehr gefunden, die Antworten dazu werden zurückgehalten"
   },
   "common": {
     "optional": "optional",
@@ -568,7 +575,8 @@
       "followup_doses_only": "In der Apotheke sind nur Folgeimpfungen erlaubt.",
       "doctor_needed": "Ohne ärztliche Abklärung ist eine Impfung in der Apotheke nicht möglich.",
       "needs_info": "Ob in der Apotheke geimpft werden kann, ist noch offen.",
-      "unknown": "Keine Angabe übermittelt."
+      "unknown": "Keine Angabe übermittelt.",
+      "due_later": "Heute nicht in der Apotheke impfen: schwere akute Erkrankung, später impfen."
     },
     "coverage": {
       "covered_pharmacy": "Die obligatorische Krankenpflegeversicherung (OKP) kann die Kosten übernehmen, wenn die Bedingungen erfüllt sind.",
@@ -1281,7 +1289,9 @@
       "body": "Der Beurteilungsdienst hat für diese Aussage keine Textstelle geliefert. Sie gilt deshalb nicht als belegt.",
       "bodyFor": "Der Beurteilungsdienst hat für «{{conclusion}}» keine Textstelle geliefert. Die Aussage gilt deshalb nicht als belegt.",
       "verify": "Prüfen Sie die offizielle Quelle unter «Referenzquellen», bevor Sie sich darauf stützen."
-    }
+    },
+    "otherEdition": "Gleiche Stelle in der deutschen Ausgabe",
+    "openOtherEdition": "Deutsche Ausgabe öffnen"
   },
   "calculation": {
     "show": "Berechnung anzeigen",
@@ -1363,7 +1373,8 @@
       "allowed": "In der Apotheke erlaubt",
       "followup_doses_only": "Nur Folgeimpfungen erlaubt",
       "doctor_needed": "Ärztliche Abklärung erforderlich",
-      "needs_info": "Angaben fehlen"
+      "needs_info": "Angaben fehlen",
+      "due_later": "Später, heute nicht"
     },
     "coverage": {
       "covered_pharmacy": "Kostenübernahme durch die OKP (auch in der Apotheke)",
@@ -1445,7 +1456,8 @@
       "page": "Seite bekannt, Position nicht verfügbar",
       "multiple": "Mehrere mögliche Positionen: Bitte prüfen, welche gemeint ist",
       "unavailable": "Position nicht verfügbar",
-      "manual": "Durch die Apothekerin oder den Apotheker markiert"
+      "manual": "Durch die Apothekerin oder den Apotheker markiert",
+      "half": "Aus dieser Hälfte des Fotos gelesen"
     },
     "origin": {
       "reader": "vom Lesemodul geschätzter Bereich, nicht geprüft",
@@ -1462,6 +1474,7 @@
       "image_missing": "Das Originalbild ist nicht mehr verfügbar (entfernt oder ersetzt). Der Beleg kann nicht angezeigt werden."
     },
     "manualHint": "Eine Markierung zeigt, wo Sie die Angabe gefunden haben. Sie bestätigt die Angabe nicht.",
+    "halfHint": "Das Lesemodul gibt an, aus welcher Hälfte des Fotos es diesen Eintrag gelesen hat, nicht die Zeile selbst.",
     "locatingHint": "Ziehen Sie auf dem Bild einen Rahmen um {{target}} und bestätigen Sie den Bereich.",
     "target": {
       "record": "den Eintrag"

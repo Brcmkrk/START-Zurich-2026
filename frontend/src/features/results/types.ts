@@ -43,10 +43,28 @@ export interface EvidenceRef {
   row_key: string | null;
   /** Only an approved https link (host listed in the source catalogue); null otherwise. */
   source_url: string | null;
+  /**
+   * The same passage in the edition of the answer's language (the French plan in a French answer), verbatim as the
+   * engine sent it (Citation.quote_local). Shown first; the original above stays available beneath it. null = none.
+   */
+  local?: LocalExcerpt | null;
   quality: SourceQuality;
   rule_id: string | null;
   supports: Dimension;
   kind: EvidenceKind;
+}
+
+export interface LocalExcerpt {
+  source_id: string;
+  document_title: string;
+  publisher: string | null;
+  version: string | null;
+  exact_excerpt: string;
+  page_number: number | null;
+  /** Only an approved https link; null otherwise. */
+  source_url: string | null;
+  /** BCP 47 language of the passage, when the edition states it. */
+  language: string | null;
 }
 
 export interface DimensionResult {

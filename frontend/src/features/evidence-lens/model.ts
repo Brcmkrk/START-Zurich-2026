@@ -147,4 +147,9 @@ export interface OverlayRegion {
   label: string;
   /** Candidates are drawn dashed. */
   candidate?: boolean;
+  /**
+   * A coarse region (a page half, not a row): drawn as an outline with a light tint over the rest of the image, so it
+   * reads as "somewhere in here" rather than as a box around the entry.
+   */
+  dimOutside?: boolean;
 }

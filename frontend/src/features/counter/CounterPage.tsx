@@ -5,7 +5,7 @@ import { viewHeadingId } from '../../app/views';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import type { Verdict } from '../../types/api';
+import type { Citation, Verdict } from '../../types/api';
 import { currentLocale, LOCALE_TO_API, setLocale, type Locale } from '../../i18n';
 import { READER_CONTEXT, REFERENCE_DATE } from '../../lib/config';
 import { AnswerSheet, type Selection } from './AnswerSheet';
@@ -19,7 +19,19 @@ import { BookletPanel, BookletPick, BookletStatus } from './BookletPanel';
 import { BookletCheck } from './BookletCheck';
 import { CounterLensProvider, CounterLensViewer } from '../evidence-lens/counter/CounterLens';
 import { factName, factText, fmtDate, type Lang, keepPunct } from './format';
-import { groupCitations, ROWS, toneOf, verdictOf, type RowKey } from './model';
+import {
+  earliestDose,
+  earliestStatedDose,
+  groupCitations,
+  lastDoseVaccine,
+  ROWS,
+  showYearOnly,
+  toneOf,
+  uniqueCites,
+  verdictOf,
+  type OutOfScope,
+  type RowKey,
+} from './model';
 import { COUNTER_NS, EXAMPLES } from './strings';
 import { useCounter, type CallOrigin } from './useCounter';
 import { useMeta } from './useMeta';
@@ -44,7 +56,23 @@ export function CounterPage() {
   const { t: tApp } = useTranslation();
   const lang = LOCALE_TO_API[currentLocale()] as Lang;
   const meta = useMeta();
-  const { s, ask, setFact, answer, reset, retry, addBooklet, resolveCheck, dropDose, openCall } = useCounter(lang);
+  const {
+    s,
+    ask,
+    setFact,
+    answer,
+    reset,
+    retry,
+    addBooklet,
+    resolveCheck,
+    dropDose,
+    countCrossed,
+    openCall,
+    assignUnread,
+    dismissUnread,
+    addDose,
+    editDose,
+  } = useCounter(lang);
   const [composing, setComposing] = useState(true);
   const [draft, setDraft] = useState('');
   /** The pharmacist said there is no booklet: the booklet step folds to one line and the question takes focus. */
@@ -99,10 +127,29 @@ export function CounterPage() {
   const photosOpen = photosOpenFor !== null && photosOpenFor === s.booklet.images && s.booklet.images.length > 0;
   const canSend = (draft.trim() !== '' || hasScans) && !s.busy;
   const booklet = s.facts.history.filter((h) => h.source === 'booklet').length;
+  const reading = s.booklet.reading;
+  const unreadN = s.booklet.unread.length;
+  /**
+   * The earliest day a booklet dose can have: the engine refuses one dated before birth, so no date field offers one.
+   * The last-dose question takes a stated date from 1 January of that year (earliestStatedDose), as the engine does.
+   */
+  const minDose = earliestDose(s.facts, REFERENCE_DATE);
+  /** A dose the engine refused (its date), named in the pharmacist's language above the engine's own message. */
+  const refusedDose = (() => {
+    const m = /^patient\.history\[(\d+)\]\.date$/.exec(s.error?.field ?? '');
+    const d = m ? s.facts.history[Number(m[1])] : undefined;
+    return d ? t('inputErrDose', { vaccine: meta?.vaccineLabel(d.vaccine, lang) ?? d.vaccine, date: fmtDate(d.date, lang) }) : null;
+  })();
+  /** No decision, and the engine said why in its own words (a vaccine out of scope, nothing to assess). */
+  const engineAnswer = hasCase && !s.decision && !s.busy && (!s.missing.length || s.outside) && !s.error ? s.answer : null;
+  const scopeOnly = !s.vaccines.length && s.outOfScope.length > 0;
 
+  /** The last question sent (typed or an example): a retry after a failed first read sends it again. */
+  const lastText = useRef('');
   /** Starts the case from the typed question, the booklet read so far, or both; a read still running joins the case. */
   async function submit(text: string) {
     if (text.trim()) {
+      lastText.current = text;
       const qlang = await ask(text);
       if (qlang === undefined) return;
       if (qlang !== lang) await setLocale(API_LOCALE[qlang]);
@@ -297,7 +344,10 @@ export function CounterPage() {
                 </div>
               </form>
             </section>
-            {s.error ? <ErrorNote error={s.error} onRetry={retry} /> : null}
+            {/* a first question that failed has no case yet: retry sends it again the way "Beurteilen" does */}
+            {s.error ? (
+              <ErrorNote error={s.error} onRetry={s.askText ? retry : () => void submit(lastText.current)} />
+            ) : null}
             <div className="cx-examples">
               <h2 className="cx-examples-h">{t('examples')}</h2>
               <ul>
@@ -336,6 +386,7 @@ export function CounterPage() {
               lang={lang}
               meta={meta}
               onSet={setFact}
+              vaccinesNote={scopeOnly && !s.decision ? t('oosChip', { list: wordsOf(s.outOfScope) }) : null}
               onEditQuestion={() => {
                 setDraft(s.askText);
                 show(true);
@@ -356,12 +407,31 @@ export function CounterPage() {
             />
           ) : null}
           {!s.recognised ? <p className="cx-note">{t('nothingRead')}</p> : null}
-          {s.outOfScope.length ? (
+          {/* beside a verdict the engine lines say where to look; this list stands in for an older engine */}
+          {s.outOfScope.length && !engineAnswer && !(s.decision && s.notes.length) ? (
             <p className="cx-note" role="status">
-              {s.scopeAnswer ?? t('outOfScope', { list: s.outOfScope.join(', ') })}
+              {t('outOfScope', {
+                list: s.outOfScope
+                  .map((o) => {
+                    const where = o.pointer ?? (o.citations?.length ? o.citations.map((c) => citeText(c, t)).join('; ') : '');
+                    return where ? `${o.words} (${where})` : o.words;
+                  })
+                  .join('; '),
+              })}
             </p>
           ) : null}
-          {s.error ? <ErrorNote error={s.error} onRetry={retry} /> : null}
+          {s.error ? <ErrorNote error={s.error} onRetry={retry} lead={refusedDose} /> : null}
+
+          {/* above the question and the answers at every width: on a phone the question comes first */}
+          {reading ? (
+            <p className="cx-readbanner" role="status">
+              <span className="cx-readbanner-dot" aria-hidden="true" />
+              {t('readingBanner', {
+                page: Math.min((s.booklet.progress?.done ?? 0) + 1, s.booklet.progress?.total ?? 1),
+                total: s.booklet.progress?.total ?? 1,
+              })}
+            </p>
+          ) : null}
 
           <div className="cx-body">
             <div className="cx-main">
@@ -371,8 +441,24 @@ export function CounterPage() {
                   {t('provisional', { count: s.booklet.toCheck.length })}
                 </p>
               ) : null}
+              {unreadN ? (
+                <p className="cx-provisional" role="status">
+                  {t('provisionalUnread', { count: unreadN })}
+                </p>
+              ) : null}
+              {engineAnswer ? <EngineAnswer text={engineAnswer} outOfScope={s.outOfScope} /> : null}
               {s.decision ? (
-                <>
+                <div className="cx-sheetwrap" data-reading={reading || undefined} aria-busy={reading || undefined}>
+                  {s.notes.length ? (
+                    <section className="cx-ask-notes" aria-label={t('askNotes')}>
+                      <p className="cx-ask-notes-h">{t('askNotes')}</p>
+                      <ul>
+                        {s.notes.map((l) => (
+                          <li key={l}>{l}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null}
                   <AnswerSheet
                     decision={s.decision}
                     lang={lang}
@@ -396,6 +482,11 @@ export function CounterPage() {
                     facts={s.facts}
                     vaccines={s.vaccines}
                     patientLang={s.patientLang ?? lang}
+                    shown={(d, l) =>
+                      showYearOnly(d, s.booklet.years, (year) =>
+                        i18n.t('yearOnlyDate', { ns: COUNTER_NS, lng: `${l}-CH`, year }),
+                      )
+                    }
                     onClose={() => setSheetOpen(false)}
                   />
                   {s.decision.coadministration && s.decision.vaccines.length > 1 ? (
@@ -404,7 +495,7 @@ export function CounterPage() {
                       onOpen={() => open({ vaccine: '', row: 'coadmin' })}
                     />
                   ) : null}
-                </>
+                </div>
               ) : null}
               <BookletPanel
                 history={s.facts.history}
@@ -415,25 +506,40 @@ export function CounterPage() {
                 onFiles={(files) => void addBooklet(files)}
                 onDose={(i, keep) => answer(`history[${i}].confirmed`, keep)}
                 onDrop={dropDose}
+                onAssign={assignUnread}
+                onDismiss={dismissUnread}
+                onAdd={addDose}
+                onEdit={editDose}
+                minDate={minDose}
+                onCount={countCrossed}
               />
             </div>
             <aside className="cx-rail" aria-label={t('oneQuestion')}>
               {s.booklet.toCheck.length ? (
                 <BookletCheck
                   entries={s.booklet.toCheck}
+                  images={s.booklet.pageUrls}
                   lang={lang}
                   meta={meta}
                   busy={s.busy}
+                  minDate={minDose}
                   onResolve={resolveCheck}
                 />
-              ) : s.scopeAnswer && !s.decision && !s.missing.length ? null : (
+              ) : (
               <OpenQuestion
                 question={q}
+                decided={!!s.decision}
+                scopeOnly={scopeOnly}
+                answered={!!engineAnswer}
+                unread={unreadN}
+                reading={reading}
                 openCount={openCount}
                 missing={s.missing}
                 previews={s.previews}
                 meta={meta}
                 busy={s.busy}
+                minDate={earliestStatedDose(s.facts, REFERENCE_DATE)}
+                lang={lang}
                 onAnswer={answer}
                 onSetFact={setFact}
                 onPreview={setPreviewIdx}
@@ -477,12 +583,33 @@ function ReceiptLine({
           <span className="cx-receipt-fact">
             {r.field === '_booklet'
               ? t('bookletReceipt', { count: Number(r.to) })
-              : r.field === '_check' || r.field === '_drop'
-                ? t(r.field === '_drop' ? 'doseDropped' : r.to ? 'checkKept' : 'checkStruck', {
-                    vaccine: meta?.vaccineLabel(String(r.from), lang) ?? String(r.from),
-                    date: r.to ? fmtDate(String(r.to), lang) : '',
-                  })
-                : t('receipt', {
+              : r.field === '_check' || r.field === '_drop' || r.field === '_add' || r.field === '_edit'
+                ? t(
+                    r.field === '_drop'
+                      ? 'doseDropped'
+                      : r.field === '_add'
+                        ? 'doseAdded'
+                        : r.field === '_edit'
+                          ? 'doseEdited'
+                          : r.to
+                            ? 'checkKept'
+                            : 'checkStruck',
+                    {
+                      vaccine: meta?.vaccineLabel(String(r.from), lang) ?? String(r.from),
+                      // a year written alone is named as that year, never as the day it is sent with
+                      date: /^\d{4}$/.test(String(r.to ?? ''))
+                        ? t('yearOnlyDate', { year: String(r.to) })
+                        : r.to
+                          ? fmtDate(String(r.to), lang)
+                          : '',
+                    },
+                  )
+                : lastDoseVaccine(r.field)
+                  ? t(r.to === 'unknown' ? 'lastDoseUnknown' : 'lastDoseReceipt', {
+                      vaccine: meta?.vaccineLabel(lastDoseVaccine(r.field)!, lang) ?? lastDoseVaccine(r.field),
+                      date: fmtDate(String(r.to), lang),
+                    })
+                  : t('receipt', {
                   fact: factName(r.field, t),
                   from: factText(r.field.startsWith('history[') ? '_' : r.field, r.from, t, lang, meta),
                   to: factText(r.field.startsWith('history[') ? '_' : r.field, r.to, t, lang, meta),
@@ -567,11 +694,77 @@ function FromCall({
   );
 }
 
-function ErrorNote({ error, onRetry }: { error: { kind: 'down' | 'input'; message: string }; onRetry: () => void }) {
+/** A source passage as the pharmacist looks it up: "Impfplan, Kapitel 1.4 b, S. 14". */
+function citeText(c: Citation, t: (k: string, o?: Record<string, unknown>) => string): string {
+  const doc = t(`doc.${c.doc_id}`, { defaultValue: c.title });
+  return [doc, c.section ? t('chapter', { section: c.section }) : '', c.page != null ? `${t('page')} ${c.page}` : '']
+    .filter(Boolean)
+    .join(', ');
+}
+
+const wordsOf = (items: OutOfScope[]) => [...new Set(items.map((o) => o.words))].join(', ');
+
+/**
+ * The engine's own answer when it gives no decision, mostly a vaccine this tool does not assess: it names the vaccine
+ * and, where the engine knows one, where to check. Never "everything is known": nothing here was assessed.
+ */
+function EngineAnswer({ text, outOfScope }: { text: string; outOfScope: OutOfScope[] }) {
+  const { t } = useTranslation(COUNTER_NS);
+  const id = useId();
+  // a pointer the answer does not already carry is added under it; with none at all, the general places to check
+  const extra = outOfScope.filter((o) => o.pointer && !text.includes(o.pointer)).map((o) => `${o.words}: ${o.pointer}`);
+  const pointed = outOfScope.some((o) => o.pointer || o.citations?.length);
+  const cites = uniqueCites(outOfScope.flatMap((o) => o.citations ?? []));
+  return (
+    <section className="cx-engine-answer" aria-labelledby={id} role="status">
+      <h2 id={id} className="cx-engine-answer-h">
+        {outOfScope.length ? t('oosHeading', { list: wordsOf(outOfScope) }) : t('noDecisionHeading')}
+      </h2>
+      {text.split('\n').filter((l) => l.trim()).map((l, i) => (
+        <p key={i} className="cx-engine-answer-text">
+          {keepPunct(l)}
+        </p>
+      ))}
+      {extra.map((l) => (
+        <p key={l} className="cx-engine-answer-text">
+          {keepPunct(l)}
+        </p>
+      ))}
+      {cites.length ? (
+        <p className="cx-cites">
+          {cites.map((c, i) =>
+            c.url ? (
+              <a key={i} className="cx-cite" href={c.url} target="_blank" rel="noopener noreferrer">
+                {citeText(c, t)}
+              </a>
+            ) : (
+              <span key={i} className="cx-cite">
+                {citeText(c, t)}
+              </span>
+            ),
+          )}
+        </p>
+      ) : null}
+      {outOfScope.length && !pointed ? <p className="cx-engine-answer-where">{t('oosWhere')}</p> : null}
+    </section>
+  );
+}
+
+function ErrorNote({
+  error,
+  onRetry,
+  lead = null,
+}: {
+  error: { kind: 'down' | 'input'; message: string };
+  onRetry: () => void;
+  /** The refused entry in the pharmacist's language, when the engine names one. */
+  lead?: string | null;
+}) {
   const { t } = useTranslation(COUNTER_NS);
   return (
     <div className="cx-error" role="alert">
       <p className="cx-error-h">{error.kind === 'down' ? t('apiDown') : t('inputErr')}</p>
+      {error.kind === 'input' && lead ? <p className="cx-error-lead">{lead}</p> : null}
       <p>{error.kind === 'down' ? t('apiDownHint') : error.message}</p>
       {error.kind === 'down' ? (
         <button type="button" className="cx-btn" onClick={onRetry}>
