@@ -391,6 +391,21 @@ class Standby(unittest.TestCase):
         self.assertEqual(io.listen(), "Nein.")
 
 
+    def test_a_double_click_on_answer_does_not_hang_up(self):
+        """The hang-up button appears where the answer button was (5 Dec: a second click ended the call)."""
+        from voice.standby import HANGUP_GRACE
+        desk, mon = self.desk()
+        now = [100.0]
+        desk.clock = lambda: now[0]
+        mon.actions["answer"]({})
+        now[0] += 0.4
+        mon.actions["hangup"]({})               # the second click of a double click
+        self.assertFalse(desk.hang.is_set())
+        now[0] += HANGUP_GRACE
+        mon.actions["hangup"]({})               # a real hang-up later in the call
+        self.assertTrue(desk.hang.is_set())
+
+
 class Callback(unittest.TestCase):
     """--callback: the agent collects, reads no verdict, and the call lands in the inbox."""
 

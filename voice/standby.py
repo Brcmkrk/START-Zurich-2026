@@ -19,6 +19,9 @@ from voice.events import safe, safe_note
 
 RING_LEVEL = 0.006   # RMS above this is sound (the level audio.record_turn starts a turn at)
 BLOCK_S = 0.1
+# The page's hang-up button appears where the answer button was: a second click within this many seconds of the
+# answer is a double click on 'answer', not a hang-up (5 Dec: such a click ended a call right after the first question)
+HANGUP_GRACE = 3.0
 # Apps whose use of this laptop's microphone means "a call was accepted on this laptop" (part of the name Windows
 # lists them under). A call answered on the phone itself never uses the laptop's microphone.
 CALL_APPS = ("whatsapp", "yourphone", "phonelink", "phoneexperiencehost")
@@ -74,10 +77,19 @@ class Desk:
                              daemon=True).start()
         self.lines = queue.Queue()
         monitor.actions.update(answer=lambda body: self.answered("the answer button on the page"),
-                               hangup=lambda body: self.hangup(),
+                               hangup=lambda body: self.page_hangup(),
                                confirm=lambda body: self.lines.put(str(body.get("line", ""))[:200]))
 
-    def hangup(self):
+    def page_hangup(self):
+        """The page's hang-up button; ignored within HANGUP_GRACE s of the answer (a double click on 'answer')."""
+        if self.answered_at is not None and self.clock() - self.answered_at < HANGUP_GRACE:
+            self.log(f"hang-up button ignored: pressed {self.clock() - self.answered_at:.1f} s after the answer "
+                     "(a double click on 'answer')")
+            return
+        self.hangup("the hang-up button on the page")
+
+    def hangup(self, how: str = "the Operator"):
+        self.log(f"hang-up: {how}")
         self.hang.set()
         self.lines.put("q")
 
@@ -105,8 +117,7 @@ class Desk:
             if call and not on_call and self.waiting:
                 self.answered("a call was accepted on this laptop")
             elif not call and on_call and not self.waiting:
-                self.log("the call app released the microphone: hanging up")
-                self.hangup()
+                self.hangup("the call app released the microphone")
             on_call = call
             time.sleep(poll)
 
