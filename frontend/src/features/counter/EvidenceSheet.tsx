@@ -1,0 +1,115 @@
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Citation, Decision } from '../../types/api';
+import { toneOf, verdictOf, type RowKey } from './model';
+import { keepPunct } from './format';
+import { COUNTER_NS } from './strings';
+import { Glyph } from './Glyph';
+import type { Selection } from './AnswerSheet';
+
+interface Props {
+  decision: Decision;
+  selection: Selection | null;
+  rowLabel: (r: RowKey) => string;
+  onClose: () => void;
+}
+
+/**
+ * The source behind one answer: the reason, the rule id and every cited passage with its document, version, page and
+ * section, in a modal side sheet (native <dialog>: focus is trapped and Escape closes it).
+ */
+export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props) {
+  const { t } = useTranslation(COUNTER_NS);
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (selection && !d.open) d.showModal();
+    if (!selection && d.open) d.close();
+  }, [selection]);
+
+  const v = selection ? decision.vaccines.find((x) => x.vaccine === selection.vaccine) : undefined;
+  const isCalc = selection?.row === 'calc';
+  const verdict = v && selection && !isCalc && selection.row !== 'coadmin' ? verdictOf(v, selection.row as RowKey) : selection?.row === 'coadmin' ? decision.coadministration ?? undefined : undefined;
+
+  return (
+    <dialog
+      ref={ref}
+      className="cx-sheet-dialog"
+      aria-labelledby="cx-ev-title"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      {selection && (v || selection.row === 'coadmin') ? (
+        <div className="cx-ev">
+          <header className="cx-ev-head">
+            <p className="cx-ev-kicker">{v?.label ?? t('sameVisit')}</p>
+            <h2 id="cx-ev-title" className="cx-ev-title">
+              {isCalc ? t('calcTitle') : selection.row === 'coadmin' ? t('sameVisit') : rowLabel(selection.row as RowKey)}
+            </h2>
+            <button type="button" className="cx-close" onClick={onClose} aria-label={t('close')}>
+              <svg viewBox="0 0 18 18" aria-hidden="true">
+                <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            </button>
+          </header>
+          {isCalc && v ? (
+            <ol className="cx-calc">
+              {v.calculation.map((c, i) => (
+                <li key={i}>
+                  <span className="cx-calc-step">{c.step}</span>
+                  <span className="cx-calc-val">{c.value}</span>
+                  {c.rule_id ? <code className="cx-rule">{c.rule_id}</code> : null}
+                </li>
+              ))}
+            </ol>
+          ) : verdict ? (
+            <>
+              <p className="cx-ev-answer" data-tone={toneOf(verdict.value)}>
+                <Glyph tone={toneOf(verdict.value)} />
+                <span>{t(`value.${verdict.value}`, { defaultValue: verdict.value })}</span>
+              </p>
+              <p className="cx-ev-reason">{keepPunct(verdict.reason)}</p>
+              <p className="cx-ev-rule">
+                {t('rule')} <code className="cx-rule">{verdict.rule_id}</code>
+              </p>
+              <h3 className="cx-ev-sub">{verdict.citations.length > 1 ? t('sources') : t('source')}</h3>
+              <ul className="cx-ev-cites">
+                {verdict.citations.map((c, i) => (
+                  <CiteCard key={i} c={c} />
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </dialog>
+  );
+}
+
+function CiteCard({ c }: { c: Citation }) {
+  const { t } = useTranslation(COUNTER_NS);
+  const where = [c.page != null ? `${t('page')} ${c.page}` : null, c.section].filter(Boolean).join(' · ');
+  return (
+    <li className="cx-cite-card">
+      <p className="cx-cite-doc">
+        <span className="cx-cite-title">{c.title}</span>
+        <span className="cx-cite-meta">
+          {c.version}
+          {where ? ` · ${where}` : ''}
+        </span>
+      </p>
+      <blockquote className="cx-quote" lang="de">
+        {c.quote}
+      </blockquote>
+      {c.url ? (
+        <a className="cx-link" href={c.url} target="_blank" rel="noreferrer noopener">
+          {t('openSource')}
+        </a>
+      ) : null}
+    </li>
+  );
+}
