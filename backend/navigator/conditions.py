@@ -115,4 +115,6 @@ def immuno_level(patient) -> str | None:
         implied = CONDITIONS.get(c, {}).get("immuno")
         if implied and IMMUNO_RANK[implied] > IMMUNO_RANK[level]:
             level = implied
+    if level is None and patient.immunodeficiency_present:
+        level = "moderate"
     return level

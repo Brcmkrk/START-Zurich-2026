@@ -132,6 +132,11 @@ class Dose:
     def counts_for(self) -> str:
         return DOSE_ALIASES.get(self.kind, self.kind)
 
+    @property
+    def has_pertussis(self) -> bool:
+        components = ("dtpa", "dtpa-ipv", "dtp_child")
+        return self.kind in components or resolve_dose_name(self.product) in components
+
 
 def _age(b: date, on: date) -> int:
     return on.year - b.year - ((on.month, on.day) < (b.month, b.day))
@@ -164,6 +169,9 @@ class Patient:
     # latest confirmed SARS-CoV-2 infection (D01 p16 and p30): None unknown, "none_recent" none in the six months
     # before the case date, "YYYY-MM" (day unknown) or "YYYY-MM-DD". Never a dose: it only moves the next COVID dose.
     covid19_infection: str | None = None
+    immunodeficiency_present: bool | None = None  # presence stated without a severity
+    pertussis_this_pregnancy: bool | None = None  # a dose reported in this pregnancy without a date
+    pregnancy_day: int | None = None  # day within the completed week, when given
 
     def with_(self, **kw) -> "Patient":
         return replace(self, **kw)
@@ -222,6 +230,9 @@ class Patient:
             return g, g
         if self.pregnancy_week is not None:
             g = self.pregnancy_week * 7 + (on - TODAY).days
+            if self.pregnancy_day is not None:
+                g += self.pregnancy_day
+                return g, g
             return g, g + 6
         return None
 

@@ -471,3 +471,114 @@ def test_other_persons_infection_is_not_the_patients(text):
 def test_own_infection_still_read(text, value):
     from navigator.ask import extract
     assert extract(text)["patient"].get("covid19_infection") == value
+
+
+# Reader round 3: a contact or someone else's infection keeps the due verdict on the ask path in every language.
+@pytest.mark.parametrize("q", [
+    "Frau 71, ZH, Kontakt mit Covid-Positivem am 3.11. Covid-Impfung?",
+    "Woman 71, ZH, contact with someone who tested positive for covid on 3 November. Covid vaccine?",
+    "Femme 71 ans, ZH, contact avec un cas covid positif le 3 novembre. Vaccin covid?",
+    "Frau 71, ZH, Sohn hatte Covid im Oktober. Covid-Impfung?",
+    "Woman 71, ZH, Partner had covid in October. Covid vaccine?",
+])
+def test_ask_contact_or_relative_keeps_the_due_verdict(pack_table, q):
+    r = ask({"question": q, "patient": H}, pack_table)
+    assert "covid19_infection" not in r["read"]["patient"]
+    v = next(x for x in r["decision"]["vaccines"] if x["vaccine"] == "covid19")
+    assert row(v) == ("due_now", None, "covered_with_medical_order", "covered_pharmacy")
+    assert any(w in v["recommended"]["reason"] for w in ("Covid-19-Infektion", "COVID-19 infection", "infection Covid-19"))
+
+
+# the patient described as a person, or a word that only contains a relative's stem, is still the patient
+@pytest.mark.parametrize("q", [
+    "71-jährige Person hatte im Oktober Covid", "Diese Saison hatte ich im Oktober Covid",
+    "cette saison j'ai eu le covid en octobre", "71-year-old person had covid in October",
+    "Mamie de 80 ans a eu le covid en octobre",
+])
+def test_patient_words_are_not_another_person(q):
+    assert extract(q)["patient"].get("covid19_infection") == "2026-10"
+
+
+@pytest.mark.parametrize("q", ["Schwiegermutter hatte Covid im Oktober", "grandma had covid in October"])
+def test_compound_relatives_are_another_person(q):
+    assert extract(q)["patient"].get("covid19_infection") is None
+
+
+@pytest.mark.parametrize("q,value", [
+    ("hatte am 3.11.26 Covid", "2026-11-03"),
+    ("Covid am 3.11.26 gehabt", "2026-11-03"),
+    ("Covid-positiv seit 28.11.", "2026-11-28"),
+    ("Hatte Covid (positiver Test) am 3.11.", "2026-11-03"),
+    ("j'ai attrapé le covid en septembre", "2026-09"),
+    ("covid confirmé par PCR le 12/10/2026", "2026-10-12"),
+    ("caught covid in September", "2026-09"),
+    ("Hatte im Okt. Covid", "2026-10"),
+    # two dates of the same illness: the later one sets the interval, never the earlier
+    ("hatte im März und im Oktober Covid", "2026-10"),
+    ("hatte Covid im März und im Oktober", "2026-10"),
+    ("hatte im Oktober und im März Covid", "2026-10"),
+])
+def test_reader_reads_round3_phrasings(q, value):
+    x = extract(q)
+    assert x["patient"]["covid19_infection"] == value
+    assert "history" not in x["patient"] and "covid19" not in x["vaccines"]
+
+
+@pytest.mark.parametrize("q", [
+    "Covid-Verdacht im Oktober, nicht getestet", "covid suspected on 3 November, not tested",
+    "close contact with a covid case on 3 November", "Covid-Exposition im Oktober", "Covid-Kontakt am 3.11.",
+    "exposed to covid on 3 November", "Long Covid seit Oktober 2025", "falls ich im Januar Covid bekomme",
+])
+def test_contact_suspicion_and_long_covid_are_no_infection_and_no_request(q):
+    x = extract(q)
+    assert x["vaccines"] == [] and "covid19_infection" not in x["patient"] and "history" not in x["patient"]
+
+
+@pytest.mark.parametrize("q,vaccines", [
+    ("Kontakt mit Covid-Positivem am 3.11. Covid-Impfung?", ["covid19"]),
+    ("hat Kontakt mit Risikopersonen Covid und Grippe?", ["covid19", "influenza"]),
+    ("kann ich heute Covid bekommen?", ["covid19"]),
+])
+def test_contact_words_keep_a_real_request(q, vaccines):
+    assert extract(q)["vaccines"] == vaccines
+
+
+@pytest.mark.parametrize("q", [
+    "si j'attrape le covid en janvier", "if i get covid in January", "falls ich im Januar Covid bekomme",
+])
+def test_conditional_illness_is_never_an_infection(q):
+    x = extract(q)
+    assert "covid19_infection" not in x["patient"] and "history" not in x["patient"]
+
+
+def test_conditional_word_without_a_subject_keeps_the_request():
+    assert extract("wenn möglich Covid bekommen")["vaccines"] == ["covid19"]
+
+
+@pytest.mark.parametrize("q", [
+    "Großeltern hatten Covid im Oktober", "Schwiegereltern hatten Covid im Oktober", "Patenkind hatte Covid im Oktober",
+    "granddad had covid in October", "eine Person im Haushalt hatte Covid im Oktober",
+    "another person in the household tested positive for covid on 3 November",
+])
+def test_more_other_people_are_not_the_patient(q):
+    assert extract(q)["patient"].get("covid19_infection") is None
+
+
+@pytest.mark.parametrize("q,vaccines", [
+    ("Frau 71 ZH Covid Kontakt mit Risikopersonen", ["covid19"]),
+    ("kein Kontakt Covid?", ["covid19"]),
+    ("wenn ich heute Covid bekomme, zahlt die Kasse?", ["covid19"]),
+])
+def test_new_non_infection_rules_keep_a_request(q, vaccines):
+    x = extract(q)
+    assert x["vaccines"] == vaccines and "covid19_infection" not in x["patient"]
+
+
+def test_contact_fact_survives_a_covid_request():
+    x = extract("Frau 71 ZH Covid Kontakt mit Säugling")
+    assert x["vaccines"] == ["covid19"] and x["patient"].get("contact_with_risk_persons") is True
+
+
+def test_a_date_followed_by_another_vaccine_is_not_the_infection():
+    x = extract("hatte Covid im Mai und am 3.11.2026 Grippeimpfung")
+    assert x["patient"]["covid19_infection"] == "2026-05"

@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from . import ENGINE_VERSION, sources as S
 from .canton import CANTONS, default_table
 from .conditions import CONDITIONS, IMMUNO_RANK, immuno_level
-from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_years, birth_window, resolve_dose_name
+from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_months, add_years, birth_window, resolve_dose_name
 from .i18n import text, LABELS, CALC, QUESTIONS, CONFIRM_OPTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date
 from .rules import RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite
 
@@ -54,14 +54,16 @@ def _int(d: dict, key: str, lo: int, hi: int, field: str):
 
 
 BOOL_FIELDS = ("pregnant", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
-               "stays_in_tbe_area", "dt_basic_complete", "heart_failure_covid_criterion")
+               "stays_in_tbe_area", "dt_basic_complete", "heart_failure_covid_criterion",
+               "immunodeficiency_present", "pertussis_this_pregnancy")
 DOSE_SOURCES = ("booklet", "patient", "pharmacist")
 # A misspelt key ("pregnent") would otherwise drop a fact without a trace, so unknown keys are refused.
 REQUEST_FIELDS = ("patient", "vaccines", "language", "today", "product_has_ipv")
 PATIENT_FIELDS = ("canton", "birth_date", "age_years", "pregnant", "pregnancy_week", "due_date", "immunodeficiency",
                   "conditions", "nursing_home_resident", "vaccination_record_available", "contact_with_risk_persons",
                   "stays_in_tbe_area", "injury", "dt_basic_complete", "history", "heart_failure_covid_criterion",
-                  "covid19_infection")
+                  "covid19_infection", "immunodeficiency_present", "pertussis_this_pregnancy",
+                  "birth_month", "pregnancy_day")
 DOSE_FIELDS = ("vaccine", "date", "product", "source", "confirmed")
 
 
@@ -131,6 +133,8 @@ def parse_patient(d: dict) -> Patient:
             raise InputError(f"{k} must be true, false or null.", f"patient.{k}")
     age = _int(d, "age_years", 0, 120, "patient.age_years")
     week = _int(d, "pregnancy_week", 1, 42, "patient.pregnancy_week")
+    day = _int(d, "pregnancy_day", 0, 6, "patient.pregnancy_day")
+    month = _int(d, "birth_month", 1, 12, "patient.birth_month")
     conds = d.get("conditions")
     if conds is not None and (not isinstance(conds, list) or not all(isinstance(c, str) for c in conds)):
         raise InputError("conditions must be a list of codes from /api/meta, or null.", "patient.conditions")
@@ -146,14 +150,16 @@ def parse_patient(d: dict) -> Patient:
         raise InputError("history must be a list of doses.", "patient.history")
     hist = tuple(_dose(h, i) for i, h in enumerate(d.get("history") or []))
     p = Patient(canton=canton, birth_date=_date(d.get("birth_date"), "patient.birth_date"), age_years=age,
-                pregnant=d.get("pregnant"), pregnancy_week=week,
+                pregnant=d.get("pregnant"), pregnancy_week=week, pregnancy_day=day,
                 due_date=_date(d.get("due_date"), "patient.due_date"), immunodeficiency=imm, conditions=conds,
                 nursing_home_resident=d.get("nursing_home_resident"),
                 vaccination_record_available=d.get("vaccination_record_available"),
                 contact_with_risk_persons=d.get("contact_with_risk_persons"),
                 stays_in_tbe_area=d.get("stays_in_tbe_area"), injury=d.get("injury"),
                 dt_basic_complete=d.get("dt_basic_complete"), history=hist,
-                heart_failure_covid_criterion=d.get("heart_failure_covid_criterion"))
+                heart_failure_covid_criterion=d.get("heart_failure_covid_criterion"),
+                immunodeficiency_present=d.get("immunodeficiency_present"),
+                pertussis_this_pregnancy=d.get("pertussis_this_pregnancy"))
     if p.injury not in INJURY:
         raise InputError("injury must be none, clean_minor, other_wound or null.", "patient.injury")
     if p.birth_date is None and p.age_years is None:
@@ -162,7 +168,13 @@ def parse_patient(d: dict) -> Patient:
         raise InputError("birth_date is after today.", "patient.birth_date")
     p = p.with_(covid19_infection=_infection(d.get("covid19_infection"), p.birth_date))
     if p.birth_date is None:
-        p = p.with_(birth_range=birth_window(p.age_years))
+        lo, hi = birth_window(p.age_years)
+        if month is not None:
+            # A birthday month can occur at both ends of the age window. Keep the range unless the year is known.
+            if month != TODAY.month:
+                first = date(hi.year - (month > TODAY.month), month, 1)
+                lo, hi = first, add_months(first, 1) - timedelta(days=1)
+        p = p.with_(birth_range=(lo, hi))
     return p
 
 
@@ -218,8 +230,11 @@ def verdicts(p: Patient, vaccines, table, ipv=False) -> dict[str, Result]:
         if p.birth_range:  # split the stated age's birth dates at the birthday that falls by 1 Jan 2027
             lo, hi = p.birth_range
             cut = add_years(REFORM, -(p.age_years + 1))
-            a = evaluate(q.with_(birth_range=(cut + timedelta(days=1), hi)), vaccines, table, ipv, REFORM)
-            b = evaluate(q.with_(birth_range=(lo, cut)), vaccines, table, ipv, REFORM)
+            if lo <= cut < hi:
+                a = evaluate(q.with_(birth_range=(cut + timedelta(days=1), hi)), vaccines, table, ipv, REFORM)
+                b = evaluate(q.with_(birth_range=(lo, cut)), vaccines, table, ipv, REFORM)
+            else:
+                a = b = evaluate(q, vaccines, table, ipv, REFORM)
         else:
             a = evaluate(q, vaccines, table, ipv, REFORM)
             b = evaluate(q.with_(age_years=p.age_years + 1), vaccines, table, ipv, REFORM)
@@ -290,10 +305,14 @@ def best_question(p: Patient, vaccines, table, ipv, base_sig):
             continue
         if field == "stays_in_tbe_area" and p.canton != "TI":
             continue
+        if field == "immunodeficiency" and immuno_level(p) == "moderate":
+            values = ["moderate", "severe"]
         changed = set()
         for val in values:
             changed |= _changes(base_sig, signature(verdicts(p.with_(**{field: val}), vaccines, table, ipv)))
-        if changed and (best is None or len(changed) > len(best[1])):
+        # On a tie, ask for the basic series when an available record has no tetanus entries.
+        missing_dt_series = field == "dt_basic_complete" and p.record() is True and not p.doses("dtp_booster")
+        if changed and (best is None or len(changed) > len(best[1]) or (missing_dt_series and len(changed) == len(best[1]))):
             best = (field, changed, values)
     for i, d in enumerate(p.history):  # an unconfirmed booklet entry: yes keeps it, no removes it
         if d.confirmed:
@@ -400,6 +419,8 @@ def decide(req: dict, table=None) -> dict:
             opts = CONFIRM_OPTIONS
         else:
             qtext, opts = QUESTIONS[field]
+            if field == "immunodeficiency" and "none" not in values:
+                qtext = tuple(text("ask_immuno_severity", lg) for lg in ("de", "fr", "en"))
         if field == "conditions":
             options = [{"value": c, "label": CONDITIONS[c][["de", "fr", "en"][li]]} for c in values]
         elif opts:

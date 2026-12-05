@@ -59,6 +59,7 @@ def pharmacy(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bo
     rule = table.rule(p.canton, vaccine)
     gen = table.general.get(p.canton)
     cites = cantonal_cite(rule, gen) + [S.D03_CANTON]
+    immune_cites = cites + [S.T01_DOCTOR_CASES, S.D03_EX_IMMUNO]
     age = p.age(on)
     if rule is None:
         return V("needs_info", "canton.unknown", "canton_unknown", {"canton": p.canton}, cites)
@@ -74,6 +75,8 @@ def pharmacy(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bo
     if product_has_ipv and ("ipv) not allowed" in note or "no dtpa-ipv" in note):
         return V("doctor_needed", f"canton.{p.canton}.{vaccine}.no_ipv", "canton_no_ipv", {"canton": p.canton}, cites)
     imm = immuno_level(p)
+    if _imm_any(imm):
+        return V("doctor_needed", f"canton.{p.canton}.immunodeficiency", "doctor_immuno", {}, immune_cites)
     if rule.permission == "followup_doses_only" and first_dose:
         return V("followup_doses_only", f"canton.{p.canton}.{vaccine}.followup", "canton_followup_first",
                  {"canton": p.canton}, cites)
@@ -94,14 +97,6 @@ def pharmacy(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bo
                 # is a doctor's order, which OKP also requires in pregnancy from 2027 (D03).
                 return V("doctor_needed", f"canton.{p.canton}.pregnancy_unclear", "canton_pregnancy_unclear",
                          {"canton": p.canton}, cites + [S.D03_EX_PREG])
-        immuno_excluded = gen.excludes_immunodeficiency or gen.healthy_only or "immunocompetent" in note
-        if immuno_excluded:
-            if imm is None:
-                return V("needs_info", f"canton.{p.canton}.immunodeficiency", "need_immuno_canton" + sfx, {"canton": p.canton}, cites)
-            if IMMUNO_RANK[imm] >= 1:
-                if gen.assumed:
-                    return V("doctor_needed", f"canton.{p.canton}.assumed", "canton_assumed", {"canton": p.canton}, cites)
-                return V("doctor_needed", f"canton.{p.canton}.immunodeficiency", "canton_immuno", {"canton": p.canton}, cites)
         if gen.excludes_autoimmune and p.conditions and "autoimmune_immunosuppressed" in p.conditions:
             return V("doctor_needed", f"canton.{p.canton}.autoimmune", "canton_autoimmune", {"canton": p.canton}, cites)
         if gen.healthy_only:
@@ -111,9 +106,11 @@ def pharmacy(p: Patient, vaccine: str, table: CantonTable | None, first_dose: bo
                 if gen.assumed:
                     return V("doctor_needed", f"canton.{p.canton}.assumed", "canton_assumed", {"canton": p.canton}, cites)
                 return V("doctor_needed", f"canton.{p.canton}.healthy_only", "canton_healthy_only", {"canton": p.canton}, cites)
+    if rule.permission == "followup_doses_only" and first_dose is None:
+        return V("needs_info", f"canton.{p.canton}.{vaccine}.followup", "need_history_followup", {"canton": p.canton}, cites)
+    if imm is None:
+        return V("needs_info", f"canton.{p.canton}.immunodeficiency", "doctor_need_immuno", {}, immune_cites)
     if rule.permission == "followup_doses_only":
-        if first_dose is None:
-            return V("needs_info", f"canton.{p.canton}.{vaccine}.followup", "need_history_followup", {"canton": p.canton}, cites)
         return V("allowed", f"canton.{p.canton}.{vaccine}.followup", "canton_followup_ok", {"canton": p.canton}, cites)
     if gen and gen.side_effect_risk_only:
         return V("allowed", f"canton.{p.canton}.{vaccine}", "canton_allowed_side_effects",
@@ -492,20 +489,36 @@ def dtp_booster(p: Patient, table, product_has_ipv: bool = False, on: date = TOD
     conflicts = []
     wound = p.injury in ("clean_minor", "other_wound")
     if p.pregnant:
-        rec = V("recommended", "dtp.rec.pregnancy", "dtp_pregnancy", {}, [S.D02_PERT_PREG, S.D01_PERT_PREG])
-        ph = pharmacy(p, "dtp_booster", table, first_dose=len(docs) == 0, product_has_ipv=product_has_ipv, on=on)
+        cites = [S.D01_PERT_PREG, S.D02_PERT_PREG]
+        ga = p.ga_days(on)
+        next_due, due = None, "booster"
+        # A week without its day gives a range. Count dated doses known to fall within the pregnancy.
+        has_pertussis = p.pertussis_this_pregnancy or (ga and any(
+            dose.has_pertussis and on - timedelta(days=ga[0]) <= dose.date <= min(on, TODAY) for dose in docs))
+        if has_pertussis:
+            rec = V("recommended", "dtp.rec.pregnancy.done", "dtp_pregnancy_done", {}, cites)
+            due = "up_to_date"
+        elif ga and ga[1] < 13 * 7:
+            next_due = on + timedelta(days=13 * 7 - ga[0])
+            rec = V("due_later", "dtp.rec.pregnancy.early", "dtp_pregnancy_early", {"next": next_due}, cites)
+            due = "due_later"
+        else:
+            rec = V("recommended", "dtp.rec.pregnancy", "dtp_pregnancy", {}, cites)
+        ph = pharmacy(p, "dtp_booster", table, first_dose=not (docs or has_pertussis),
+                      product_has_ipv=product_has_ipv, on=on)
         complete = _dt_series(p)[0] if docs or p.record() is not False else False
         if wound and complete is False:
             ph = V("doctor_needed", "dtp.wound.incomplete", "dtp_wound_incomplete", {}, ph.cites + [S.D01_TET_INCOMPLETE])
         elif wound and complete is None and ph.value == "allowed":
             ph = V("needs_info", "dtp.wound.basic_series", "dtp_need_basic", {}, ph.cites + [S.D01_TET_INCOMPLETE])
         today, new = coverage(p, True, [S.D02_PERT_PREG], ph, on=on)
-        return Result("dtp_booster", rec, ph, today, new, _status(rec, ph, "booster"), None, calc, conflicts, True)
-    if not docs and p.record() is None:
+        today, new = _not_due(today, new, due, next_due, cites)
+        return Result("dtp_booster", rec, ph, today, new, _status(rec, ph, due), next_due, calc, conflicts, True)
+    if not docs and (p.record() is None or (p.record() is True and p.dt_basic_complete is True)):
         rec = V("needs_info", "dtp.rec.last_dose", "dtp_need_last", {}, [S.D01_DT_ADULT])
         ph = pharmacy(p, "dtp_booster", table, first_dose=None, product_has_ipv=product_has_ipv, on=on)
-        if ph.value == "allowed":  # without a record the status is unknown: one dose, then serology via a doctor
-            ph = V("needs_info", "dtp.unknown_status", "dtp_need_last", {}, ph.cites + [S.D01_DT_T4_SERO])
+        if ph.value == "allowed":
+            ph = V("needs_info", "dtp.rec.last_dose", "dtp_need_last", {}, ph.cites + [S.D01_DT_ADULT])
         v = V("needs_info", "okp.indication", "okp_need_info", {}, [S.D02_DT_25_64])
         return Result("dtp_booster", rec, ph, v, v, "info_missing", None, calc, conflicts, None)
     if not docs and p.record() is False:
@@ -516,8 +529,6 @@ def dtp_booster(p: Patient, table, product_has_ipv: bool = False, on: date = TOD
         today, new = coverage(p, True, [S.D02_DT_25_64], ph, catchup_basic=True, on=on)
         return Result("dtp_booster", rec, ph, today, new, "doctor_needed", None, calc, conflicts, True)
     complete, n, first_age = _dt_series(p)
-    if not docs:
-        complete = False  # the record is there and shows no tetanus dose
     if complete is None:
         r1 = dtp_booster(p.with_(dt_basic_complete=True), table, product_has_ipv, on)
         r0 = dtp_booster(p.with_(dt_basic_complete=False), table, product_has_ipv, on)

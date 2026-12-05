@@ -150,6 +150,7 @@ D03_PHARMACY = c("D03", 3, "2.1", "von einzelnen Ausnahmen abgesehen bei Versich
 D03_IN_FORCE = c("D03", 4, "2.1", "Diese Änderung tritt per 1. Januar 2027 in Kraft.")
 D03_CANTON = c("D03", 3, "2.1", "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.")
 D03_EX_IMMUNO = c("D03", 3, "2.1", "Versicherte mit Immunschwäche")
+T01_DOCTOR_CASES = Cite("T01", None, "National_2027!B5", "")
 D03_EX_UNKNOWN = c("D03", 3, "2.1", "Versicherte mit unbekanntem Impfstatus")
 D03_EX_PREG = c("D03", 4, "2.1", "Schwangerschaft: Schwangere sind in der Schweiz engmaschig ärztlich betreut.")
 D03_EX_CATCHUP = c("D03", 4, "2.1", "Nachholimpfungen der Grundimmunisierung gegen Diphtherie, Tetanus und/oder Poliomyelitis")
