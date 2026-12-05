@@ -13,7 +13,7 @@ import {
   TriangleExclamationPoint,
 } from 'lucide-react';
 import { Alert, Button, StatusBadge, cx, type Tone } from '../../components/ui';
-import { ACCEPTED_IMAGE_TYPES, UPLOAD_LIMITS } from '../../lib/config';
+import { ACCEPTED_IMAGE_TYPES, READER_CONTEXT, UPLOAD_LIMITS } from '../../lib/config';
 import {
   useBookletImages,
   type AddImagesResult,
@@ -176,7 +176,7 @@ export function BookletUpload(): JSX.Element {
         <p id={`${baseId}-limits`} className="mt-2 text-[15px] leading-snug text-ink-muted">
           {t('upload.limits', { size: maxMb, pages: UPLOAD_LIMITS.maxPages })}
         </p>
-        <p className="mt-1 text-[15px] leading-snug text-ink-muted">{t('upload.privacy')}</p>
+        <p className="mt-1 text-[15px] leading-snug text-ink-muted">{t('upload.privacy', READER_CONTEXT)}</p>
         {/* Hidden native inputs: the buttons above are the accessible controls. */}
         <input
           ref={filesRef}

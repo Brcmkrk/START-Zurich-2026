@@ -128,9 +128,9 @@ These are rule outcomes from the demo inputs, not measured accuracy or timing nu
   dT booster selected. No question. Status is `doctor_needed` with
   `recommended / doctor_needed / covered_with_medical_order / covered_with_medical_order`.
 - DE and FR returned the same statuses, verdict values and rule IDs for these requests; only explanatory text and
-  labels changed. The booklet route `POST /api/booklet/read` is implemented on main and reads the photo
-  with a local vision model on the demo laptop. Reads take minutes on the demo laptop (one observed run), so the
-  photo is read before the demo; the fixed synthetic replay stays as the fallback. No source conflict was returned
+  labels changed. The booklet route `POST /api/booklet/read` is implemented on main. In the demo it reads the
+  photo with gemma4:e4b on a dedicated NVIDIA L40S GPU (DACHS, through the tunnel; docs/NO_CLOUD.md), about 3-4 s per
+  two-page photo after warm-up. The laptop's local reader and the fixed synthetic replay stay as the fallbacks. No source conflict was returned
   by the French tricky input; do not narrate a conflict unless that exact scenario is rehearsed.
 
 **Part B, booklet reader (first in the counter flow).**
@@ -185,10 +185,13 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
 - **Missing information.** "The engine asks only for unknowns that change a verdict. If the sources do not answer,
   it says so and names where to check. A wrong answer is worse than no answer." (brief)
 - **Privacy.** "Fictional data only, nothing stored. The rules run locally; the patient's name is never asked.
+  The booklet photo is read on a dedicated NVIDIA L40S GPU, never on a commercial cloud;
+  everything else runs on the laptop.
   On the phone path only the call audio crosses the phone network; transcription and the decision run on the
   laptop (`voice/README.md`). No phone number or transcript is stored."
-- **Cloud model.** The booklet reader runs a local model only and refuses a base URL that leaves the machine or a
-  cloud model name, with no override. That the case partner allows no cloud model is our team's
+- **Cloud model.** No commercial cloud model anywhere. The booklet reader refuses a base URL that leaves the machine or
+  a cloud model name, with no override; in the demo its local address is a tunnel to DACHS, our university's private GPU
+  cluster (docs/NO_CLOUD.md). That the case partner allows no cloud model is our team's
   reading, recorded in the engine docstring (CASE.md, open question 2); do not present it as a quote from the
   partner.
 - **Neutrality.** "No brand names on screen or in the explainer; the pharmacist chooses the product." Booklets
