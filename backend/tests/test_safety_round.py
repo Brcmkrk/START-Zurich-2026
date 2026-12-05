@@ -685,3 +685,98 @@ def test_reader_round_twelve_vaccines_asked():
     assert extract("Her dad had his pneumococcal jab on 14 May 2025. She wants the same jab. OK?")["vaccines"] == ["pneumococcal"]
     assert extract("Son diabète lui a abîmé les reins. Pneumocoque ?")["patient"]["conditions"] == ["diabetes_organ"]
     assert extract("Date of birth 5 Dec 1961. Shingles?")["patient"]["birth_date"] == "1961-12-05"
+
+
+# round thirteen: a partner's pregnancy week, a relative's entry list, kidney values, weekday doses, home towns
+def test_reader_round_thirteen_male_partner_week_is_not_his():
+    p = extract("Er wohnt in Aarau und wird Vater. Seine Partnerin ist in der 30. SSW. Keuchhusten für ihn?")["patient"]
+    assert p.get("pregnant") is False and "pregnancy_week" not in p
+
+
+def test_reader_round_thirteen_relative_entry_list():
+    p = extract("Kundin aus Chur. Im Heft steht «Sohn, geb. 03.03.2018, Boostrix 01.09.2024». Ihr eigener Ausweis ist nicht da. Tetanus?")["patient"]
+    assert "birth_date" not in p and "history" not in p
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Letter says eGFR 22. Pneumococcal?", ["ckd_stage4"]),
+    ("Le DFG reste à 41 depuis un an. Covid ?", ["ckd"]),
+    ("eGFR seit Jahren bei 27. Grippe?", ["ckd_stage4"]),
+    ("GFR unter 30. Grippe?", ["ckd_stage4"]),
+    ("eGFR 30. Grippe?", ["ckd"]),
+    ("Chronic kidney disease, stage four. RSV?", ["ckd_stage4"]),
+    ("Crise cardiaque en octobre 2026. Covid ?", ["mi_last_12_months"]),
+])
+def test_reader_round_thirteen_conditions(text, want):
+    assert extract(text)["patient"].get("conditions") == want
+
+
+def test_reader_round_thirteen_normal_gfr_is_no_condition():
+    assert not extract("eGFR 85, sonst gesund. Grippe?")["patient"].get("conditions")
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Wir haben ihr am Mittwoch letzter Woche die Grippeimpfung gegeben. Covid?", [("influenza", "2026-11-25")]),
+    ("Covid-Impfung letzte Woche Montag erhalten. Grippe?", [("covid19", "2026-11-23")]),
+    ("Vaccin grippe fait le mardi de la semaine dernière. Covid ?", [("influenza", "2026-11-24")]),
+    ("We gave him a flu shot on the thursday of last week. RSV?", [("influenza", "2026-11-26")]),
+    ("Had Boostrix last Wednesday. Flu?", [("dT", "2026-12-02")]),
+    ("We gave a COVID shot three days ago and a flu shot yesterday. Shingles?", [("covid19", "2026-12-02"), ("influenza", "2026-12-04")]),
+    ("Chart lists the flu vaccine as given yesterday and the RSV appointment as cancelled. RSV?", [("influenza", "2026-12-04")]),
+    ("Grippe am 03.11.2026 erhalten, Covid letzte Woche geplant. Covid?", [("influenza", "2026-11-03")]),
+    ("Zoster shots given on 10 February and 14 April, both in 2025. Pneumococcal?", [("herpes_zoster", "2025-02-10"), ("herpes_zoster", "2025-04-14")]),
+    ("Her file lists TBE on 2024-03-02 and 2024-04-06. Next TBE?", [("tbe", "2024-03-02"), ("tbe", "2024-04-06")]),
+    ("Carnet : 02.10.2025 vaccin Covid, 02.10.2025 vaccin grippe. Covid ?", [("covid19", "2025-10-02"), ("influenza", "2025-10-02")]),
+    ("Vorletztes Jahr Lungenentzündung, am 03.03.2025 entlassen. Pneumokokken?", []),
+])
+def test_reader_round_thirteen_dose_dates(text, want):
+    got = extract(text)["patient"].get("history", [])
+    assert [(h["vaccine"], h["date"]) for h in got] == want
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Keuchhustenimpfung laut Dossier 2022. Grippe?", True),
+    ("J'ai son carnet devant moi, sans vaccin grippe. Grippe ?", True),
+    ("From her chart: pneumococcal jab in 2024. RSV?", True),
+    ("The file says he was never vaccinated against TBE. TBE?", True),
+    ("Der Hausarzt bestätigt die Grippeimpfung vom Oktober. Covid?", True),
+    ("de impfuuswiis liit dihei. grippe?", False),
+    ("Sa sœur lui prête son carnet. La patiente a oublié le sien. Zona ?", False),
+    ("homme 50 ans plus de carnet. grippe ?", False),
+    ("Elle ne sait pas si elle a été vaccinée contre le tétanos. Rappel ?", False),
+    ("Left her yellow vaccination book at home. Shingles?", False),
+    ("Er findet seinen eigenen Ausweis nicht. Tetanus?", False),
+    ("s impfbüechli isch verlore. zecke?", False),
+])
+def test_reader_round_thirteen_record(text, want):
+    assert extract(text)["patient"].get("vaccination_record_available") == want
+
+
+@pytest.mark.parametrize("text, want", [
+    ("min vater wohnt z wil ich wohne z teufe. grippe?", "AR"),
+    ("Cliente, habite à Saxon. Grippe ?", "VS"),
+    ("Pour une cliente des Genevez : grippe ?", "JU"),
+    ("Cliente de Monthey, séjour prévu à Davos en février. Tiques ?", "VS"),
+    ("She moved from Zug to Lugano and lives there now. Flu?", "TI"),
+    ("Kundin aus Heiden. Grippe?", "AR"),
+])
+def test_reader_round_thirteen_home_town(text, want):
+    assert extract(text)["patient"].get("canton") == want
+
+
+@pytest.mark.parametrize("text, field, want", [
+    ("e maa vo Sursee, 64i. grippe?", "age_years", 64),
+    ("70F, born 05 Dec 1956. Shingles?", "age_years", 70),
+    ("Enceinte de trente-deux semaines révolues. Coqueluche ?", "pregnancy_week", 32),
+    ("27 completed weeks pregnant. Flu?", "pregnancy_week", 27),
+])
+def test_reader_round_thirteen_numbers(text, field, want):
+    assert extract(text)["patient"].get(field) == want
+
+
+def test_reader_round_thirteen_vaccines_and_relatives():
+    assert extract("His brother had a whooping cough jab on 3 May 2026. When should my patient get his?")["vaccines"] == ["dtp_booster"]
+    assert extract("It records a tetanus shot in 2016 and a flu shot in October 2025. What is due?")["vaccines"] == []
+    p = extract("Her dad, who is 80, has COPD. My patient lives in Sion and has asthma. Flu?")["patient"]
+    assert p.get("conditions") == ["asthma"]
+    assert extract("Cliente de Sion. Elle a reçu un rein de sa sœur. Pneumocoques ?")["patient"].get("conditions") == ["transplant"]

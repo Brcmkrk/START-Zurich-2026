@@ -7,12 +7,15 @@ entry is unclear. Two reads of the same photo run in parallel; where they disagr
 is unclear and both readings are offered. An unclear entry is never sent to /api/decide as confirmed: the pharmacist
 confirms it first (the pack README asks that an uncertain reading be stated as uncertain, never guessed).
 
-Providers, chosen by environment:
-  BOOKLET_PROVIDER=anthropic (default): the Anthropic Python SDK (pip install anthropic); credentials from
-      ANTHROPIC_API_KEY or the `ant auth login` profile. BOOKLET_MODELS, comma separated, one model per read
-      (default "claude-sonnet-5-5,claude-sonnet-5-5").
-  BOOKLET_PROVIDER=openai: any OpenAI-compatible chat endpoint with image input (Nebius Token Factory, a local
-      Ollama): BOOKLET_BASE_URL, BOOKLET_API_KEY, BOOKLET_MODELS. Standard library only.
+Providers, chosen by environment. The default runs on this machine only: the case partner allows no cloud model.
+  BOOKLET_PROVIDER=ollama (default): a local Ollama server's native chat API (BOOKLET_BASE_URL, default
+      http://127.0.0.1:11434), BOOKLET_MODELS comma separated, one model per read (default LOCAL_MODELS),
+      BOOKLET_NUM_CTX (default 16384). Standard library only.
+  BOOKLET_PROVIDER=openai: an OpenAI-compatible chat endpoint with image input: BOOKLET_BASE_URL, BOOKLET_API_KEY,
+      BOOKLET_MODELS. Standard library only.
+  BOOKLET_PROVIDER=anthropic: the Anthropic Python SDK (pip install anthropic), for development comparisons only.
+A provider or base URL that leaves this machine is refused unless BOOKLET_ALLOW_CLOUD=1 is set, so the live test
+can never send a booklet image to a cloud model by accident.
 """
 from __future__ import annotations
 
@@ -24,7 +27,12 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
+from urllib.parse import urlparse
+
 from .facts import DOSE_ALIASES, TODAY, resolve_dose_name
+
+LOCAL_MODELS = "qwen3-vl:4b-instruct"
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 PROMPT = """You are transcribing one photo of a Swiss vaccination booklet (a double page). Copy, never interpret.
 
@@ -179,12 +187,36 @@ def _openai_read(model: str, image: bytes, media_type: str) -> dict:
         return _json_of(json.loads(resp.read())["choices"][0]["message"]["content"])
 
 
+def _ollama_read(model: str, image: bytes, media_type: str) -> dict:
+    url = os.environ.get("BOOKLET_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    url = url[:-3] if url.endswith("/v1") else url
+    body = {"model": model, "stream": False, "format": "json",
+            "options": {"temperature": 0, "num_ctx": int(os.environ.get("BOOKLET_NUM_CTX", "16384")), "num_predict": 8000},
+            "messages": [{"role": "user", "content": PROMPT, "images": [base64.b64encode(image).decode()]}]}
+    req = urllib.request.Request(url + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=float(os.environ.get("BOOKLET_TIMEOUT", "300"))) as resp:
+        return _json_of(json.loads(resp.read())["message"]["content"])
+
+
+def provider_settings() -> tuple[str, list[str]]:
+    """The provider and models in use; refuses anything that leaves this machine unless BOOKLET_ALLOW_CLOUD=1."""
+    provider = os.environ.get("BOOKLET_PROVIDER", "ollama")
+    if provider not in ("ollama", "openai", "anthropic"):
+        raise ValueError(f"unknown BOOKLET_PROVIDER {provider!r}")
+    host = urlparse(os.environ.get("BOOKLET_BASE_URL", "http://127.0.0.1:11434")).hostname
+    remote = provider == "anthropic" or host not in LOCAL_HOSTS
+    if remote and os.environ.get("BOOKLET_ALLOW_CLOUD") != "1":
+        raise PermissionError("the booklet reader runs on this machine only (no cloud model); set BOOKLET_ALLOW_CLOUD=1 "
+                              "for a development comparison")
+    default = "claude-sonnet-5-5,claude-sonnet-5-5" if provider == "anthropic" else LOCAL_MODELS
+    models = [m.strip() for m in os.environ.get("BOOKLET_MODELS", default).split(",") if m.strip()]
+    return provider, models
+
+
 def transcribe(image: bytes, media_type: str = "image/jpeg") -> list[dict]:
     """The independent reads of one photo, in parallel; a read that fails is dropped (all failing raises)."""
-    provider = os.environ.get("BOOKLET_PROVIDER", "anthropic")
-    models = [m.strip() for m in os.environ.get(
-        "BOOKLET_MODELS", "claude-sonnet-5-5,claude-sonnet-5-5").split(",") if m.strip()]
-    fn = _openai_read if provider == "openai" else _anthropic_read
+    provider, models = provider_settings()
+    fn = {"ollama": _ollama_read, "openai": _openai_read, "anthropic": _anthropic_read}[provider]
     with ThreadPoolExecutor(len(models)) as ex:
         futs = [ex.submit(fn, m, image, media_type) for m in models]
     reads, errors = [], []
