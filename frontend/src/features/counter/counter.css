@@ -2025,3 +2025,17 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
     height: 10%;
   }
 }
+
+/* ---------- booklet entries read but not assessed (vaccines outside the eight) ---------- */
+.cx-other {
+  margin-top: 6px;
+}
+.cx-dose[data-other='true'] .cx-dose-what,
+.cx-dose[data-other='true'] .cx-dose-date {
+  color: var(--ink-2);
+}
+/* not an action: the flag stays neutral */
+.cx-dose[data-other='true'] .cx-dose-flag {
+  color: var(--ink-2);
+  font-weight: 500;
+}

@@ -24,6 +24,9 @@ const BOOKLET = {
     { id: 'e3', vaccine: null, section_heading: 'Andere', date: null, date_raw: '2001', product: 'Typhim', lot: null,
       expiry_raw: null, confidence: 0.5, unclear: true, unclear_reason: 'no day or month', alternatives: [],
       counts_for: null, crop: { x: 0, y: 0, w: 0, h: 0 } },
+    { id: 'e4', vaccine: 'Priorix', section_heading: 'Masern', date: '2009-01-08', date_raw: '08.01.09', product: 'Priorix',
+      lot: null, expiry_raw: null, confidence: 0.9, unclear: false, unclear_reason: null, alternatives: [],
+      counts_for: 'other', crop: { x: 0, y: 0, w: 0, h: 0 } },
   ],
 };
 
@@ -90,7 +93,7 @@ async function uploadScan(page: Page) {
   await expect(page.getByRole('textbox', { name: 'Was fragt die Person?' })).toBeVisible();
   const photo = await drawnPhoto(page);
   await page.locator('input[name="counter-scans"]').setInputFiles({ name: 'seite-1.png', mimeType: 'image/png', buffer: photo });
-  await expect(page.getByText(/^1 Seite\(n\) gelesen/)).toBeVisible();
+  await expect(page.getByText(/^1 Seite\(n\) gelesen: 4 Einträge, davon 1 beurteilt\./)).toBeVisible();
 }
 
 const lensOf = (scope: Page | ReturnType<Page['locator']>) => scope.locator('[data-testid="counter-lens"]');
@@ -170,6 +173,13 @@ test.describe('evidence lens in the counter booklet step', () => {
     await expect(lens).toContainText(tr(L, 'evidenceLens.manualHint'));
     await expect(lens.getByRole('button', { name: tr(L, 'evidenceLens.removeMark') })).toBeVisible();
     await noHorizontalScroll(page, 'case view with a pharmacist mark');
+
+    // a vaccine outside the eight: listed as read, not assessed, with its page in the lens
+    const other = panel.locator('[data-other="true"]');
+    await expect(other).toContainText('Priorix');
+    await expect(other).toContainText('gelesen, nicht beurteilt');
+    await other.getByRole('button', { name: /^Im Impfausweis anzeigen: Priorix · 08\.01\.2009$/ }).click();
+    await expect(lensOf(panel)).toHaveAttribute('data-location', 'none');
 
     // a new case drops the scans and the lens with them
     await page.getByRole('button', { name: 'Neuer Fall' }).click();

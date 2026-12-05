@@ -236,6 +236,21 @@ export function groupCitations(cites: Citation[] | undefined): CiteGroup[] {
 /* ---------- booklet scans ---------- */
 
 /** A booklet entry that did not become a dose: what the reader saw, for a look at the booklet. */
+/**
+ * An entry for a vaccine the engine does not assess (`counts_for: "other"`): listed as read, not assessed, so the
+ * pharmacist sees the reader worked. Never a dose: it never goes into `patient.history` and never changes a verdict.
+ */
+export interface OtherEntry {
+  page: number;
+  product: string | null;
+  heading: string | null;
+  /** The calendar date when the reader is sure of it; otherwise null, and the date is shown as written. */
+  date: string | null;
+  dateRaw: string;
+  /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
+  crop?: BookletCrop | null;
+}
+
 export interface UnreadEntry {
   page: number;
   text: string;
@@ -288,6 +303,8 @@ export interface BookletState {
   pages: number;
   failed: number;
   unread: UnreadEntry[];
+  /** Entries for vaccines the engine does not assess: listed as read, not assessed; never doses. */
+  other: OtherEntry[];
   /** Entries the reader is not sure of, in reading order: the pharmacist answers these before they count. */
   toCheck: CheckEntry[];
   /** The reader's note per dose (`doseKey`), shown under the dose: crossed out, copied entry, a remark. */
@@ -312,6 +329,7 @@ export const noBooklet = (): BookletState => ({
   pages: 0,
   failed: 0,
   unread: [],
+  other: [],
   toCheck: [],
   notes: {},
   checked: [],
@@ -375,15 +393,27 @@ export function doubtsOf(reason: string | null | undefined): DoubtKind[] {
 export function bookletDoses(
   entries: BookletEntry[],
   page: number,
-): { doses: Dose[]; toCheck: CheckEntry[]; unread: UnreadEntry[]; notes: Record<string, string> } {
+): { doses: Dose[]; toCheck: CheckEntry[]; unread: UnreadEntry[]; other: OtherEntry[]; notes: Record<string, string> } {
   const doses: Dose[] = [];
   const toCheck: CheckEntry[] = [];
   const unread: UnreadEntry[] = [];
+  const other: OtherEntry[] = [];
   const notes: Record<string, string> = {};
   for (const e of entries) {
     // v0.5 readers say what the entry counts for (null: nothing the engine assesses); older ones give the heading only
     const vaccine = e.counts_for !== undefined ? e.counts_for : e.vaccine;
-    if (vaccine === 'other') continue;
+    if (vaccine === 'other') {
+      // read, not assessed: shown to the pharmacist, never a dose
+      other.push({
+        page,
+        product: e.product ?? null,
+        heading: e.section_heading ?? null,
+        date: !e.unclear && e.date && isIsoDate(e.date) ? e.date : null,
+        dateRaw: e.date_raw,
+        ...(e.crop ? { crop: e.crop } : {}),
+      });
+      continue;
+    }
     const note = e.note?.trim() || null;
     const dates = [...new Set([e.date, ...(e.alternatives ?? [])].filter((d): d is string => !!d && isIsoDate(d)))];
     if (vaccine && !e.unclear && e.date && isIsoDate(e.date)) {
@@ -408,7 +438,7 @@ export function bookletDoses(
       if (text) unread.push({ page, text, ...(e.crop ? { crop: e.crop } : {}) });
     }
   }
-  return { doses, toCheck, unread, notes };
+  return { doses, toCheck, unread, other, notes };
 }
 
 /**

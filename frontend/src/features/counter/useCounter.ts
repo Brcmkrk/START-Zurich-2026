@@ -342,6 +342,7 @@ export function useCounter(lang: Lang) {
       const doses = [] as Facts['history'];
       const toCheck = [] as BookletState['toCheck'];
       const unread = [] as BookletState['unread'];
+      const other = [] as BookletState['other'];
       const persons = [] as BookletState['persons'];
       const notes: BookletState['notes'] = {};
       const sources: BookletState['sources'] = {};
@@ -360,6 +361,7 @@ export function useCounter(lang: Lang) {
           doses.push(...got.doses);
           toCheck.push(...got.toCheck);
           unread.push(...got.unread);
+          other.push(...got.other);
           Object.assign(notes, got.notes);
           Object.assign(sources, bookletSources(r.entries, page));
           if (r.person) persons.push(r.person);
@@ -385,6 +387,10 @@ export function useCounter(lang: Lang) {
         pages: x.booklet.pages + files.length,
         failed: x.booklet.failed + failed,
         unread: [...x.booklet.unread, ...unread],
+        // a page read twice lists its not-assessed entries once
+        other: [...x.booklet.other, ...other].filter(
+          (o, i, all) => all.findIndex((y) => y.product === o.product && y.dateRaw === o.dateRaw) === i,
+        ),
         toCheck: [...x.booklet.toCheck, ...fresh],
         notes: { ...x.booklet.notes, ...notes },
         reading: false,

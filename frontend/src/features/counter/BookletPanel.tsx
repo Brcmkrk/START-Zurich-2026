@@ -69,7 +69,14 @@ export function BookletStatus({ booklet, counted }: { booklet: BookletState; cou
   // A page the reader failed on was not read: it is counted once, as failed, never in "pages read".
   const read = booklet.pages - booklet.failed;
   const parts = [
-    read > 0 ? t('bookletSummary', { pages: read, count: counted }) : '',
+    // every entry listed (assessed doses, entries to confirm, unread and not-assessed ones), and how many count
+    read > 0
+      ? t('bookletSummary', {
+          pages: read,
+          count: counted + booklet.toCheck.length + booklet.unread.length + booklet.other.length,
+          assessed: counted,
+        })
+      : '',
     booklet.toCheck.length ? t('bookletPending', { count: booklet.toCheck.length }) : '',
     booklet.failed ? t('bookletFailed', { count: booklet.failed }) : '',
   ];
@@ -172,6 +179,32 @@ export function BookletPanel({
             );
           })}
         </ul>
+      ) : null}
+      {booklet.other.length ? (
+        <div className="cx-other">
+          <p className="cx-booklet-note">{t('bookletOther')}</p>
+          <ul className="cx-doses">
+            {booklet.other.map((o, k) => {
+              const date = o.date ? fmtDate(o.date, lang) : o.dateRaw;
+              const what = o.product || o.heading || '?';
+              return (
+                <li key={k} className="cx-dose" data-other="true">
+                  <span className="cx-dose-what">{what}</span>
+                  <span className="cx-dose-date">{date}</span>
+                  <span className="cx-dose-act">
+                    <span className="cx-dose-flag">{t('bookletOtherFlag')}</span>
+                  </span>
+                  <span className="cx-dose-lens">
+                    <ShowInBookletButton
+                      target={{ key: `other:${k}`, page: o.page, crop: o.crop, label: `${what} · ${date}` }}
+                      onShow={setShown}
+                    />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ) : null}
       {booklet.unread.length ? (
         <div className="cx-unread">
