@@ -7,15 +7,17 @@ entry is unclear. Two reads of the same photo run in parallel; where they disagr
 is unclear and both readings are offered. An unclear entry is never sent to /api/decide as confirmed: the pharmacist
 confirms it first (the pack README asks that an uncertain reading be stated as uncertain, never guessed).
 
-Providers, chosen by environment. The default runs on this machine only: the case partner allows no cloud model.
+Providers, chosen by environment. Everything runs on this machine: the case partner allows no cloud model, and no
+setting turns that off.
   BOOKLET_PROVIDER=ollama (default): a local Ollama server's native chat API (BOOKLET_BASE_URL, default
       http://127.0.0.1:11434), BOOKLET_MODELS comma separated, one model per read (default LOCAL_MODELS),
       BOOKLET_NUM_CTX (default 16384). Standard library only.
-  BOOKLET_PROVIDER=openai: an OpenAI-compatible chat endpoint with image input: BOOKLET_BASE_URL, BOOKLET_API_KEY,
-      BOOKLET_MODELS. Standard library only.
-  BOOKLET_PROVIDER=anthropic: the Anthropic Python SDK (pip install anthropic), for development comparisons only.
-A provider or base URL that leaves this machine is refused unless BOOKLET_ALLOW_CLOUD=1 is set, so the live test
-can never send a booklet image to a cloud model by accident.
+  BOOKLET_PROVIDER=openai: a local OpenAI-compatible chat endpoint with image input (a llama.cpp or vLLM server on
+      this machine): BOOKLET_BASE_URL, BOOKLET_API_KEY, BOOKLET_MODELS. Standard library only.
+Refused, with no override: a base URL whose host does not resolve to a loopback address (checked again at every
+request), a model name with "cloud" or "/" in it, and an Ollama model that Ollama itself serves from a remote host
+(remote_host or remote_model in /api/show: Ollama forwards ':cloud' models to ollama.com even on 127.0.0.1).
+Requests ignore HTTP(S)_PROXY and never follow a redirect.
 """
 from __future__ import annotations
 
@@ -23,6 +25,8 @@ import base64
 import json
 import os
 import re
+import ipaddress
+import socket
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -32,7 +36,6 @@ from urllib.parse import urlparse
 from .facts import DOSE_ALIASES, TODAY, resolve_dose_name
 
 LOCAL_MODELS = "qwen3-vl:4b-instruct"
-LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 PROMPT = """You are transcribing one photo of a Swiss vaccination booklet (a double page). Copy, never interpret.
 
@@ -163,17 +166,31 @@ def _json_of(text: str) -> dict:
     return json.loads(text[a:b + 1])
 
 
-def _anthropic_read(model: str, image: bytes, media_type: str) -> dict:
-    import anthropic  # optional dependency: only the booklet reader needs it
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):  # a redirect could point off this machine
+        return None
 
-    client = anthropic.Anthropic()
-    r = client.messages.create(
-        model=model, max_tokens=8000,
-        messages=[{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": media_type,
-                                         "data": base64.b64encode(image).decode()}},
-            {"type": "text", "text": PROMPT}]}])
-    return _json_of("".join(getattr(b, "text", "") for b in r.content))
+
+# no proxy from the environment, no redirects: a request goes to the loopback host it names or nowhere
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+
+def _loopback(url: str) -> None:
+    """Refuses a URL whose host does not resolve only to loopback addresses (checked at every request)."""
+    host = urlparse(url).hostname
+    if not host:
+        raise PermissionError("the booklet reader needs a base URL on this machine")
+    try:
+        addrs = {a[4][0] for a in socket.getaddrinfo(host, None)}
+    except OSError as e:
+        raise PermissionError(f"the booklet reader's host {host!r} does not resolve: {e}") from e
+    if not addrs or not all(ipaddress.ip_address(a.split("%")[0]).is_loopback for a in addrs):
+        raise PermissionError(f"the booklet reader runs on this machine only; {host!r} is not a loopback address")
+
+
+def _open(req: urllib.request.Request, timeout: float):
+    _loopback(req.full_url)
+    return _OPENER.open(req, timeout=timeout)
 
 
 def _openai_read(model: str, image: bytes, media_type: str) -> dict:
@@ -183,40 +200,61 @@ def _openai_read(model: str, image: bytes, media_type: str) -> dict:
         {"type": "text", "text": PROMPT}]}]}
     req = urllib.request.Request(url, json.dumps(body).encode(), {
         "Content-Type": "application/json", "Authorization": "Bearer " + os.environ.get("BOOKLET_API_KEY", "none")})
-    with urllib.request.urlopen(req, timeout=float(os.environ.get("BOOKLET_TIMEOUT", "120"))) as resp:
+    with _open(req, float(os.environ.get("BOOKLET_TIMEOUT", "120"))) as resp:
         return _json_of(json.loads(resp.read())["choices"][0]["message"]["content"])
 
 
 def _ollama_read(model: str, image: bytes, media_type: str) -> dict:
-    url = os.environ.get("BOOKLET_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
-    url = url[:-3] if url.endswith("/v1") else url
+    url = _ollama_base()
     body = {"model": model, "stream": False, "format": "json",
             "options": {"temperature": 0, "num_ctx": int(os.environ.get("BOOKLET_NUM_CTX", "16384")), "num_predict": 8000},
             "messages": [{"role": "user", "content": PROMPT, "images": [base64.b64encode(image).decode()]}]}
     req = urllib.request.Request(url + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=float(os.environ.get("BOOKLET_TIMEOUT", "300"))) as resp:
+    with _open(req, float(os.environ.get("BOOKLET_TIMEOUT", "300"))) as resp:
         return _json_of(json.loads(resp.read())["message"]["content"])
 
 
+def _ollama_base() -> str:
+    url = os.environ.get("BOOKLET_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    return url[:-3] if url.endswith("/v1") else url
+
+
 def provider_settings() -> tuple[str, list[str]]:
-    """The provider and models in use; refuses anything that leaves this machine unless BOOKLET_ALLOW_CLOUD=1."""
+    """The provider and models in use; refuses anything that leaves this machine, with no override."""
     provider = os.environ.get("BOOKLET_PROVIDER", "ollama")
-    if provider not in ("ollama", "openai", "anthropic"):
-        raise ValueError(f"unknown BOOKLET_PROVIDER {provider!r}")
-    host = urlparse(os.environ.get("BOOKLET_BASE_URL", "http://127.0.0.1:11434")).hostname
-    remote = provider == "anthropic" or host not in LOCAL_HOSTS
-    if remote and os.environ.get("BOOKLET_ALLOW_CLOUD") != "1":
-        raise PermissionError("the booklet reader runs on this machine only (no cloud model); set BOOKLET_ALLOW_CLOUD=1 "
-                              "for a development comparison")
-    default = "claude-sonnet-5-5,claude-sonnet-5-5" if provider == "anthropic" else LOCAL_MODELS
-    models = [m.strip() for m in os.environ.get("BOOKLET_MODELS", default).split(",") if m.strip()]
+    if provider not in ("ollama", "openai"):
+        raise PermissionError(f"BOOKLET_PROVIDER {provider!r} is not a local provider (ollama or openai on this machine)")
+    _loopback(os.environ.get("BOOKLET_BASE_URL", "http://127.0.0.1:11434"))
+    models = [m.strip() for m in os.environ.get("BOOKLET_MODELS", LOCAL_MODELS).split(",") if m.strip()]
+    for m in models:
+        if re.search(r"cloud", m, re.I) or "/" in m:
+            raise PermissionError(f"model {m!r} names a cloud or remote model; the booklet reader uses local models only")
     return provider, models
+
+
+_LOCAL_CHECKED: set[tuple[str, str]] = set()
+
+
+def _check_ollama_local(models: list[str]) -> None:
+    """Ollama serves some models from a remote host under a local name: /api/show says so (remote_host, remote_model)."""
+    base = _ollama_base()
+    for m in models:
+        if (base, m) in _LOCAL_CHECKED:
+            continue
+        req = urllib.request.Request(base + "/api/show", json.dumps({"model": m}).encode(), {"Content-Type": "application/json"})
+        with _open(req, 30) as resp:
+            info = json.loads(resp.read())
+        if info.get("remote_host") or info.get("remote_model"):
+            raise PermissionError(f"Ollama serves {m!r} from a remote host; the booklet reader uses local models only")
+        _LOCAL_CHECKED.add((base, m))
 
 
 def transcribe(image: bytes, media_type: str = "image/jpeg") -> list[dict]:
     """The independent reads of one photo, in parallel; a read that fails is dropped (all failing raises)."""
     provider, models = provider_settings()
-    fn = {"ollama": _ollama_read, "openai": _openai_read, "anthropic": _anthropic_read}[provider]
+    if provider == "ollama":
+        _check_ollama_local(models)
+    fn = {"ollama": _ollama_read, "openai": _openai_read}[provider]
     with ThreadPoolExecutor(len(models)) as ex:
         futs = [ex.submit(fn, m, image, media_type) for m in models]
     reads, errors = [], []
@@ -282,6 +320,22 @@ def _birth(reads: list[dict]) -> date | None:
     return None
 
 
+def _crop(box) -> dict:
+    """The row box as fractions of the uploaded image; anything else (missing, not four numbers, outside 0..1, empty)
+    is the no-box value {x, y, w, h} = 0."""
+    if not (isinstance(box, (list, tuple)) and len(box) == 4
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in box)):
+        return dict.fromkeys("xywh", 0.0)
+    try:
+        x, y, w, h = (float(v) for v in box)
+    except OverflowError:  # an integer too large for a float is no box either
+        return dict.fromkeys("xywh", 0.0)
+    if not (0 <= x < 1 and 0 <= y < 1 and 0 < w and 0 < h and x + w <= 1.0001 and y + h <= 1.0001):
+        return dict.fromkeys("xywh", 0.0)
+    # an edge past 1 by rounding only is pulled back onto the image, so every returned box lies within 0..1
+    return {"x": x, "y": y, "w": min(w, 1 - x), "h": min(h, 1 - y)}
+
+
 def entries_from(reads: list[dict], birth: date | None = None) -> dict:
     """The BookletRead answer from one or more reads of the same photo. The first read is the base; every other read
     can only add doubt, never remove it."""
@@ -340,7 +394,7 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
             "alternatives": dates[1:],
             "note": row.get("note") or (f"written in the {hv} table" if hv and vacc and hv not in (vacc, "other")
                                          and vacc != "other" else None),
-            "crop": dict(zip("xywh", [float(v) for v in (list(box) + [0, 0, 0, 0])[:4]])),
+            "crop": _crop(box),
         })
     person = next((rd.get("person") for rd in reads if (rd.get("person") or {}).get("birth_date_raw")
                    or (rd.get("person") or {}).get("canton")), None)
