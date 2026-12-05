@@ -79,11 +79,14 @@ TEXT = {
 SECOND_PERSON = {
     "de": {"immunodeficiency": "Haben Sie eine Immunschwäche oder nehmen Sie Medikamente, die das Immunsystem "
                                "schwächen?",
+           "conditions": "Welche Vorerkrankungen haben Sie? Wenn Sie keine haben, sagen Sie bitte Nein.",
            "pregnant": "Sind Sie schwanger?"},
     "fr": {"immunodeficiency": "Avez-vous une immunodéficience ou prenez-vous des médicaments immunosuppresseurs ?",
+           "conditions": "Quelles maladies chroniques avez-vous ? Si vous n'en avez aucune, dites non.",
            "pregnant": "Êtes-vous enceinte ?",
            "vaccination_record_available": "Avez-vous votre carnet de vaccination ?"},
     "en": {"immunodeficiency": "Do you have an immunodeficiency or take medicines that weaken the immune system?",
+           "conditions": "Which chronic conditions do you have? If you have none, please say no.",
            "pregnant": "Are you pregnant?",
            "vaccination_record_available": "Do you have your vaccination record?"},
 }
@@ -185,6 +188,18 @@ def _option(question: dict, yes: bool):
 
 def answer(question: dict, text: str):
     """The caller's direct answer to the question just asked, as (value,) or None if unclear."""
+    if question.get("field") == "conditions":
+        tokens = words(text)
+        if tokens and (set(tokens) <= NO
+                       or " ".join(tokens) in {"none of these", "keine davon", "aucune de ces précisions"}):
+            return ([],)
+        # The reader handles named conditions in free text. Also accept an option as spoken or its exact code.
+        choice = text.strip().rstrip(".!?").casefold()
+        for opt in question.get("options") or []:
+            code = opt["value"]
+            if choice and isinstance(code, str) and choice in (code.casefold(), opt["label"].casefold()):
+                return ([code],)
+        return None
     ws = set(words(text))
     said_no, said_yes = bool(ws & NO), bool(ws & YES)
     if said_no == said_yes:

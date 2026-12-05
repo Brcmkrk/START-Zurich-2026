@@ -8,6 +8,9 @@ IMMUNO_Q = {"field": "immunodeficiency", "text": "Hat die Person eine Immunschw�
                         {"value": "severe", "label": "Ja, schwer"}]}
 RECORD_Q = {"field": "vaccination_record_available", "text": "Liegt ein Impfausweis vor?",
             "options": [{"value": True, "label": "Ja"}, {"value": False, "label": "Nein (Status unbekannt)"}]}
+CONDITIONS_Q = {"field": "conditions", "text": "Hat die Person eine dieser chronischen Erkrankungen?",
+                "options": [{"value": "copd_severe", "label": "Schwere COPD"},
+                            {"value": "diabetes_type1_uncontrolled", "label": "Nicht ausreichend eingestellter Typ-1-Diabetes"}]}
 
 
 def cell(value, rule, reason=""):
@@ -47,6 +50,8 @@ class FakeReader:
             patient["immunodeficiency"] = "moderate"
         if "55 jahre" in low:
             patient["age_years"] = 55
+        if "ich habe eine schwere copd und schlecht eingestellten typ-1-diabetes" in low:
+            patient["conditions"] = ["copd_severe", "diabetes_type1_uncontrolled"]
         return {"patient": patient, "vaccines": vaccines}
 
 
@@ -66,16 +71,20 @@ class ScriptIO:
 
 
 class FakeEngine:
-    def __init__(self):
+    def __init__(self, ask_conditions=False):
         self.requests = []
+        self.ask_conditions = ask_conditions
 
     def __call__(self, req):
         self.requests.append(req)
-        return hz_result(req["patient"]["immunodeficiency"])
+        patient = req["patient"]
+        if self.ask_conditions and patient["immunodeficiency"] == "none" and patient["conditions"] is None:
+            return {"question": CONDITIONS_Q, "vaccines": []}
+        return hz_result(patient["immunodeficiency"])
 
 
-def call(lines, fixes=None):
-    io, engine, reader = ScriptIO(lines, fixes), FakeEngine(), FakeReader()
+def call(lines, fixes=None, ask_conditions=False):
+    io, engine, reader = ScriptIO(lines, fixes), FakeEngine(ask_conditions), FakeReader()
     c = Call("de", "ZH", reader, engine, io, log=lambda s: None)
     c.run()
     return c, io, engine, reader
@@ -132,6 +141,30 @@ class Parsing(unittest.TestCase):
 
 
 class Dialogue(unittest.TestCase):
+    def test_explicit_no_to_conditions_sends_empty_list(self):
+        for reply in ("Keine davon", "Nein.", "Aucune de ces précisions", "Non, rien.", "None of these", "No."):
+            with self.subTest(reply=reply):
+                _, _, engine, _ = call(["Gürtelrose. Ich bin 55.", "Nein.", reply], ask_conditions=True)
+                self.assertEqual([r["patient"]["conditions"] for r in engine.requests], [None, None, []])
+
+    def test_conditions_send_named_codes_as_a_list(self):
+        for reply, codes in (("Schwere COPD.", ["copd_severe"]),
+                             ("diabetes_type1_uncontrolled", ["diabetes_type1_uncontrolled"]),
+                             ("Ich habe eine schwere COPD und schlecht eingestellten Typ-1-Diabetes.",
+                              ["copd_severe", "diabetes_type1_uncontrolled"])):
+            with self.subTest(reply=reply):
+                _, io, engine, _ = call(["Gürtelrose. Ich bin 55.", "Nein.", reply], ask_conditions=True)
+                self.assertEqual(io.confirmed[-1]["conditions"], codes)
+                self.assertEqual([r["patient"]["conditions"] for r in engine.requests], [None, None, codes])
+
+    def test_bare_yes_to_conditions_asks_which_condition(self):
+        for reply in ("Ja.", "Oui.", "Yes."):
+            with self.subTest(reply=reply):
+                c, io, engine, _ = call(["Gürtelrose. Ich bin 55.", "Nein.", reply], ask_conditions=True)
+                self.assertEqual([r["patient"]["conditions"] for r in engine.requests], [None, None, None])
+                self.assertEqual(c.pending, CONDITIONS_Q)
+                self.assertIn("Welche Vorerkrankungen", io.said[-2])
+
     def test_scene_b_then_c_flip(self):
         c, io, engine, _ = call(["Es geht um die Gürtelrose. Ich bin 55.", "Nein. Nein, nichts.",
                                  "Ah, warten Sie. Ich nehme Methotrexat.", ""])
