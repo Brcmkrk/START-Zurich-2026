@@ -12,9 +12,9 @@
  */
 .cx {
   /* tokens: :root in styles/index.css, shared by every view */
-  font-family: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  font-family: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
   color: var(--ink);
-  font-feature-settings: "tnum" 1;
+  font-feature-settings: 'tnum' 1;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -93,23 +93,23 @@ main:has(> div:not([hidden]) > .cx) {
   padding: 0;
   list-style: none;
 }
-.cx-link[aria-current="page"] {
+.cx-link[aria-current='page'] {
   color: var(--accent-ink);
   font-weight: 700;
   text-decoration-color: var(--accent);
 }
-.cx-top [role="group"] {
+.cx-top [role='group'] {
   border: 1px solid var(--ink);
   border-radius: 0;
   background: var(--bg);
   padding: 0;
 }
-.cx-top [role="group"] button {
+.cx-top [role='group'] button {
   border-radius: 0;
   font-weight: 600;
   font-size: 14px;
 }
-.cx-top [role="group"] button[aria-pressed="true"] {
+.cx-top [role='group'] button[aria-pressed='true'] {
   background: var(--ink);
   color: #fff;
 }
@@ -129,9 +129,7 @@ main:has(> div:not([hidden]) > .cx) {
   font-size: 15px;
   font-weight: 650;
   cursor: pointer;
-  transition:
-    background 0.12s var(--ease),
-    color 0.12s var(--ease);
+  transition: background 0.12s var(--ease), color 0.12s var(--ease);
 }
 .cx-btn:hover {
   background: var(--accent-wash);
@@ -291,9 +289,7 @@ main:has(> div:not([hidden]) > .cx) {
   border-bottom: 1px solid var(--rule);
   padding: 16px 0;
   cursor: pointer;
-  transition:
-    background 0.12s var(--ease),
-    padding 0.12s var(--ease);
+  transition: background 0.12s var(--ease), padding 0.12s var(--ease);
 }
 .cx-example:hover {
   background: var(--accent-wash);
@@ -337,16 +333,12 @@ main:has(> div:not([hidden]) > .cx) {
 }
 .cx-reel::before {
   /* a slow blue light moving across the field */
-  content: "";
+  content: '';
   position: absolute;
   inset: -40% -60% auto auto;
   width: 120%;
   aspect-ratio: 1;
-  background: radial-gradient(
-    closest-side,
-    rgb(20 85 195 / 0.55),
-    transparent 70%
-  );
+  background: radial-gradient(closest-side, rgb(20 85 195 / 0.55), transparent 70%);
   animation: cx-drift 14s ease-in-out infinite alternate;
   pointer-events: none;
 }
@@ -393,24 +385,12 @@ main:has(> div:not([hidden]) > .cx) {
   width: 0.6em;
   height: 0.6em;
 }
-.cx-reel-a[data-tone="yes"] {
-  color: var(--on-yes);
-}
-.cx-reel-a[data-tone="cond"] {
-  color: var(--on-cond);
-}
-.cx-reel-a[data-tone="later"] {
-  color: var(--on-later);
-}
-.cx-reel-a[data-tone="open"] {
-  color: var(--on-open);
-}
-.cx-reel-a[data-tone="no"] {
-  color: var(--on-no);
-}
-.cx-reel-a[data-tone="stop"] {
-  color: var(--on-stop);
-}
+.cx-reel-a[data-tone='yes'] { color: var(--on-yes); }
+.cx-reel-a[data-tone='cond'] { color: var(--on-cond); }
+.cx-reel-a[data-tone='later'] { color: var(--on-later); }
+.cx-reel-a[data-tone='open'] { color: var(--on-open); }
+.cx-reel-a[data-tone='no'] { color: var(--on-no); }
+.cx-reel-a[data-tone='stop'] { color: var(--on-stop); }
 .cx-reel-foot {
   margin: auto 0 0;
   font-size: 14px;
@@ -476,14 +456,13 @@ main:has(> div:not([hidden]) > .cx) {
   padding: 0 2px;
   border: 0;
   border-radius: 0;
-  background: linear-gradient(var(--accent-wash), var(--accent-wash)) no-repeat
-    0 100% / 100% 0.42em;
+  background: linear-gradient(var(--accent-wash), var(--accent-wash)) no-repeat 0 100% / 100% 0.42em;
   box-shadow: inset 0 -3px 0 var(--accent);
   cursor: pointer;
   transition: background-size 0.18s var(--ease);
 }
 .cx-token:hover,
-.cx-token[aria-expanded="true"] {
+.cx-token[aria-expanded='true'] {
   background-size: 100% 100%;
 }
 .cx-token-pen {
@@ -499,7 +478,7 @@ main:has(> div:not([hidden]) > .cx) {
 }
 .cx-token:hover .cx-token-pen,
 .cx-token:focus-visible .cx-token-pen,
-.cx-token[aria-expanded="true"] .cx-token-pen {
+.cx-token[aria-expanded='true'] .cx-token-pen {
   opacity: 1;
 }
 .cx-case-edit {
@@ -533,7 +512,7 @@ main:has(> div:not([hidden]) > .cx) {
   transition: box-shadow 0.12s var(--ease);
 }
 .cx-chip:hover,
-.cx-chip[aria-expanded="true"] {
+.cx-chip[aria-expanded='true'] {
   box-shadow: inset 0 -2px 0 var(--ink);
 }
 .cx-chip-k {
@@ -605,7 +584,7 @@ main:has(> div:not([hidden]) > .cx) {
 .cx-seg button:first-child {
   margin-left: 0;
 }
-.cx-seg button[aria-pressed="true"] {
+.cx-seg button[aria-pressed='true'] {
   background: var(--ink);
   color: #fff;
 }
@@ -771,22 +750,22 @@ main:has(> div:not([hidden]) > .cx) {
   font-weight: 500;
   font-size: 13px;
 }
-.cx-status[data-tone="yes"] {
+.cx-status[data-tone='yes'] {
   color: var(--yes);
 }
-.cx-status[data-tone="cond"] {
+.cx-status[data-tone='cond'] {
   color: var(--cond);
 }
-.cx-status[data-tone="later"] {
+.cx-status[data-tone='later'] {
   color: var(--later);
 }
-.cx-status[data-tone="open"] {
+.cx-status[data-tone='open'] {
   color: var(--accent);
 }
-.cx-status[data-tone="no"] {
+.cx-status[data-tone='no'] {
   color: var(--no);
 }
-.cx-status[data-tone="stop"] {
+.cx-status[data-tone='stop'] {
   color: var(--stop);
 }
 
@@ -812,22 +791,22 @@ main:has(> div:not([hidden]) > .cx) {
   width: 13px;
   height: 13px;
 }
-.cx-key [data-tone="yes"] .cx-glyph {
+.cx-key [data-tone='yes'] .cx-glyph {
   color: var(--yes);
 }
-.cx-key [data-tone="cond"] .cx-glyph {
+.cx-key [data-tone='cond'] .cx-glyph {
   color: var(--cond);
 }
-.cx-key [data-tone="later"] .cx-glyph {
+.cx-key [data-tone='later'] .cx-glyph {
   color: var(--later);
 }
-.cx-key [data-tone="open"] .cx-glyph {
+.cx-key [data-tone='open'] .cx-glyph {
   color: var(--accent);
 }
-.cx-key [data-tone="no"] .cx-glyph {
+.cx-key [data-tone='no'] .cx-glyph {
   color: var(--no);
 }
-.cx-key [data-tone="stop"] .cx-glyph {
+.cx-key [data-tone='stop'] .cx-glyph {
   color: var(--stop);
 }
 
@@ -839,9 +818,7 @@ main:has(> div:not([hidden]) > .cx) {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-  transition:
-    background 0.25s var(--ease),
-    box-shadow 0.25s var(--ease);
+  transition: background 0.25s var(--ease), box-shadow 0.25s var(--ease);
 }
 .cx-cell[data-reform] {
   /* the 2027 rule starts here: a seam, not a wall */
@@ -903,27 +880,27 @@ main:has(> div:not([hidden]) > .cx) {
   background: var(--w);
   box-shadow: inset 4px 0 0 var(--c);
 }
-.cx-cell[data-tone="yes"] {
+.cx-cell[data-tone='yes'] {
   --c: var(--yes);
   --w: var(--yes-wash);
 }
-.cx-cell[data-tone="cond"] {
+.cx-cell[data-tone='cond'] {
   --c: var(--cond);
   --w: var(--cond-wash);
 }
-.cx-cell[data-tone="later"] {
+.cx-cell[data-tone='later'] {
   --c: var(--later);
   --w: var(--later-wash);
 }
-.cx-cell[data-tone="open"] {
+.cx-cell[data-tone='open'] {
   --c: var(--accent);
   --w: var(--accent-wash);
 }
-.cx-cell[data-tone="no"] {
+.cx-cell[data-tone='no'] {
   --c: var(--no);
   --w: var(--no-wash);
 }
-.cx-cell[data-tone="stop"] {
+.cx-cell[data-tone='stop'] {
   --c: var(--stop);
   --w: var(--stop-wash);
 }
@@ -990,7 +967,7 @@ main:has(> div:not([hidden]) > .cx) {
 
 /* a changed answer flashes once (an overlay, so the arrival animation never replays) and its word pops */
 .cx-cell[data-changed]::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 14px;
   right: 14px;
@@ -999,7 +976,7 @@ main:has(> div:not([hidden]) > .cx) {
   background: var(--ink);
 }
 .cx-cell[data-changed]::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   background: var(--flash);
@@ -1105,7 +1082,7 @@ main:has(> div:not([hidden]) > .cx) {
   gap: 10px;
   border-top: 2px solid var(--ink);
 }
-.cx-q[data-tone="open"] {
+.cx-q[data-tone='open'] {
   background: var(--accent);
   color: #fff;
   border-top-color: var(--accent);
@@ -1132,14 +1109,14 @@ main:has(> div:not([hidden]) > .cx) {
   font-size: 14px;
   opacity: 0.8;
 }
-.cx-q[data-tone="open"] :focus-visible {
+.cx-q[data-tone='open'] :focus-visible {
   outline-color: #fff;
 }
-.cx-q[data-tone="open"] .cx-select,
-.cx-q[data-tone="open"] .cx-input {
+.cx-q[data-tone='open'] .cx-select,
+.cx-q[data-tone='open'] .cx-input {
   border-color: #fff;
 }
-.cx-q[data-tone="open"] .cx-btn {
+.cx-q[data-tone='open'] .cx-btn {
   border-color: #fff;
   background: #fff;
   color: var(--accent-ink);
@@ -1231,7 +1208,7 @@ main:has(> div:not([hidden]) > .cx) {
   color: #fff;
   font-weight: 500;
 }
-.cx-q[data-tone="done"] .cx-q-text {
+.cx-q[data-tone='done'] .cx-q-text {
   font-size: 22px;
 }
 .cx-preview-note {
@@ -1373,7 +1350,7 @@ main:has(> div:not([hidden]) > .cx) {
   padding: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  font-family: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
 }
 .cx-sheet-dialog::backdrop {
   background: rgb(11 11 12 / 0.32);
@@ -1388,13 +1365,13 @@ main:has(> div:not([hidden]) > .cx) {
   }
 }
 /* Docked away from the answer it explains (EvidenceSheet place()). */
-.cx-sheet-dialog[data-dock="left"] {
+.cx-sheet-dialog[data-dock='left'] {
   margin: 0 auto 0 0;
   border-left: 0;
   border-right: 2px solid var(--ink);
   --slide: translateX(-24px);
 }
-.cx-sheet-dialog[data-dock="bottom"] {
+.cx-sheet-dialog[data-dock='bottom'] {
   margin: auto 0 0;
   width: 100vw;
   max-width: 100vw;
@@ -1404,7 +1381,7 @@ main:has(> div:not([hidden]) > .cx) {
   border-top: 2px solid var(--ink);
   --slide: translateY(24px);
 }
-html:has(.cx-sheet-dialog[data-dock="bottom"][open]) body {
+html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   padding-bottom: 60dvh;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1466,22 +1443,22 @@ html:has(.cx-sheet-dialog[data-dock="bottom"][open]) body {
   font-stretch: 112%;
   letter-spacing: -0.03em;
 }
-.cx-ev-answer[data-tone="open"] {
+.cx-ev-answer[data-tone='open'] {
   color: var(--accent);
 }
-.cx-ev-answer[data-tone="stop"] {
+.cx-ev-answer[data-tone='stop'] {
   color: var(--stop);
 }
-.cx-ev-answer[data-tone="yes"] {
+.cx-ev-answer[data-tone='yes'] {
   color: var(--yes);
 }
-.cx-ev-answer[data-tone="cond"] {
+.cx-ev-answer[data-tone='cond'] {
   color: var(--cond);
 }
-.cx-ev-answer[data-tone="later"] {
+.cx-ev-answer[data-tone='later'] {
   color: var(--later);
 }
-.cx-ev-answer[data-tone="no"] {
+.cx-ev-answer[data-tone='no'] {
   color: var(--no);
 }
 .cx-ev-reason {
@@ -1583,7 +1560,7 @@ html:has(.cx-sheet-dialog[data-dock="bottom"][open]) body {
   display: none;
 }
 .cx-tech-sum::before {
-  content: "";
+  content: '';
   width: 6px;
   height: 6px;
   border-right: 1.5px solid currentColor;
@@ -1643,10 +1620,7 @@ html:has(.cx-sheet-dialog[data-dock="bottom"][open]) body {
   }
   .cx-sheet {
     --fit: 1;
-    grid-template-columns: 13rem repeat(
-        var(--n),
-        calc((100cqi - 13rem) / min(var(--n), var(--fit)))
-      );
+    grid-template-columns: 13rem repeat(var(--n), calc((100cqi - 13rem) / min(var(--n), var(--fit))));
     width: max-content;
   }
   @container (min-width: 46rem) {
@@ -1847,10 +1821,11 @@ html:has(.cx-sheet-dialog[data-dock="bottom"][open]) body {
   font-weight: 600;
   cursor: pointer;
 }
-.cx-ps-bar .cx-lang button[aria-pressed="true"] {
+.cx-ps-bar .cx-lang button[aria-pressed='true'] {
   background: var(--ink);
   color: #fff;
 }
+
 
 /* ---------- one shell header and footer: as wide as the Impfberatung when it is the visible view ---------- */
 :has(> main > div:not([hidden]) > .cx) > :is(header, footer) {
@@ -2007,7 +1982,7 @@ html:has(.cx-sheet-dialog[data-dock="bottom"][open]) body {
 /* A soft shade at the top or bottom of the option list while more options lie beyond that edge. */
 .cx-opts::before,
 .cx-opts::after {
-  content: "";
+  content: '';
   display: block;
   flex: none;
   position: sticky;
