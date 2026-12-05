@@ -45,7 +45,8 @@ JR's university login). So the booklet photo leaves this device, to the universi
 commercial cloud service sees it. The engine, the counter's answers, voice and the phone agent stay on this device.
 
 - Why: a two-page photo is read in about 3-4 s there after warm-up (measured through the counter's backend on
-  5 Dec 2026), against 22-24 s for one read on the demo laptop (Cem's measurement on #19, battery, qwen3-vl:4b-instruct).
+  5 Dec 2026), against 22.0-23.9 s for one read per photo on a battery-powered laptop with qwen3-vl:4b-instruct (Cem's
+  measurement on #19).
 - What the screen says: the booklet step, the reading messages, the upload notice, the About page and the footer name a
   dedicated NVIDIA L40S GPU; the booklet step, the footer and the About page also say never on a commercial cloud.
   Build with `VITE_BOOKLET_READER=local` on a laptop that reads with its own Ollama; the screen then says the photo is
