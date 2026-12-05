@@ -1326,5 +1326,96 @@
       "T01": "Cantonal pharmacy vaccination permissions (26 cantons × 8 vaccine categories)"
     },
     "approvedLinksOnly": "Links are shown only to official pages listed in the source catalogue."
+  },
+  "evidenceLens": {
+    "title": "Original evidence",
+    "showInBooklet": "Show in booklet",
+    "showInBookletLabel": "Show {{record}} in the booklet",
+    "showAll": "Show all regions on this page",
+    "page": "Booklet page {{page}}",
+    "manualRecord": "Typed by the pharmacist: there is no booklet evidence for this entry.",
+    "close": "Close",
+    "viewerEmpty": "Choose “Show in booklet” on an entry to see where it was read.",
+    "field": {
+      "vaccine_name": "Vaccine name",
+      "administration_date": "Administration date",
+      "dose": "Dose",
+      "antigen": "Antigens",
+      "allergy": "Allergy",
+      "medical_note": "Medical note"
+    },
+    "value": "Value",
+    "location": "Location",
+    "originalText": "Original extracted text",
+    "correction": "Pharmacist correction",
+    "notRead": "not read",
+    "confirmValue": "Confirm value",
+    "correctValue": "Correct value",
+    "unreadable": "Unreadable",
+    "unknown": "Unknown",
+    "resetReview": "Undo",
+    "locate": "Locate manually",
+    "replaceMark": "Mark again",
+    "removeMark": "Remove mark",
+    "confirmEntry": "Confirm entry",
+    "review": {
+      "unreviewed": "Needs review",
+      "confirmed": "Confirmed by pharmacist",
+      "corrected": "Corrected by pharmacist",
+      "unreadable": "Unreadable",
+      "unknown": "Unknown"
+    },
+    "precision": {
+      "field": "Exact location of this value",
+      "record": "Only the whole entry is located",
+      "page": "Page known, location unavailable",
+      "multiple": "Several possible locations: check which one is meant",
+      "unavailable": "Location unavailable",
+      "manual": "Marked by pharmacist"
+    },
+    "origin": {
+      "reader": "region estimated by the booklet reader, not checked",
+      "ocr": "text region from text recognition",
+      "deterministic_match": "matched exactly to the recognised text",
+      "manual": "Marked by pharmacist"
+    },
+    "candidate": "possible location, not confirmed",
+    "unusable": {
+      "none_supplied": "The booklet reader gave no location for this entry.",
+      "invalid": "The location from the booklet reader lies outside the image and is not used.",
+      "orientation_unknown": "This photo carries a rotation tag, and the booklet reader does not say which orientation its location refers to, so no box is shown.",
+      "other_revision": "The location refers to another version of this image and is not shown.",
+      "image_missing": "The original image is no longer available (removed or replaced), so the evidence cannot be shown."
+    },
+    "manualHint": "A mark shows where you found the value. It does not confirm the value.",
+    "locatingHint": "Draw a rectangle around the {{target}} on the image, then confirm the region.",
+    "target": {
+      "record": "entry"
+    },
+    "evidenceKinds": "Booklet evidence shows what was written in the booklet. It does not prove that a vaccination recommendation is correct: the guideline, cantonal and insurance sources are listed with each result.",
+    "staleNote": "Values changed: the last assessment no longer applies. Run the assessment again.",
+    "notes": "Notes on this page",
+    "noteKind": {
+      "allergy": "Allergy note, needs clarification",
+      "other": "Note"
+    },
+    "announce": {
+      "selected": "{{record}} is shown in the booklet image.",
+      "marked": "Region marked by pharmacist."
+    },
+    "demo": {
+      "badge": "Demo",
+      "title": "Synthetic demonstration page",
+      "body": "Adds a generated booklet page with six labelled demo entries and one allergy note, to show every evidence situation. It contains no real data and nothing is sent anywhere.",
+      "load": "Load synthetic demo page",
+      "loaded": "Synthetic demo page added as page {{page}}.",
+      "failed": "The demo page could not be created in this browser.",
+      "field": "Demo: every value is located",
+      "record": "Demo: only the entry’s row is located",
+      "page": "Demo: page known, no location",
+      "missing": "Demo: the reader returned an empty location",
+      "multiple": "Demo: the same date appears twice",
+      "manual": "Demo: no location, mark it by hand"
+    }
   }
 }

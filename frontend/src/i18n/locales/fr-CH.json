@@ -1326,5 +1326,96 @@
       "T01": "Compétences cantonales de vaccination en pharmacie (26 cantons × 8 catégories de vaccins)"
     },
     "approvedLinksOnly": "Les liens ne sont affichés que vers des pages officielles du catalogue des sources."
+  },
+  "evidenceLens": {
+    "title": "Justificatif original",
+    "showInBooklet": "Afficher dans le carnet",
+    "showInBookletLabel": "Afficher {{record}} dans le carnet",
+    "showAll": "Afficher toutes les zones de cette page",
+    "page": "Carnet, page {{page}}",
+    "manualRecord": "Saisi par la pharmacie : aucun justificatif du carnet pour cette inscription.",
+    "close": "Fermer",
+    "viewerEmpty": "Choisissez « Afficher dans le carnet » sur une inscription pour voir où elle a été lue.",
+    "field": {
+      "vaccine_name": "Nom du vaccin",
+      "administration_date": "Date d’administration",
+      "dose": "Dose",
+      "antigen": "Antigènes",
+      "allergy": "Allergie",
+      "medical_note": "Remarque médicale"
+    },
+    "value": "Donnée",
+    "location": "Emplacement",
+    "originalText": "Texte initialement reconnu",
+    "correction": "Correction par le pharmacien ou la pharmacienne",
+    "notRead": "non reconnu",
+    "confirmValue": "Confirmer la donnée",
+    "correctValue": "Corriger la donnée",
+    "unreadable": "Illisible",
+    "unknown": "Inconnu",
+    "resetReview": "Annuler",
+    "locate": "Repérer manuellement",
+    "replaceMark": "Repérer à nouveau",
+    "removeMark": "Supprimer le repère",
+    "confirmEntry": "Confirmer l’inscription",
+    "review": {
+      "unreviewed": "Vérification nécessaire",
+      "confirmed": "Confirmé par le pharmacien ou la pharmacienne",
+      "corrected": "Corrigé par le pharmacien ou la pharmacienne",
+      "unreadable": "Illisible",
+      "unknown": "Inconnu"
+    },
+    "precision": {
+      "field": "Emplacement exact de cette donnée",
+      "record": "Seule l’inscription entière est localisée",
+      "page": "Page connue, emplacement indisponible",
+      "multiple": "Plusieurs emplacements possibles : vérifiez lequel est concerné",
+      "unavailable": "Emplacement indisponible",
+      "manual": "Repéré par le pharmacien ou la pharmacienne"
+    },
+    "origin": {
+      "reader": "zone estimée par le lecteur du carnet, non vérifiée",
+      "ocr": "zone de texte issue de la reconnaissance",
+      "deterministic_match": "associée exactement au texte reconnu",
+      "manual": "Repéré par le pharmacien ou la pharmacienne"
+    },
+    "candidate": "emplacement possible, non confirmé",
+    "unusable": {
+      "none_supplied": "Le lecteur du carnet n’a fourni aucun emplacement pour cette inscription.",
+      "invalid": "L’emplacement fourni par le lecteur du carnet se trouve hors de l’image et n’est pas utilisé.",
+      "orientation_unknown": "Cette photo contient une indication de rotation et le lecteur du carnet n’indique pas à quelle orientation son emplacement se rapporte : aucun cadre n’est donc affiché.",
+      "other_revision": "L’emplacement se rapporte à une autre version de cette image et n’est pas affiché.",
+      "image_missing": "L’image originale n’est plus disponible (supprimée ou remplacée) : le justificatif ne peut pas être affiché."
+    },
+    "manualHint": "Un repère indique où vous avez trouvé la donnée. Il ne la confirme pas.",
+    "locatingHint": "Tracez un rectangle autour de l’élément « {{target}} » sur l’image, puis confirmez la zone.",
+    "target": {
+      "record": "inscription"
+    },
+    "evidenceKinds": "Le justificatif du carnet montre ce qui y est inscrit. Il ne prouve pas qu’une recommandation de vaccination est correcte : les sources des directives, du canton et de l’assurance figurent avec chaque résultat.",
+    "staleNote": "Données modifiées : la dernière évaluation ne s’applique plus. Relancez l’évaluation.",
+    "notes": "Remarques sur cette page",
+    "noteKind": {
+      "allergy": "Remarque d’allergie, à clarifier",
+      "other": "Remarque"
+    },
+    "announce": {
+      "selected": "{{record}} est affiché dans l’image du carnet.",
+      "marked": "Zone repérée par le pharmacien ou la pharmacienne."
+    },
+    "demo": {
+      "badge": "Démo",
+      "title": "Page de démonstration synthétique",
+      "body": "Ajoute une page de carnet générée avec six inscriptions de démonstration signalées et une remarque d’allergie, pour montrer chaque situation de justificatif. Elle ne contient aucune donnée réelle et rien n’est envoyé.",
+      "load": "Charger la page de démonstration",
+      "loaded": "Page de démonstration ajoutée comme page {{page}}.",
+      "failed": "La page de démonstration n’a pas pu être créée dans ce navigateur.",
+      "field": "Démo : chaque donnée est localisée",
+      "record": "Démo : seule la ligne de l’inscription est localisée",
+      "page": "Démo : page connue, aucun emplacement",
+      "missing": "Démo : le lecteur a renvoyé un emplacement vide",
+      "multiple": "Démo : la même date figure deux fois",
+      "manual": "Démo : aucun emplacement, à repérer à la main"
+    }
   }
 }
