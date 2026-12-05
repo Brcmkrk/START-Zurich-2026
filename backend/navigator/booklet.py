@@ -11,7 +11,9 @@ Providers, chosen by environment. Everything runs on this machine: the case part
 setting turns that off.
   BOOKLET_PROVIDER=ollama (default): a local Ollama server's native chat API (BOOKLET_BASE_URL, default
       http://127.0.0.1:11434), BOOKLET_MODELS comma separated, one model per read, run one after the other (default
-      LOCAL_MODELS), BOOKLET_NUM_CTX (default 4096). Each page of the spread is read on its own at 1024 px
+      LOCAL_MODELS), BOOKLET_NUM_PREDICT (default: a page filled to PAGE_ROWS rows, twice that for a whole spread),
+      BOOKLET_NUM_CTX (default BOOKLET_NUM_PREDICT plus 3072), BOOKLET_TIMEOUT (seconds for one model call, default
+      300; the answer is streamed, and a call that runs past this or repeats itself is stopped). Each page of the spread is read on its own at 1024 px
       (BOOKLET_SPLIT=0 and BOOKLET_MAX_SIDE change that), then again at 1400 px, and every entry the two reads
       disagree on is unclear (BOOKLET_SECOND_READ=0 keeps the first read only, at about half the time).
       Splitting needs Pillow (pip install pillow); without Pillow the whole photo is read and every entry is marked
@@ -33,6 +35,7 @@ import os
 import re
 import ipaddress
 import socket
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -207,7 +210,13 @@ def _openai_read(model: str, image: bytes, media_type: str) -> dict:
     req = urllib.request.Request(url, json.dumps(body).encode(), {
         "Content-Type": "application/json", "Authorization": "Bearer " + os.environ.get("BOOKLET_API_KEY", "none")})
     with _open(req, float(os.environ.get("BOOKLET_TIMEOUT", "120"))) as resp:
-        return _json_of(json.loads(resp.read())["choices"][0]["message"]["content"])
+        out = _json_of(json.loads(resp.read())["choices"][0]["message"]["content"])
+    # the boxes a model draws are not used, as on the Ollama path: on real photos they came back as corners instead of
+    # x, y, w, h and, read either way, drifted down the table by half a row per row (Bora, #82)
+    for r in out.get("rows") or []:
+        if isinstance(r, dict):
+            r["box"] = None
+    return out
 
 
 # The local reader. Measured on the 12 pack photos with gemma4:e4b (5 Dec 2026): the time went to thinking tokens
@@ -306,14 +315,72 @@ def _ollama_chat(model: str, image: bytes, page: bool) -> dict:
     for k in ("num_gpu", "num_thread"):  # optional: GPU layers and CPU threads, when Ollama's own choice is poor
         if os.environ.get("BOOKLET_" + k.upper()):
             opts[k] = int(os.environ["BOOKLET_" + k.upper()])
-    body = {"model": model, "stream": False, "format": _local_schema(page), "think": False, "options": opts,
+    body = {"model": model, "stream": True, "format": _local_schema(page), "think": False, "options": opts,
             "messages": [{"role": "user", "content": _local_prompt(page), "images": [base64.b64encode(image).decode()]}]}
     req = urllib.request.Request(url + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with _open(req, float(os.environ.get("BOOKLET_TIMEOUT", "300"))) as resp:
-        r = json.loads(resp.read())
-    if r.get("done_reason") == "length":
+    limit = float(os.environ.get("BOOKLET_TIMEOUT", "300"))
+    content = _stream(req, limit)
+    if content is None:
         raise ValueError(f"the reader's output was cut off at {cap} tokens")
-    return _json_of(r["message"]["content"])
+    return _json_of(content)
+
+
+def _repeating(text: str, rows: int = 12, reps: int = 4, shortest: int = 40, longest: int = 1200) -> bool:
+    """The text ends in one stretch written over and over: a model caught in a loop (Bora, #82: qwen3-vl:4b looped
+    past 2,800 tokens on one spread). A real page can repeat a row: several illegible doses of one product give
+    identical rows, and the most filled lines in one printed table of the data-pack booklets (the organisers' new ones
+    included) is 10. So the repeats must hold at least `rows` objects (a schema row is one object; 12 is more than a
+    full table) and number at least `reps`: one row looping is stopped after 12 rows, a cycle of 5 rows after 4
+    cycles. `longest` (characters) bounds the cycle: about 10 schema rows, caught well below the token cap."""
+    for p in range(shortest, min(longest, len(text) // reps) + 1):
+        tail = text[-p:]
+        n = max(reps, -(-rows // max(1, tail.count("{"))))
+        if n * p > len(text):
+            continue
+        if all(text[-(k + 1) * p:-k * p] == tail for k in range(1, n)):
+            return True
+    return False
+
+
+def _stream(req: urllib.request.Request, limit: float) -> str | None:
+    """The model's answer, read as Ollama streams it. Stops the call when it runs past `limit` seconds in all or
+    starts repeating itself, so a stuck read fails in minutes instead of running to the token cap at a few tokens
+    a second; returns None when the output was cut at the token cap. One JSON object per line; a server that answers
+    in one piece (stream off) sends one object, which may span several lines, and is parsed whole."""
+    start = time.monotonic()
+    parts: list[str] = []
+    checked = 0
+    reason = None
+    with _open(req, limit) as resp:
+        lines = iter(resp)
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+            except ValueError:
+                r = json.loads(line + b"".join(lines))  # one object over several lines, e.g. pretty-printed
+                if r.get("error"):
+                    raise RuntimeError(f"the reader failed: {r['error']}")
+                parts.append((r.get("message") or {}).get("content") or "")
+                reason = r.get("done_reason") or reason
+                break
+            if r.get("error"):
+                raise RuntimeError(f"the reader failed: {r['error']}")
+            parts.append((r.get("message") or {}).get("content") or "")
+            reason = r.get("done_reason") or reason
+            if r.get("done"):
+                break
+            if time.monotonic() - start > limit:
+                raise TimeoutError(f"the reader took longer than {limit:.0f} s")
+            text = "".join(parts)
+            if len(text) - checked >= 64:
+                checked = len(text)
+                if _repeating(text):
+                    raise ValueError("the reader repeated itself and was stopped")
+    if reason == "length":
+        return None
+    return "".join(parts)
 
 
 def _ollama_read(model: str, image: bytes, media_type: str, max_side: int | None = None) -> dict:
@@ -420,6 +487,37 @@ def _vaccine(row: dict) -> tuple[str | None, str | None]:
     if comp:
         return product, DOSE_ALIASES.get(comp, comp)
     return (hv, hv) if hv else (None, None)
+
+
+_LOT = re.compile(r"(?:lot|ch\.?-?\s?b\.?|charge|batch)\s*(?:no\.?|nr\.?)?\s*[:.#]?\s*(.+)", re.I)
+_EXP = re.compile(r"(?:exp(?:iry)?|verw(?:endbar)?\.?\s*bis|use\s+by)\s*[:.]?\s*(.+)", re.I)
+_STICKER_FIELD = re.compile(r"[\r\n]+|\s(?=(?:lot|exp)\b\s*[:.])", re.I)
+
+
+def _sticker(row: dict) -> dict:
+    """A sticker copied whole into the product (name line, antigen line, 'Lot: ...', 'EXP: ...'), as qwen3-vl did
+    in 7 of 7 rows of a real spread (Bora, #82): the name is the first line the product list knows, else the first
+    line; lot and expiry come from their own lines when the reader left them empty. The full text stays as
+    product_text."""
+    text = row.get("product_raw") or ""
+    parts = [x.strip() for x in _STICKER_FIELD.split(text) if x and x.strip()]
+    if len(parts) <= 1:
+        return row
+    names, lot, exp = [], None, None
+    for x in parts:
+        if (m := _LOT.fullmatch(x)) and lot is None:
+            lot = m.group(1).strip()
+        elif (m := _EXP.fullmatch(x)) and exp is None:
+            exp = m.group(1).strip()
+        else:
+            names.append(x)
+    known = [x for x in names if resolve_dose_name(re.sub(r"[()\[\]]", " ", x))]
+    out = {**row, "product_raw": (known or names or [""])[0], "product_text": text}
+    if lot and not row.get("lot"):
+        out["lot"], out["sticker"] = lot, True
+    if exp and not row.get("expiry_raw"):
+        out["expiry_raw"] = exp
+    return out
 
 
 _DITTO = re.compile(r"[\"'″〃„“”]+|dito|ditto|detto|idem|id\.?|dto\.?|do\.?|ebenso", re.I)
@@ -556,9 +654,9 @@ def entries_from(reads: list[dict], birth: date | None = None) -> dict:
     """The BookletRead answer from one or more reads of the same photo. The first read is the base; every other read
     can only add doubt, never remove it."""
     base = reads[0]
-    rows = _ditto([r for r in base.get("rows") or [] if (r.get("date_raw") or r.get("product_raw"))])
+    rows = _ditto([_sticker(r) for r in base.get("rows") or [] if (r.get("date_raw") or r.get("product_raw"))])
     birth = birth or _birth(reads)
-    others = [_match(rows, _ditto([r for r in rd.get("rows") or []])) for rd in reads[1:]]
+    others = [_match(rows, _ditto([_sticker(r) for r in rd.get("rows") or []])) for rd in reads[1:]]
     # one date on the photo that only reads month first (03/14/2018) means whoever wrote there writes month first
     photo_month_first = any(_month_first(r.get("date_raw") or "", birth, False)[2] for r in rows)
     # a slash date among dotted dates was written by someone else, maybe abroad, where the month may come first

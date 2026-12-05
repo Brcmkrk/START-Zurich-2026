@@ -40,6 +40,10 @@ def log_decision(req: dict, out: dict) -> None:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
+ROUTES = [("GET", "/api/meta"), ("POST", "/api/decide"), ("POST", "/api/ask"), ("POST", "/api/booklet/read"),
+          ("GET", "/api/voice/status"), ("POST", "/api/voice/transcribe")]
+
+
 def handle(method: str, path: str, body: bytes | None, content_type: str | None = None) -> tuple[int, dict]:
     """Pure routing function, so tests can call it without a socket. Any unexpected error still answers in the
     contract's error shape (500), so a client never sees a dropped connection."""
@@ -50,7 +54,14 @@ def handle(method: str, path: str, body: bytes | None, content_type: str | None 
 
 
 def _route(method: str, path: str, body: bytes | None, content_type: str | None = None) -> tuple[int, dict]:
-    path = path.split("?", 1)[0].rstrip("/")
+    path = path.split("?", 1)[0].rstrip("/") or "/"
+    if method == "GET" and path in ("/", "/api"):
+        # A browser opened on the engine's own port: say what this server is and where the app runs.
+        return 200, {"service": "navigator decision engine",
+                     "table_loaded": _table() is not None,
+                     "routes": [f"{m} {r}" for m, r in ROUTES],
+                     "app": "The pharmacist app is the frontend: from frontend/, run `npm run dev` and open "
+                            "http://localhost:5173 (it proxies /api to this server)."}
     if method == "GET" and path == "/api/meta":
         return 200, meta(_table())
     if method == "POST" and path == "/api/decide":
@@ -107,11 +118,13 @@ def _route(method: str, path: str, body: bytes | None, content_type: str | None 
             return 503, {"error": {"code": "voice_unavailable", "message": str(e), "field": None}}
         except ValueError as e:
             return 400, {"error": {"code": "invalid_audio", "message": str(e), "field": "audio"}}
-    return 404, {"error": {"code": "not_found", "message": f"No route {method} {path}.", "field": None}}
+    return 404, {"error": {"code": "not_found",
+                           "message": f"No route {method} {path}. Routes: {', '.join(f'{m} {r}' for m, r in ROUTES)}.",
+                           "field": None}}
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _send(self, status: int, payload: dict):
+    def _send(self, status: int, payload: dict, body: bool = True):
         data = json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -119,13 +132,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
-        self.wfile.write(data)
+        if body:
+            self.wfile.write(data)
 
     def do_OPTIONS(self):
         self._send(204, {})
 
     def do_GET(self):
         self._send(*handle("GET", self.path, None))
+
+    def do_HEAD(self):
+        self._send(*handle("GET", self.path, None), body=False)
 
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
