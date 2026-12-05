@@ -11,6 +11,7 @@ the button was pressed and the Operator's last typed line.
 from __future__ import annotations
 
 import queue
+import sys
 import threading
 import time
 import warnings
@@ -159,7 +160,7 @@ class Desk:
         # a silent speaker delivers no loopback data, and soundcard warns about every gap: not news while we wait
         warnings.filterwarnings("ignore", message="data discontinuity")
         try:
-            with mic.recorder(samplerate=rate, channels=1, blocksize=blocks) as rec:
+            with mic.recorder(samplerate=rate, channels=1, blocksize=None if sys.platform == "darwin" else blocks) as rec:
                 while not stop.is_set():
                     block = rec.record(numframes=blocks)
                     recent = (recent + [float((block ** 2).mean()) ** 0.5 > RING_LEVEL])[-30:]
