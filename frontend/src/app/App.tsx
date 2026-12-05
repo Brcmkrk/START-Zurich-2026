@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppHeader } from '../components/layout/AppHeader';
 import { AppFooter } from '../components/layout/AppFooter';
+import { ApiTargetWarning } from '../components/layout/ApiTargetWarning';
 import { SkipLink } from '../components/layout/SkipLink';
 import { AssessmentPage } from '../features/assessment/AssessmentPage';
 import { SourcesPage } from '../features/sources/SourcesPage';
@@ -33,6 +34,7 @@ export function App() {
       <SkipLink targetId="main" />
       <AppHeader view={view} onNavigate={navigate} />
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:py-8">
+        <ApiTargetWarning />
         <div hidden={view !== 'assessment'}>
           <AssessmentPage key={sessionId} />
         </div>

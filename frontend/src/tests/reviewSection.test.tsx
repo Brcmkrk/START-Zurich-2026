@@ -123,8 +123,8 @@ describe('ReviewSection (section 5)', () => {
     for (const id of ESSENTIAL_SAFETY_QUESTIONS) values.safety[id] = 'unknown';
     renderReview(values);
     expect(missingRequired(values).some((m) => m.path.startsWith('safety.'))).toBe(false);
-    // Each answer reads "Unknown" and carries the Unknown tag (text, not colour only).
-    expect(screen.getAllByText(t('review.tag.unknown')).length).toBe(2 * ESSENTIAL_SAFETY_QUESTIONS.length);
+    // Each answer reads "Unknown" once, as the marked tag (text, not colour only), not "Unknown Unknown".
+    expect(screen.getAllByText(t('review.tag.unknown')).length).toBe(ESSENTIAL_SAFETY_QUESTIONS.length);
     expect(screen.queryByText(t('review.notAnswered'))).not.toBeInTheDocument();
   });
 

@@ -3,7 +3,11 @@
     "name": "VaxGuide CH",
     "subtitle": "Navigateur de vaccination en pharmacie",
     "skipToContent": "Aller au contenu",
-    "prototypeBadge": "Prototype"
+    "prototypeBadge": "Prototype",
+    "remoteApi": {
+      "title": "Attention : le service d’évaluation ne fonctionne pas sur cet appareil",
+      "body": "Cette version envoie les données à {{base}}. Les données des patients quitteraient donc cet appareil. En pharmacie, utilisez uniquement un service local."
+    }
   },
   "nav": {
     "label": "Navigation principale",
@@ -37,7 +41,7 @@
   },
   "assessment": {
     "title": "Nouvelle évaluation",
-    "intro": "Cinq sections courtes : historique vaccinal, vérification, personne, sécurité, évaluation. Objectif : environ 30 secondes.",
+    "intro": "Cinq sections courtes : historique vaccinal, vérification, personne, sécurité, évaluation.",
     "clear": "Effacer l’évaluation",
     "submit": "Évaluer",
     "submitting": "Évaluation en cours …",
@@ -95,6 +99,10 @@
       "caseDate": "Date du cas ({{date}})",
       "demoDate": "Démonstration : {{date}}",
       "note": "Données à jour au {{dataset}}. Le nouveau cadre de remboursement s’applique dès le {{framework}}. Le service d’évaluation détermine les règles applicables à cette date."
+    },
+    "voice": {
+      "show": "Ouvrir la saisie vocale (locale)",
+      "hide": "Fermer la saisie vocale"
     }
   },
   "history": {
@@ -219,7 +227,7 @@
     "doctor_needed": "Avis médical nécessaire",
     "followup_doses_only": "Doses de suivi uniquement",
     "covered_pharmacy": "Pris en charge (pharmacie)",
-    "covered_with_medical_order": "Pris en charge sur ordonnance médicale",
+    "covered_with_medical_order": "Pris en charge sur prescription médicale",
     "not_covered": "Non pris en charge",
     "same_visit_ok": "Possible lors de la même visite"
   },
@@ -391,7 +399,7 @@
     "title": "À propos de VaxGuide CH",
     "purpose": "VaxGuide CH aide les pharmaciennes et pharmaciens à clarifier rapidement, sources à l’appui, le statut vaccinal, la possibilité de vacciner en pharmacie et la prise en charge par l’assurance obligatoire des soins (AOS).",
     "prototypeTitle": "Prototype",
-    "prototype": "Développé lors du START Hack League Zurich 2026 pour le défi GSK. Données de patients fictives uniquement. Ce n’est pas un service officiel. La décision revient toujours au professionnel de santé.",
+    "prototype": "Prototype développé lors du START Hack League Zurich 2026. Données de patients fictives uniquement. Ce n’est pas un service officiel. La décision revient toujours au professionnel de santé.",
     "privacyTitle": "Protection des données",
     "privacy": "Les données restent uniquement dans la mémoire de cette fenêtre du navigateur. Seule la langue choisie est enregistrée. Aucun service d’analyse ou de suivi.",
     "translationsTitle": "Traductions",
@@ -457,13 +465,13 @@
     }
   },
   "demoScenario": {
-    "A": "A : Vaccins combinés historiques",
-    "B": "B : Date et série incomplètes",
-    "C": "C : Note d’allergie incertaine",
-    "D": "D : Documentation FSME incomplète",
-    "E": "E : Vaccins combinés et notes en français",
-    "F": "F : Vaccin sur la mauvaise page",
-    "G": "G : Même page importée deux fois",
+    "A": "Vaccins combinés historiques",
+    "B": "Date et série incomplètes",
+    "C": "Note d’allergie incertaine",
+    "D": "Documentation FSME incomplète",
+    "E": "Vaccins combinés et notes en français",
+    "F": "Vaccin sur la mauvaise page",
+    "G": "Même page importée deux fois",
     "synthetic": "Données de démonstration synthétiques, non lues dans un vrai carnet de vaccination."
   },
   "unsent": {
@@ -647,7 +655,7 @@
     },
     "safety": {
       "title": "Questions de santé et de sécurité",
-      "description": "Répondre par Oui, Non ou Inconnu. Rien n’est présélectionné."
+      "description": "D’abord les questions essentielles, les autres seulement si nécessaire."
     },
     "final": {
       "title": "Vérifier et évaluer",

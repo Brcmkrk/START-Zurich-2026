@@ -156,8 +156,8 @@ export function RecordEditor({ record, mode, assessmentDate, onSave, onCancel }:
   const hasImage = Boolean(record.meta.image_id);
 
   const fields = (
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-      <div className="sm:col-span-2">
+    <div className="grid min-w-0 gap-3 @xl:grid-cols-2">
+      <div className="@xl:col-span-2">
         <Field id={ids.category} label={t('records.editor.category')} error={errors.category} required>
           <div className="relative">
             <select
@@ -213,7 +213,7 @@ export function RecordEditor({ record, mode, assessmentDate, onSave, onCancel }:
         />
       </Field>
 
-      <div className="sm:col-span-2">
+      <div className="@xl:col-span-2">
         <ChoiceGroup
           name={`${base}-precision`}
           legend={t('records.editor.precisionLegend')}
@@ -253,7 +253,7 @@ export function RecordEditor({ record, mode, assessmentDate, onSave, onCancel }:
         <TextInput id={ids.note} value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
       </Field>
 
-      <div className="sm:col-span-2">
+      <div className="@xl:col-span-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-semibold text-ink">{t('records.editor.antigens')}</span>
           <span className="text-ink-muted">{selectedAntigens || t('records.editor.antigensNone')}</span>
@@ -270,7 +270,7 @@ export function RecordEditor({ record, mode, assessmentDate, onSave, onCancel }:
         <fieldset id={ids.antigens} hidden={!antigensOpen} className="mt-1 min-w-0">
           <legend className="sr-only">{t('records.editor.antigens')}</legend>
           <p className="mb-1 text-[15px] leading-snug text-ink-muted">{t('records.editor.antigensHint')}</p>
-          <div className="grid grid-cols-2 gap-x-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-3 @xl:grid-cols-3">
             {ANTIGEN_IDS.map((a) => {
               const id = `${ids.antigens}-${a}`;
               return (
@@ -301,14 +301,14 @@ export function RecordEditor({ record, mode, assessmentDate, onSave, onCancel }:
       role="group"
       aria-labelledby={ids.title}
       onKeyDown={onKeyDown}
-      className="rounded-md border border-line-strong bg-surface p-3 md:p-4"
+      className="@container rounded-md border border-line-strong bg-surface p-3 md:p-4"
     >
       <h3 id={ids.title} className="mb-2 font-semibold text-ink">
         {mode === 'add' ? t('records.editor.addTitle') : t('records.editor.editTitle')}
       </h3>
 
       {record.meta.origin === 'extracted' && (record.meta.extracted_text || record.original_date_text) && (
-        <dl className="mb-3 grid gap-x-4 gap-y-1 text-[15px] leading-snug sm:grid-cols-[auto_minmax(0,1fr)]">
+        <dl className="mb-3 grid gap-x-4 gap-y-1 text-[15px] leading-snug @md:grid-cols-[auto_minmax(0,1fr)]">
           {record.meta.extracted_text && (
             <>
               <dt className="text-ink-muted">{t('records.details.extractedText')}</dt>
@@ -325,7 +325,7 @@ export function RecordEditor({ record, mode, assessmentDate, onSave, onCancel }:
       )}
 
       {hasImage ? (
-        <div className="grid gap-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] md:gap-4">
+        <div className="grid gap-3 @3xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] @3xl:gap-4">
           <RecordImageViewer imageId={record.meta.image_id} page={record.source_page} region={record.meta.region} />
           {fields}
         </div>

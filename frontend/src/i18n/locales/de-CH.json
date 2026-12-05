@@ -3,7 +3,11 @@
     "name": "VaxGuide CH",
     "subtitle": "Impf-Navigator für Apotheken",
     "skipToContent": "Zum Inhalt springen",
-    "prototypeBadge": "Prototyp"
+    "prototypeBadge": "Prototyp",
+    "remoteApi": {
+      "title": "Achtung: Der Beurteilungsdienst läuft nicht auf diesem Gerät",
+      "body": "Diese Version sendet die Angaben an {{base}}. Patientenangaben würden damit dieses Gerät verlassen. Für den Einsatz in der Apotheke nur einen lokalen Dienst verwenden."
+    }
   },
   "nav": {
     "label": "Hauptnavigation",
@@ -37,7 +41,7 @@
   },
   "assessment": {
     "title": "Neue Beurteilung",
-    "intro": "Fünf kurze Abschnitte: Impfverlauf, Überprüfung, Person, Sicherheit, Beurteilung. Ziel: rund 30 Sekunden.",
+    "intro": "Fünf kurze Abschnitte: Impfverlauf, Überprüfung, Person, Sicherheit, Beurteilung.",
     "clear": "Beurteilung löschen",
     "submit": "Beurteilen",
     "submitting": "Wird beurteilt …",
@@ -95,6 +99,10 @@
       "caseDate": "Stichtag der Fallstudie ({{date}})",
       "demoDate": "Demonstration: {{date}}",
       "note": "Datenstand {{dataset}}. Die neue Vergütungsregelung gilt ab {{framework}}. Welche Regeln für dieses Datum gelten, entscheidet der Beurteilungsdienst."
+    },
+    "voice": {
+      "show": "Spracheingabe (lokal) öffnen",
+      "hide": "Spracheingabe schliessen"
     }
   },
   "history": {
@@ -219,7 +227,7 @@
     "doctor_needed": "Ärztliche Abklärung nötig",
     "followup_doses_only": "Nur Folgedosen",
     "covered_pharmacy": "Übernommen (Apotheke)",
-    "covered_with_medical_order": "Übernommen mit ärztlicher Verordnung",
+    "covered_with_medical_order": "Übernommen mit ärztlicher Anordnung",
     "not_covered": "Nicht übernommen",
     "same_visit_ok": "Am gleichen Termin möglich"
   },
@@ -391,7 +399,7 @@
     "title": "Über VaxGuide CH",
     "purpose": "VaxGuide CH unterstützt Apothekerinnen und Apotheker dabei, Impfstatus, Impfmöglichkeit in der Apotheke und Kostenübernahme durch die Grundversicherung (OKP) rasch und mit Quellenangabe zu klären.",
     "prototypeTitle": "Prototyp",
-    "prototype": "Entwickelt am START Hack League Zürich 2026 für die GSK-Challenge. Nur fiktive Patientendaten. Kein offizieller Dienst. Die Entscheidung trifft immer die Fachperson.",
+    "prototype": "Prototyp, entwickelt am START Hack League Zürich 2026. Nur fiktive Patientendaten. Kein offizieller Dienst. Die Entscheidung trifft immer die Fachperson.",
     "privacyTitle": "Datenschutz",
     "privacy": "Angaben bleiben nur im Arbeitsspeicher dieses Browserfensters. Gespeichert wird nur die gewählte Sprache. Keine Analyse- oder Tracking-Dienste.",
     "translationsTitle": "Übersetzungen",
@@ -457,13 +465,13 @@
     }
   },
   "demoScenario": {
-    "A": "A: Historische Kombinationsimpfstoffe",
-    "B": "B: Unvollständiges Datum und Impfserie",
-    "C": "C: Unsichere Allergie-Notiz",
-    "D": "D: Unvollständige FSME-Dokumentation",
-    "E": "E: Kombinationsimpfstoffe und französische Notizen",
-    "F": "F: Impfung auf der falschen Seite",
-    "G": "G: Dieselbe Seite zweimal hochgeladen",
+    "A": "Historische Kombinationsimpfstoffe",
+    "B": "Unvollständiges Datum und Impfserie",
+    "C": "Unsichere Allergie-Notiz",
+    "D": "Unvollständige FSME-Dokumentation",
+    "E": "Kombinationsimpfstoffe und französische Notizen",
+    "F": "Impfung auf der falschen Seite",
+    "G": "Dieselbe Seite zweimal hochgeladen",
     "synthetic": "Synthetische Demonstrationsdaten, nicht aus einem echten Impfausweis gelesen."
   },
   "unsent": {
@@ -647,7 +655,7 @@
     },
     "safety": {
       "title": "Gesundheits- und Sicherheitsfragen",
-      "description": "Mit Ja, Nein oder Unbekannt antworten. Nichts ist vorausgewählt."
+      "description": "Zuerst die wichtigsten Fragen, weitere Fragen nur bei Bedarf."
     },
     "final": {
       "title": "Prüfen und beurteilen",

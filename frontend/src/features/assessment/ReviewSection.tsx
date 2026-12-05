@@ -166,14 +166,11 @@ export function ReviewSection({ pending, serviceUnavailable, onGoTo }: ReviewSec
         {answered.map((id) => {
           const value = values.safety[id] ?? '';
           const essential = ESSENTIAL_SAFETY_QUESTIONS.includes(id);
-          const tag = !value ? (
-            essential ? <Tag level="required" /> : <Tag level="optional" />
-          ) : value === 'unknown' ? (
-            <Tag level="unknown" />
-          ) : undefined;
+          // "Unknown" is shown once, as the marked tag; repeating it as text read "Unknown Unknown".
+          const tag = !value ? essential ? <Tag level="required" /> : <Tag level="optional" /> : undefined;
           return (
             <Row key={id} label={t(`review.safety.${id}`)} tag={tag}>
-              {answerText(t, id, value)}
+              {value === 'unknown' ? <Tag level="unknown" /> : answerText(t, id, value)}
               {id === 'immunodeficiency' && value === 'yes' && (
                 <span className="text-ink-muted">
                   {' '}
@@ -192,7 +189,8 @@ export function ReviewSection({ pending, serviceUnavailable, onGoTo }: ReviewSec
 
       {missing.length > 0 ? (
         <Alert tone="warning" title={t('review.missingTitle', { count: missing.length })}>
-          <ul className="space-y-1">
+          {/* Extra space so a tag that wraps under its link is not read as belonging to the next item. */}
+          <ul className="space-y-3">
             {missing.map((m) => (
               <li key={`${m.path}-${m.labelKey}`} className="flex flex-wrap items-center gap-2">
                 <button
@@ -241,7 +239,7 @@ export function ReviewSection({ pending, serviceUnavailable, onGoTo }: ReviewSec
               return (
                 <li key={`${u.kind}-${u.id}`}>
                   <span className="text-ink">{what}</span>
-                  <span className="text-ink-muted">: {t(`unsent.${u.reason}`)}</span>
+                  <span className="text-ink-muted">: {t(`unsent.reason.${u.reason}`)}</span>
                 </li>
               );
             })}

@@ -98,13 +98,15 @@ function describe(t: TFunction, r: RecordDraft, lang: string): string {
 function CellLabel({ children }: { children: ReactNode }) {
   // Visible label for the stacked layout on small screens; screen readers use the column headers instead.
   return (
-    <span aria-hidden="true" className="w-32 shrink-0 font-semibold text-ink-muted md:hidden">
+    <span aria-hidden="true" className="block text-[15px] font-semibold leading-snug text-ink-muted @4xl:hidden">
       {children}
     </span>
   );
 }
 
-const CELL = 'flex gap-2 py-1 align-top md:table-cell md:px-2 md:py-2';
+// Stacked (narrow container): a two-column grid, each label above its value. Table from a 56rem wide container.
+const CELL = 'block min-w-0 py-0.5 align-top @4xl:table-cell @4xl:px-2 @4xl:py-2';
+const WIDE = 'col-span-2 @4xl:col-span-1';
 const DASH = (label: string) => (
   <>
     <span aria-hidden="true" className="text-ink-muted">
@@ -221,7 +223,7 @@ export function RecordsTable({ variant }: RecordsTableProps) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="@container space-y-3">
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -231,7 +233,7 @@ export function RecordsTable({ variant }: RecordsTableProps) {
           <p className="text-ink">{t('records.summary', { total: rows.length, verified: counts.verified, open: counts.open })}</p>
           {readable.length > 0 && (
             <Button
-              variant="primary"
+              variant="secondary"
               icon={<CheckCheck aria-hidden="true" className="size-5" />}
               onClick={confirmReadable}
               aria-describedby={`${prefix}-bulk-hint`}
@@ -263,9 +265,9 @@ export function RecordsTable({ variant }: RecordsTableProps) {
       {rows.length === 0 ? (
         <p className="rounded-sm border border-dashed border-line-strong bg-page px-3 py-3 text-ink">{t('records.empty')}</p>
       ) : (
-        <table role="table" className="block w-full text-left md:table md:border-collapse">
+        <table role="table" className="block w-full text-left @4xl:table @4xl:border-collapse">
           <caption className="sr-only">{variant === 'manual' ? t('records.captionManual') : t('records.captionReview')}</caption>
-          <thead className="sr-only md:not-sr-only">
+          <thead className="sr-only @4xl:not-sr-only">
             <tr role="row" className="border-b border-line-strong text-[15px] text-ink-muted">
               <th role="columnheader" scope="col" className="px-2 py-2 font-semibold">
                 {t('records.col.date')}
@@ -290,7 +292,7 @@ export function RecordsTable({ variant }: RecordsTableProps) {
               </th>
             </tr>
           </thead>
-          <tbody className="block md:table-row-group">
+          <tbody className="block @4xl:table-row-group">
             {rows.map(({ key, record: r }) => {
               const id = r.temporary_record_id;
               const isEditing = editing === id;
@@ -303,7 +305,7 @@ export function RecordsTable({ variant }: RecordsTableProps) {
                   <tr
                     role="row"
                     className={cx(
-                      'block border-b border-line py-2 md:table-row md:py-0',
+                      'grid grid-cols-2 gap-x-4 gap-y-1.5 border-b border-line py-2.5 @4xl:table-row @4xl:py-0',
                       r.verification_status === 'excluded' && 'text-ink-muted',
                     )}
                   >
@@ -333,7 +335,7 @@ export function RecordsTable({ variant }: RecordsTableProps) {
                         )}
                       </span>
                     </td>
-                    <td role="cell" className={CELL}>
+                    <td role="cell" className={cx(CELL, WIDE)}>
                       <CellLabel>{t('records.col.category')}</CellLabel>
                       <span className="min-w-0">
                         <span className="block">
@@ -356,9 +358,9 @@ export function RecordsTable({ variant }: RecordsTableProps) {
                       <CellLabel>{t('records.col.page')}</CellLabel>
                       <span>{r.source_page !== null ? t('records.page', { page: r.source_page }) : t('records.manualSource')}</span>
                     </td>
-                    <td role="cell" className={CELL}>
+                    <td role="cell" className={cx(CELL, WIDE)}>
                       <CellLabel>{t('records.col.status')}</CellLabel>
-                      <span className="flex min-w-0 flex-col items-start gap-1">
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @4xl:flex-col @4xl:items-start">
                         <VerificationBadge status={r.verification_status} />
                         <span className="flex items-center gap-1 text-[15px] leading-snug text-ink-muted">
                           {r.meta.human_confirmed && r.meta.origin === 'extracted' && (
@@ -383,8 +385,8 @@ export function RecordsTable({ variant }: RecordsTableProps) {
                         )}
                       </span>
                     </td>
-                    <td role="cell" className={cx(CELL, 'md:whitespace-nowrap')}>
-                      <span className="flex flex-wrap gap-1.5">
+                    <td role="cell" className={cx(CELL, WIDE, 'pt-1')}>
+                      <span className="flex flex-wrap gap-1.5 @4xl:flex-col @4xl:items-stretch">
                         {canConfirm(r) && (
                           <Button
                             className="px-3"
@@ -425,8 +427,8 @@ export function RecordsTable({ variant }: RecordsTableProps) {
                   </tr>
 
                   {isOpen && (
-                    <tr role="row" className="block border-b border-line md:table-row">
-                      <td role="cell" colSpan={7} id={detailsId} className="block bg-page px-2 py-3 md:table-cell">
+                    <tr role="row" className="block border-b border-line @4xl:table-row">
+                      <td role="cell" colSpan={7} id={detailsId} className="block bg-page px-2 py-3 @4xl:table-cell">
                         <RecordDetails
                           record={r}
                           duplicateOf={duplicateOf}
@@ -438,8 +440,8 @@ export function RecordsTable({ variant }: RecordsTableProps) {
                   )}
 
                   {isEditing && (
-                    <tr role="row" className="block border-b border-line md:table-row">
-                      <td role="cell" colSpan={7} className="block py-3 md:table-cell md:px-2">
+                    <tr role="row" className="block border-b border-line @4xl:table-row">
+                      <td role="cell" colSpan={7} className="block py-3 @4xl:table-cell @4xl:px-2">
                         <RecordEditor
                           record={r}
                           mode="edit"
@@ -569,10 +571,10 @@ function RecordDetails({
   }
 
   return (
-    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
+    <div className="grid gap-3 @2xl:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0 space-y-3">
         {items.length > 0 ? (
-          <dl className="grid gap-x-4 gap-y-1 text-[15px] leading-snug sm:grid-cols-[auto_minmax(0,1fr)]">
+          <dl className="grid gap-x-4 gap-y-1 text-[15px] leading-snug @md:grid-cols-[auto_minmax(0,1fr)]">
             {items.map(([term, value]) => (
               <div key={term} className="contents">
                 <dt className="text-ink-muted">{term}</dt>

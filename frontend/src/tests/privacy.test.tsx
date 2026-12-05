@@ -68,7 +68,7 @@ describe('privacy: the app keeps patient data in memory only', () => {
     }
 
     // Switch language and visit every view.
-    await user.click(screen.getByRole('button', { name: 'Français (FR)' }));
+    await user.click(screen.getByRole('button', { name: 'FR – Français' }));
     await user.click(screen.getByRole('button', { name: t('nav.sources') }));
     await user.click(screen.getByRole('button', { name: t('nav.about') }));
     await user.click(screen.getByRole('button', { name: t('nav.assessment') }));

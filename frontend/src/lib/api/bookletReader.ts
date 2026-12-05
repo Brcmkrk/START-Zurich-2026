@@ -159,7 +159,7 @@ export function createDemoBookletReader(scenario: DemoScenarioId): BookletReader
   const fixture = SCENARIOS[scenario];
   return {
     kind: 'demo',
-    async read(pages, _language, signal) {
+    async read(pages, language, signal) {
       if (signal.aborted) throw abortError();
       const imageFor = (page: number) => pages.find((p) => p.page === page)?.image_id ?? null;
       const records: RecordDraft[] = fixture.records.map((f) => {
@@ -192,7 +192,7 @@ export function createDemoBookletReader(scenario: DemoScenarioId): BookletReader
             region: null,
             section_heading: f.section_heading ?? null,
             unclear: f.unclear ?? false,
-            unclear_reason: f.unclear_reason ?? null,
+            unclear_reason: f.unclear_reason?.[language] ?? null,
             alternatives: [],
             possible_duplicate_of: null,
           },

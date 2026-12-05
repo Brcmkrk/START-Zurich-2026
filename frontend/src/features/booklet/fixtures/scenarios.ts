@@ -1,4 +1,5 @@
 import type { AntigenId, BookletNote, CatalogueId, VerificationStatus } from '../../assessment/model';
+import type { ApiLang } from '../../../types/api';
 
 /**
  * SYNTHETIC demonstration fixtures for booklet scenarios A-G. They are NOT taken from the GSK training booklets
@@ -21,7 +22,8 @@ export interface FixtureRecord {
   source_page: number;
   section_heading?: string;
   unclear?: boolean;
-  unclear_reason?: string;
+  /** The reader's reason, in the language the booklet was read in (a real reader answers in the request language). */
+  unclear_reason?: Record<ApiLang, string>;
   note?: string;
   lot?: string;
   /** Expiry printed on the sticker: never the administration date. */
@@ -42,6 +44,17 @@ export interface DemoScenario {
   duplicate_pages?: [number, number][];
 }
 
+const REASON_HANDWRITTEN: Record<ApiLang, string> = {
+  de: 'Handschriftlicher Eintrag',
+  fr: 'Inscription manuscrite',
+  en: 'Handwritten entry',
+};
+const REASON_HEADING: Record<ApiLang, string> = {
+  de: 'Eintrag passt nicht zur Seitenüberschrift',
+  fr: 'L’inscription ne correspond pas au titre de la page',
+  en: 'Entry does not match the page heading',
+};
+
 const DTP_HEADING = 'Diphtherie / Tetanus / Pertussis';
 
 export const SCENARIOS: Record<DemoScenarioId, DemoScenario> = {
@@ -61,7 +74,7 @@ export const SCENARIOS: Record<DemoScenarioId, DemoScenario> = {
         source_page: 1,
         section_heading: DTP_HEADING,
         unclear: true,
-        unclear_reason: 'Handwritten entry',
+        unclear_reason: REASON_HANDWRITTEN,
       },
       {
         vaccine_id: 'dtap_booster',
@@ -71,7 +84,7 @@ export const SCENARIOS: Record<DemoScenarioId, DemoScenario> = {
         source_page: 1,
         section_heading: DTP_HEADING,
         unclear: true,
-        unclear_reason: 'Handwritten entry',
+        unclear_reason: REASON_HANDWRITTEN,
       },
       {
         vaccine_id: 'dtap_booster',
@@ -81,7 +94,7 @@ export const SCENARIOS: Record<DemoScenarioId, DemoScenario> = {
         source_page: 1,
         section_heading: DTP_HEADING,
         unclear: true,
-        unclear_reason: 'Handwritten entry',
+        unclear_reason: REASON_HANDWRITTEN,
       },
       {
         vaccine_id: 'dtap_booster',
@@ -258,7 +271,7 @@ export const SCENARIOS: Record<DemoScenarioId, DemoScenario> = {
         source_page: 1,
         section_heading: 'Influenza',
         unclear: true,
-        unclear_reason: 'Entry does not match the page heading',
+        unclear_reason: REASON_HEADING,
       },
     ],
   },

@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays, Check } from 'lucide-react';
-import { Button, CheckboxGroup, DemoBadge, Field, FieldError, fieldDescribedBy, TextInput } from '../../components/ui';
+import { Button, CheckboxGroup, DemoBadge, Disclosure, Field, FieldError, fieldDescribedBy, TextInput } from '../../components/ui';
 import { DATASET_DATE, DEMO_ASSESSMENT_DATE, REFERENCE_DATE } from '../../lib/config';
 import { formatIsoDate, isIsoDate } from '../../lib/date';
 import { VACCINE_IDS } from '../../types/api';
@@ -64,7 +64,10 @@ export function PatientSection() {
 
   return (
     <div className="space-y-5">
-      <VoicePanel onFields={onVoiceFields} />
+      {/* Optional and space-hungry: collapsed until the pharmacist wants it. */}
+      <Disclosure id="patient-voice" showLabel={t('patient.voice.show')} hideLabel={t('patient.voice.hide')}>
+        <VoicePanel onFields={onVoiceFields} />
+      </Disclosure>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">

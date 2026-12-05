@@ -129,7 +129,11 @@ export function BookletImagesProvider({ children }: { children: ReactNode }): JS
             continue;
           }
           const hash = await sha256Hex(file);
-          if (!mountedRef.current) return { added: [], rejected: [], duplicates: [] };
+          if (!mountedRef.current) {
+            // Cleared or unmounted while hashing: release the previews already made for this batch.
+            for (const image of accepted) revokeUrl(image.url);
+            return { added: [], rejected: [], duplicates: [] };
+          }
           accepted.push({
             id: newId('img'),
             name,

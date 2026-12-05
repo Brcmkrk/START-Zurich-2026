@@ -3,7 +3,11 @@
     "name": "VaxGuide CH",
     "subtitle": "Pharmacy vaccination navigator",
     "skipToContent": "Skip to content",
-    "prototypeBadge": "Prototype"
+    "prototypeBadge": "Prototype",
+    "remoteApi": {
+      "title": "Warning: the assessment service is not running on this device",
+      "body": "This build sends entries to {{base}}. Patient data would therefore leave this device. In the pharmacy, use a local service only."
+    }
   },
   "nav": {
     "label": "Main navigation",
@@ -37,7 +41,7 @@
   },
   "assessment": {
     "title": "New assessment",
-    "intro": "Five short sections: vaccination history, review, patient, safety, assess. Target: about 30 seconds.",
+    "intro": "Five short sections: vaccination history, review, patient, safety, assess.",
     "clear": "Clear assessment",
     "submit": "Assess",
     "submitting": "Assessing …",
@@ -95,6 +99,10 @@
       "caseDate": "Case date ({{date}})",
       "demoDate": "Demonstration: {{date}}",
       "note": "Source data as of {{dataset}}. The new reimbursement framework applies from {{framework}}. The assessment service decides which rules apply to this date."
+    },
+    "voice": {
+      "show": "Open voice input (local)",
+      "hide": "Close voice input"
     }
   },
   "history": {
@@ -391,7 +399,7 @@
     "title": "About VaxGuide CH",
     "purpose": "VaxGuide CH helps pharmacists quickly clarify, with sources, a person's vaccination status, whether a vaccine can be given in the pharmacy, and coverage by compulsory health insurance.",
     "prototypeTitle": "Prototype",
-    "prototype": "Built at START Hack League Zurich 2026 for the GSK challenge. Fictional patient data only. Not an official service. The pharmacist always makes the decision.",
+    "prototype": "Prototype built at START Hack League Zurich 2026. Fictional patient data only. Not an official service. The pharmacist always makes the decision.",
     "privacyTitle": "Privacy",
     "privacy": "Entries stay only in the memory of this browser window. Only the chosen language is stored. No analytics or tracking services.",
     "translationsTitle": "Translations",
@@ -457,13 +465,13 @@
     }
   },
   "demoScenario": {
-    "A": "A: Historical combination vaccines",
-    "B": "B: Incomplete date and series",
-    "C": "C: Uncertain allergy note",
-    "D": "D: Incomplete TBE documentation",
-    "E": "E: Combination vaccines and French notes",
-    "F": "F: Vaccine on the wrong page",
-    "G": "G: Same page uploaded twice",
+    "A": "Historical combination vaccines",
+    "B": "Incomplete date and series",
+    "C": "Uncertain allergy note",
+    "D": "Incomplete TBE documentation",
+    "E": "Combination vaccines and French notes",
+    "F": "Vaccine on the wrong page",
+    "G": "Same page uploaded twice",
     "synthetic": "Synthetic demonstration data, not read from a real vaccination booklet."
   },
   "unsent": {
@@ -647,7 +655,7 @@
     },
     "safety": {
       "title": "Health and safety questions",
-      "description": "Answer Yes, No or Unknown. Nothing is preselected."
+      "description": "Essential questions first, further questions only when needed."
     },
     "final": {
       "title": "Review and assess",

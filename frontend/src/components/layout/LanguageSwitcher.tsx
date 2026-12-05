@@ -22,8 +22,9 @@ export function LanguageSwitcher() {
             type="button"
             lang={locale}
             aria-pressed={pressed}
-            // Native name plus the visible code, so the accessible name contains the visible label.
-            aria-label={`${t(`language.${short}`)} (${code})`}
+            // Starts with the visible code, then the native name (WCAG 2.5.3 Label in Name). Not in parentheses:
+            // assistive tech and axe drop parenthetical text when matching the visible label.
+            aria-label={`${code} – ${t(`language.${short}`)}`}
             onClick={() => {
               if (!pressed) void setLocale(locale);
             }}

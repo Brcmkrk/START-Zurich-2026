@@ -44,7 +44,7 @@ export function ResultsSection({ runner, stale, onAnswer }: ResultsSectionProps)
   const replay = decisionSource === 'replay';
 
   return (
-    <FormSection id={RESULTS_SECTION_ID} step={3} title={t('results.title')}>
+    <FormSection id={RESULTS_SECTION_ID} title={t('results.title')}>
       <div className="space-y-4">
         {replayMode && <ReplayNotice t={t} locale={i18n.language} onExit={runner.exitReplay} />}
 
