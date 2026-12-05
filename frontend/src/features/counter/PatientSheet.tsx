@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { apiClient } from '../../lib/api/client';
-import type { Citation, Decision, VaccineId } from '../../types/api';
+import type { Decision, VaccineId } from '../../types/api';
 import type { Lang } from './format';
 import { patientBody, type Facts } from './model';
-import { encode, LABELS, longDate, tone } from './patientLink.js';
+import { aboutKey, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone, type LinkItem } from './patientLink.js';
 import { Mark } from './Mark';
 
 /** Product names never reach the patient's sheet: the engine's reasons may name one ('Shingrix'); the sheet says the vaccine. */
@@ -31,6 +31,7 @@ const SHEET_CSS = `
 .ps-facts dd { margin:0; font-size:21px; line-height:1.15; font-weight:800; overflow-wrap:break-word; hyphens:auto; }
 .ps-facts dd small { display:block; font-size:13px; font-weight:500; color:var(--ink-2); margin-top:2px; }
 .ps-src { grid-column:1 / -1; font-size:12px; color:var(--ink-2); margin:12px 0 0; }
+.ps-facts dd small.ps-iftoday { font-weight:700; color:var(--ink); }
 .yes { color:var(--yes); } .cond { color:var(--cond); } .no { color:var(--no); } .later { color:var(--later); } .open { color:var(--accent); }
 .ps-stub { border-top:6px solid var(--ink); padding-top:16px; display:flex; align-items:center; gap:20px; }
 .ps-qr { flex:none; width:128px; height:128px; }
@@ -102,25 +103,19 @@ function printSheet(node: HTMLElement, title: string, lang: string) {
  * The button that opens it is the pharmacist's and follows the screen's language (locale key patientSheet.open).
  */
 const SHEET: Record<Lang, Record<string, string>> = {
-  de: { page: 'S.', print: 'Drucken oder als PDF', close: 'Schliessen',
-    loading: 'Wird in der Sprache der Person geladen', failed: 'Konnte nicht in dieser Sprache geladen werden.' },
-  fr: { page: 'p.', print: 'Imprimer ou PDF', close: 'Fermer',
-    loading: 'Chargement dans la langue de la personne', failed: 'Impossible de charger dans cette langue.' },
-  en: { page: 'p.', print: 'Print or PDF', close: 'Close',
-    loading: 'Loading in the patient’s language', failed: 'Could not load in this language.' },
+  de: { print: 'Drucken oder als PDF', close: 'Schliessen',
+    loading: 'Wird in der Sprache der Person geladen', failed: 'Konnte nicht in dieser Sprache geladen werden.',
+    reminders: 'Kalendererinnerung für die nächste Dosis',
+    local: 'Der QR-Code zeigt auf diesen Rechner (localhost) und öffnet sich auf keinem Handy. Für die Vorführung VITE_PATIENT_PAGE_URL auf die Adresse dieses Rechners im WLAN setzen (docs/OPERATIONS.md).' },
+  fr: { print: 'Imprimer ou PDF', close: 'Fermer',
+    loading: 'Chargement dans la langue de la personne', failed: 'Impossible de charger dans cette langue.',
+    reminders: 'Rappel de calendrier pour la prochaine dose',
+    local: 'Le code QR pointe vers cet ordinateur (localhost) et ne s’ouvre sur aucun téléphone. Pour la démonstration, régler VITE_PATIENT_PAGE_URL sur l’adresse de cet ordinateur dans le Wi-Fi (docs/OPERATIONS.md).' },
+  en: { print: 'Print or PDF', close: 'Close',
+    loading: 'Loading in the patient’s language', failed: 'Could not load in this language.',
+    reminders: 'Calendar reminder for the next dose',
+    local: 'The QR code points to this computer (localhost) and opens on no phone. For the demo, set VITE_PATIENT_PAGE_URL to this computer’s address on the Wi-Fi (docs/OPERATIONS.md).' },
 };
-
-/**
- * The source line under a vaccine: the edition in the sheet's language when the engine sent one (the French plan on a
- * French sheet, Citation.doc_local), else the cited document itself.
- */
-export function sourceLine(cite: Citation, word: string, pageWord: string): string {
-  const local = cite.quote_local && cite.doc_local ? cite.doc_local : null;
-  const title = local ? local.title : cite.title;
-  const version = local ? local.version : cite.version;
-  const page = local ? cite.page_local : cite.page;
-  return `${word}: ${title}, ${version}${page ? `, ${pageWord} ${page}` : ''}`;
-}
 
 /**
  * Where the QR code points: the static page shipped with the app (public/p/index.html).
@@ -129,6 +124,28 @@ export function sourceLine(cite: Citation, word: string, pageWord: string): stri
 export function publicPageUrl(): string {
   // The file itself, not the folder: a dev server or a single-page host can answer /p/ with the app instead.
   return (import.meta.env.VITE_PATIENT_PAGE_URL as string | undefined) || `${window.location.origin}/p/index.html`;
+}
+
+/** The QR code points to this machine's loopback address: a phone that scans it cannot open it. */
+export function pointsToLoopback(url: string): boolean {
+  try {
+    const h = new URL(url).hostname;
+    return h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^127\./.test(h);
+  } catch {
+    return false;
+  }
+}
+
+/** Saves the calendar reminder for one vaccine's next date as an .ics file on this device. */
+function saveIcs(item: LinkItem & { next: string }, lang: Lang) {
+  const url = URL.createObjectURL(new Blob([ics(item, lang)], { type: 'text/calendar' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${item.vaccine}-${item.next}.ics`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 interface Props {
@@ -181,14 +198,19 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
   const S = SHEET[lang];
   const L = LABELS[lang];
 
-  const items = (d?.vaccines ?? []).map((v) => ({
+  // the next date: a next_due still ahead, else the date that follows if the vaccine is given today (I2), marked so
+  const items: LinkItem[] = (d?.vaccines ?? []).map((v) => ({
     vaccine: v.vaccine,
     recommended: v.recommended.value,
     pharmacy: v.pharmacy.value,
     coverage: v.coverage.today?.value ?? 'needs_info',
-    next: v.next_due ?? null,
+    ...sheetNext(v, d?.today),
+    // the first dose is the doctor's (here only follow-up doses): the patient's next step is a doctor's appointment
+    ...(v.status === 'doctor_needed' && v.pharmacy.value !== 'doctor_needed' ? { doctor: true as const } : {}),
   }));
-  const link = `${publicPageUrl()}?l=${lang}#${encode(items)}`;
+  const byVaccine = new Map(items.map((x) => [x.vaccine, x]));
+  const page = publicPageUrl();
+  const link = `${page}?l=${lang}#${encode(items)}`;
   const qrSvg = useMemo(() => {
     const qr = qrcode(0, 'M');
     qr.addData(link);
@@ -256,7 +278,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
                       <p className={`ps-verdict ${tone(v.recommended.value)}`}>
                         {L.rec[v.recommended.value] ?? v.recommended.value}
                       </p>
-                      <p className="ps-why">{unbrand(v.recommended.reason)}</p>
+                      <p className="ps-why">{L.about[aboutKey(v.recommended.value, v.status) ?? ''] ?? unbrand(v.recommended.reason)}</p>
                     </div>
                     <dl className="ps-facts">
                       <div>
@@ -276,11 +298,19 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
                       </div>
                       <div>
                         <dt>{L.next}</dt>
-                        <dd>{v.next_due ? longDate(v.next_due, lang) : L.none}</dd>
+                        {(() => {
+                          const n = nextLine(byVaccine.get(v.vaccine)!, lang);
+                          return (
+                            <dd>
+                              {n.date}
+                              {n.note ? <small className="ps-iftoday">{n.note}</small> : null}
+                            </dd>
+                          );
+                        })()}
                       </div>
                     </dl>
                     <p className="ps-src">
-                      {cite ? sourceLine(cite, L.sourceWord, S.page ?? '') : L.source}
+                      {sourceLine(cite ?? null, lang)}
                     </p>
                   </article>
                 );
@@ -298,6 +328,20 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
               </p>
             </div>
           ) : null}
+          {d && items.some((x) => x.next) ? (
+            <div className="cx-ps-ics" role="group" aria-label={S.reminders}>
+              <p className="cx-ps-ics-h">{S.reminders}</p>
+              {items
+                .filter((x): x is LinkItem & { next: string } => !!x.next)
+                .map((x) => (
+                  <button key={x.vaccine} type="button" className="cx-btn" onClick={() => saveIcs(x, lang)}>
+                    {L.calendar}: {L.vaccine[x.vaccine] ?? x.vaccine}, {longDate(x.next, lang)}
+                    {x.ifToday ? ` (${L.ifToday})` : ''}
+                  </button>
+                ))}
+            </div>
+          ) : null}
+          {d && pointsToLoopback(page) ? <p className="cx-note cx-ps-local">{S.local}</p> : null}
         </div>
       ) : null}
     </dialog>

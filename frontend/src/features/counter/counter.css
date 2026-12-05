@@ -2262,3 +2262,238 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   margin: 0;
   font-size: 15px;
 }
+
+/* ---------- while the booklet is read: a banner above the answers, the answers dimmed (rank 16) ---------- */
+.cx-readbanner {
+  margin: 0;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-wash);
+  font-size: 15px;
+  font-weight: 700;
+}
+.cx-readbanner-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: cx-readbanner-pulse 1.2s var(--ease) infinite alternate;
+}
+@keyframes cx-readbanner-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-readbanner-dot {
+    animation: none;
+  }
+}
+.cx-sheetwrap {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  transition: opacity 200ms var(--ease);
+}
+.cx-sheetwrap[data-reading] {
+  opacity: 0.5;
+}
+
+/* ---------- the engine's own answer when it gives no decision (rank 1) ---------- */
+.cx-engine-answer {
+  padding: 18px 20px;
+  border-top: 2px solid var(--ink);
+  background: var(--later-wash);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cx-engine-answer-h {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 750;
+  font-stretch: 104%;
+  overflow-wrap: anywhere;
+}
+.cx-engine-answer-text,
+.cx-engine-answer-where {
+  margin: 0;
+  font-size: 16px;
+  max-width: 70ch;
+}
+.cx-engine-answer-where {
+  font-weight: 600;
+}
+.cx-q[data-tone='none'] {
+  background: var(--later-wash);
+}
+
+/* ---------- booklet corrections: crop, vaccine choice, dose form (ranks 2 and 20) ---------- */
+.cx-crop {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: 220px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--rule);
+}
+.cx-crop-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.cx-crop-dialog {
+  max-width: min(96vw, 1400px);
+  max-height: 94vh;
+  padding: 12px;
+  border: 0;
+  color: var(--ink);
+  background: #fff;
+}
+.cx-crop-dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+.cx-crop-full {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.cx-crop-full img {
+  display: block;
+  max-width: 100%;
+  max-height: 82vh;
+  width: auto;
+  height: auto;
+}
+.cx-crop-box {
+  position: absolute;
+  border: 3px solid #e8a400;
+  pointer-events: none;
+}
+.cx-crop-dialog .cx-btn {
+  margin-top: 10px;
+}
+.cx-check-vaccine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cx-check-vaccine .cx-select {
+  min-width: 0;
+  max-width: 100%;
+}
+.cx-doseform {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+  margin: 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cx-doseform .cx-select,
+.cx-doseform .cx-input {
+  min-width: 0;
+  width: 100%;
+}
+.cx-doseform-acts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.cx-unread-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0;
+}
+.cx-unread-row .cx-dose-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.cx-dose-add {
+  margin-top: 10px;
+  align-self: flex-start;
+}
+.cx-q-date {
+  flex-wrap: wrap;
+}
+
+/* ---------- patient sheet: reminders and the QR host note, outside the printed sheet (rank 17) ---------- */
+.cx-ps-ics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.cx-ps-ics-h {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cx-ps-ics .cx-btn {
+  white-space: normal;
+  text-align: left;
+}
+
+/* ---------- the product as written (pneumococcal type), a date before birth, a refused date (repair round) ---------- */
+.cx-doseform-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.cx-doseform-hint[data-tone='stop'],
+.cx-q-date-err {
+  color: var(--stop);
+  font-weight: 600;
+}
+.cx-q-date-err {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  font-size: 13.5px;
+}
+.cx-check-vaccine .cx-doseform-hint {
+  flex-basis: 100%;
+}
+.cx-unread-second {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.cx-error-lead {
+  font-weight: 600;
+}
+/* on the blue question card the hint and the date message stay white (red or grey on blue cannot be read) */
+.cx-q[data-tone=open] .cx-doseform-hint,
+.cx-q[data-tone=open] .cx-q-date-err {
+  color: inherit;
+}
+.cx-check-vaccine .cx-input {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+/* a grid item sizes to its widest content by default: the longest vaccine name in a select pushed the rail, and the
+   page, 55 px past a 375 px screen */
+.cx-rail {
+  min-width: 0;
+}

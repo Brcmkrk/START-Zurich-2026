@@ -128,7 +128,7 @@ test.describe('sources in the answer language, data date and rules version', () 
     const sheet = page.getByRole('dialog', { name: 'Votre résumé de vaccination' });
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('.ps-src').first()).toContainText(
-      `${FLU_FR.doc_local!.title}, ${FLU_FR.doc_local!.version}, p. ${FLU_FR.page_local}`,
+      `Source : ${FLU_FR.doc_local!.title} (OFSP/CFV), état : février 2026, p. ${FLU_FR.page_local}`,
     );
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();

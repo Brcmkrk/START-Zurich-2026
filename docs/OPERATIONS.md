@@ -151,6 +151,12 @@ npm test
 npm run dev
 ```
 
+For a demo where a phone scans the patient sheet's QR code, the code must not point to `localhost`, which a phone
+cannot open. Build with the laptop's address on the venue Wi-Fi and serve the build on that network, for example
+`VITE_PATIENT_PAGE_URL=http://192.168.1.20:4173/p/index.html npm run build` and then `npm run preview -- --host`
+(replace the address with the laptop's own, shown by `ipconfig getifaddr en0` on macOS or `ipconfig` on Windows). The
+sheet shows a note to the operator while its QR code still points to this machine only.
+
 Patient facts, uploads and decisions live in browser memory during the current frontend flow. The only browser
 preference that may be persisted is the selected language. Clear the session after the pharmacist finishes; never put
 real patient data in the replay fixtures.

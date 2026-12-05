@@ -13,10 +13,49 @@ export function evidenceParts(ev: Evidence[string]): string[] {
 }
 
 /** What the engine read from a typed counter question (POST /api/ask, contract on task/contract). */
+/**
+ * A vaccine the question names that this tool does not assess (I3): the words read, and where to check when the engine
+ * knows: a sentence, or the source passages it points to (pointer {kind, citations}).
+ */
+export interface OutOfScope {
+  vaccine: string;
+  words: string;
+  pointer?: string | null;
+  citations?: Citation[];
+}
+
+/** Out-of-scope items as the engine sends them; an older engine sent plain strings. */
+export function outOfScopeItems(raw: unknown): OutOfScope[] {
+  if (!Array.isArray(raw)) return [];
+  const out: OutOfScope[] = [];
+  for (const x of raw) {
+    if (typeof x === 'string' && x.trim()) out.push({ vaccine: x, words: x });
+    else if (x && typeof x === 'object') {
+      const o = x as Record<string, unknown>;
+      const words = typeof o.words === 'string' && o.words.trim() ? o.words : typeof o.vaccine === 'string' ? o.vaccine : '';
+      if (!words) continue;
+      const p = o.pointer as unknown;
+      const cites =
+        p && typeof p === 'object' && Array.isArray((p as { citations?: unknown }).citations)
+          ? ((p as { citations: unknown[] }).citations.filter(
+              (c) => !!c && typeof c === 'object' && typeof (c as Citation).doc_id === 'string',
+            ) as Citation[])
+          : [];
+      out.push({
+        vaccine: typeof o.vaccine === 'string' ? o.vaccine : words,
+        words,
+        pointer: typeof p === 'string' && p.trim() ? p : null,
+        citations: uniqueCites(cites),
+      });
+    }
+  }
+  return out;
+}
+
 export interface AskRead {
   language: 'de' | 'fr' | 'en';
   vaccines: VaccineId[];
-  out_of_scope: { vaccine: string; words: string }[];
+  out_of_scope: (OutOfScope | string)[];
   patient: Partial<Facts>;
   evidence: Evidence;
   open: string[];
@@ -172,9 +211,27 @@ export const statusTone = (s: string): Tone => STATUS_TONE[s] ?? 'no';
 /* ---------- answers that map onto the history list ---------- */
 
 const DOSE_Q = /^history\[(\d+)\]\.(confirmed|date)$/;
+/** I1: the date of the last dose of one vaccine (last_dose.dtp_booster), or "unknown". */
+const LAST_DOSE_Q = /^last_dose\.([a-z0-9_]+)$/;
 
-/** Applies an answer to a question field. history[i].confirmed: yes confirms entry i, no removes it. */
+/**
+ * Applies an answer to a question field. history[i].confirmed: yes confirms entry i, no removes it.
+ * last_dose.<vaccine>: a date adds that dose as the person states it (source patient); "unknown" means there is no
+ * record to look the date up in (vaccination_record_available = false), so the engine answers without it.
+ */
 export function applyAnswer(facts: Facts, field: string, value: unknown): Facts {
+  const last = LAST_DOSE_Q.exec(field);
+  if (last) {
+    // the person's answer replaces what the person said before about the same vaccine: a date the engine refused
+    // (dated before birth) is corrected by answering again, never kept beside the new one. Booklet doses stay.
+    const vaccine = last[1]!;
+    const kept = facts.history.filter((h) => !(h.source === 'patient' && h.vaccine === vaccine));
+    if (typeof value === 'string' && isIsoDate(value)) {
+      const dose: Dose = { vaccine, date: value, source: 'patient', confirmed: true };
+      return { ...facts, history: mergeDoses(kept, [dose]) };
+    }
+    return { ...facts, history: kept, vaccination_record_available: false };
+  }
   if (field === 'conditions' && !Array.isArray(value)) {
     const known = facts.conditions ?? [];
     const next = value === 'none' || value == null ? known : [...new Set([...known, String(value)])];
@@ -206,7 +263,42 @@ export function normalizeQuestion(d: Decision, noneLabel: string): Decision {
 }
 
 /** The fact a question field belongs to (history[i].x belongs to history). */
-export const factOfField = (field: string): string => (DOSE_Q.test(field) ? 'history' : field);
+export const factOfField = (field: string): string => (DOSE_Q.test(field) || LAST_DOSE_Q.test(field) ? 'history' : field);
+
+/** The vaccine a last_dose.<vaccine> question asks about, or null for any other field. */
+export const lastDoseVaccine = (field: string): string | null => LAST_DOSE_Q.exec(field)?.[1] ?? null;
+
+/** n years after an ISO day; 29 February becomes 28 February, as the engine's add_years does. */
+function addYearsIso(iso: string, n: number): string {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  const day = m === 2 && d === 29 && !(new Date(Date.UTC(y + n, 1, 29)).getUTCMonth() === 1) ? 28 : d;
+  return `${String(y + n).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * The earliest day a dose can have been given: the birth date, or without one the earliest birth date the stated age
+ * allows on the reference date (the engine's birth_window: age 40 on 2026-12-05 allows 1985-12-06). The engine refuses
+ * a dose dated before it, so the date field does not offer one. Null when neither is known.
+ */
+export function earliestDose(facts: Pick<Facts, 'birth_date' | 'age_years'>, today: string): string | null {
+  if (facts.birth_date && isIsoDate(facts.birth_date)) return facts.birth_date;
+  const age = facts.age_years;
+  if (age == null || !Number.isInteger(age) || age < 0) return null;
+  const before = addYearsIso(today, -(age + 1));
+  const next = new Date(`${before}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+/**
+ * The earliest date the person can state for a dose: 1 January of the earliest birth year. The engine stores a dose
+ * the person remembers only by year as its first day, and refuses a stated dose only when its year is earlier
+ * (engine.py, the dose-before-birth check), so the question's date field allows the same.
+ */
+export function earliestStatedDose(facts: Pick<Facts, 'birth_date' | 'age_years'>, today: string): string | null {
+  const first = earliestDose(facts, today);
+  return first ? `${first.slice(0, 4)}-01-01` : null;
+}
 
 /* ---------- citations ---------- */
 
@@ -258,10 +350,20 @@ export interface OtherEntry {
 }
 
 export interface UnreadEntry {
+  id: string;
   page: number;
   text: string;
-  /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
-  crop?: BookletCrop | null;
+  /** The vaccine the reader saw, when it saw one (the date is what is missing then). */
+  vaccine: string | null;
+  product: string | null;
+  /**
+   * The product a second read of the same line gives ("a second read gives the vaccine as Prevenar 20"), when the
+   * reader says so: shown beside the first reading, and offered as the product when the first named no known vaccine.
+   */
+  secondRead: string | null;
+  /** An exact day the reader read, if any, to start the pharmacist's answer from. */
+  date: string | null;
+  crop: BookletCrop | null;
 }
 
 /**
@@ -301,8 +403,8 @@ export interface CheckEntry {
   /** The reader's reason as written, for anything the kinds do not cover. */
   reason: string | null;
   note: string | null;
-  /** The reader's row box, as sent (zeros or absent: no box). Only the evidence lens reads it. */
-  crop?: BookletCrop | null;
+  /** Where on the page photo the entry stands (fractions of the image), when the reader drew a box. */
+  crop: BookletCrop | null;
 }
 
 export interface BookletState {
@@ -329,6 +431,8 @@ export interface BookletState {
   images: BookletImage[];
   /** Where each dose read from the booklet stands (`doseKey`): page and the reader's row box. */
   sources: Record<string, EntrySource>;
+  /** The photo of each page as sent to the reader (object URL, this device only), for the crop of an entry. */
+  pageUrls: Record<number, string>;
 }
 
 export const noBooklet = (): BookletState => ({
@@ -344,6 +448,7 @@ export const noBooklet = (): BookletState => ({
   persons: [],
   images: [],
   sources: {},
+  pageUrls: {},
 });
 
 /** One value every page agrees on, or null (pages that disagree give no prefill, as in the form's reader). */
@@ -437,11 +542,21 @@ export function bookletDoses(
         doubts: doubtsOf(e.unclear_reason),
         reason: e.unclear_reason,
         note,
-        ...(e.crop ? { crop: e.crop } : {}),
+        crop: cropOf(e.crop),
       });
     } else {
       const text = [e.product, e.date_raw, note].filter((x) => x && x.trim()).join(' · ');
-      if (text) unread.push({ page, text, ...(e.crop ? { crop: e.crop } : {}) });
+      if (text)
+        unread.push({
+          id: `p${page}-${e.id}`,
+          page,
+          text,
+          vaccine: vaccine ?? null,
+          product: e.product ?? null,
+          secondRead: secondReadOf(e.unclear_reason, e.product),
+          date: dates[0] ?? null,
+          crop: cropOf(e.crop),
+        });
     }
   }
   return { doses, toCheck, unread, other, notes };
@@ -458,6 +573,99 @@ export function bookletSources(entries: BookletEntry[], page: number): Record<st
     if (e) out[doseKey(d)] = { page, crop: e.crop ?? null, dateRaw: e.date_raw, product: e.product ?? null };
   }
   return out;
+}
+
+/** A usable box (inside the image, not empty), or null: the reader sends {0,0,0,0} when it drew none. */
+export function cropOf(c: BookletCrop | null | undefined): BookletCrop | null {
+  if (!c) return null;
+  const ok = [c.x, c.y, c.w, c.h].every((n) => Number.isFinite(n) && n >= 0 && n <= 1);
+  return ok && c.w > 0 && c.h > 0 ? c : null;
+}
+
+/**
+ * The product a second read of the line gives, from the reader's reason ("a second read gives the vaccine as
+ * Prevenar 20"; the reader writes it in English, one clause per doubt). Null when it gives none, gives '?', or gives
+ * what the first read already says.
+ */
+export function secondReadOf(reason: string | null | undefined, product: string | null | undefined): string | null {
+  for (const clause of (reason ?? '').split(';')) {
+    const m = /a second read gives the vaccine as (.+)$/.exec(clause.trim());
+    const name = m?.[1]?.trim();
+    if (name && name !== '?' && name.toLowerCase() !== (product ?? '').trim().toLowerCase()) return name;
+  }
+  return null;
+}
+
+/** Characters two strings share in order: difflib's recursive longest common block (SequenceMatcher). */
+function sharedChars(a: string, b: string): number {
+  let best = 0;
+  let bi = 0;
+  let bj = 0;
+  for (let i = 0; i < a.length; i++)
+    for (let j = 0; j < b.length; j++) {
+      let k = 0;
+      while (i + k < a.length && j + k < b.length && a[i + k] === b[j + k]) k++;
+      if (k > best) [best, bi, bj] = [k, i, j];
+    }
+  if (!best) return 0;
+  return best + sharedChars(a.slice(0, bi), b.slice(0, bj)) + sharedChars(a.slice(bi + best), b.slice(bj + best));
+}
+
+/**
+ * How alike two spellings are, as the reader measures a near spelling: difflib's ratio after lowercasing and undoing
+ * the handwriting confusion 'rn' read as 'm' (booklet.py _fold). 1 is the same text.
+ */
+export function spellingRatio(a: string, b: string): number {
+  const fold = (s: string) => s.trim().toLowerCase().replace(/rn/g, 'm');
+  const x = fold(a);
+  const y = fold(b);
+  return x.length + y.length ? (2 * sharedChars(x, y)) / (x.length + y.length) : 0;
+}
+
+/**
+ * A second read is the same handwritten word read again, not a neighbouring line, when the two spellings share at least
+ * half their letters. Measured on the stored reads of the organisers' booklets B8 and B10 (4 distinct pairs): the
+ * same word read twice gives 0.76 to 0.90 ('Pevamar 20' and 'Prevenar 20' 0.76, 'RSME-Immun' and 'FSME-Immun' 0.90),
+ * a second read that slipped to another line 0.12 ('Shingix*' and 'Encepur N').
+ */
+const SAME_WORD = 0.5;
+
+/**
+ * The product the assign form starts from: the second read when the first named no known vaccine and the second read
+ * is the same word read again (then it names the product the photo shows), else the first read as written.
+ */
+export function startProduct(u: Pick<UnreadEntry, 'vaccine' | 'product' | 'secondRead'>): {
+  product: string | null;
+  fromSecondRead: boolean;
+} {
+  const same = !!u.secondRead && !!u.product && spellingRatio(u.product, u.secondRead) >= SAME_WORD;
+  return !u.vaccine && same ? { product: u.secondRead, fromSecondRead: true } : { product: u.product, fromSecondRead: false };
+}
+
+/**
+ * Citations listed once per place to look up (document, section, page): the engine may back one pointer with two
+ * quotes from the same page, and the pharmacist would read the same link twice.
+ */
+export function uniqueCites<C extends { doc_id: string; section?: string | null; page?: number | null }>(cites: C[]): C[] {
+  const seen = new Set<string>();
+  return cites.filter((c) => {
+    const k = `${c.doc_id}|${c.section ?? ''}|${c.page ?? ''}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** The key an unread entry is known by across reads of the same page: what the reader saw, not where. */
+export const unreadKey = (u: UnreadEntry) => `${u.vaccine ?? ''}|${u.text.toLowerCase()}`;
+
+/**
+ * The reader's note in the pharmacist's language. The reader writes one note itself ("written in the tbe table");
+ * any other note is the booklet's own text and is shown as written.
+ */
+export function noteParts(note: string): { table: string } | null {
+  const m = /^written in the ([a-z0-9_]+) table$/.exec(note.trim());
+  return m ? { table: m[1]! } : null;
 }
 
 /** Adds doses the list does not hold yet (same vaccine and day); a dose already confirmed stays confirmed. */

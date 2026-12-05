@@ -13,7 +13,7 @@ import { datasetDateFrom, toAssessmentResult, type AssessmentContext } from '../
 import { parseDecision, parseMeta } from '../lib/api/schemas';
 import { mergeCatalogue } from '../features/sources/catalogue';
 import { EvidenceItem } from '../features/results/components/EvidenceItem';
-import { sourceLine } from '../features/counter/PatientSheet';
+import { sourceLine } from '../features/counter/patientLink.js';
 import { AppFooter } from '../components/layout/AppFooter';
 import { fetchMeta } from '../lib/api/meta';
 import type { Citation, VaccineId } from '../types/api';
@@ -107,8 +107,15 @@ describe('French answer: the French plan passage reaches the screen', () => {
   });
 
   it('the patient sheet names the French plan on a French sheet', () => {
-    expect(sourceLine(fluCite(localFr), 'Source', 'p.')).toBe('Source: Plan de vaccination suisse 2026, Février 2026, p. 15');
-    expect(sourceLine(fluCite(localDe), 'Quelle', 'S.')).toBe('Quelle: Schweizerischer Impfplan 2026, Stand Februar 2026, S. 15');
+    // the sheet's own line (patientLink.sourceLine, shared with the phone page) names the French plan and takes the
+    // page of the French edition from the engine's page_local
+    expect(sourceLine({ ...fluCite(localFr), page_local: 16 }, 'fr')).toBe(
+      'Source : Plan de vaccination suisse 2026 (OFSP/CFV), état : février 2026, p. 16',
+    );
+    expect(sourceLine(fluCite(localFr), 'fr')).toBe(
+      'Source : Plan de vaccination suisse 2026 (OFSP/CFV), état : février 2026, p. 15',
+    );
+    expect(sourceLine(fluCite(localDe), 'de')).toBe('Quelle: Schweizerischer Impfplan 2026, Stand Februar 2026, S. 15');
   });
 
   it('the French demo recording carries the French passages too', () => {
