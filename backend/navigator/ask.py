@@ -202,7 +202,7 @@ def _negated(t: str, start: int, end: int) -> bool:
     return bool(re.match(POS_AFTER, t[end:end + 14]))
 
 
-LOST_RECORD = (r"ne\s+(?:le\s+|la\s+)?trouve\s+(?:plus|pas)|\bperdu|verloren|\blost\b|\bégar\w*|\bmisplac\w*|verlegt|(?:have|has|got)\s+none\b|n'en\s+ai\s+(?:pas|plus|aucun)|habe\s+keine[ns]?\b(?!\s+\w)|can'?t\s+find|cannot\s+find|"
+LOST_RECORD = (r"ne\s+(?:le\s+|la\s+)?trouve\s+(?:plus|pas)|\bperdu|verloren|\blost\b|\b[ée]gar[ée]\w*|\bmisplac\w*|verlegt|(?:have|has|got)\s+none\b|n'en\s+ai\s+(?:pas|plus|aucun)|habe\s+keine[ns]?\b(?!\s+\w)|can'?t\s+find|cannot\s+find|"
                r"could\s*n'?o?t\s+find|\bfinde\s+(?:\w+\s+){0,3}?nicht|nicht\s+(?:mehr\s+)?(?:dabei|auffindbar)|"
                r"n'ai\s+(?:plus|pas)\s+(?:\w+\s+){0,2}?(?:carnet|livret)|vergessen|oubli[ée]|\bforgot|don'?t\s+have\s+(?:\w+\s+){0,2}?(?:booklet|record)")
 UNKNOWN_STATUS = (r"wei(?:ss|ß)\s+nicht,?\s+welche\s+impfung|ne\s+sais\s+pas\s+quels?\s+vaccins|"
@@ -222,8 +222,14 @@ def _ages(t: str) -> list[tuple[int, re.Match]]:
         before, after = t[max(0, m.start() - 16):m.start()], t[m.end():m.end() + 14]
         if re.search(r"(?:\bvor|il y a|\bseit|depuis|\bfor|\balle|tous les|every|\bin|dans|\bnach|après|after|\bmit|\bà|\bat|"
                      r"\bwith|\bim alter von|\bâge de|\baged?|abstand|intervall\w*|pendant|während|letzte[nr]?|derni\w+)\s*$", before):
-            # 'im Alter von 70 Jahren' is an age; so is 'deuxième grossesse à 34 ans' (the pregnancy now)
-            if not re.search(r"(?:im alter von|âgée? de|aged?|(?<!précédente )(?:grossesse|enceinte)\s+à)\s*$", before):
+            # 'im Alter von 70 Jahren' is an age; so is 'enceinte à 36 ans' or 'deuxième grossesse à 34 ans' (the pregnancy
+            # now), unless the words around it place that pregnancy in the past
+            wide, past = t[max(0, m.start() - 40):m.start()], t[m.end():m.end() + 30]
+            now_preg = (re.search(r"(?:enceinte|(?:deuxième|troisième|quatrième|\d+e|cette|nouvelle|actuelle)\s+grossesse)"
+                                  r"\s+à\s*$", wide)
+                        and not re.search(r"précédente|passée", wide)
+                        and not re.match(r"\s*,?\s*(?:il y a|autrefois|jadis)", past))
+            if not (re.search(r"(?:im alter von|âgée? de|aged?)\s*$", before) or now_preg):
                 continue
         if re.match(r"\s*(?:her\b|ago\b|zurück|plus tard|später|later|lang\b|durant)", after):
             continue
@@ -831,6 +837,8 @@ def extract(question: str) -> dict:
                           r"\b(?:pendant|de|durant) cette grossesse\b|(?<!before )(?<!prior to )(?<!earlier than )(?<!after )\b(?:during |of )?this pregnancy\b", words)
                     and re.search(r"\b" + PERTUSSIS_DOSE + r"\b", words)
                     and re.search(r"\b(?:erhalten|bekommen|verabreicht|steht\b.*\bim (?:heft|ausweis)|im (?:impf)?(?:heft|ausweis) steht|eingetragen|dokumentiert|received|got|had|recorded|documented|(?:record|booklet) shows|reçu[e]?|administré[e]?|(?:carnet|livret) (?:indique|mentionne)|inscrit[e]?|noté[e]?)\b", words)
+                    and not re.search(r"\b(?:before|prior to|earlier than|avant|vor|bevor)\b[^.;]{0,40}?"
+                                      r"(?:this pregnancy|cette grossesse|dieser schwangerschaft)", words)
                     and not re.search(r"\b(?:kein\w*|nicht|nie|no|not|never|pas|jamais|will|soll\w*|prévu\w*|termin|"
                                       r"possibly|maybe|vielleicht|peut-être|if|whether|ob|to be|geplant|planned|scheduled)\b", words)):
                 patient["pertussis_this_pregnancy"] = True
@@ -955,7 +963,7 @@ def extract(question: str) -> dict:
         patient.setdefault("vaccination_record_available", True)
     basic = r"(?:grundimmunisierung|grundserie|basic (?:series|immuni[sz]ation|vaccination)|primary series|primovaccination|vaccination de base|série de base)"
     full = r"(vollständig\w*|complete|complète|komplett\w*|full|entière)"
-    m = re.search(basic + r"\s*(?:\w+\s+){0,2}?(un|in|not |nicht |pas )?" + full, t) or \
+    m = re.search(basic + r"[\s:=-]*(?:\w+[\s:]+){0,2}?(un|in|not |nicht |pas )?" + full, t) or \
         re.search(r"(un|in|not |nicht |pas )?" + full + r"\s+(?:\w+\s+){0,1}?" + basic, t) or \
         re.search(r"(nicht |not |pas |un)?(?:vollständig\s+)?grundimmunisiert", t)
     if m:

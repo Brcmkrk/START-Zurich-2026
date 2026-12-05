@@ -248,3 +248,16 @@ def test_misplaced_or_absent_record_is_no_record(text, present):
 ])
 def test_this_pregnancy_dose_timing(text, counts):
     assert bool(extract(text)["patient"].get("pertussis_this_pregnancy")) is counts
+
+
+@pytest.mark.parametrize("text, field, want", [
+    ("Enceinte, 28 SA; première grossesse à 22 ans il y a longtemps.", "age_years", None),
+    ("Actuellement enceinte à 35 ans, 25+1 aujourd'hui.", "age_years", 35),
+    ("Primary series: incomplete. No record with her.", "dt_basic_complete", False),
+    ("Grundserie: komplett.", "dt_basic_complete", True),
+    ("La patiente a egare son carnet de vaccination.", "vaccination_record_available", False),
+    ("Pregnant now; she had Tdap before the start of this pregnancy.", "pertussis_this_pregnancy", None),
+    ("Enceinte; Boostrix reçu avant le début de cette grossesse.", "pertussis_this_pregnancy", None),
+])
+def test_reader_probe_round_three(text, field, want):
+    assert extract(text)["patient"].get(field) == want
