@@ -958,6 +958,49 @@
     "resultCount_one": "1 Kanton",
     "resultCount_other": "{{count}} Kantone"
   },
+  "evidenceViewer": {
+    "viewerLabel": "Seitenbild",
+    "keyboardHint": "Plus und Minus vergrössern oder verkleinern, die Pfeiltasten verschieben das Bild, 0 setzt die Ansicht zurück, Bild auf und Bild ab wechseln die Seite.",
+    "tools": "Bildwerkzeuge",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite",
+    "pageOf": "Seite {{page}} von {{total}}",
+    "zoomIn": "Vergrössern",
+    "zoomOut": "Verkleinern",
+    "resetView": "Ansicht zurücksetzen",
+    "rotate": "Um 90° drehen",
+    "expand": "Grosse Ansicht",
+    "leaveExpanded": "Grosse Ansicht verlassen",
+    "loading": "Seitenbild wird geladen …",
+    "imageError": "Dieses Seitenbild kann nicht angezeigt werden. Die daraus gelesenen Einträge bleiben unverändert; prüfen Sie sie am Impfausweis aus Papier.",
+    "missing": "Dieses Seitenbild ist nicht mehr verfügbar.",
+    "legend": "Markierte Bereiche",
+    "candidate": "mögliche Stelle",
+    "tone": {
+      "selected": "Ausgewählt",
+      "confirmed": "Bestätigt",
+      "unclear": "Unklar",
+      "safety": "Sicherheitsrelevant",
+      "neutral": "Anderer Bereich"
+    },
+    "origin": {
+      "manual": "Durch die Apothekerin oder den Apotheker markiert"
+    },
+    "locate": {
+      "start": "Manuell markieren",
+      "instructions": "Ziehen Sie auf dem Bild ein Rechteck um den Eintrag.",
+      "keyboard": "Tastatur: Enter setzt ein Rechteck, die Pfeiltasten verschieben es (mit Umschalttaste schneller), Alt und Pfeiltasten ändern die Grösse, Enter bestätigt, Escape bricht ab.",
+      "confirm": "Bereich bestätigen",
+      "redraw": "Neu zeichnen",
+      "cancel": "Abbrechen",
+      "draft": "Von Ihnen gezeichnetes Rechteck",
+      "tooSmall": "Das Rechteck ist zu klein. Ziehen Sie es um den ganzen Eintrag.",
+      "active": "Manuelles Markieren ist eingeschaltet. Ziehen Sie ein Rechteck um den Eintrag.",
+      "placed": "Rechteck gesetzt. Bestätigen Sie es oder zeichnen Sie es neu.",
+      "confirmed": "Bereich bestätigt.",
+      "ended": "Manuelles Markieren beendet."
+    }
+  },
   "records": {
     "summary": "{{total}} Einträge: {{verified}} überprüft, {{open}} noch offen.",
     "bulkConfirm": "Alle gut lesbaren Einträge bestätigen ({{count}})",

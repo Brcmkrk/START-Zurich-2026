@@ -958,6 +958,49 @@
     "resultCount_one": "1 canton",
     "resultCount_other": "{{count}} cantons"
   },
+  "evidenceViewer": {
+    "viewerLabel": "Image de la page",
+    "keyboardHint": "Plus et moins pour agrandir ou réduire, flèches pour déplacer l’image, 0 pour réinitialiser la vue, touches Page haut et Page bas pour changer de page.",
+    "tools": "Outils d’image",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "pageOf": "Page {{page}} sur {{total}}",
+    "zoomIn": "Agrandir",
+    "zoomOut": "Réduire",
+    "resetView": "Réinitialiser la vue",
+    "rotate": "Faire pivoter de 90°",
+    "expand": "Vue agrandie",
+    "leaveExpanded": "Quitter la vue agrandie",
+    "loading": "Chargement de l’image de la page …",
+    "imageError": "Impossible d’afficher l’image de cette page. Les inscriptions lues restent inchangées ; vérifiez-les dans le carnet papier.",
+    "missing": "L’image de cette page n’est plus disponible.",
+    "legend": "Zones marquées",
+    "candidate": "emplacement possible",
+    "tone": {
+      "selected": "Sélectionnée",
+      "confirmed": "Confirmée",
+      "unclear": "Peu claire",
+      "safety": "Importante pour la sécurité",
+      "neutral": "Autre zone"
+    },
+    "origin": {
+      "manual": "Repéré par le pharmacien ou la pharmacienne"
+    },
+    "locate": {
+      "start": "Repérer manuellement",
+      "instructions": "Tracez un rectangle autour de l’inscription sur l’image.",
+      "keyboard": "Clavier : Entrée place un rectangle, les flèches le déplacent (avec Maj : plus vite), Alt et les flèches modifient sa taille, Entrée confirme, Échap annule.",
+      "confirm": "Confirmer la zone",
+      "redraw": "Retracer",
+      "cancel": "Annuler",
+      "draft": "Rectangle que vous avez tracé",
+      "tooSmall": "Le rectangle est trop petit. Tracez-le autour de toute l’inscription.",
+      "active": "Repérage manuel activé. Tracez un rectangle autour de l’inscription.",
+      "placed": "Rectangle placé. Confirmez-le ou tracez-le à nouveau.",
+      "confirmed": "Zone confirmée.",
+      "ended": "Repérage manuel terminé."
+    }
+  },
   "records": {
     "summary": "{{total}} inscriptions : {{verified}} vérifiées, {{open}} encore ouvertes.",
     "bulkConfirm": "Confirmer toutes les inscriptions bien lisibles ({{count}})",
