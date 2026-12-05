@@ -120,6 +120,19 @@ export function nextLine(item, lang) {
 }
 
 /**
+ * The date the sheet and the QR code give as the next one, from the engine's verdict and the decision's date. A
+ * next_due on or before that date is a dose already due (the engine sends the date it fell due, 2010-05-01 for an
+ * overdue booster), not an appointment ahead: the sheet then gives the date that follows a dose given today (I2),
+ * marked so, and without I2 the decision's date, when the dose is due.
+ */
+export function sheetNext(v, today) {
+  const due = v.next_due ?? null;
+  if (due && (!today || due > today)) return { next: due };
+  if (v.next_if_given_today) return { next: v.next_if_given_today, ifToday: true };
+  return { next: due ? (today ?? due) : null };
+}
+
+/**
  * Which plain sentence the patient reads for a vaccine. The verdict decides (on request, not recommended, later,
  * open); the status only says more about a recommended one (a booster, a catch-up, already up to date, now), so the
  * sentence never says "recommended" under a verdict that is not.

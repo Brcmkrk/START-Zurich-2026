@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { aboutKey, decode, encode, ics, LABELS, longDate, nextLine, tone } from './patientLink.js';
+import { aboutKey, decode, encode, ics, LABELS, longDate, nextLine, sheetNext, tone } from './patientLink.js';
 import { pointsToLoopback, unbrand } from './PatientSheet';
 
 const items = [
@@ -86,6 +86,17 @@ describe('patient link', () => {
     expect(nextLine({ ...base, pharmacy: 'doctor_needed' }, 'de').date).toBe('Termin in der Arztpraxis vereinbaren');
     expect(nextLine({ ...base, recommended: 'needs_info' }, 'en').date).toBe(LABELS.en.open);
     expect(nextLine(base, 'de').date).toBe('Kein weiterer Termin');
+  });
+
+  it('never gives a date already passed as the next one', () => {
+    const today = '2026-12-05';
+    // the engine's answer for a tetanus booster last given 2000-05-01: next_due is the date it fell due
+    expect(sheetNext({ next_due: '2010-05-01', next_if_given_today: '2046-12-05' }, today)).toEqual({ next: '2046-12-05', ifToday: true });
+    expect(sheetNext({ next_due: '2010-05-01', next_if_given_today: null }, today)).toEqual({ next: today });
+    expect(sheetNext({ next_due: today, next_if_given_today: '2036-12-05' }, today)).toEqual({ next: '2036-12-05', ifToday: true });
+    expect(sheetNext({ next_due: '2032-05-01', next_if_given_today: '2046-12-05' }, today)).toEqual({ next: '2032-05-01' });
+    expect(sheetNext({ next_due: null, next_if_given_today: '2027-02-05' }, today)).toEqual({ next: '2027-02-05', ifToday: true });
+    expect(sheetNext({ next_due: null }, today)).toEqual({ next: null });
   });
 
   it('has a plain sentence for every status in every language, with no abbreviation or German in French', () => {

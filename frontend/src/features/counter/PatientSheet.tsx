@@ -4,7 +4,7 @@ import { apiClient } from '../../lib/api/client';
 import type { Decision, VaccineId } from '../../types/api';
 import type { Lang } from './format';
 import { patientBody, type Facts } from './model';
-import { aboutKey, encode, ics, LABELS, longDate, nextLine, tone, type LinkItem } from './patientLink.js';
+import { aboutKey, encode, ics, LABELS, longDate, nextLine, sheetNext, tone, type LinkItem } from './patientLink.js';
 import { Mark } from './Mark';
 
 /** Product names never reach the patient's sheet: the engine's reasons may name one ('Shingrix'); the sheet says the vaccine. */
@@ -198,14 +198,13 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
   const S = SHEET[lang];
   const L = LABELS[lang];
 
-  // the next date: the engine's next_due, else the date that follows if the vaccine is given today (I2), marked so
+  // the next date: a next_due still ahead, else the date that follows if the vaccine is given today (I2), marked so
   const items: LinkItem[] = (d?.vaccines ?? []).map((v) => ({
     vaccine: v.vaccine,
     recommended: v.recommended.value,
     pharmacy: v.pharmacy.value,
     coverage: v.coverage.today?.value ?? 'needs_info',
-    next: v.next_due ?? v.next_if_given_today ?? null,
-    ...(!v.next_due && v.next_if_given_today ? { ifToday: true } : {}),
+    ...sheetNext(v, d?.today),
   }));
   const byVaccine = new Map(items.map((x) => [x.vaccine, x]));
   const page = publicPageUrl();

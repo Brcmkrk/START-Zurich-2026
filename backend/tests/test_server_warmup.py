@@ -95,3 +95,32 @@ def test_start_does_not_wait_for_the_model(monkeypatch):
     release.set()
     t.join(5)
     assert not t.is_alive()
+
+
+def _read_request(monkeypatch):
+    """The request a page read sends, captured before it leaves (the default split makes every read a page read)."""
+    sent = []
+
+    def stream(req, limit):
+        sent.append(req)
+        return '{"person": {}, "tables": []}'
+
+    monkeypatch.setattr(booklet, "_stream", stream)
+    booklet._ollama_chat(booklet.provider_settings()[1][0], b"jpeg", True)
+    return sent[0]
+
+
+def test_warm_up_matches_a_page_read_so_the_model_is_not_reloaded(monkeypatch):
+    for env in ({}, {"BOOKLET_NUM_GPU": "26", "BOOKLET_NUM_THREAD": "8"}, {"BOOKLET_NUM_CTX": "8192"},
+                {"BOOKLET_NUM_PREDICT": "2048", "BOOKLET_MODELS": "qwen2.5vl:7b"}):
+        _env(monkeypatch, **env)
+        read = _read_request(monkeypatch)
+        warm = []
+        monkeypatch.setattr(booklet, "_open", lambda req, timeout: warm.append(req) or _Resp())
+        assert server.warm_reader() is True
+        r, w = json.loads(read.data), json.loads(warm[0].data)
+        assert warm[0].full_url == read.full_url, env
+        assert w["model"] == r["model"] and w["think"] == r["think"], env
+        # Ollama reloads a model whose num_ctx, num_gpu or num_thread differ; num_predict may differ
+        for k in ("num_ctx", "num_gpu", "num_thread"):
+            assert w["options"].get(k) == r["options"].get(k), (env, k)

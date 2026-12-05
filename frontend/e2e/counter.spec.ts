@@ -1095,11 +1095,14 @@ test.describe('correcting a booklet read on the counter', () => {
   });
 });
 
-/** I2: shingles due now with its second dose two months after today's; a tetanus booster sent to the doctor. */
-function sheetDecision() {
+/**
+ * I2: shingles due now with its second dose two months after today's; a tetanus booster sent to the doctor. With
+ * overdue, shingles carries the date it fell due as next_due, as the engine sends it for an overdue dose.
+ */
+function sheetDecision(overdue = false) {
   const d = structuredClone(DECIDE);
   const hz = d.vaccines.find((v: any) => v.vaccine === 'herpes_zoster');
-  Object.assign(hz, { status: 'due_now', next_due: null, next_if_given_today: '2027-02-05' });
+  Object.assign(hz, { status: 'due_now', next_due: overdue ? '2010-05-01' : null, next_if_given_today: '2027-02-05' });
   hz.recommended = { ...hz.recommended, value: 'recommended', reason: 'Ab 65: 2 Dosen dTpa +0, +2 Mt (unbekannter Status).' };
   hz.pharmacy = { ...hz.pharmacy, value: 'allowed' };
   const flu = d.vaccines.find((v: any) => v.vaccine === 'influenza');
@@ -1151,6 +1154,28 @@ test.describe('the patient sheet (I2)', () => {
     await expect(fr.getByText('Prendre rendez-vous chez le médecin')).toBeVisible();
     expect(await fr.locator('.ps').innerText()).not.toMatch(/Termin|falls heute|Arztpraxis|empfohlen\b/);
     await noSevereA11y(page, 'patient sheet with reminders');
+  });
+
+  test('a dose already overdue gives the date after a dose today, never the date it fell due', async ({ page }) => {
+    await mockApi(page);
+    await page.route('**/api/ask', (r) =>
+      r.fulfill({
+        json: {
+          language: 'de', recognised: true, missing: [], answer: '',
+          read: { language: 'de', vaccines: ['influenza', 'herpes_zoster'], out_of_scope: [], open: [], recognised: true,
+            patient: { canton: 'ZH', age_years: 66 }, evidence: { age_years: 'bin 66', canton: 'Zürich' } },
+          decision: sheetDecision(true),
+        },
+      }),
+    );
+    await askExample(page, 'Ich bin 66 und wohne in Zürich. Gürtelrose und Grippe?');
+    await page.getByRole('button', { name: 'Für die Person (Deutsch)', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Ihre Impfübersicht' });
+    const hz = sheet.locator('.ps-vac').filter({ hasText: 'Gürtelrose' });
+    await expect(hz.getByText('5. Februar 2027')).toBeVisible();
+    await expect(hz.getByText('falls heute geimpft')).toBeVisible();
+    expect(await sheet.locator('.ps').innerText()).not.toContain('2010');
+    await expect(sheet.getByRole('button', { name: /In den Kalender \(\.ics\): Gürtelrose/ })).toBeVisible();
   });
 
   test('the phone page says the date holds if vaccinated today, and offers the reminder', async ({ page }) => {
