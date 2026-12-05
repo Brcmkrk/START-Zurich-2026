@@ -130,7 +130,7 @@ LONG_NUMBER = r"\d[\d .'/-]{3,}\d"  # 756.000.123, 12.03.1971: never an age
 # A personal name: one to three capitalised words that are not a vaccine or a filler the caller says before it.
 _CAP = r"[A-ZÄÖÜÀÂÉÈÊÎÔÛÇ][a-zäöüàâéèêëîïôûùçß'-]+"
 _NOT_NAME = (r"(?!(?:Grippe|Covid|Corona|Influenza|G[üu]rtelrose|Zona|Zoster|Herpes|Shingles|FSME|RSV|Tetanus|"
-             r"Pneumo\w*|Mening\w*|Flu|Diabetiker\w*|Raucher\w*|Rentner\w*|Schwanger\w*|Pregnant|Enceinte|"
+             r"P?neumo\w*|Neumo\w*|Mening\w*|Flu|Diabetiker\w*|Raucher\w*|Rentner\w*|Schwanger\w*|Pregnant|Enceinte|"
              r"About|Calling|Here|Wegen|Pour|Au|Le|La|Les|De|Du|Des|Die|Der|Das|Den|Dem|The|A|An|For|Ich|I)\b)")
 _NAME = rf"{_NOT_NAME}{_CAP}(?:[ -]+{_NOT_NAME}{_CAP}){{0,2}}"
 TITLE_NAME = (r"\b(?:Frau|Herr|Herrn|Mr|Mrs|Ms|Miss|Madame|Monsieur|Mme|Mlle|Dr)\.?\s+" + _NAME)
@@ -141,7 +141,8 @@ SELF_NAME = (r"(?i:\b(?:ich bin|i am|i'm|je suis)\s+)" + _NOT_NAME + _CAP + r"[ 
 _MONTHS = (r"jan(?:uar|uary|vier)?|j[äa]nner|feb(?:ruar|ruary)?|f[ée]vrier|m[äa]rz|march|mars|april|avril|mai|may|"
            r"juni|june|juin|juli|july|juillet|august|ao[ûu]t|sept(?:ember|embre)?|okt(?:ober)?|oct(?:ober|obre)?|"
            r"nov(?:ember|embre)?|dez(?:ember)?|dec(?:ember)?|d[ée]cembre")
-BIRTH = (r"(?i:\b(?:geboren|geburtsdatum|jahrgang|born|date of birth|birthday|date de naissance|n[ée]e?\b(?= (?:le|en|am|"
+# "born" only as its own word: "tick-borne encephalitis" and "airborne" are not a birth date.
+BIRTH = (r"(?i:\b(?:geboren|geburtsdatum|jahrgang|(?<!-)born\b|date of birth|birthday|date de naissance|n[ée]e?\b(?= (?:le|en|am|"
          r"in|on)\b)))(?i:\s+(?:am|im|in|on|the|le|en|is|ist|est|of|:))*(?i:[\s,.:]*(?:\d{1,4}(?:st|nd|rd|th|er)?\.?|"
          + _MONTHS + r"))*")
 YEAR = r"\b(?:19\d\d|20[0-2]\d)\b"  # a birth year is never an age
@@ -159,8 +160,13 @@ TENS_DE = {"zwanzig": 20, "dreissig": 30, "dreißig": 30, "vierzig": 40, "fünfz
            "achtzig": 80, "neunzig": 90}
 TEENS_DE = {"zehn": 10, "elf": 11, "zwölf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16,
             "siebzehn": 17, "achtzehn": 18, "neunzehn": 19}
-UNITS_FR = {"un": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9}
-TENS_FR = {"vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60}
+UNITS_FR = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8,
+            "neuf": 9}
+# Swiss / Belgian septante, huitante, octante, nonante; France's soixante-dix, quatre-vingt-onze are sums (60 + 10).
+TENS_FR = {"vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60, "septante": 70,
+           "huitante": 80, "octante": 80, "nonante": 90, "quatre-vingts": 80, "quatre-vingt": 80}
+TEENS_FR = {"dix": 10, "onze": 11, "douze": 12, "treize": 13, "quatorze": 14, "quinze": 15, "seize": 16,
+            "dix-sept": 17, "dix-huit": 18, "dix-neuf": 19}
 UNITS_EN = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
 TENS_EN = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80,
            "ninety": 90}
@@ -177,23 +183,41 @@ def numbers(text: str, lang: str) -> str:
         unit, ten = rf"(\d|{alt(UNITS_DE)})", rf"([2-9]0|{alt(TENS_DE)})"
         val = {**UNITS_DE, **TENS_DE, **TEENS_DE}
         num = lambda w: int(w) if w.isdigit() else val[w.lower()]  # noqa: E731
+        text = re.sub(rf"\b(?:ein)?hundert(?:(?:\s*und\s*|\s+)?({alt(TEENS_DE)}|{alt(UNITS_DE)}))?\b",
+                      lambda m: str(100 + (num(m[1]) if m[1] else 0)), text, flags=re.IGNORECASE)
         text = re.sub(rf"(?<![\w.,]){unit}\s*und\s*(?:\.\.\.|…|-)", "…", text, flags=re.IGNORECASE)  # cut off
         text = re.sub(rf"(?<![\w.,]){unit}\s*und\s*{ten}\b", lambda m: str(num(m[1]) + num(m[2])), text,
                       flags=re.IGNORECASE)
         text = re.sub(rf"\b({alt(TEENS_DE)}|{alt(TENS_DE)})\b", lambda m: str(num(m[1])), text, flags=re.IGNORECASE)
     elif lang == "fr":
-        text = re.sub(rf"\b(?:{alt(TENS_FR)})(?:\s*(?:\.\.\.|…)|-(?![a-zà-ÿ]))", "…", text, flags=re.IGNORECASE)
+        # Whisper writes the hyphens as hyphens or spaces: "soixante-dix-sept", "soixante dix sept"
+        sep = r"(?:\s*-\s*|\s+)"
+        fw = lambda d: "|".join(w.replace("-", sep) for w in sorted(d, key=len, reverse=True))  # noqa: E731
+        key = lambda w: re.sub(r"[\s-]+", "-", (w or "").lower())  # noqa: E731
+        tens, teen, unit = fw(TENS_FR), fw(TEENS_FR), fw(UNITS_FR)
+        text = re.sub(rf"\b(?:{tens})(?:\s*(?:\.\.\.|…)|-(?!\s*[a-zà-ÿ]))", "…", text, flags=re.IGNORECASE)  # cut off
         def fr(m):
-            return str(TENS_FR[m[1].lower()] + (UNITS_FR[m[3].lower()] if m[3] else 1 if m[2] else 0))
-        text = re.sub(rf"\b({alt(TENS_FR)})(?:([- ]et[- ]un)|[- ]({alt(UNITS_FR)}))?\b", fr, text,
+            low = TENS_FR.get(key(m[2]), 0) + TEENS_FR.get(key(m[3] or m[4]), 0) + UNITS_FR.get(key(m[3]), 0)
+            return str((100 if m[1] else 0) + low)
+        # [cent] tens [(et) teen|unit] or [cent] teen: "soixante et onze" = 60 + 11, "quatre-vingt-dix-neuf" = 80 + 19.
+        # A unit alone ("un vaccin", "deux fois") stays a word.
+        text = re.sub(rf"\b(?:(cent){sep})?(?:({tens})(?:(?:{sep}et)?{sep}({teen}|{unit}))?|({teen}))\b", fr, text,
+                      flags=re.IGNORECASE)
+        text = re.sub(rf"\bcent(?:{sep}({unit}))?\b", lambda m: str(100 + UNITS_FR.get(key(m[1]), 0)), text,
                       flags=re.IGNORECASE)
     elif lang == "en":
         text = re.sub(rf"\b(?:{alt(TENS_EN)})(?:\s*(?:\.\.\.|…)|-(?![a-z]))", "…", text, flags=re.IGNORECASE)  # cut off
+        text = re.sub(rf"\b(?:(?:a|one)\s+)?hundred(?:(?:\s+and)?[\s-]+({alt(TEENS_EN)}|{alt(UNITS_EN)}))?\b",
+                      lambda m: str(100 + ({**TEENS_EN, **UNITS_EN}[m[1].lower()] if m[1] else 0)), text,
+                      flags=re.IGNORECASE)
         def en(m):
             return str(TENS_EN[m[1].lower()] + (UNITS_EN[m[2].lower()] if m[2] else 0))
         text = re.sub(rf"\b({alt(TENS_EN)})(?:[- ]({alt(UNITS_EN)}))?\b", en, text, flags=re.IGNORECASE)
         text = re.sub(rf"\b({alt(TEENS_EN)})\b", lambda m: str(TEENS_EN[m[1].lower()]), text, flags=re.IGNORECASE)
-    return text
+    # Whisper on phone audio writes one age as its tens, then the whole number: "cinquante, cinquante-cinq" ->
+    # "50, 55". A round tens directly followed by a number of the same decade is that number ("50, 55" -> "55").
+    # "50,55" (a decimal) and "50, 65" (two numbers) are left alone.
+    return re.sub(r"(?<![\d.,])\b([2-9])0(?:,|…|\.\.\.)?\s+(?=\1[1-9](?![\d]|[.,]\d))", "", text)
 
 
 def words(text: str) -> list:

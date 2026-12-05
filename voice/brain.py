@@ -41,7 +41,7 @@ VACCINE_WORDS = {
     "tbe": r"fsme|\btbe\b|zecke|tick|tique|enc[ée]phal",
     "herpes_zoster": r"zoster|shingl|g[üu]rtelros|\bzona\b",
     "dtp_booster": r"tetan|diphth|pertuss|keuchhust|starrkrampf|whooping|coqueluche|\bdtp|\bdt\b",
-    "pneumococcal": r"pneumo",
+    "pneumococcal": r"p?neumo",  # the phone band drops the P: "Neumokokken"
     "meningococcal_acwy": r"mening",
     "rsv": r"\brsv\b|\brs-?virus|\bvrs\b|syncyt",
 }
@@ -49,6 +49,13 @@ MEDICINE_WORDS = (r"methotrex|cortison|kortison|prednis|biolog|chemo|transplant|
                   r"immunsuppress|immunosuppress|immunsystem|immune system|syst[eè]me immunitaire")
 BYE_WORDS = (r"\bbye\b|goodbye|that'?s all|nothing else|no thanks|tsch[üu]ss|auf wieder|wiederh[öo]ren|"
              r"das w[äa]r'?s|nichts mehr|nein danke|\bade\b|au revoir|adieu|rien d'autre|non merci|c'est tout")
+# The caller asks for a person: the fixed pharmacist line, then the call goes on (callback mode promises a callback).
+HUMAN_RX = (r"real (?:person|human)|human being|\ba human\b|(?:speak|talk) (?:to|with) (?:a |an |the )?(?:human|"
+            r"person|someone|somebody|pharmacist|employee|staff|operator)|"
+            r"\b(?:mit|einen?|einer|einem|die|den) (?:echten |richtigen )?(?:menschen?|person|mitarbeiter(?:in)?|"
+            r"apotheker(?:in)?|jemandem)\b[^.?!]{0,30}\b(?:sprechen|reden|verbunden|verbinden)\b|"
+            r"(?:echten|richtigen) (?:menschen|person)|vraie personne|personne r[ée]elle|[êe]tre humain|"
+            r"parler (?:[àa]|avec) (?:quelqu'un|une personne|un humain|une vraie|la pharmacienne|le pharmacien)")
 # After the official answer: a caller line that is only thanks / no / okay closes the call ("Okay, danke.", "No.").
 CLOSE_RX = (r"^\W*(?:(?:okay|ok|gut|alles klar|super|perfekt|prima|great|fine|good|all right|alright|d'accord|parfait|"
             r"tr[èe]s bien|bon|ah|aha|so|also|nein|no|non|nope)\W+)*(?:danke(?: sch[öo]n| vielmals)?|vielen dank|"
@@ -143,6 +150,9 @@ COST_RX = (r"kost|bezahl|zahlt|krankenkass|versicher|kasse|insurance|cover|\bcos
 # "55, no wait, 65": the last number after a correction cue is the one the caller means.
 CORRECTION_RX = (r"no,? wait|nein,? (?:warten|moment)|non,? attendez|\bactually\b|eigentlich|vertan|mistake|correction|"
                  r"korrektur|en fait|je me suis tromp|ich meine|i mean|je veux dire|\bsorry\b|entschuldigung|pardon")
+# A number the caller denies ("72, nicht 62", "not 62 but 72", "pas 62 ans") is never the corrected one, and the
+# denial is itself a correction. "nein 65" / "non 65" / "no 65" is left out on purpose: there it is the new number.
+NEGATED_RX = r"\b(?:nicht|kein\w*|not|pas)\s+(?:mehr\s+|plus\s+)?(\d{1,3})\b(?:\s*(?:ans|jahre?|years?)\b)?"
 
 
 def digits(text: str, lang: str) -> set:
@@ -462,10 +472,13 @@ class LLMCall(Call):
         return pause
 
     def corrected_age(self, clean: str):
-        """'55, nein Moment, 65' -> 65: the last age-like number after a correction cue, else None."""
-        if not re.search(CORRECTION_RX, clean.lower()):
+        """'55, nein Moment, 65' -> 65; 'ich bin 72, nicht 62' -> 72: the last age-like number after a correction cue
+        that the caller does not deny, else None."""
+        low = clean.lower()
+        if not re.search(CORRECTION_RX, low) and not re.search(NEGATED_RX, low):
             return None
-        nums = [int(n) for n in re.findall(r"\b\d{1,3}\b", clean) if 2 <= int(n) <= 110]
+        kept = re.sub(NEGATED_RX, " ", low)
+        nums = [int(n) for n in re.findall(r"\b\d{1,3}\b", kept) if 2 <= int(n) <= 110]
         return nums[-1] if nums else None
 
     def matters(self) -> tuple:
@@ -546,10 +559,21 @@ class LLMCall(Call):
             self.log_latency(info)
             return False  # run() says the fixed goodbye
 
+        # the caller asks for a person: the fixed pharmacist line, never the model, then the call goes on
+        human = bool(re.search(HUMAN_RX, low))
+        if human:
+            prefix = prefix + [("fixed", self.t("off_topic"))]
+            info.setdefault("guard", []).append("caller asked for a person: fixed text")
+
         if self.vaccines and self.patient["age_years"] is not None and (changed or not self.results):
             ok = self.engine_turn(prefix, info)
             self.log_latency(info)
             return ok
+
+        if human:
+            self.speak(prefix + [(self.fallback_source(), self.fallback())])
+            self.log_latency(info)
+            return True
 
         if answered:
             # after the official answer the model says nothing of its own: engine text or a fixed line

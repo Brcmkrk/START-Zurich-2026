@@ -28,9 +28,9 @@ BLOCK = RATE // 10  # 0.1 s
 MODELS = Path(os.environ.get("VOICE_MODELS_DIR", Path.home() / "voice-models"))
 VOICES = {"de": "de_DE-thorsten-medium", "fr": "fr_FR-siwis-medium", "en": "en_US-ljspeech-medium"}
 PROMPT = {  # spelling hints for Whisper, not facts
-    "de": "Grippeimpfung, Gürtelrose, Zeckenimpfung, Impfausweis, Immunschwäche, Methotrexat, Jahre alt.",
-    "fr": "Vaccin contre la grippe, le zona, carnet de vaccination, immunodéficience, méthotrexate, ans.",
-    "en": "Flu shot, shingles, vaccination record, immunodeficiency, methotrexate, years old.",
+    "de": "Grippeimpfung, Gürtelrose, Zeckenimpfung, RSV-Impfung, Impfausweis, Immunschwäche, Methotrexat, Jahre alt.",
+    "fr": "Vaccin contre la grippe, le zona, vaccin contre le VRS, RSV, carnet de vaccination, immunodéficience, méthotrexate, ans.",
+    "en": "Flu shot, shingles, RSV vaccine, vaccination record, immunodeficiency, methotrexate, years old.",
 }
 
 
