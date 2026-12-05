@@ -49,7 +49,6 @@ T = {
     "okp_rsv_adults": ("RSV-Impfung für Erwachsene wird nicht bezahlt (ausser Schwangere Woche 32 bis 36).", "Vaccin VRS adulte non remboursé (sauf grossesse sem. 32 à 36).", "Adult RSV vaccination is not paid (except pregnancy weeks 32 to 36)."),
     # --- influenza
     "flu_age65": ("Ab 65 jährlich empfohlen.", "Recommandé chaque année dès 65 ans.", "Recommended yearly from 65."),
-    "ask_pregnancy_week": ("In welcher Schwangerschaftswoche?", "À quelle semaine de grossesse ?", "Which week of pregnancy?"),
     "tbe_need_series": ("Bisherige FSME-Dosen prüfen.", "Vérifier les doses déjà reçues contre la FSME.", "Check the previous TBE doses."),
     "flu_postpartum": ("Nach der Entbindung empfohlen.", "Recommandé après l’accouchement.", "Recommended after delivery."),
     "hz_need_risk": ("Risikogruppe für die Gürtelroseimpfung klären.", "Vérifier le groupe à risque pour la vaccination contre le zona.", "Check whether the patient belongs to a shingles vaccination risk group."),
@@ -335,6 +334,8 @@ def fmt_date(d, lang):
         return f"{d[5:]}.{d[:4]}" if lang in ("de", "fr") else d
     return d
 
+
+T["ask_pregnancy_week"] = QUESTIONS["pregnancy_week"][0]  # the clarifying question reuses the engine's wording
 
 def text(key: str, lang: str, params: dict | None = None) -> str:
     if key not in T and "+" in key:  # a reason with appended clauses: "covid_age65+covid_inf_unknown"

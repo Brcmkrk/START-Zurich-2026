@@ -69,14 +69,10 @@ def test_an_ollama_model_served_from_a_remote_host_is_refused(monkeypatch):
     assert calls == ["http://127.0.0.1:11434/api/show"]  # refused before any image is sent
 
 
-def test_requests_ignore_proxies_and_redirects(monkeypatch):
-    monkeypatch.setenv("HTTP_PROXY", "http://proxy.example:3128")
-    monkeypatch.setenv("http_proxy", "http://proxy.example:3128")
+def test_requests_ignore_proxies_and_redirects():
     handlers = {type(h) for h in booklet._OPENER.handlers}
     # the opener holds no proxy route (the default ProxyHandler would read HTTP_PROXY)
     assert not any(isinstance(h, urllib.request.ProxyHandler) and h.proxies for h in booklet._OPENER.handlers)
-    fresh = urllib.request.build_opener(urllib.request.ProxyHandler({}), booklet._NoRedirect())
-    assert not any(hasattr(h, "http_open") and isinstance(h, urllib.request.ProxyHandler) for h in fresh.handlers)
     assert booklet._NoRedirect in handlers
     req = urllib.request.Request("http://127.0.0.1:1/x")
     assert booklet._NoRedirect().redirect_request(req, None, 302, "Found", {}, "https://ollama.com/") is None

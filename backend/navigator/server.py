@@ -3,7 +3,6 @@
     DATAPACK_DIR=/path/to/GSK_Data_pack python3 -m navigator.server --port 8000
 
 GET /api/meta, POST /api/decide, POST /api/ask, POST /api/booklet/read (multipart field image; navigator/booklet.py).
-GET /api/voice/status, POST /api/voice/transcribe (multipart fields audio, language; navigator/voice.py, optional).
 Decision log: set DECISION_LOG=/path/decisions.jsonl to append one line per decision (time, decision_id, rules
 version, the facts sent, every verdict with its rule id). It holds patient facts, so it stays on the demo machine.
 """
@@ -92,21 +91,6 @@ def _route(method: str, path: str, body: bytes | None, content_type: str | None 
             return 200, booklet.read(image, media_type, birth)
         except Exception as e:  # noqa: BLE001 - the reader model is unreachable or answered nonsense
             return 502, {"error": {"code": "reader_unavailable", "message": f"Booklet reader failed: {e}", "field": None}}
-    if method == "GET" and path == "/api/voice/status":
-        from . import voice
-        return 200, voice.status()
-    if method == "POST" and path == "/api/voice/transcribe":
-        from . import voice
-        try:
-            audio, language = voice.parse_request(body or b"", content_type)
-        except voice.VoiceInputError as e:
-            return 400, {"error": {"code": "invalid_input", "message": str(e), "field": e.field}}
-        try:
-            return 200, voice.transcribe(audio, language)
-        except voice.VoiceUnavailable as e:
-            return 503, {"error": {"code": "voice_unavailable", "message": str(e), "field": None}}
-        except ValueError as e:
-            return 400, {"error": {"code": "invalid_audio", "message": str(e), "field": "audio"}}
     return 404, {"error": {"code": "not_found", "message": f"No route {method} {path}.", "field": None}}
 
 

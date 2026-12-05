@@ -631,8 +631,8 @@ def _ages(t: str) -> list[tuple[int, re.Match]]:
             r"(?:^|[,;])\s*(\d{1,3})\s*(?=[,;]|$)",  # a comma field of its own: 'GE, 35, healthy'
             r"(?:^|[,;])\s*(\d{2,3})\s*\.(?!\d)(?!\s*(?:ssw|sa\b|schwangerschaftswoche|woche|wuche|semaine|week|lebensjahr|monat|mois|month))",
             # 'Patient aus Menzingen, 72.', 'Giswil resident, 69.', not '34. SSW'
-            r"(?:^|[,;])\s*(?:(?:frau|mann|herr|mme|mr|mrs|ms|[fmwh])\.?\s*,?\s*)?(\d{1,3})\s*,?\s+(?=(?:ag|ai|ar|be|bl|bs|fr|ge|gl|gr|ju|lu|ne|nw|ow|"
-            r"sg|sh|so|sz|tg|ti|ur|vd|vs|zg|zh)\b)",  # counter shorthand: '55 ZH Grippe', 'F 32 VD'
+            r"(?:^|[,;])\s*(?:(?:frau|mann|herr|mme|mr|mrs|ms|[fmwh])\.?\s*,?\s*)?(\d{1,3})\s*,?" + canton_suffix,
+            # counter shorthand: '55 ZH Grippe', 'F 32 VD'
             r"\b[a-zà-ÿ]{2,}\s+\((\d{1,3})\s*(?=[,)])",  # 'Herr Keller (67)', 'Ms Okafor (45, Basel)'
             r"\b(?:pat\.?|pt\.?|patient\w*)\s+(?:[wmfh]\.?\s+)?(?:aged?\s+|of\s+)?(\d{1,3})\b" + stop,  # 'Pat w 45', 'pt 58 m'
             r"(?:^|[\s,;(])(\d{2})\s?[mfwh](?=[\s,;)]|$)",  # '33F', '58 m' at the counter
@@ -1072,7 +1072,7 @@ def _birthday_for_stated_age(t: str, age: int):
     if m:
         try:
             birthday = date(TODAY.year, _month(m.group(2)), int(m.group(1)))
-            return birthday.replace(year=birthday.year - age - (birthday > TODAY)), m
+            return _years_before(birthday, age + (birthday > TODAY)), m
         except (ValueError, TypeError):
             pass
     return None, None
@@ -1701,7 +1701,7 @@ def extract(question: str) -> dict:
         hi = min(hi, TODAY)
         if lo != hi:
             dates.append((len(hist), lo, hi))
-        vx = vaccine_match or next(iter(vac_pattern(v).finditer(t, mm.start(), mm.end())), None)
+        vx = vaccine_match or next(iter(vac_rx[v].finditer(t, mm.start(), mm.end())), None)
         entry = {"vaccine": history_kind(v, vx.group() if vx else ""), "date": lo.isoformat(), "source": "patient"}
         if v == "dtp_booster":
             product = re.search(r"\b" + PERTUSSIS_DOSE + r"\b", mm.group())
@@ -1712,9 +1712,7 @@ def extract(question: str) -> dict:
         taken.append((mm.start(), mm.end()))
 
     vac_alt = {v: "|".join(re.escape(w) for w in sorted(ws, key=len, reverse=True)) for v, ws in VACCINE_WORDS.items()}
-
-    def vac_pattern(v):
-        return re.compile(r"(?<![\w-])(?:" + vac_alt[v] + r")" + GERMAN_SUFFIX + r"(?![\w])")
+    vac_rx = {v: re.compile(r"(?<![\w-])(?:" + alt + r")" + GERMAN_SUFFIX + r"(?![\w])") for v, alt in vac_alt.items()}
 
     latest = r"(?:last|letzte\w*|zuletzt|zletscht|dernier\w*|derniè\w*)"
     history_clauses = list(_fact_clauses(t))
@@ -1821,7 +1819,6 @@ def extract(question: str) -> dict:
                r"erkrankt|krank\w*|malade|sick|ill|infect\w*|infiz\w*|positi\w*|test\w*|wanted|wollte|voulai\w*|"
                r"souhait\w*|möchte|would|could|könnte|pourrai\w*|maybe|vielleicht|peut-être|if|ob|si|offered|angeboten|"
                r"proposé\w*|wait\w*|warte\w*|attend\w*)\b|n'|" + NOT_A_DOSE)
-    vac_rx = {v: vac_pattern(v) for v in vac_alt}
     exact_rx = re.compile(exact)
     all_dates_rx = re.compile(exact + r"|(?<![\w./-])(?:(?P<partial_month>" + MONTH_RX +
                               r")\s+)?(?P<partial_year>(?:19|20)\d{2})\b(?![./-]\d)")
