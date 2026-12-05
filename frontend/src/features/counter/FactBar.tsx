@@ -109,8 +109,11 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
   const [more, setMore] = useState(false);
   const openFact = openField ? factOfField(openField) : null;
 
+  // an age known only as a birth date (from the booklet) is shown as that date in the age chip's place
+  const byBirth = facts.age_years == null && !!facts.birth_date;
+  const field = (k: string) => (k === 'age_years' && byBirth ? 'birth_date' : k);
   const value = (k: string): unknown =>
-    k === 'vaccines' ? vaccines : (facts as unknown as Record<string, unknown>)[k];
+    k === 'vaccines' ? vaccines : (facts as unknown as Record<string, unknown>)[field(k)];
   const known = (k: string) => {
     const v = value(k);
     return k === 'vaccines' ? true : Array.isArray(v) ? k === 'conditions' : v !== null && v !== undefined;
@@ -119,7 +122,11 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
   const hidden = EDITABLE.filter((k) => !shown.includes(k));
 
   const who = [
-    facts.age_years != null ? t('ageYears', { n: facts.age_years }) : null,
+    facts.age_years != null
+      ? t('ageYears', { n: facts.age_years })
+      : byBirth
+        ? factText('birth_date', facts.birth_date, t, lang, meta)
+        : null,
     facts.canton ? (meta?.cantonName(facts.canton) ?? facts.canton) : null,
   ]
     .filter(Boolean)
@@ -166,8 +173,12 @@ export function FactBar({ askText, evidence, facts, vaccines, openField, lang, m
                   setMore(false);
                 }}
               >
-                <span className="cx-chip-k">{k === 'vaccines' ? t('vaccines') : t(`fact.${k}`)}</span>
-                <span className="cx-chip-v">{factText(k, v, t, lang, meta)}</span>
+                <span className="cx-chip-k">
+                  {k === 'vaccines' ? t('vaccines') : t(`fact.${field(k)}`)}
+                </span>
+                <span className="cx-chip-v">
+                  {factText(field(k), v, t, lang, meta)}
+                </span>
               </button>
             </li>
           );

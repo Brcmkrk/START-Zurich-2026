@@ -1202,6 +1202,94 @@ main:has(> div:not([hidden]) > .cx) {
   color: var(--ink-3);
 }
 
+/* ---------- booklet scans: the case's doses, each to check until confirmed ---------- */
+.cx-compose-row {
+  flex-wrap: wrap;
+}
+.cx-attached {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.cx-booklet {
+  margin-top: 28px;
+  border-top: 1px solid var(--ink);
+  padding-top: 12px;
+}
+.cx-booklet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cx-booklet-h {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.cx-booklet-note {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.cx-doses {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.cx-dose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15px;
+}
+.cx-dose-product {
+  color: var(--ink-3);
+}
+.cx-dose-date {
+  font-variant-numeric: tabular-nums;
+}
+.cx-dose-act {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.cx-dose-flag {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.cx-dose-flag--ok {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.cx-unread {
+  margin-top: 10px;
+}
+.cx-unread ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+@media (max-width: 720px) {
+  .cx-dose {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cx-dose-act,
+  .cx-dose-flag--ok {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ---------- notes, errors, footer ---------- */
 .cx-note {
   margin: 0;

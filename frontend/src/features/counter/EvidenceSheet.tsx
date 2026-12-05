@@ -73,7 +73,13 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
       const dock = place(d, cell);
       d.showModal();
       if (dock === 'bottom' && cell) keepAbove(d, cell);
-      else cell?.scrollIntoView({ block: 'nearest' });
+      else if (cell) {
+        cell.scrollIntoView({ block: 'nearest' });
+        // scrolling stops on whole pixels: a cell at a fractional offset can end a fraction of a pixel outside
+        const r = cell.getBoundingClientRect();
+        if (r.top < 0) window.scrollBy({ top: Math.floor(r.top), behavior: 'instant' });
+        else if (r.bottom > window.innerHeight) window.scrollBy({ top: Math.ceil(r.bottom - window.innerHeight), behavior: 'instant' });
+      }
     }
     if (!selection && d.open) d.close();
   }, [selection]);
@@ -92,7 +98,10 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
       ref={ref}
       className="cx-sheet-dialog"
       aria-labelledby="cx-ev-title"
-      onClose={onClose}
+      // the close event comes a task after Escape: a sheet already reopened for another answer by then stays open
+      onClose={() => {
+        if (!ref.current?.open) onClose();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
