@@ -22,7 +22,7 @@ What we built (engine on branch `task/2-engine`):
 | Part | Built |
 |---|---|
 | Decision engine | Python, standard library HTTP server (no install needed): `GET /api/meta`, `POST /api/decide`, `POST /api/ask`, `POST /api/booklet/read`. Coded rules with citations; `/api/ask` reads counter questions with rules, no model call. Optional decision log: one JSON line per decision when `DECISION_LOG` is set |
-| Model | Only the booklet reader uses one: a local vision model through Ollama on `127.0.0.1` (default `qwen3-vl:4b-instruct`). A cloud provider is refused unless `BOOKLET_ALLOW_CLOUD=1` |
+| Model | Only the booklet reader uses one: a local vision model through Ollama on `127.0.0.1` (default `qwen3-vl:4b-instruct`). Cloud providers and cloud models are refused, with no override |
 | Frontend | React, TypeScript, Vite; counter screen as the landing view |
 | Voice | Local phone loop in `voice/`: faster-whisper, Piper voices, de/fr/en with a fixed language per call; calls the same engine |
 

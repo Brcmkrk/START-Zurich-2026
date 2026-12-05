@@ -37,8 +37,8 @@ and engine result:
 & $py -m voice.phone_loop --lang de --canton ZH --text
 ```
 
-Label the fallback as text mode in the edit; do not claim that a phone call was recorded. Show the callback number as
-local-only and delete it after the fictional callback.
+Label the fallback as text mode in the edit; do not claim that a phone call was recorded. Show the call in the pharmacist's
+Incoming calls list (time, vaccines, answers; no name or number) and mark it called back.
 Shift the booklet, patient-explainer and close shots 20 seconds later in the final timeline; the full cut is 2:20.
 
 ## Capture notes

@@ -128,8 +128,8 @@ the engine docstring; see CASE.md open question 2). Its settings, all read from 
   `http://127.0.0.1:11434`).
 - `BOOKLET_MODELS`: comma-separated, one model per read; default `qwen3-vl:4b-instruct`.
 - `BOOKLET_NUM_CTX`: context size passed to Ollama, default `16384`.
-- `BOOKLET_ALLOW_CLOUD`: a provider or base URL that leaves this machine is refused unless this is `1`. Leave it
-  unset on a pharmacy or demo machine; it exists only for development comparisons.
+- There is no cloud switch: a base URL that leaves this machine, or a model name containing `cloud`, is refused.
+  See `docs/NO_CLOUD.md` for Ollama hardening.
 
 If the reader model is unreachable or answers nonsense, the route answers 502 `reader_unavailable`.
 
