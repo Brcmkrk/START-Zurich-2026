@@ -280,3 +280,36 @@ def test_reader_probe_round_four(text, field, want):
 def test_tdap_is_the_dtpa_booster_and_english_is_detected():
     r = extract("Primary series complete. Am I due for Tdap?")
     assert r["vaccines"] == ["dtp_booster"] and r["language"] == "en"
+
+
+@pytest.mark.parametrize("text, vaccine, when", [
+    ("Laut Ausweis Revaxis am 03.05.2019. Grippe heute möglich?", "dT", "2019-05-03"),
+    ("Elle a eu une dose de Repevax le 02/10/2026. Faut-il un rappel ?", "dT", "2026-10-02"),
+    ("He remembers a Shingrix dose on 2026-08-30. Is dose two due?", "herpes_zoster", "2026-08-30"),
+    ("She got a flu shot on 2026-10-05. Can she get a pneumococcal vaccine?", "influenza", "2026-10-05"),
+    ("Pregnant, 30 weeks. She received Tdap this pregnancy on 2026-10-01. Flu shot today?", "dT", "2026-10-01"),
+])
+def test_reader_probe_round_five_dated_dose_without_last(text, vaccine, when):
+    hist = extract(text)["patient"].get("history") or []
+    assert [(h["vaccine"], h["date"]) for h in hist] == [(vaccine, when)]
+
+
+@pytest.mark.parametrize("text", [
+    "Boostrix geplant am 20.12.2026. Darf ich heute Grippe impfen?",
+    "Keine Grippeimpfung seit dem 01.10.2020. Grippeimpfung heute?",
+    "Pas de Shingrix depuis le 01/01/2020. Shingrix possible ?",
+    "Geboren am 03.02.1986, Grippeimpfung heute?",
+])
+def test_reader_probe_round_five_no_dose_from_plans_or_birth_dates(text):
+    assert not extract(text)["patient"].get("history")
+
+
+def test_reader_probe_round_five_past_dose_is_not_a_vaccine_asked():
+    r = extract("Laut Impfheft Revaxis am 03.05.2019. Sie hat Asthma. Grippeimpfung heute?")
+    assert r["vaccines"] == ["influenza"]
+
+
+def test_reader_probe_round_five_german_am_and_french_possessive():
+    assert extract("Kundin, schwanger in der 30. SSW, letzte Boostrix-Dosis am 01.11.2025. Soll sie heute Boostrix bekommen?")["language"] == "de"
+    r = extract("Patient de 61 ans avec son carnet. Il a une BPCO. Grippe aujourd'hui ?")
+    assert r["evidence"].get("pregnant") != "son"

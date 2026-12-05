@@ -155,10 +155,11 @@ FEMALE = (r"\b(?:frau|patientin|mutter|tochter|schwester|grossmutter|oma|ehefrau
 MALE_PRONOUN = (r"\b(?:er|ihn|ihm|he|him|his)\b|(?<!s')\bil\b(?!\s+(?:y\b|faut\b|s'agit|semble\b|reste\b|existe\b|convient\b|"
                 r"vaut\b|est\s+(?:possible|recommandé|conseillé|nécessaire|important|utile|indiqué|prévu|trop|temps|vrai)))")
 FEMALE_PRONOUN = r"(?<![-\w])elle\b|\b(?:she|kundin\w*|cliente|née|âgée|werdende)\b"
-LANG_HINTS = {"de": r"\b(und|jahre|jährig|möchte|will|heute|impfung|darf|ich|bezahlt|zusammen|patientin)\b",
+LANG_HINTS = {"de": r"\b(und|jahre|jährig|möchte|will|heute|impfung|darf|ich|bezahlt|zusammen|patientin|am|ist|nicht|der|"
+                    r"die|das|sie|hat|braucht|soll|kann|eine?)\b",
               "fr": r"\b(ans|et|veut|aujourd'hui|vaccin|peut|je|remboursé|ensemble|patiente|enceinte|une|est)\b",
               "en": r"\b(years|old|and|wants|today|vaccine|can|covered|together|patient|is|the|my|i|am|have|had|got|"
-                    r"shot|series|record|booster|due|this|she|he|her|his|with|for|of|no)\b"}
+                    r"shot|series|record|booster|due|this|she|he|her|his|with|for|of|no)\b"}  # not 'am': German 'am <date>' 
 MONTHS = {"jan": 1, "feb": 2, "fév": 2, "fev": 2, "mar": 3, "mär": 3, "apr": 4, "avr": 4, "may": 5, "mai": 5, "jun": 6,
           "jui": 7, "jul": 7, "aug": 8, "aoû": 8, "aou": 8, "sep": 9, "oct": 10, "okt": 10, "nov": 11, "dec": 12, "dez": 12, "déc": 12}
 MONTH_RX = (r"(?:january|januar|janvier|jan\.?|february|februar|février|feb\.?|fév\.?|march|märz|mars|april|avril|"
@@ -696,7 +697,9 @@ def extract(question: str) -> dict:
                 except ValueError:
                     pass
     if "pregnant" not in patient:
-        male = re.search(MALE, t) or re.search(MALE_PRONOUN, t)
+        # French 'son' is the possessive ('son carnet'), not the English noun
+        male_rx = MALE.replace("|son|", "|") if _detect_lang(t) == "fr" else MALE
+        male = re.search(male_rx, t) or re.search(MALE_PRONOUN, t)
         female = re.search(FEMALE, t) or re.search(FEMALE_PRONOUN, t)
         if male and not female:
             patient["pregnant"] = False
@@ -953,6 +956,21 @@ def extract(question: str) -> dict:
             else:
                 continue
             add(v, lo, hi, mm)
+        # without "last", an exact date after the vaccine in the same sentence: "laut Impfpass Boostrix am 17.04.2018",
+        # "a eu une dose de Boostrix le 15/09/2026", "recalls a Shingrix dose on 2026-09-10", "had a flu shot on ...";
+        # not a planned, refused or open-ended dose, a birth date or a due date
+        rx = (r"(?:" + alt + r")[\w-]*([^.;?!]{0,45}?)\b(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2})\b")
+        for mm in re.finditer(rx, t):
+            if any(a <= mm.start() < b or a < mm.end() <= b for a, b in taken) or ill(mm, alt):
+                continue
+            if re.search(r"(?<![\w-])(?:" + others + "|" + alt + r")", mm.group(1)) or re.search(
+                    r"\b(?:geplant\w*|planned|scheduled|prévu\w*|nächste\w*|next|prochain\w*|termin\w*|will|soll\w*|"
+                    r"kein\w*|nicht|nie|no|not|never|pas|jamais|seit|since|depuis|bis|until|jusqu\w*|geboren|born|née?|"
+                    r"due|terme|accouchement|geburt\w*|ab|from|à partir)\b", mm.group(1)):
+                continue
+            d = _date_from(mm.group(2))
+            if d:
+                add(v, d, d, mm)
         cnt = r"\s*(?:x|mal|fois|doses?|dosen|impfungen|injections?)\b"
         n = re.search(r"\b(\d)" + cnt + r"\s*(?:\w+\s+){0,2}?(?:" + alt + r")|(?:" + alt + r")\w*[^.;?]{0,40}?\b(\d)" + cnt +
                       r"|\b(\d)\s+(?:(?:vaccins?|vaccinations?)\s+(?:contre\s+(?:l'|la\s+|le\s+)?)?)?(?:" + alt +
@@ -979,6 +997,17 @@ def extract(question: str) -> dict:
             continue
         y = int(mm.group(1))
         add(v, date(y, 1, 1), date(y, 12, 31), mm)
+    # a vaccine named only inside a dated past dose is history, not a vaccine asked about, when another vaccine is asked
+    if hist and len(vaccines) > 1:
+        def asked(v):
+            return any(not any(a <= mm.start() < b for a, b in taken)
+                       for w in VACCINE_WORDS[v]
+                       for mm in re.finditer(r"(?<![\w-])" + re.escape(w) + GERMAN_SUFFIX + r"(?![\w])", t))
+        keep = [v for v in vaccines if asked(v)]
+        if keep and len(keep) < len(vaccines):
+            found = [f for f in found if f[1] in keep]
+            vaccines = keep
+            ev["vaccines"] = " + ".join(w for _, _, w in sorted(found))
     if hist:
         patient["history"] = hist
         patient.setdefault("vaccination_record_available", True)
