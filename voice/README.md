@@ -286,7 +286,12 @@ vous plaît.") all chosen right, 1.0-1.5 s each; one long answer per language wr
 less than about 1 GB free next to Ollama should use `--stt-model small`.
 
 **Hearing the language:** Whisper's own language guess is limited to English, German and French: the answer is
-written in the likeliest of the three, then in the others, until one names a language.
+written in the likeliest of the three, then in the others, until one names a language (spellings such as "Fransé",
+"Franz...", "Deutch", "Ingilizce" count). When none does, the language the caller speaks decides: a French word such
+as "bonsoir" or "oui" means French (no thanks words: Whisper writes "Thank you." on a clip without speech). Measured
+5 Dec 2026 with turbo on Piper voices cut to telephone band (8 kHz) with line noise, other voices saying the words as
+an accent (a local bench script, not in the repo): 19 of 19 answers chosen right, median 1.2 s, at most 2.5 s; line
+noise, a 50 Hz hum and a cough chose no language. A live call before this change wrote "français" as "Bonsoir."
 
 **No synthesis during the call:** every fixed sentence is synthesized before the first call; sentences said together
 (the greeting and the one question) are joined from their prepared audio, 0.25 s apart. Before (5 Dec 2026) the joined

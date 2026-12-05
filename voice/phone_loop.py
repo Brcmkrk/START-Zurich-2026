@@ -56,8 +56,20 @@ ASK_LANGUAGE = {
     "fr": "Pour le français, dites français.",
 }
 LANGUAGE_ORDER = ("en", "de", "fr")
-LANGUAGE_WORDS = (("de", r"german|deutsch|allemand"), ("fr", r"french|fran[cç]ais|franz[oö]s"),
-                  ("en", r"english|englisch|anglais"))
+# Names of the languages, with the spellings Whisper writes for an accented or telephone "français" / "Deutsch"
+LANGUAGE_WORDS = (("de", r"german|deuts?c?h|doi?tsch|doytsch|allemand|almanca"),
+                  ("fr", r"french|franch|franz|fran[cçs]+(?:ai|e|é|è|ay)|frans[ıi]z"),
+                  ("en", r"english|englisch|inglish|anglais|ingilizce"))
+# Whisper's hint for the language answer. Measured 5 Dec 2026 with turbo on Piper voices cut to telephone band
+# (8 kHz) with line noise: 19 of 19 answers chosen right (accented "Français." and "Deutsch." included), where the
+# hint "English, Deutsch, français." got 16 of 19 ("Franchise.", "Franzals", "And I'll see you next time.").
+# Voice detection stays on: without it, line noise alone was written as "English." or "Deutsch." (this hint's words).
+LANGUAGE_PROMPT = "Which language? English. Deutsch. Français."
+# Words that show which language the caller speaks when no language was named ("Bonsoir." instead of "français").
+# No thanks words: Whisper writes "Thank you." / "Merci." / "Vielen Dank." on a clip without speech.
+SPOKEN_WORDS = {"fr": r"\b(?:bonjour|bonsoir|salut|oui|je|parle|s'il vous pla[iî]t|en fran)",
+                "de": r"\b(?:hallo|guten|gr[üu]e?zi|ja|bitte|ich|spreche|auf deutsch)\b",
+                "en": r"\b(?:hello|hi|yes|please|i speak|in english)\b"}
 
 
 def choose_language(text: str, offered) -> str | None:
@@ -69,6 +81,18 @@ def choose_language(text: str, offered) -> str | None:
         if lang in offered and re.search(rx, low):
             return lang
     return None
+
+
+def spoken_language(heard, offered) -> str | None:
+    """The language the caller speaks, from the texts Whisper wrote in each language ([(told, text, mean
+    log-probability)]): the one whose own words (SPOKEN_WORDS) appear; several: the one in the most confident text.
+    None when no such word was heard."""
+    best = None
+    for lang in offered:
+        scores = [score for _, text, score in heard if re.search(SPOKEN_WORDS[lang], text.lower())]
+        if scores and (best is None or max(scores) > best[1]):
+            best = (lang, max(scores))
+    return best[0] if best else None
 
 
 def wall() -> str:
@@ -402,11 +426,11 @@ class AudioIO:
         return default, text
 
     def hear_language(self, clip, order) -> tuple:
-        """(language named in the clip or None, the text). Whisper's language guess is limited to the offered
-        languages (5 Dec: a one-word "Deutsch" was guessed as Polish, another answer as Japanese and written in
-        Japanese): the clip is written down in the likeliest of them first, then in the others, until one names a
-        language. Measured with turbo on the GPU: 1.1-1.9 s for a one-word answer; letting Whisper guess and write
-        in one pass was not faster and once wrote "Deutsch, Deutsch, Deutsch." in 8.6 s."""
+        """(language of the caller or None, the text). Whisper's language guess is limited to the offered languages
+        (5 Dec: a one-word "Deutsch" was guessed as Polish, another answer as Japanese and written in Japanese): the
+        clip is written down in the likeliest of them first, then in the others, until one names a language. When
+        none does, the language the caller speaks decides (spoken_language: 5 Dec, "français" on a phone line came out
+        as "Bonsoir."). Measured with turbo on the GPU: 1.0-1.5 s for a one-word answer named at the first pass."""
         t0 = time.perf_counter()
         model = self.stt.model
         try:
@@ -415,19 +439,25 @@ class AudioIO:
             ranked = sorted(order, key=lambda lg: -p.get(lg, 0.0))
         except Exception:  # an older faster-whisper
             ranked = list(order)
-        first = ""
+        heard = []  # (language told, text, mean log-probability)
         for lang in ranked:
             segments, _ = model.transcribe(clip, language=lang, beam_size=1, condition_on_previous_text=False,
-                                           vad_filter=True, initial_prompt="English, Deutsch, français.")
+                                           vad_filter=True, initial_prompt=LANGUAGE_PROMPT)
+            segments = list(segments)
             text = " ".join(s.text.strip() for s in segments).strip()
+            score = sum(getattr(s, "avg_logprob", 0.0) for s in segments) / max(1, len(segments))
             print(f"caller (whisper as {lang}, {time.perf_counter() - t0:.1f} s)> {text}")
-            first = first or text
+            heard.append((lang, text, score))
             chosen = choose_language(text, self.voices)
             if chosen:
                 return chosen, text
             if not text:  # no speech: the other languages will not find any either
                 break
-        return None, first
+        spoken = spoken_language(heard, [lg for lg in order if lg in self.voices])
+        if spoken:
+            print(f"  no language named; the caller speaks {spoken}")
+            return spoken, next(t for _, t, _ in heard if t)
+        return None, next((t for _, t, _ in heard if t), "")
 
     def synth(self, text: str):
         key = (self.lang, text)
