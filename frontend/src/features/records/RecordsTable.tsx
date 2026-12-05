@@ -2,13 +2,15 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Ban, Check, CheckCheck, ChevronDown, Pencil, Plus, Trash2, Undo2, UserCheck } from 'lucide-react';
+import { Ban, Check, CheckCheck, ChevronDown, MapPin, Pencil, Plus, Trash2, Undo2, UserCheck } from 'lucide-react';
 import { Alert, Button, cx, DemoBadge, VisuallyHidden } from '../../components/ui';
 import { formatPartialDate, isValidPartialDate } from '../../lib/datePrecision';
 import { UNCLEAR_REASON_KEYS } from '../../lib/api/bookletReader';
 import { newId } from '../../lib/ids';
 import type { BookletNote, RecordDraft, VerificationStatus } from '../assessment/model';
 import type { AssessmentFormValues } from '../assessment/schema';
+import { EvidenceLens } from '../evidence-lens/EvidenceLens';
+import { EvidenceLensScope, useEvidenceLensOptional } from '../evidence-lens/EvidenceStore';
 import { RecordEditor } from './RecordEditor';
 import { RecordImageViewer } from './RecordImageViewer';
 import { useRecords, type RemovedRecord } from './useRecords';
@@ -122,8 +124,23 @@ const DASH = (label: string) => (
  * Read values stay visibly "read automatically" until the pharmacist confirms or corrects them. Records are never
  * deleted behind the pharmacist's back: possible duplicates are flagged, removal has an Undo.
  */
-export function RecordsTable({ variant }: RecordsTableProps) {
+/**
+ * The records list. The review variant sits inside the evidence lens: the original booklet image with the selected
+ * entry's region, next to the table (left on wide screens, on top on narrow ones).
+ */
+export function RecordsTable(props: RecordsTableProps) {
+  return props.variant === 'review' ? (
+    <EvidenceLensScope>
+      <RecordsTableBody {...props} />
+    </EvidenceLensScope>
+  ) : (
+    <RecordsTableBody {...props} />
+  );
+}
+
+function RecordsTableBody({ variant }: RecordsTableProps) {
   const { t, i18n } = useTranslation();
+  const lens = useEvidenceLensOptional();
   const lang = i18n.language;
   const { control } = useFormContext<AssessmentFormValues>();
   const api = useRecords();
@@ -223,7 +240,12 @@ export function RecordsTable({ variant }: RecordsTableProps) {
     return r.meta.human_confirmed ? t('records.origin.confirmed') : t('records.origin.automatic');
   }
 
-  return (
+  const showInBooklet = (r: RecordDraft) =>
+    variant === 'review' && lens && r.meta.origin === 'extracted' && r.meta.image_id
+      ? () => lens.select(r.temporary_record_id, null)
+      : null;
+
+  const content = (
     <div className="@container space-y-3">
       <p role="status" className="sr-only">
         {announcement}
@@ -393,6 +415,18 @@ export function RecordsTable({ variant }: RecordsTableProps) {
                     </td>
                     <td role="cell" className={cx(CELL, WIDE, 'pt-1')}>
                       <span className="flex flex-wrap gap-1.5 @4xl:flex-col @4xl:items-stretch">
+                        {showInBooklet(r) && (
+                          <Button
+                            className="px-3"
+                            variant="ghost"
+                            icon={<MapPin aria-hidden="true" className="size-5" />}
+                            aria-label={t('evidenceLens.showInBookletLabel', { record: label })}
+                            aria-pressed={lens?.selection?.recordId === id}
+                            onClick={showInBooklet(r)!}
+                          >
+                            {t('evidenceLens.showInBooklet')}
+                          </Button>
+                        )}
                         {canConfirm(r) && (
                           <Button
                             className="px-3"
@@ -438,6 +472,7 @@ export function RecordsTable({ variant }: RecordsTableProps) {
                         <RecordDetails
                           record={r}
                           duplicateOf={duplicateOf}
+                          onShowInBooklet={showInBooklet(r)}
                           onToggleExcluded={() => toggleExcluded(r)}
                           onRemove={() => removeRecord(r)}
                         />
@@ -511,6 +546,26 @@ export function RecordsTable({ variant }: RecordsTableProps) {
       )}
     </div>
   );
+
+  if (variant !== 'review' || !lens) return content;
+  return (
+    <EvidenceLens
+      records={rows.map((x) => x.record)}
+      notes={notes}
+      assessmentDate={assessmentDate}
+      describe={(r) => describe(t, r, lang)}
+      canConfirm={canConfirm}
+      onConfirm={confirm}
+      onToggleExcluded={toggleExcluded}
+      onSave={(id, next) => {
+        api.update(id, next);
+        setAnnouncement(t('records.announce.saved', { record: describe(t, next, lang) }));
+      }}
+      onSetStatus={(id, status) => api.setStatus(id, status)}
+    >
+      {content}
+    </EvidenceLens>
+  );
 }
 
 /** Groups a record's rows without adding DOM (a fragment with a key). */
@@ -527,11 +582,14 @@ function confidenceText(t: TFunction, value: number): string {
 function RecordDetails({
   record: r,
   duplicateOf,
+  onShowInBooklet,
   onToggleExcluded,
   onRemove,
 }: {
   record: RecordDraft;
   duplicateOf: RecordDraft | undefined;
+  /** Opens the entry in the evidence lens; null where there is no lens (the small page preview is shown instead). */
+  onShowInBooklet: (() => void) | null;
   onToggleExcluded: () => void;
   onRemove: () => void;
 }) {
@@ -600,7 +658,7 @@ function RecordDetails({
           </Button>
         </div>
       </div>
-      <RecordImageViewer imageId={r.meta.image_id} page={r.source_page} region={r.meta.region} />
+      {onShowInBooklet ? null : <RecordImageViewer imageId={r.meta.image_id} page={r.source_page} region={r.meta.region} />}
     </div>
   );
 }

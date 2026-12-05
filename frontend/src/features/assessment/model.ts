@@ -158,6 +158,35 @@ export interface RecordMeta {
   alternatives: string[];
   /** temporary_record_id of a record from an identical page image: shown as a possible duplicate, never deleted. */
   possible_duplicate_of: string | null;
+  /**
+   * What the reader returned for this record, frozen at import and never edited, so a pharmacist's correction can be
+   * shown next to the original reading (evidence lens). Absent for manual records and for records made before.
+   */
+  reading?: RecordReading | null;
+}
+
+/** The clinically relevant values of an extracted record exactly as the reader returned them. */
+export interface RecordReading {
+  vaccine_id: VaccinationRecord['vaccine_id'];
+  original_vaccine_name: string | null;
+  antigen_components: VaccinationRecord['antigen_components'];
+  administration_date: string | null;
+  date_precision: VaccinationRecord['date_precision'];
+  original_date_text: string | null;
+  dose_annotation: string | null;
+}
+
+/** The reading snapshot of a record's current values (used once, at import). */
+export function readingOf(r: VaccinationRecord): RecordReading {
+  return {
+    vaccine_id: r.vaccine_id,
+    original_vaccine_name: r.original_vaccine_name,
+    antigen_components: [...r.antigen_components],
+    administration_date: r.administration_date,
+    date_precision: r.date_precision,
+    original_date_text: r.original_date_text,
+    dose_annotation: r.dose_annotation,
+  };
 }
 
 export type RecordDraft = VaccinationRecord & { meta: RecordMeta };

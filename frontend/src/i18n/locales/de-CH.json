@@ -987,6 +987,49 @@
     "resultCount_one": "1 Kanton",
     "resultCount_other": "{{count}} Kantone"
   },
+  "evidenceViewer": {
+    "viewerLabel": "Seitenbild",
+    "keyboardHint": "Plus und Minus vergrössern oder verkleinern, die Pfeiltasten verschieben das Bild, 0 setzt die Ansicht zurück, Bild auf und Bild ab wechseln die Seite.",
+    "tools": "Bildwerkzeuge",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite",
+    "pageOf": "Seite {{page}} von {{total}}",
+    "zoomIn": "Vergrössern",
+    "zoomOut": "Verkleinern",
+    "resetView": "Ansicht zurücksetzen",
+    "rotate": "Um 90° drehen",
+    "expand": "Grosse Ansicht",
+    "leaveExpanded": "Grosse Ansicht verlassen",
+    "loading": "Seitenbild wird geladen …",
+    "imageError": "Dieses Seitenbild kann nicht angezeigt werden. Die daraus gelesenen Einträge bleiben unverändert; prüfen Sie sie am Impfausweis aus Papier.",
+    "missing": "Dieses Seitenbild ist nicht mehr verfügbar.",
+    "legend": "Markierte Bereiche",
+    "candidate": "mögliche Stelle",
+    "tone": {
+      "selected": "Ausgewählt",
+      "confirmed": "Bestätigt",
+      "unclear": "Unklar",
+      "safety": "Sicherheitsrelevant",
+      "neutral": "Anderer Bereich"
+    },
+    "origin": {
+      "manual": "Durch die Apothekerin oder den Apotheker markiert"
+    },
+    "locate": {
+      "start": "Manuell markieren",
+      "instructions": "Ziehen Sie auf dem Bild ein Rechteck um den Eintrag.",
+      "keyboard": "Tastatur: Enter setzt ein Rechteck, die Pfeiltasten verschieben es (mit Umschalttaste schneller), Alt und Pfeiltasten ändern die Grösse, Enter bestätigt, Escape bricht ab.",
+      "confirm": "Bereich bestätigen",
+      "redraw": "Neu zeichnen",
+      "cancel": "Abbrechen",
+      "draft": "Von Ihnen gezeichnetes Rechteck",
+      "tooSmall": "Das Rechteck ist zu klein. Ziehen Sie es um den ganzen Eintrag.",
+      "active": "Manuelles Markieren ist eingeschaltet. Ziehen Sie ein Rechteck um den Eintrag.",
+      "placed": "Rechteck gesetzt. Bestätigen Sie es oder zeichnen Sie es neu.",
+      "confirmed": "Bereich bestätigt.",
+      "ended": "Manuelles Markieren beendet."
+    }
+  },
   "records": {
     "summary": "{{total}} Einträge: {{verified}} überprüft, {{open}} noch offen.",
     "bulkConfirm": "Alle gut lesbaren Einträge bestätigen ({{count}})",
@@ -1353,5 +1396,96 @@
       "T01": "Kantonale Impfbefugnisse in Apotheken (26 Kantone × 8 Impfkategorien)"
     },
     "approvedLinksOnly": "Links werden nur zu offiziellen Seiten aus dem Quellenkatalog angezeigt."
+  },
+  "evidenceLens": {
+    "title": "Originalbeleg",
+    "showInBooklet": "Im Impfausweis anzeigen",
+    "showInBookletLabel": "Im Impfausweis anzeigen: {{record}}",
+    "showAll": "Alle Bereiche dieser Seite zeigen",
+    "page": "Impfausweis, Seite {{page}}",
+    "manualRecord": "Von der Apotheke erfasst: Für diesen Eintrag gibt es keinen Beleg im Impfausweis.",
+    "close": "Schliessen",
+    "viewerEmpty": "Wählen Sie bei einem Eintrag «Im Impfausweis anzeigen», um zu sehen, wo er gelesen wurde.",
+    "field": {
+      "vaccine_name": "Impfstoff",
+      "administration_date": "Impfdatum",
+      "dose": "Dosis",
+      "antigen": "Antigene",
+      "allergy": "Allergie",
+      "medical_note": "Medizinischer Hinweis"
+    },
+    "value": "Angabe",
+    "location": "Position",
+    "originalText": "Ursprünglich erkannter Text",
+    "correction": "Korrektur durch die Apothekerin oder den Apotheker",
+    "notRead": "nicht erkannt",
+    "confirmValue": "Angabe bestätigen",
+    "correctValue": "Angabe korrigieren",
+    "unreadable": "Unleserlich",
+    "unknown": "Unbekannt",
+    "resetReview": "Rückgängig",
+    "locate": "Manuell markieren",
+    "replaceMark": "Neu markieren",
+    "removeMark": "Markierung entfernen",
+    "confirmEntry": "Eintrag bestätigen",
+    "review": {
+      "unreviewed": "Überprüfung erforderlich",
+      "confirmed": "Von der Apothekerin oder dem Apotheker bestätigt",
+      "corrected": "Von der Apothekerin oder dem Apotheker korrigiert",
+      "unreadable": "Unleserlich",
+      "unknown": "Unbekannt"
+    },
+    "precision": {
+      "field": "Genaue Position dieser Angabe",
+      "record": "Nur der ganze Eintrag ist lokalisiert",
+      "page": "Seite bekannt, Position nicht verfügbar",
+      "multiple": "Mehrere mögliche Positionen: Bitte prüfen, welche gemeint ist",
+      "unavailable": "Position nicht verfügbar",
+      "manual": "Durch die Apothekerin oder den Apotheker markiert"
+    },
+    "origin": {
+      "reader": "vom Lesemodul geschätzter Bereich, nicht geprüft",
+      "ocr": "Textbereich aus der Texterkennung",
+      "deterministic_match": "dem erkannten Text genau zugeordnet",
+      "manual": "Durch die Apothekerin oder den Apotheker markiert"
+    },
+    "candidate": "mögliche Position, nicht bestätigt",
+    "unusable": {
+      "none_supplied": "Das Lesemodul hat für diesen Eintrag keine Position geliefert.",
+      "invalid": "Die Position vom Lesemodul liegt ausserhalb des Bildes und wird nicht verwendet.",
+      "orientation_unknown": "Dieses Foto enthält eine Drehungsangabe, und das Lesemodul gibt nicht an, auf welche Ausrichtung sich seine Position bezieht. Deshalb wird kein Rahmen angezeigt.",
+      "other_revision": "Die Position bezieht sich auf eine andere Version dieses Bildes und wird nicht angezeigt.",
+      "image_missing": "Das Originalbild ist nicht mehr verfügbar (entfernt oder ersetzt). Der Beleg kann nicht angezeigt werden."
+    },
+    "manualHint": "Eine Markierung zeigt, wo Sie die Angabe gefunden haben. Sie bestätigt die Angabe nicht.",
+    "locatingHint": "Ziehen Sie auf dem Bild einen Rahmen um {{target}} und bestätigen Sie den Bereich.",
+    "target": {
+      "record": "den Eintrag"
+    },
+    "evidenceKinds": "Der Beleg im Impfausweis zeigt, was im Impfausweis steht. Er beweist nicht, dass eine Impfempfehlung richtig ist: Die Quellen aus Richtlinien, Kanton und Versicherung stehen bei jedem Ergebnis.",
+    "staleNote": "Angaben geändert: Die letzte Beurteilung gilt nicht mehr. Bitte erneut beurteilen.",
+    "notes": "Hinweise auf dieser Seite",
+    "noteKind": {
+      "allergy": "Allergiehinweis, Abklärung nötig",
+      "other": "Hinweis"
+    },
+    "announce": {
+      "selected": "{{record}} wird im Bild des Impfausweises angezeigt.",
+      "marked": "Bereich durch die Apothekerin oder den Apotheker markiert."
+    },
+    "demo": {
+      "badge": "Demo",
+      "title": "Synthetische Demonstrationsseite",
+      "body": "Fügt eine generierte Impfausweis-Seite mit sechs gekennzeichneten Demo-Einträgen und einem Allergiehinweis hinzu, um jede Beleg-Situation zu zeigen. Sie enthält keine echten Daten, und nichts wird versendet.",
+      "load": "Synthetische Demo-Seite laden",
+      "loaded": "Synthetische Demo-Seite als Seite {{page}} hinzugefügt.",
+      "failed": "Die Demo-Seite konnte in diesem Browser nicht erstellt werden.",
+      "field": "Demo: Jede Angabe ist lokalisiert",
+      "record": "Demo: Nur die Zeile des Eintrags ist lokalisiert",
+      "page": "Demo: Seite bekannt, keine Position",
+      "missing": "Demo: Das Lesemodul lieferte eine leere Position",
+      "multiple": "Demo: Dasselbe Datum steht zweimal",
+      "manual": "Demo: Keine Position, von Hand markieren"
+    }
   }
 }

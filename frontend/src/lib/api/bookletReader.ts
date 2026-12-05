@@ -1,5 +1,5 @@
 import { contractToCatalogue } from '../../features/assessment/catalogue';
-import type { BookletNote, DatePrecision, RecordDraft, VerificationStatus } from '../../features/assessment/model';
+import { readingOf, type BookletNote, type DatePrecision, type RecordDraft, type VerificationStatus } from '../../features/assessment/model';
 import { SCENARIOS, type DemoScenarioId } from '../../features/booklet/fixtures/scenarios';
 import type { ApiLang } from '../../types/api';
 import { isIsoDate } from '../date';
@@ -122,7 +122,7 @@ export function entryToRecord(
   const status = extractedStatus(hasVaccine, hasDate);
   const readerReason = nonEmpty(entry.unclear_reason);
 
-  return {
+  return withReading({
     temporary_record_id: newId('rec'),
     vaccine_id,
     original_vaccine_name: product,
@@ -152,7 +152,12 @@ export function entryToRecord(
       alternatives: [...entry.alternatives],
       possible_duplicate_of: null,
     },
-  };
+  });
+}
+
+/** Freezes what the reader returned (meta.reading), so a later correction can be shown next to it. */
+function withReading(r: RecordDraft): RecordDraft {
+  return { ...r, meta: { ...r.meta, reading: readingOf(r) } };
 }
 
 /**
@@ -238,7 +243,7 @@ export function createDemoBookletReader(scenario: DemoScenarioId): BookletReader
         const date = parsed.valid ? parsed : { precision: 'unknown' as const, value: null };
         const hasVaccine = f.vaccine_id !== null || nonEmpty(f.original_vaccine_name) !== null;
         const hasDate = date.value !== null || nonEmpty(f.date_text) !== null;
-        return {
+        return withReading({
           temporary_record_id: newId('rec'),
           vaccine_id: f.vaccine_id,
           original_vaccine_name: f.original_vaccine_name,
@@ -266,7 +271,7 @@ export function createDemoBookletReader(scenario: DemoScenarioId): BookletReader
             alternatives: [],
             possible_duplicate_of: null,
           },
-        };
+        });
       });
       const notes: BookletNote[] = fixture.notes.map((n) => ({
         id: newId('note'),
