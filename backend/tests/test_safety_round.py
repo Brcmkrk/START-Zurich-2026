@@ -563,3 +563,55 @@ def test_reader_round_ten_vaccines_asked(text, vaccines):
 def test_reader_round_ten_pertussis_in_plain_words():
     p = extract("Enceinte, terme 2027-03-01. Vaccin coqueluche reçu pendant cette grossesse. RSV ?")["patient"]
     assert p.get("pertussis_this_pregnancy") is True
+
+
+# Round 11: more lay words, a dated infarct written before the word, '+ N j' is days, 'from the record', male self
+# descriptions beside a pregnant partner, a relative's age when the patient is someone else, 'both' over two asked
+@pytest.mark.parametrize("text, field, want", [
+    ("Am 2.11.2026 hatte ich einen Herzinfarkt. Covid?", "conditions", ["mi_last_12_months"]),
+    ("On m'a greffé un foie. Zona ?", "conditions", ["transplant"]),
+    ("Depuis mon attaque cérébrale je marche mal. Grippe ?", "conditions", ["stroke"]),
+    ("Grossesse 22 SA + 4 j, 30 ans. Coqueluche ?", "age_years", 30),
+    ("Customer aged 61, flu?", "age_years", 61),
+    ("My partner is pregnant. I'm her husband. Pertussis for me?", "pregnant", False),
+    ("Mini Frou isch schwanger, i bi 38 als werdende Vater. Keuchhuste?", "pregnant", False),
+    ("Ma cliente vit seule. Son frère, 80 ans, l'accompagne. Grippe ?", "age_years", None),
+    ("No idea what jabs I've had. TBE?", "vaccination_record_available", False),
+    ("Schwanger, Keuchhusten in dieser Schwangerschaft am 10.11.2026 geimpft. Grippe?", "pertussis_this_pregnancy", True),
+])
+def test_reader_round_eleven_facts(text, field, want):
+    assert extract(text)["patient"].get(field) == want
+
+
+def test_reader_round_eleven_from_the_record():
+    got = extract("From the vaccination entries: 15 Sep 2021, pneumococcal shot. Shingles today?")
+    assert [(h["vaccine"], h["date"]) for h in got["patient"]["history"]] == [("pneumococcal", "2021-09-15")]
+    assert got["vaccines"] == ["herpes_zoster"]
+
+
+def test_reader_round_eleven_both_of_two_asked():
+    got = extract("Impfausweis: 12.02.2016 Revaxis. Er fragt zuerst nach FSME, dann nach Grippe. Beides hier machbar?")
+    assert got["vaccines"] == ["tbe", "influenza"]
+
+
+# Round 11: any Swiss municipality after a place word sets the canton; ordinary words, shared names and a relative's
+# place do not
+@pytest.mark.parametrize("text, want", [
+    ("Wohnt in Frutigen, 50 Jahre. Grippe?", "BE"),
+    ("I bi 41, wohne z Frutige. Grippe?", "BE"),
+    ("J'habite au Landeron. Zona ?", "NE"),
+    ("Customer from Walenstadt, 70. RSV?", "SG"),
+    ("Patiente domiciliée à Moutier. Grippe ?", "JU"),
+    ("Habite à Corgémont, 60 ans. Grippe ?", "BE"),
+    ("Vaccin à court terme possible ? 40 ans.", None),
+    ("Wohnt in Buchs, 50 Jahre. Grippe?", None),
+    ("I'm 52. Dad lives in Muri bei Bern. Shingles for me?", None),
+])
+def test_reader_round_eleven_place(text, want):
+    assert extract(text)["patient"].get("canton") == want
+
+
+def test_places_table_is_complete():
+    from navigator.places import MUNICIPALITIES, AMBIGUOUS
+    assert len(set(MUNICIPALITIES.values())) == 26
+    assert MUNICIPALITIES["moutier"] == "JU" and "court" not in MUNICIPALITIES and "buchs" in AMBIGUOUS
