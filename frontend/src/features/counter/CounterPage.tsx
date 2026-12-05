@@ -16,6 +16,7 @@ import { OpenQuestion } from './OpenQuestion';
 import { Glyph } from './Glyph';
 import { Mark } from './Mark';
 import { AnswerReel } from './AnswerReel';
+import { BookletPanel, BookletPick } from './BookletPanel';
 import { factName, factText, fmtDate, type Lang, keepPunct } from './format';
 import { groupCitations, ROWS, toneOf, verdictOf, type RowKey } from './model';
 import { COUNTER_NS, EXAMPLES } from './strings';
@@ -40,9 +41,11 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   const { t: tApp } = useTranslation();
   const lang = LOCALE_TO_API[currentLocale()] as Lang;
   const meta = useMeta();
-  const { s, ask, setFact, answer, reset, retry } = useCounter(lang);
+  const { s, ask, setFact, answer, reset, retry, addBooklet } = useCounter(lang);
   const [composing, setComposing] = useState(true);
   const [draft, setDraft] = useState('');
+  /** Booklet scans chosen while composing: read once the case starts, with or without a typed question. */
+  const [attached, setAttached] = useState<File[]>([]);
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -50,7 +53,8 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
   const askId = useId();
   void i18n.language; // re-render on language change
 
-  const hasCase = !!s.askText && !composing;
+  const started = !!s.askText || s.booklet.pages > 0 || s.booklet.reading;
+  const hasCase = started && !composing;
   const q = s.decision?.question ?? null;
   const openCount = s.decision
     ? s.decision.vaccines.reduce(
@@ -82,10 +86,19 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
     vt.finished.catch(() => undefined).then(focusHeading);
   }
 
+  const canSend = (draft.trim() !== '' || attached.length > 0) && !s.busy && !s.booklet.reading;
+
+  /** Starts the case from the typed question, the attached scans, or both (the question is read first). */
   async function submit(text: string) {
-    const qlang = await ask(text);
-    if (qlang && qlang !== lang) await setLocale(API_LOCALE[qlang]);
-    if (qlang !== undefined) show(false);
+    const scans = attached;
+    if (text.trim()) {
+      const qlang = await ask(text);
+      if (qlang === undefined) return;
+      if (qlang !== lang) await setLocale(API_LOCALE[qlang]);
+    }
+    setAttached([]);
+    show(false);
+    if (scans.length) await addBooklet(scans);
   }
 
   function open(sel: Selection) {
@@ -136,6 +149,7 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
             onClick={() => {
               reset();
               setDraft('');
+              setAttached([]);
               show(true);
             }}
           >
@@ -164,10 +178,11 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                 placeholder={t('askPlaceholder')}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    void submit(draft);
-                  }
+                  // Return sends, Shift+Return adds a line; never while an IME is composing (Safari reports the
+                  // composition's closing Enter with keyCode 229 and isComposing false).
+                  if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  e.preventDefault();
+                  if (canSend) void submit(draft);
                 }}
                 aria-describedby={`${askId}-hint`}
               />
@@ -175,12 +190,25 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                 <p id={`${askId}-hint`} className="cx-hint">
                   {t('askHint')}
                 </p>
-                {s.askText ? (
+                {attached.length ? (
+                  <p className="cx-attached" role="status">
+                    {t('bookletAttached', { count: attached.length })}
+                    <button type="button" className="cx-link" onClick={() => setAttached([])}>
+                      {t('bookletRemoveScans')}
+                    </button>
+                  </p>
+                ) : null}
+                <BookletPick
+                  busy={s.busy || s.booklet.reading}
+                  label={t('bookletAttach')}
+                  onFiles={(files) => setAttached((a) => [...a, ...files])}
+                />
+                {started ? (
                   <button type="button" className="cx-btn cx-btn--quiet" onClick={() => show(false)}>
                     {t('cancel')}
                   </button>
                 ) : null}
-                <button type="submit" className="cx-btn cx-btn--primary" disabled={!draft.trim() || s.busy}>
+                <button type="submit" className="cx-btn cx-btn--primary" disabled={!canSend}>
                   {s.busy ? t('reading') : t('read')}
                 </button>
               </div>
@@ -273,6 +301,15 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                   ) : null}
                 </>
               ) : null}
+              <BookletPanel
+                history={s.facts.history}
+                booklet={s.booklet}
+                lang={lang}
+                meta={meta}
+                busy={s.busy}
+                onFiles={(files) => void addBooklet(files)}
+                onDose={(i, keep) => answer(`history[${i}].confirmed`, keep)}
+              />
             </div>
             <aside className="cx-rail" aria-label={t('oneQuestion')}>
               <OpenQuestion
@@ -322,11 +359,13 @@ function ReceiptLine({
       {r && r.field !== '_ask' ? (
         <>
           <span className="cx-receipt-fact">
-            {t('receipt', {
-              fact: factName(r.field, t),
-              from: factText(r.field.startsWith('history[') ? '_' : r.field, r.from, t, lang, meta),
-              to: factText(r.field.startsWith('history[') ? '_' : r.field, r.to, t, lang, meta),
-            })}
+            {r.field === '_booklet'
+              ? t('bookletReceipt', { count: Number(r.to) })
+              : t('receipt', {
+                  fact: factName(r.field, t),
+                  from: factText(r.field.startsWith('history[') ? '_' : r.field, r.from, t, lang, meta),
+                  to: factText(r.field.startsWith('history[') ? '_' : r.field, r.to, t, lang, meta),
+                })}
           </span>
           <span className="cx-receipt-n" data-zero={r.changed === 0 || undefined}>
             {r.changed

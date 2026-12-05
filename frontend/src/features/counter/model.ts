@@ -1,4 +1,5 @@
-import type { Citation, Decision, Dose, Verdict, VaccineDecision, VaccineId } from '../../types/api';
+import type { BookletEntry, BookletPerson, Citation, Decision, Dose, Verdict, VaccineDecision, VaccineId } from '../../types/api';
+import { isIsoDate } from '../../lib/date';
 
 /** The words the engine read for each fact: one string ("a + b") or a list of strings. */
 export type Evidence = Record<string, string | string[] | null | undefined>;
@@ -230,4 +231,83 @@ export function groupCitations(cites: Citation[] | undefined): CiteGroup[] {
     const pages = !p.length ? '' : contiguous ? `${p[0]}–${p[p.length - 1]}` : p.join(', ');
     return { key, doc: g.doc, pages, cites: g.cites };
   });
+}
+
+/* ---------- booklet scans ---------- */
+
+/** A booklet entry that did not become a dose: what the reader saw, for a look at the booklet. */
+export interface UnreadEntry {
+  page: number;
+  text: string;
+}
+
+export interface BookletState {
+  pages: number;
+  failed: number;
+  unread: UnreadEntry[];
+  reading: boolean;
+  /** The owner as printed on each page read: fills only what the question left open (see withBooklet). */
+  persons: BookletPerson[];
+}
+
+export const noBooklet = (): BookletState => ({ pages: 0, failed: 0, unread: [], reading: false, persons: [] });
+
+/** One value every page agrees on, or null (pages that disagree give no prefill, as in the form's reader). */
+function agreed(values: (string | null | undefined)[]): string | null {
+  const found = new Set(values.filter((v): v is string => !!v));
+  return found.size === 1 ? [...found][0]! : null;
+}
+
+/** The booklet's exact birth date and canton fill the facts the question left open; the typed facts win. */
+export function withBooklet(facts: Facts, booklet: BookletState): Facts {
+  const birth = agreed(booklet.persons.map((p) => (p.birth_date && isIsoDate(p.birth_date) ? p.birth_date : null)));
+  const canton = agreed(booklet.persons.map((p) => p.canton));
+  let out = facts;
+  if (birth && out.age_years == null && !out.birth_date) out = { ...out, birth_date: birth };
+  if (canton && !out.canton) out = { ...out, canton };
+  return out;
+}
+
+/** The facts still to ask for before the engine can answer: the canton, and the age (or a birth date). */
+export const stillMissing = (missing: ('canton' | 'age')[], f: Facts): ('canton' | 'age')[] =>
+  missing.filter((m) => (m === 'canton' ? !f.canton : f.age_years == null && !f.birth_date));
+
+/**
+ * Booklet entries as doses for the engine. Every dose starts unconfirmed: the engine evaluates with and without it
+ * and asks the pharmacist about the one that changes an answer. An entry needs a vaccine (the reader's counts_for
+ * decides over the table heading) and an exact day; anything else is listed, never guessed. A dose with a vaccine the
+ * engine does not assess ("other") is not sent.
+ */
+export function bookletDoses(entries: BookletEntry[], page: number): { doses: Dose[]; unread: UnreadEntry[] } {
+  const doses: Dose[] = [];
+  const unread: UnreadEntry[] = [];
+  for (const e of entries) {
+    // v0.5 readers say what the entry counts for (null: nothing the engine assesses); older ones give the heading only
+    const vaccine = e.counts_for !== undefined ? e.counts_for : e.vaccine;
+    if (vaccine === 'other') continue;
+    // an unclear date with other readings is listed with them, never sent as one of the guesses
+    const sure = !(e.unclear && e.alternatives?.length);
+    if (vaccine && sure && e.date && isIsoDate(e.date)) {
+      doses.push({ vaccine, date: e.date, product: e.product ?? null, source: 'booklet', confirmed: false });
+    } else {
+      const text = [e.product, e.date_raw, sure ? '' : `(${[e.date, ...e.alternatives].filter(Boolean).join(' / ')})`]
+        .filter((x) => x && x.trim())
+        .join(' · ');
+      if (text) unread.push({ page, text });
+    }
+  }
+  return { doses, unread };
+}
+
+/** Adds doses the list does not hold yet (same vaccine and day); a dose already confirmed stays confirmed. */
+export function mergeDoses(have: Dose[], add: Dose[]): Dose[] {
+  const key = (d: Dose) => `${d.vaccine.toLowerCase()}|${d.date}`;
+  const seen = new Set(have.map(key));
+  const out = [...have];
+  for (const d of add) {
+    if (seen.has(key(d))) continue;
+    seen.add(key(d));
+    out.push(d);
+  }
+  return out;
 }

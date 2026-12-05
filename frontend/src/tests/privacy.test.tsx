@@ -1,6 +1,6 @@
 /**
  * Privacy guard for the whole app: nothing about the patient may reach browser storage or the URL, from the counter
- * screen (a typed question) or the form.
+ * screen (a typed question and a booklet scan) or the form.
  *
  * It renders the real <App/> and goes through the STEP 2 form (history availability, canton, age, essential
  * safety questions) up to a request that fails like an unreachable service.
@@ -60,6 +60,10 @@ describe('privacy: the app keeps patient data in memory only', () => {
     await user.click(screen.getByRole('button', { name: t('nav.counter') }));
     expect(await screen.findByRole('heading', { level: 1, name: tc('askLabel') })).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: tc('askLabel') }), 'Ich bin 55 und wohne in Zürich. Grippe?');
+    // ...and attaches a booklet scan, which goes only to the local engine.
+    const scan = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], 'seite-1.jpg', { type: 'image/jpeg' });
+    await user.upload(document.querySelector<HTMLInputElement>('input[name="counter-scans"]')!, scan);
+    expect(screen.getByText(tc('bookletAttached_one'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: tc('read') }));
     // The engine is unreachable: the counter says so, and the question has gone nowhere else.
     expect(await screen.findByText(tc('apiDown'))).toBeInTheDocument();

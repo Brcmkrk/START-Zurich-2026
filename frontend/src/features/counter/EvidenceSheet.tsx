@@ -14,6 +14,41 @@ interface Props {
   onClose: () => void;
 }
 
+const SHEET_MIN = 360;
+const PHONE = 720;
+
+/**
+ * Dock the sheet where it leaves the explained answer visible: on the right while a readable sheet fits beside the
+ * answer, else on the left, else at the bottom. Phones keep the full screen.
+ */
+type Dock = 'right' | 'left' | 'bottom';
+
+function place(d: HTMLDialogElement, cell: HTMLElement | null): Dock {
+  const w = window.innerWidth;
+  const c = cell?.getBoundingClientRect();
+  let dock: Dock = 'right';
+  let room = w;
+  if (c && w > PHONE) {
+    if (w - c.right >= SHEET_MIN) room = w - c.right;
+    else if (c.left >= SHEET_MIN) {
+      dock = 'left';
+      room = c.left;
+    }
+    else dock = 'bottom';
+  }
+  d.dataset.dock = dock;
+  d.style.setProperty('--sheet-room', `${Math.floor(room)}px`);
+  return dock;
+}
+
+/** A bottom sheet (the page gets room below it in CSS while it is open): scroll the answer to just above it. */
+function keepAbove(d: HTMLDialogElement, cell: HTMLElement) {
+  const top = window.innerHeight - d.getBoundingClientRect().height - 16;
+  const c = cell.getBoundingClientRect();
+  const by = c.height > top - 16 ? c.top - 16 : c.bottom - top;
+  if (by > 0) window.scrollBy({ top: by, behavior: 'instant' });
+}
+
 /**
  * The source behind one answer: the reason and every cited passage with its document, version, page and section, then
  * the engine's rule id folded away as a technical reference, in a modal side sheet (native <dialog>: focus is trapped
@@ -26,7 +61,26 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (selection && !d.open) d.showModal();
+    if (selection && !d.open) {
+      // Keep the answer it explains in view. The cell is found by its key: Safari and Firefox on macOS leave focus
+      // where it was on a mouse click, so the focused control is only a fallback (the 'calc' link has no cell).
+      const key = selection.row === 'coadmin' ? 'coadministration' : `${selection.vaccine}.${selection.row}`;
+      const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const cell =
+        document.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ??
+        from?.closest<HTMLElement>('[data-key]') ??
+        from;
+      const dock = place(d, cell);
+      d.showModal();
+      if (dock === 'bottom' && cell) keepAbove(d, cell);
+      else if (cell) {
+        cell.scrollIntoView({ block: 'nearest' });
+        // scrolling stops on whole pixels: a cell at a fractional offset can end a fraction of a pixel outside
+        const r = cell.getBoundingClientRect();
+        if (r.top < 0) window.scrollBy({ top: Math.floor(r.top), behavior: 'instant' });
+        else if (r.bottom > window.innerHeight) window.scrollBy({ top: Math.ceil(r.bottom - window.innerHeight), behavior: 'instant' });
+      }
+    }
     if (!selection && d.open) d.close();
   }, [selection]);
 
@@ -44,7 +98,10 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
       ref={ref}
       className="cx-sheet-dialog"
       aria-labelledby="cx-ev-title"
-      onClose={onClose}
+      // the close event comes a task after Escape: a sheet already reopened for another answer by then stays open
+      onClose={() => {
+        if (!ref.current?.open) onClose();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
