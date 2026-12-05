@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 
 from . import ENGINE_VERSION, sources as S
+from . import quotes as Q
 from .canton import CANTONS, default_table
 from .conditions import CONDITIONS, IMMUNO_RANK, immuno_level
 from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_months, add_years, birth_window, resolve_dose_name
@@ -460,11 +461,13 @@ def decide(req: dict, table=None) -> dict:
               "citations": [S.D01_COADMIN.to_json()]}
     core = json.dumps({"p": repr(p), "v": vaccines, "sig": sig}, sort_keys=True, default=str)
     did = "d_" + hashlib.sha256(core.encode()).hexdigest()[:12]
-    return {"decision_id": did, "today": today, "language": lang,
-            "rules_version": f"datapack-2026-12-02 / engine {ENGINE_VERSION}",
+    # Q.finish: verdicts resting on a passage the loaded pack no longer contains become needs_info, and a French
+    # answer gets the French plan passage next to each plan citation
+    return Q.finish({"decision_id": did, "today": today, "language": lang,
+            "rules_version": Q.rules_version(),
             "headline": " · ".join(f"{LABELS[v][li]}: {STATUS[res[v].status][li]}" for v in vaccines),
             "question": question, "vaccines": vacs, "coadministration": co,
-            "disclaimer": text("disclaimer", lang)}
+            "disclaimer": text("disclaimer", lang)}, lang)
 
 
 def meta(table=None) -> dict:
@@ -474,6 +477,8 @@ def meta(table=None) -> dict:
         g = table.general.get(c) if table else None
         cantons.append({"code": c, "name": g.name if g else c})
     return {"today": TODAY.isoformat(),
+            "rules_version": Q.rules_version(),  # pack freeze date + hash of its files, engine version
+            "source_check": Q.source_check().to_json(),  # every cited passage checked against the loaded pack
             "cantons": cantons,
             "vaccines": [{"id": v, "label": {"de": LABELS[v][0], "fr": LABELS[v][1], "en": LABELS[v][2]}} for v in VACCINES],
             "conditions": [{"code": k, "label": {"de": d["de"], "fr": d["fr"], "en": d["en"]},
