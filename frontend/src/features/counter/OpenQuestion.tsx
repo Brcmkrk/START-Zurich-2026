@@ -87,7 +87,7 @@ export function OpenQuestion({
   if (!question && !decided) {
     return (
       <section className="cx-q" data-tone="none" aria-labelledby={headId}>
-        <h2 id={headId} className="cx-q-text">
+        <h2 id={headId} className="cx-q-text" tabIndex={-1}>
           {t('noVerdict')}
         </h2>
         <p className="cx-q-sub">
@@ -101,7 +101,7 @@ export function OpenQuestion({
     // answers that can still move are never called settled
     return (
       <section className="cx-q" data-tone="open" aria-labelledby={headId}>
-        <h2 id={headId} className="cx-q-text">
+        <h2 id={headId} className="cx-q-text" tabIndex={-1}>
           {unread ? t('unreadRail', { count: unread }) : t('readingRail')}
         </h2>
         <p className="cx-q-sub">{unread ? t('unreadRailSub') : t('readingRailSub')}</p>

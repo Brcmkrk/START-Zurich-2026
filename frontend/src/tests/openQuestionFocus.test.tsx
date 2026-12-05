@@ -5,9 +5,13 @@ import '../features/counter/strings';
 import { OpenQuestion } from '../features/counter/OpenQuestion';
 
 const noop = () => undefined;
-const card = (missing: ('canton' | 'age')[]) => (
+const card = (
+  missing: ('canton' | 'age')[],
+  rest: { decided?: boolean; unread?: number; reading?: boolean } = {},
+) => (
   <StrictMode>
     <OpenQuestion
+      {...rest}
       question={null}
       openCount={0}
       missing={missing}
@@ -34,5 +38,18 @@ describe('the question card and focus', () => {
     rerender(card(['age']));
     expect(document.activeElement?.tagName).toBe('H2');
     expect(document.activeElement?.textContent).toMatch(/alt/i);
+  });
+
+  // the cards with no question left: no verdict, booklet rows still unread, pages still being read, all answered
+  it.each([
+    ['no verdict', { decided: false }],
+    ['unread booklet rows', { unread: 2 }],
+    ['pages still being read', { reading: true }],
+    ['all answered', {}],
+  ])('moves focus to the heading when the canton is given and the next card says %s', (_name, rest) => {
+    const { rerender } = render(card(['canton'], rest));
+    expect(document.activeElement?.tagName).toBe('BODY');
+    rerender(card([], rest));
+    expect(document.activeElement?.tagName).toBe('H2');
   });
 });
