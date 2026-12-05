@@ -853,6 +853,18 @@ main:has(> div:not([hidden]) > .cx) {
   cursor: pointer;
   color: var(--ink);
 }
+/* the verdict word is sized by its column, not the window: a column may be narrow on a wide screen */
+.cx-cell {
+  container-type: inline-size;
+}
+@supports (font-size: 1cqi) {
+  .cx-answer {
+    font-size: clamp(26px, 11cqi, 44px);
+  }
+}
+.cx-answer-word {
+  overflow-wrap: break-word;
+}
 .cx-answer .cx-glyph {
   width: 0.62em;
   height: 0.62em;
@@ -1162,7 +1174,11 @@ main:has(> div:not([hidden]) > .cx) {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1 1 auto;
   min-width: 0;
+  /* "Immunsuppression", "immunodéficience": one word can be wider than the room beside the badge */
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 .cx-opt-main {
   font-size: 22px;
@@ -1197,7 +1213,10 @@ main:has(> div:not([hidden]) > .cx) {
 }
 .cx-preview-note {
   margin: 0;
+  /* room for the hint on two lines, whether or not it shows */
+  min-block-size: calc(2 * 1.45 * 13px);
   font-size: 13px;
+  line-height: 1.45;
   color: var(--ink-3);
 }
 
@@ -1595,12 +1614,74 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   overflow-wrap: anywhere;
 }
 
+/* Columns are sized so whole columns fill the visible width: the sheet never ends in a half column. When more
+   vaccines are asked than fit, it scrolls column by column and the vaccine row above it names them all. */
+@media (min-width: 721px) {
+  .cx-sheet-wrap {
+    container-type: inline-size;
+    scroll-snap-type: x mandatory;
+  }
+  .cx-sheet {
+    --fit: 1;
+    grid-template-columns: 13rem repeat(var(--n), calc((100cqi - 13rem) / min(var(--n), var(--fit))));
+    width: max-content;
+  }
+  @container (min-width: 46rem) {
+    .cx-sheet {
+      --fit: 2;
+    }
+  }
+  /* a third column only when each keeps 20rem, so the verdict word stays large */
+  @container (min-width: 73rem) {
+    .cx-sheet {
+      --fit: 3;
+    }
+  }
+  @container (min-width: 93rem) {
+    .cx-sheet {
+      --fit: 4;
+    }
+  }
+}
+.cx-vnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.cx-vnav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  cursor: pointer;
+}
+.cx-vnav-item[aria-current] {
+  border-color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+.cx-vnav-item .cx-glyph {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 720px) {
+  .cx-vnav {
+    display: none;
+  }
+}
+
 /* ---------- narrow screens: the question first, one block per vaccine ---------- */
 /* The open question moves above the answers before the answer grid would scroll sideways: two vaccine columns and
    their labels need 736 px, beside a rail of 400 px, a 32 px gap and 48 px page padding (1216 px). */
 @media (max-width: 1215px) {
   .cx-body {
-    /* minmax(0, …): a wide child (the booklet lens's page) shrinks to the phone instead of widening the column */
+    /* minmax(0, …): a wide child (the booklet lens's page, a long option word beside its badge) shrinks to the
+       screen instead of widening the column */
     grid-template-columns: minmax(0, 1fr);
   }
   .cx-rail {
@@ -1682,6 +1763,11 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
 @media (min-width: 1700px) {
   .cx-answer {
     font-size: 48px;
+  }
+  @supports (font-size: 1cqi) {
+    .cx-answer {
+      font-size: clamp(26px, 11cqi, 48px);
+    }
   }
   .cx-q-text {
     font-size: 30px;
@@ -1858,6 +1944,110 @@ html:has(.cx-sheet-dialog[data-dock='bottom'][open]) body {
   grid-column: 1 / -1;
   font-size: 13.5px;
   color: var(--ink-2);
+}
+
+/* ---------- scrollbars ---------- */
+/* Both scrolling areas draw their scrollbar in the screen's own colours. The option list's track takes the blue of
+   the question panel, so a long list leaves no grey notch at its right edge; the sheet's thin bar sits on a hairline
+   track that shows how far the vaccine columns reach. Thumbs keep at least 3:1 against what they sit on. */
+.cx-opts {
+  --sb-thumb: rgb(255 255 255 / 0.75);
+  --sb-track: transparent;
+}
+.cx-sheet-wrap {
+  --sb-thumb: var(--ink-3);
+  --sb-track: var(--rule);
+}
+.cx-opts,
+.cx-sheet-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sb-thumb) var(--sb-track);
+}
+@supports not (scrollbar-color: auto) {
+  .cx-opts,
+  .cx-sheet-wrap {
+    scrollbar-width: auto;
+  }
+  .cx-opts::-webkit-scrollbar,
+  .cx-sheet-wrap::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .cx-opts::-webkit-scrollbar-thumb,
+  .cx-sheet-wrap::-webkit-scrollbar-thumb {
+    background: var(--sb-thumb);
+  }
+  .cx-opts::-webkit-scrollbar-track,
+  .cx-sheet-wrap::-webkit-scrollbar-track {
+    background: var(--sb-track);
+  }
+}
+
+/* A soft shade at the top or bottom of the option list while more options lie beyond that edge. */
+.cx-opts::before,
+.cx-opts::after {
+  content: '';
+  display: block;
+  flex: none;
+  position: sticky;
+  z-index: 1;
+  block-size: 14px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
+}
+.cx-opts::before {
+  top: 0;
+  margin-block-end: -14px;
+  background: radial-gradient(
+    farthest-side at 50% 0,
+    rgb(4 22 56 / 0.45),
+    transparent
+  );
+}
+.cx-opts::after {
+  bottom: 0;
+  margin-block-start: -14px;
+  background: radial-gradient(
+    farthest-side at 50% 100%,
+    rgb(4 22 56 / 0.45),
+    transparent
+  );
+}
+@supports (container-type: scroll-state) {
+  .cx-opts {
+    container-type: scroll-state;
+  }
+  @container scroll-state(scrollable: block-start) {
+    .cx-opts::before {
+      opacity: 1;
+    }
+  }
+  @container scroll-state(scrollable: block-end) {
+    .cx-opts::after {
+      opacity: 1;
+    }
+  }
+}
+@supports (animation-timeline: scroll()) and
+  (not (container-type: scroll-state)) {
+  .cx-opts::before,
+  .cx-opts::after {
+    animation: cx-shade linear both;
+    animation-timeline: scroll();
+  }
+  .cx-opts::before {
+    animation-range: 0 2rem;
+  }
+  .cx-opts::after {
+    animation-direction: reverse;
+    animation-range: calc(100% - 2rem) 100%;
+  }
+}
+@keyframes cx-shade {
+  to {
+    opacity: 1;
+  }
 }
 
 /* ---------- evidence lens in the booklet step (#102) ---------- */

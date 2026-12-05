@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Decision, VaccineDecision, Verdict } from '../../types/api';
 import { cellKey, groupCitations, ROWS, statusTone, toneOf, verdictOf, type RowKey, type Tone } from './model';
@@ -56,48 +57,106 @@ export function AnswerSheet({ decision, lang, canton, meta, changed, preview, as
           ? t('rowTodaySub', { date: fmtDate(decision.today, lang) })
           : t('row27Sub');
   const n = decision.vaccines.length;
+  const wrap = useRef<HTMLDivElement>(null);
+  // The columns wholly in view (null until measured). Fewer than all: the sheet scrolls, and the vaccine row shows.
+  const [inView, setInView] = useState<Set<string> | null>(null);
+  const ids = decision.vaccines.map((v) => v.vaccine).join(',');
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const labels = el.querySelector<HTMLElement>('.cx-labels');
+    const io = new IntersectionObserver(
+      (entries) =>
+        setInView((prev) => {
+          const next = new Set(prev ?? []);
+          for (const e of entries) {
+            const id = (e.target as HTMLElement).dataset.vaccine ?? '';
+            if (e.intersectionRatio > 0.98) next.add(id);
+            else next.delete(id);
+          }
+          return next;
+        }),
+      // the sticky question labels cover the sheet's left edge: a column under them is not in view
+      {
+        root: el,
+        rootMargin: `0px 0px 0px -${labels?.offsetWidth ?? 0}px`,
+        threshold: [0, 0.5, 0.98, 1],
+      },
+    );
+    el.querySelectorAll('.cx-vx').forEach((c) => io.observe(c));
+    return () => io.disconnect();
+  }, [ids]);
+  // count only this case's vaccines: the set can still hold ids from the previous case
+  const shown = decision.vaccines.filter((v) => inView?.has(v.vaccine)).length;
+  const scrolls = inView !== null && shown < n;
+  const go = (id: string) => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    wrap.current?.querySelector<HTMLElement>(`.cx-vx[data-vaccine="${id}"]`)?.scrollIntoView({
+      behavior: reduce ? 'auto' : 'smooth',
+      inline: 'start',
+      block: 'nearest',
+    });
+  };
 
   return (
-    <div className="cx-sheet-wrap" data-many={n > 3 || undefined}>
-      <div className="cx-sheet" style={{ ['--n' as string]: n }} aria-busy={busy || undefined}>
-        <div className="cx-labels" aria-hidden="true">
-          <div className="cx-labels-head">
-            <ul className="cx-key">
-              {KEY.map((k) => (
-                <li key={k} data-tone={k}>
-                  <Glyph tone={k} />
-                  {t(`key.${k}`)}
-                </li>
-              ))}
-            </ul>
-          </div>
-          {ROWS.map((r) => (
-            <div
-              key={r}
-              className="cx-label"
-              style={{ ['--row' as string]: ROWS.indexOf(r) + 1 }}
-              data-reform={r === 'coverage.from_2027_01_01' || undefined}
+    <>
+      {scrolls ? (
+        <nav className="cx-vnav" aria-label={t('vaccineNav', { count: n })}>
+          {decision.vaccines.map((v) => (
+            <button
+              key={v.vaccine}
+              type="button"
+              className="cx-vnav-item"
+              aria-current={inView?.has(v.vaccine) || undefined}
+              onClick={() => go(v.vaccine)}
             >
-              <span className="cx-label-q">{rowLabel(r)}</span>
-              <span className="cx-label-sub">{rowSub(r)}</span>
+              <Glyph tone={statusTone(v.status)} />
+              {v.label ?? v.vaccine}
+            </button>
+          ))}
+        </nav>
+      ) : null}
+      <div className="cx-sheet-wrap" ref={wrap} data-many={scrolls || undefined}>
+        <div className="cx-sheet" style={{ ['--n' as string]: n }} aria-busy={busy || undefined}>
+          <div className="cx-labels" aria-hidden="true">
+            <div className="cx-labels-head">
+              <ul className="cx-key">
+                {KEY.map((k) => (
+                  <li key={k} data-tone={k}>
+                    <Glyph tone={k} />
+                    {t(`key.${k}`)}
+                  </li>
+                ))}
+              </ul>
             </div>
+            {ROWS.map((r) => (
+              <div
+                key={r}
+                className="cx-label"
+                style={{ ['--row' as string]: ROWS.indexOf(r) + 1 }}
+                data-reform={r === 'coverage.from_2027_01_01' || undefined}
+              >
+                <span className="cx-label-q">{rowLabel(r)}</span>
+                <span className="cx-label-sub">{rowSub(r)}</span>
+              </div>
+            ))}
+          </div>
+          {decision.vaccines.map((v, col) => (
+            <VaccineColumn
+              key={v.vaccine}
+              col={col}
+              v={v}
+              lang={lang}
+              changed={changed}
+              preview={preview}
+              asked={asked}
+              rowLabel={rowLabel}
+              onOpen={onOpen}
+            />
           ))}
         </div>
-        {decision.vaccines.map((v, col) => (
-          <VaccineColumn
-            key={v.vaccine}
-            col={col}
-            v={v}
-            lang={lang}
-            changed={changed}
-            preview={preview}
-            asked={asked}
-            rowLabel={rowLabel}
-            onOpen={onOpen}
-          />
-        ))}
       </div>
-    </div>
+    </>
   );
 }
 
