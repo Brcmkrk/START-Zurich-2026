@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { aboutKey, decode, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone } from './patientLink.js';
+import { aboutKey, decode, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone, veventQr } from './patientLink.js';
 import { pointsToLan, pointsToLoopback, publicPageUrl, unbrand } from './PatientSheet';
 
 const items = [
@@ -146,6 +146,13 @@ describe('patient link', () => {
     expect(pointsToLan('http://172.32.1.2:5180/p/index.html')).toBe(false);
     expect(pointsToLan('http://localhost:5173/p/index.html')).toBe(false);
     expect(pointsToLan('https://vax.example.ch/p/index.html')).toBe(false);
+  });
+
+  it('puts one calendar event with the next date, and nothing personal, into the calendar QR code', () => {
+    const item = { vaccine: 'herpes_zoster', recommended: 'recommended', pharmacy: 'allowed', coverage: 'covered_pharmacy', next: '2027-02-05' };
+    expect(veventQr(item, 'de')).toBe('BEGIN:VEVENT\r\nSUMMARY:Impfung: Gürtelrose\r\nDTSTART:20270205T090000\r\nDTEND:20270205T091500\r\nEND:VEVENT');
+    expect(veventQr(item, 'en')).toContain('SUMMARY:Vaccination: Shingles');
+    for (const lang of ['de', 'fr', 'en'] as const) expect(LABELS[lang].calQr).toBeTruthy();
   });
 
   it('ships the same code to the public page as the counter uses', () => {

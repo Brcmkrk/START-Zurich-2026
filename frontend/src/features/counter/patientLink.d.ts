@@ -31,6 +31,7 @@ interface Labels {
   docs: Record<string, string>;
   scan: string;
   ics: string;
+  calQr: string;
   reminder: string;
   source: string;
   empty: string;
@@ -46,6 +47,7 @@ export const LABELS: Record<Lang3, Labels>;
 export function encode(items: LinkItem[]): string;
 export function decode(fragment: string): LinkItem[];
 export function ics(item: LinkItem & { next: string }, lang: Lang3): string;
+export function veventQr(item: LinkItem & { next: string }, lang: Lang3): string;
 export function longDate(iso: string, lang: Lang3): string;
 export function aboutKey(recommended: string, status: string): string | null;
 export function sourceLine(

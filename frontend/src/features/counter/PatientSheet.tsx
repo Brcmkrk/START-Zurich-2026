@@ -4,7 +4,7 @@ import { apiClient } from '../../lib/api/client';
 import type { Decision, VaccineId } from '../../types/api';
 import type { Lang } from './format';
 import { patientBody, type Facts } from './model';
-import { aboutKey, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone, type LinkItem } from './patientLink.js';
+import { aboutKey, encode, ics, LABELS, longDate, nextLine, sheetNext, sourceLine, tone, veventQr, type LinkItem } from './patientLink.js';
 import { Mark } from './Mark';
 
 /** Product names never reach the patient's sheet: the engine's reasons may name one ('Shingrix'); the sheet says the vaccine. */
@@ -36,6 +36,10 @@ const SHEET_CSS = `
 .ps-stub { border-top:6px solid var(--ink); padding-top:16px; display:flex; align-items:center; gap:20px; }
 .ps-qr { flex:none; width:128px; height:128px; }
 .ps-qr svg { display:block; width:100%; height:100%; }
+.ps-cal { display:flex; align-items:center; gap:8px; margin-top:8px; }
+.ps-cal-qr { flex:none; width:84px; height:84px; }
+.ps-cal-qr svg { display:block; width:100%; height:100%; }
+.ps-cal small { font-size:12px; font-weight:600; color:var(--ink-2); line-height:1.2; }
 .ps-stub strong { font-size:30px; line-height:1.05; font-weight:850; font-stretch:108%; }
 .ps-foot { display:flex; justify-content:space-between; gap:16px; font-size:12px; color:var(--ink-2); margin:14px 0 0; }
 .ps-foot span:last-child { white-space:nowrap; }
@@ -153,6 +157,14 @@ export function pointsToLoopback(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** The calendar QR code of one vaccine's next date as SVG (a camera adds the event; see veventQr). */
+export function calendarQr(item: LinkItem & { next: string }, lang: Lang): string {
+  const qr = qrcode(0, 'M');
+  qr.addData(veventQr(item, lang));
+  qr.make();
+  return qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
 }
 
 /** Saves the calendar reminder for one vaccine's next date as an .ics file on this device. */
@@ -320,11 +332,18 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, sho
                       <div>
                         <dt>{L.next}</dt>
                         {(() => {
-                          const n = nextLine(byVaccine.get(v.vaccine)!, lang);
+                          const item = byVaccine.get(v.vaccine)!;
+                          const n = nextLine(item, lang);
                           return (
                             <dd>
                               {n.date}
                               {n.note ? <small className="ps-iftoday">{n.note}</small> : null}
+                              {item.next ? (
+                                <span className="ps-cal">
+                                  <span className="ps-cal-qr" dangerouslySetInnerHTML={{ __html: calendarQr(item as LinkItem & { next: string }, lang) }} />
+                                  <small>{L.calQr}</small>
+                                </span>
+                              ) : null}
                             </dd>
                           );
                         })()}

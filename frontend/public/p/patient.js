@@ -61,7 +61,7 @@ export const LABELS = {
     calendar: "In den Kalender (.ics)",
     sourceWord: "Quelle", sep: ": ", pageWord: "S.", docs: {},
     source: "Quelle: Schweizerischer Impfplan 2026 (BAG/EKIF)", scan: "Mit dem Handy scannen, um dies zu sehen und eine Kalendererinnerung hinzuzufügen.",
-    ics: "Kalendererinnerung hinzufügen", reminder: "Impfung", empty: "Dieser Link enthält keine Informationen.",
+    ics: "Kalendererinnerung hinzufügen", calQr: "Mit dem Handy scannen: Termin in den Kalender", reminder: "Impfung", empty: "Dieser Link enthält keine Informationen.",
   },
   fr: {
     pha: {"allowed": "Ici, en pharmacie", "doctor_needed": "Chez le médecin", "followup_doses_only": "Doses suivantes ici", "needs_info": "Ouvert", "due_later": "Plus tard, pas aujourd’hui"},
@@ -90,7 +90,7 @@ export const LABELS = {
       T01: "Tableau cantonal des vaccinations en pharmacie, état au 02.12.2026",
     },
     source: "Source : Plan de vaccination suisse 2026 (OFSP/CFV)", scan: "Scannez pour voir cette page sur votre téléphone et ajouter un rappel au calendrier.",
-    ics: "Ajouter un rappel au calendrier", reminder: "Vaccination", empty: "Ce lien ne contient aucune information.",
+    ics: "Ajouter un rappel au calendrier", calQr: "Scanner avec le téléphone : rendez-vous dans le calendrier", reminder: "Vaccination", empty: "Ce lien ne contient aucune information.",
   },
   en: {
     pha: {"allowed": "Here, at the pharmacy", "doctor_needed": "At the doctor", "followup_doses_only": "Follow-up doses here", "needs_info": "Open", "due_later": "Later, not today"},
@@ -118,7 +118,7 @@ export const LABELS = {
       T01: "Cantonal table of vaccinations in pharmacies, as of 02.12.2026",
     },
     source: "Source: Swiss vaccination schedule 2026 (FOPH/FCV)", scan: "Scan to see this on your phone and add a calendar reminder.",
-    ics: "Add a calendar reminder", reminder: "Vaccination", empty: "This link holds no information.",
+    ics: "Add a calendar reminder", calQr: "Scan with your phone: the date goes into your calendar", reminder: "Vaccination", empty: "This link holds no information.",
   },
 };
 
@@ -147,6 +147,18 @@ export function ics(item, lang) {
     `UID:${item.vaccine}-${d}@vaxguide.ch`, `DTSTAMP:${d}T080000Z`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`,
     `SUMMARY:${summary}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${summary}`, 'TRIGGER:-P1D', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+
+/**
+ * The text of a calendar QR code for one vaccine's next date: one event, which a phone's camera offers to add to the
+ * calendar without opening a page or a network. A timed event at 09:00 local time, because some camera apps add no
+ * all-day event from a code; no name and no other personal data, as in the .ics file.
+ */
+export function veventQr(item, lang) {
+  const L = LABELS[lang];
+  const d = item.next.replaceAll('-', '');
+  return ['BEGIN:VEVENT', `SUMMARY:${L.reminder}: ${L.vaccine[item.vaccine]}`, `DTSTART:${d}T090000`, `DTEND:${d}T091500`,
+    'END:VEVENT'].join('\r\n');
 }
 
 /**
