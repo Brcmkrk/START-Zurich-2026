@@ -7,7 +7,8 @@
     "remoteApi": {
       "title": "Attention : le service d’évaluation ne fonctionne pas sur cet appareil",
       "body": "Cette version envoie les données à {{base}}. Les données des patients quitteraient donc cet appareil. En pharmacie, utilisez uniquement un service local."
-    }
+    },
+    "install": "Installer l’app"
   },
   "nav": {
     "label": "Navigation principale",
@@ -188,7 +189,6 @@
     "historyCount_other": "{{count}} vaccinations saisies",
     "answeredFacts": "Réponses aux questions",
     "engineTexts": "Les justifications et les sources proviennent telles quelles du service d’évaluation.",
-    "calculationRule": "Règle {{rule}}",
     "statusLabel": "Statut",
     "notSupplied": "Non fourni par le service d’évaluation",
     "open": "Impossible de se prononcer sur la base des informations disponibles.",
@@ -196,7 +196,11 @@
     "notEvaluatedBody": "Le service d’évaluation n’a fourni aucune réponse pour cette vaccination. Cela ne signifie pas que le statut vaccinal est à jour.",
     "notAuthoritative": "Non déterminant : aucun passage de source n’a été fourni pour cette conclusion.",
     "reasonLabel": "Justification du service d’évaluation",
-    "rule": "Règle {{rule}}",
+    "ruleReference": {
+      "details": "Détails techniques",
+      "label": "Référence technique du service d’évaluation",
+      "hint": "Identifie la règle pour l’audit et le support. Le contenu est l’explication ci-dessus."
+    },
     "sourcesButton": "Afficher les sources ({{n}})",
     "sourcesButtonFor": "Afficher les sources ({{n}}) : {{conclusion}}",
     "drawerTitle": "Sources : {{vaccine}}",
@@ -254,6 +258,24 @@
       "reassess": "Évaluer à nouveau",
       "expandAll": "Tout déplier",
       "collapseAll": "Tout replier"
+    },
+    "flip": {
+      "title": "Démo en direct : modifier un fait",
+      "hint": "Modifiez un fait fictif et réévaluez. Les résultats modifiés par le service sont signalés ci-dessous.",
+      "age": "Âge prédéfini",
+      "canton": "Canton de la pharmacie",
+      "pregnancy": "Grossesse",
+      "immunodeficiency": "Immunodéficience",
+      "language": "Langue de l’évaluation",
+      "changed": "Modifié après le changement",
+      "values": {
+        "pregnant": "Enceinte",
+        "notPregnant": "Pas enceinte",
+        "unknown": "Inconnu",
+        "none": "Pas d’immunodéficience",
+        "moderate": "Modérée",
+        "severe": "Sévère"
+      }
     },
     "summary": {
       "title": "Vue d’ensemble",
@@ -582,6 +604,14 @@
       "pdf": "Exporter en PDF",
       "qr": "Afficher le code QR",
       "pending": "L’export PDF et le code QR suivront dans une étape ultérieure."
+    }
+  },
+  "patientSheet": {
+    "open": "Pour la personne ({{language}})",
+    "language": {
+      "de": "allemand",
+      "fr": "français",
+      "en": "anglais"
     }
   },
   "voice": {
@@ -957,6 +987,49 @@
     "resultCount_one": "1 canton",
     "resultCount_other": "{{count}} cantons"
   },
+  "evidenceViewer": {
+    "viewerLabel": "Image de la page",
+    "keyboardHint": "Plus et moins pour agrandir ou réduire, flèches pour déplacer l’image, 0 pour réinitialiser la vue, touches Page haut et Page bas pour changer de page.",
+    "tools": "Outils d’image",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "pageOf": "Page {{page}} sur {{total}}",
+    "zoomIn": "Agrandir",
+    "zoomOut": "Réduire",
+    "resetView": "Réinitialiser la vue",
+    "rotate": "Faire pivoter de 90°",
+    "expand": "Vue agrandie",
+    "leaveExpanded": "Quitter la vue agrandie",
+    "loading": "Chargement de l’image de la page …",
+    "imageError": "Impossible d’afficher l’image de cette page. Les inscriptions lues restent inchangées ; vérifiez-les dans le carnet papier.",
+    "missing": "L’image de cette page n’est plus disponible.",
+    "legend": "Zones marquées",
+    "candidate": "emplacement possible",
+    "tone": {
+      "selected": "Sélectionnée",
+      "confirmed": "Confirmée",
+      "unclear": "Peu claire",
+      "safety": "Importante pour la sécurité",
+      "neutral": "Autre zone"
+    },
+    "origin": {
+      "manual": "Repéré par le pharmacien ou la pharmacienne"
+    },
+    "locate": {
+      "start": "Repérer manuellement",
+      "instructions": "Tracez un rectangle autour de l’inscription sur l’image.",
+      "keyboard": "Clavier : Entrée place un rectangle, les flèches le déplacent (avec Maj : plus vite), Alt et les flèches modifient sa taille, Entrée confirme, Échap annule.",
+      "confirm": "Confirmer la zone",
+      "redraw": "Retracer",
+      "cancel": "Annuler",
+      "draft": "Rectangle que vous avez tracé",
+      "tooSmall": "Le rectangle est trop petit. Tracez-le autour de toute l’inscription.",
+      "active": "Repérage manuel activé. Tracez un rectangle autour de l’inscription.",
+      "placed": "Rectangle placé. Confirmez-le ou tracez-le à nouveau.",
+      "confirmed": "Zone confirmée.",
+      "ended": "Repérage manuel terminé."
+    }
+  },
   "records": {
     "summary": "{{total}} inscriptions : {{verified}} vérifiées, {{open}} encore ouvertes.",
     "bulkConfirm": "Confirmer toutes les inscriptions bien lisibles ({{count}})",
@@ -1189,7 +1262,6 @@
       "section": "Section",
       "table": "Tableau",
       "rowKey": "Ligne",
-      "ruleId": "ID de règle",
       "supports": "Étaye"
     },
     "dimension": {
@@ -1214,7 +1286,6 @@
     "intro": "Les étapes sont reprises telles que le service d’évaluation les a fournies. L’application ne calcule rien elle-même.",
     "stepsLabel": "Étapes du calcul",
     "step": "Étape {{index}}",
-    "ruleId": "ID de règle : {{id}}",
     "showStepSources_one": "Afficher la source de cette étape ({{count}})",
     "showStepSources_other": "Afficher les sources de cette étape ({{count}})",
     "hideStepSources": "Masquer les sources de cette étape",
@@ -1325,5 +1396,107 @@
       "T01": "Compétences cantonales de vaccination en pharmacie (26 cantons × 8 catégories de vaccins)"
     },
     "approvedLinksOnly": "Les liens ne sont affichés que vers des pages officielles du catalogue des sources."
+  },
+  "evidenceLens": {
+    "title": "Justificatif original",
+    "showInBooklet": "Afficher dans le carnet",
+    "showInBookletLabel": "Afficher dans le carnet : {{record}}",
+    "showAll": "Afficher toutes les zones de cette page",
+    "page": "Carnet, page {{page}}",
+    "manualRecord": "Saisi par la pharmacie : aucun justificatif du carnet pour cette inscription.",
+    "close": "Fermer",
+    "viewerEmpty": "Choisissez « Afficher dans le carnet » sur une inscription pour voir où elle a été lue.",
+    "field": {
+      "vaccine_name": "Nom du vaccin",
+      "administration_date": "Date d’administration",
+      "dose": "Dose",
+      "antigen": "Antigènes",
+      "allergy": "Allergie",
+      "medical_note": "Remarque médicale"
+    },
+    "value": "Donnée",
+    "location": "Emplacement",
+    "originalText": "Texte initialement reconnu",
+    "correction": "Correction par le pharmacien ou la pharmacienne",
+    "notRead": "non reconnu",
+    "confirmValue": "Confirmer la donnée",
+    "correctValue": "Corriger la donnée",
+    "unreadable": "Illisible",
+    "unknown": "Inconnu",
+    "resetReview": "Annuler",
+    "locate": "Repérer manuellement",
+    "replaceMark": "Repérer à nouveau",
+    "removeMark": "Supprimer le repère",
+    "confirmEntry": "Confirmer l’inscription",
+    "review": {
+      "unreviewed": "Vérification nécessaire",
+      "confirmed": "Confirmé par le pharmacien ou la pharmacienne",
+      "corrected": "Corrigé par le pharmacien ou la pharmacienne",
+      "unreadable": "Illisible",
+      "unknown": "Inconnu"
+    },
+    "precision": {
+      "field": "Emplacement exact de cette donnée",
+      "record": "Seule l’inscription entière est localisée",
+      "page": "Page connue, emplacement indisponible",
+      "multiple": "Plusieurs emplacements possibles : vérifiez lequel est concerné",
+      "unavailable": "Emplacement indisponible",
+      "manual": "Repéré par le pharmacien ou la pharmacienne"
+    },
+    "origin": {
+      "reader": "zone estimée par le lecteur du carnet, non vérifiée",
+      "ocr": "zone de texte issue de la reconnaissance",
+      "deterministic_match": "associée exactement au texte reconnu",
+      "manual": "Repéré par le pharmacien ou la pharmacienne"
+    },
+    "candidate": "emplacement possible, non confirmé",
+    "unusable": {
+      "none_supplied": "Le lecteur du carnet n’a fourni aucun emplacement pour cette inscription.",
+      "invalid": "L’emplacement fourni par le lecteur du carnet se trouve hors de l’image et n’est pas utilisé.",
+      "orientation_unknown": "Cette photo contient une indication de rotation et le lecteur du carnet n’indique pas à quelle orientation son emplacement se rapporte : aucun cadre n’est donc affiché.",
+      "other_revision": "L’emplacement se rapporte à une autre version de cette image et n’est pas affiché.",
+      "image_missing": "L’image originale n’est plus disponible (supprimée ou remplacée) : le justificatif ne peut pas être affiché."
+    },
+    "manualHint": "Un repère indique où vous avez trouvé la donnée. Il ne la confirme pas.",
+    "locatingHint": "Tracez un rectangle autour de l’élément « {{target}} » sur l’image, puis confirmez la zone.",
+    "target": {
+      "record": "inscription"
+    },
+    "evidenceKinds": "Le justificatif du carnet montre ce qui y est inscrit. Il ne prouve pas qu’une recommandation de vaccination est correcte : les sources des directives, du canton et de l’assurance figurent avec chaque résultat.",
+    "staleNote": "Données modifiées : la dernière évaluation ne s’applique plus. Relancez l’évaluation.",
+    "notes": "Remarques sur cette page",
+    "noteKind": {
+      "allergy": "Remarque d’allergie, à clarifier",
+      "other": "Remarque"
+    },
+    "announce": {
+      "selected": "{{record}} est affiché dans l’image du carnet.",
+      "marked": "Zone repérée par le pharmacien ou la pharmacienne."
+    },
+    "demo": {
+      "badge": "Démo",
+      "title": "Page de démonstration synthétique",
+      "body": "Ajoute une page de carnet générée avec six inscriptions de démonstration signalées et une remarque d’allergie, pour montrer chaque situation de justificatif. Elle ne contient aucune donnée réelle et rien n’est envoyé.",
+      "load": "Charger la page de démonstration",
+      "loaded": "Page de démonstration ajoutée comme page {{page}}.",
+      "failed": "La page de démonstration n’a pas pu être créée dans ce navigateur.",
+      "field": "Démo : chaque donnée est localisée",
+      "record": "Démo : seule la ligne de l’inscription est localisée",
+      "page": "Démo : page connue, aucun emplacement",
+      "missing": "Démo : le lecteur a renvoyé un emplacement vide",
+      "multiple": "Démo : la même date figure deux fois",
+      "manual": "Démo : aucun emplacement, à repérer à la main"
+    }
+  },
+  "incomingCalls": {
+    "title": "Appels entrants",
+    "description": "Pré-vérifications téléphoniques pour le rappel. Aucun nom ni numéro enregistré.",
+    "allVaccines": "Tous les 8 vaccins",
+    "allAnswered": "Toutes les questions répondues",
+    "endedEarly": "Appel terminé prématurément",
+    "statusLabel": "Statut",
+    "noFactsYet": "Aucune donnée saisie",
+    "open": "Ouvrir",
+    "calledBack": "Rappelé"
   }
 }

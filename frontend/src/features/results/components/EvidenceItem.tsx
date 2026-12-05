@@ -5,6 +5,7 @@ import { StatusBadge, VisuallyHidden } from '../../../components/ui';
 import { formatIsoDate } from '../../../lib/date';
 import type { EvidenceRef } from '../types';
 import { QUALITY_TONE, excerptLabelKey, hasExcerpt, safeHttpsUrl } from './evidenceFormat';
+import { TechnicalReference } from './TechnicalReference';
 
 export interface EvidenceItemProps {
   evidence: EvidenceRef;
@@ -17,7 +18,8 @@ export interface EvidenceItemProps {
 /**
  * One reference as the assessment service supplied it. The passage is shown verbatim (never translated or
  * rewritten), labelled as an original source text, a dataset extract or a rule text. Details the service did not
- * supply read "not supplied"; nothing is filled in.
+ * supply read "not supplied"; nothing is filled in. The rule id it supports comes last, as a folded technical
+ * reference.
  */
 export function EvidenceItem({ evidence, showSupports = true, headingLevel = 3 }: EvidenceItemProps): JSX.Element {
   const { t, i18n } = useTranslation();
@@ -31,7 +33,6 @@ export function EvidenceItem({ evidence, showSupports = true, headingLevel = 3 }
     { key: 'section', label: t('evidence.field.section'), value: evidence.section_reference },
     { key: 'table', label: t('evidence.field.table'), value: evidence.table_reference },
     { key: 'row', label: t('evidence.field.rowKey'), value: evidence.row_key },
-    { key: 'rule', label: t('evidence.field.ruleId'), value: evidence.rule_id },
   ];
 
   const versionLine = [
@@ -104,6 +105,8 @@ export function EvidenceItem({ evidence, showSupports = true, headingLevel = 3 }
           <VisuallyHidden>{` ${t('evidence.opensNewWindow')}`}</VisuallyHidden>
         </a>
       )}
+
+      {evidence.rule_id && <TechnicalReference refs={[{ id: evidence.rule_id }]} className="mt-2" />}
     </article>
   );
 }

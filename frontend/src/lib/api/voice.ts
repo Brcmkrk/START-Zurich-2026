@@ -1,4 +1,4 @@
-import { API_BASE } from '../config';
+import { API_BASE, assertLocalApiBase } from '../config';
 import { ApiError, ServiceUnavailableError } from './client';
 import type { ApiErrorBody, ApiLang } from '../../types/api';
 
@@ -30,6 +30,7 @@ export async function transcribeAudio(audio: Blob, language: ApiLang, signal?: A
   form.append('audio', audio, `speech.${extensionFor(audio.type)}`);
   form.append('language', language);
 
+  assertLocalApiBase();
   let res: Response;
   try {
     res = await fetch(`${API_BASE}/voice/transcribe`, {

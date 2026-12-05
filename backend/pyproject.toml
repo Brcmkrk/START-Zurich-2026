@@ -1,0 +1,15 @@
+[project]
+name = "navigator"
+version = "0.1.0"
+description = "Trusted Vaccine Navigator: coded Swiss vaccination rules with citations"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+api = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
+dev = ["pytest>=8"]
+reader = ["anthropic>=0.40"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

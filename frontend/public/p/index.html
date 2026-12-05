@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>VaxGuide CH</title>
+<style>
+  :root { --ink:#0b0b0c; --ink-2:#3d4148; --accent:#1455c3; --yes:#0e7a43; --cond:#945800; --no:#b42318; --later:#475467; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Helvetica Neue", Arial, system-ui, sans-serif; color: var(--ink); background: #fff;
+         font-size: 17px; line-height: 1.3; font-feature-settings: 'tnum' 1; }
+  main { max-width: 44rem; margin: 0 auto; padding: 20px 20px 40px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 6px solid var(--ink); }
+  .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; }
+  .brand svg { width: 26px; height: 26px; }
+  .lang { display: inline-flex; border: 1px solid var(--ink); }
+  .lang button { border: 0; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; min-width: 44px; min-height: 40px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  h1 { font-size: clamp(32px, 8vw, 54px); line-height: 1; font-weight: 800; letter-spacing: -0.02em; margin: 18px 0 10px; overflow-wrap: break-word; hyphens: auto; }
+  .lead { font-weight: 600; margin: 0 0 18px; font-size: 16px; }
+  section { border-top: 6px solid var(--ink); padding: 14px 0 18px; display: grid; gap: 0 22px; }
+  h2 { font-size: clamp(34px, 8vw, 52px); line-height: 0.95; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 6px; overflow-wrap: break-word; hyphens: auto; }
+  .verdict { font-size: clamp(24px, 5vw, 30px); font-weight: 800; margin: 0; }
+  dl { margin: 12px 0 0; padding-top: 12px; border-top: 2px solid var(--ink); display: grid; gap: 10px; }
+  dt { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  dd { margin: 0; font-size: 20px; line-height: 1.15; font-weight: 800; overflow-wrap: break-word; hyphens: auto; }
+  .yes { color: var(--yes); } .cond { color: var(--cond); } .no { color: var(--no); } .later { color: var(--later); } .open { color: var(--accent); }
+  button.ics { justify-self: start; margin-top: 14px; padding: 12px 16px; background: var(--ink); color: #fff; font: inherit; font-size: 16px; font-weight: 700; border: 0; cursor: pointer; }
+  button.ics:hover { background: var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  footer { border-top: 6px solid var(--ink); padding-top: 12px; color: var(--ink-2); font-size: 14px; }
+  @media (min-width: 640px) {
+    section { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+    dl { margin: 0; padding: 0 0 0 18px; border-top: 0; border-left: 2px solid var(--ink); grid-row: span 2; align-content: center; }
+    button.ics { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#1455c3"/><path d="M5.5 12.5l4.2 4.2 8.8-9.4" fill="none" stroke="#fff" stroke-width="3"/></svg>VaxGuide CH</span>
+    <span class="lang" role="group" aria-label="Sprache / Langue / Language">
+      <button type="button" data-lang="de">DE</button><button type="button" data-lang="fr">FR</button><button type="button" data-lang="en">EN</button>
+    </span>
+  </header>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div id="list"></div>
+  <footer id="source"></footer>
+</main>
+<script type="module">
+  import { decode, ics, LABELS, longDate, tone } from './patient.js';
+  const items = decode(location.hash);
+  const pick = (l) => (l in LABELS ? l : null);
+  let lang = pick(new URLSearchParams(location.search).get('l')) || pick((navigator.language || 'de').slice(0, 2)) || 'de';
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function fact(dl, k, v, cls) {
+    const d = el('div'); d.append(el('dt', null, k), el('dd', cls, v)); dl.append(d);
+  }
+  function render() {
+    const L = LABELS[lang];
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+    $('title').textContent = L.title;
+    $('lead').textContent = items.length ? L.lead : L.empty;
+    $('source').textContent = L.source;
+    const list = $('list'); list.replaceChildren();
+    for (const it of items) {
+      const s = el('section');
+      const head = el('div');
+      head.append(el('h2', null, L.vaccine[it.vaccine]), el('p', 'verdict ' + tone(it.recommended), L.rec[it.recommended]));
+      const dl = el('dl');
+      fact(dl, L.where, L.pha[it.pharmacy], tone(it.pharmacy));
+      fact(dl, L.pays, L.pay[it.coverage], tone(it.coverage));
+      fact(dl, L.next, it.next ? longDate(it.next, lang) : L.none);
+      s.append(head, dl);
+      if (it.next) {
+        const b = el('button', 'ics', L.ics); b.type = 'button';
+        b.addEventListener('click', () => {
+          const url = URL.createObjectURL(new Blob([ics(it, lang)], { type: 'text/calendar' }));
+          const a = document.createElement('a'); a.href = url; a.download = `${it.vaccine}-${it.next}.ics`;
+          document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+        s.append(b);
+      }
+      list.append(s);
+    }
+  }
+  document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { lang = b.dataset.lang; render(); }));
+  window.addEventListener('hashchange', () => location.reload());
+  render();
+</script>
+</body>
+</html>

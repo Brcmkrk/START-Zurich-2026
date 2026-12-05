@@ -54,6 +54,8 @@ export interface CounterState {
   previews: (Preview | null)[] | null;
   busy: boolean;
   error: CounterError | null;
+  /** The language the question was asked in: the patient's language for the sheet to hand over. */
+  patientLang: Lang | null;
 }
 
 const initial = (): CounterState => ({
@@ -68,6 +70,7 @@ const initial = (): CounterState => ({
   changed: new Set(),
   receipt: null,
   previews: null,
+  patientLang: null,
   busy: false,
   error: null,
 });
@@ -208,6 +211,7 @@ export function useCounter(lang: Lang) {
         setS({
           ...initial(),
           askText: question,
+          patientLang: o.read.language ?? o.language,
           evidence: o.read.evidence ?? {},
           outOfScope: o.read.out_of_scope ?? [],
           recognised: o.recognised,

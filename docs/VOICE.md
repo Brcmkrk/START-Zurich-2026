@@ -1,5 +1,10 @@
 # Voice channel: a phone pre-check on the same engine (proposal, Efe)
 
+> **Status note:** this is the earlier cloud design (an ElevenLabs voice agent). What we built is the local loop in
+> `voice/` (see `voice/README.md`): transcription, the decision and the speech run on the laptop; only the call
+> audio crosses the phone network. Languages de/fr/en with a fixed language per call. This
+> doc stays as background for the flow and the safety rules.
+
 Status: proposal, 5 Dec 2026. The counter screen stays the core and is built first; the phone channel is an extra on
 the same `POST /api/decide`, built only once the three mandatory parts work.
 

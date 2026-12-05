@@ -43,8 +43,8 @@ does not make diagnoses; the pharmacist remains responsible for the final decisi
 ## Privacy and data handling
 
 - Use fictional data for the public demo. Do not put the private case data pack or real patient records in this repo.
-- Keep the data pack outside the repository and point the local runtime at it with `DATAPACK_DIR` in the local `.env`
-  or process environment.
+- Keep the data pack outside the repository and point the local runtime at it with `DATAPACK_DIR` in the process
+  environment (the backend does not read a `.env` file; `.env.example` lists the variables).
 - The frontend and backend communicate locally during the demo. Leave `DECISION_LOG` unset for no local decision log;
   when it is explicitly configured, it writes locally and must stay on the demo machine because it contains patient
   facts.
@@ -57,8 +57,9 @@ directories.
 
 ### Backend
 
-The backend branch provides a standard-library HTTP server on port 8000. Set the external data-pack directory before
-starting it:
+The backend is not on `main` yet: it lives on the branch `task/2-engine` until that is merged, so run these commands
+from a checkout of that branch. It is a standard-library HTTP server on `127.0.0.1:8000`. Set the external data-pack
+directory before starting it:
 
 ```sh
 cd backend
@@ -73,8 +74,13 @@ $env:DATAPACK_DIR = "C:\path\to\data-pack"
 python -m navigator.server --port 8000
 ```
 
-The API contract defines `GET /api/meta`, `POST /api/decide` and `POST /api/booklet/read`. The frontend development
-server proxies `/api` to `http://localhost:8000`.
+The engine serves `GET /api/meta`, `POST /api/decide`, `POST /api/ask` and `POST /api/booklet/read`.
+`/api/voice/transcribe` is not implemented by the engine; the phone voice loop runs separately in [`voice/`](voice/README.md).
+The frontend development server proxies `/api` to `http://localhost:8000` (override with `VITE_API_PROXY_TARGET`).
+
+The booklet reader calls a local Ollama server (`BOOKLET_PROVIDER=ollama`, `http://127.0.0.1:11434`, model
+`qwen3-vl:4b-instruct` by default). It refuses a base URL that leaves the machine and any cloud model name;
+there is no switch to turn this off.
 
 ### Frontend
 
@@ -105,6 +111,18 @@ combined demo command once the integration branch is available.
 
 ## Open-source licences used
 
-No third-party source code is copied into this README. Runtime dependencies are declared in `backend/pyproject.toml`
-and `frontend/package.json`; their upstream licences should be kept with the dependency metadata when the submission
-is packaged.
+No third-party source code is copied into this repository. Dependencies are declared in `backend/pyproject.toml` (on
+`task/2-engine`) and `frontend/package.json`. What the repo bundles or tells you to download:
+
+| Component | Licence | How used |
+|---|---|---|
+| Archivo font (`@fontsource-variable/archivo`) | OFL-1.1 | bundled into the frontend build |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and Whisper small weights | MIT | voice loop: pip install, imported; weights downloaded outside the repo |
+| [Piper](https://github.com/OHF-Voice/piper1-gpl) engine (`piper-tts`) | GPL-3.0-or-later | voice loop: runs as a separate process on 127.0.0.1, never imported or copied by our code |
+| Piper voice `de_DE-thorsten-medium` | CC0 | downloaded outside the repo |
+| Piper voice `fr_FR-siwis-medium` | CC BY 4.0 (SIWIS French Speech Synthesis Database, University of Edinburgh) | downloaded outside the repo; credit given here and in [`voice/README.md`](voice/README.md#licences) |
+| Piper voice `en_US-ljspeech-medium` | public domain (LJ Speech dataset) | downloaded outside the repo |
+| Qwen3-VL model via [Ollama](https://github.com/ollama/ollama) | model Apache-2.0, Ollama MIT | booklet reader: pulled into a local Ollama server, outside the repo |
+
+Frontend npm packages and their licences: [`frontend/README.md`](frontend/README.md#licences). Voice loop details:
+[`voice/README.md`](voice/README.md#licences).

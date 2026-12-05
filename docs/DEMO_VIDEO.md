@@ -16,6 +16,31 @@ pack, real patient information, vaccine brand names, company branding or a Swiss
 | 1:36–1:52 | Patient explainer | Open the patient-facing explainer from the confirmed result. Show the plain-language answer, evidence link and pharmacist disclaimer. | “The same evidence can be explained clearly to the patient, without a product recommendation.” |
 | 1:52–2:00 | Close | Return to the result summary with the source panel visible. End on the product name and the fictional-data notice. | “Ask the right question, show the source, and keep the final decision with the pharmacist.” |
 
+## Phone scene (20 seconds, insert after the French scene)
+
+Show the local phone loop. The fictional caller asks about shingles at age 55, then says they take methotrexate.
+Show the engine's question and the app summary changing to **doctor needed**. The caller hears no verdict; the agent
+ends with "the pharmacist will call you back." Voiceover: "The agent says the call is automatic, asks only for the
+vaccine, age and the engine's question, and lets the pharmacist review the evidence and call back."
+
+Run the exact phone command from `voice/README.md` with the engine already running:
+
+```powershell
+$py = "$env:USERPROFILE\voice-venv\Scripts\python.exe"
+& $py -m voice.phone_loop --lang de --canton ZH
+```
+
+If the call or audio device fails during capture, use the on-screen text fallback with the same fictional dialogue
+and engine result:
+
+```powershell
+& $py -m voice.phone_loop --lang de --canton ZH --text
+```
+
+Label the fallback as text mode in the edit; do not claim that a phone call was recorded. Show the call in the pharmacist's
+Incoming calls list (time, vaccines, answers; no name or number) and mark it called back.
+Shift the booklet, patient-explainer and close shots 20 seconds later in the final timeline; the full cut is 2:20.
+
 ## Capture notes
 
 - Use a clean browser profile and a fixed fictional case. Do not type a real name, date of birth, address, phone

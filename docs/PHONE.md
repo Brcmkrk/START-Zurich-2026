@@ -59,7 +59,12 @@ Notes:
   Upsampling 8 kHz phone audio adds no information; the 4-8 kHz band is simply missing.
 - Published English telephone results (Whisper paper, Table 2, large-v2, short-form, WER %): **CallHome 17.6,
   Switchboard 13.8** (wav2vec 2.0: 34.8 / 28.3). We found **no published WER for German/French on 8 kHz calls**,
-  and none for the `small` model we plan to run. Our own eval must measure it on fictional persona calls.
+  and none for the `small` model we plan to run. Our own measurement: `eval/results/2026-12-05-voice-telephone.md`
+  (faster-whisper `small`, 8 clips per language): German WER 37.8% at 16 kHz vs 37.2% on simulated 8 kHz telephone
+  (22.9% vs 22.1% without p07, the clip that switches to French); French 5.7% vs 4.9%; fields correct de 12/31 in
+  both, fr 27/31 in both. Caveats from that file: synthetic Piper voices (one per language), telephone audio
+  simulated (8 kHz, 300-3400 Hz, G.711 mu-law; no noise, echo, packet loss or Bluetooth codec), no Swiss German, and
+  the timing difference between conditions is not established. Real phone calls are still unmeasured.
 - Mitigations: (1) prefer wideband end to end (G.722 / HD voice / VoLTE) where the PBX and phone allow; (2) resample
   8 kHz -> 16 kHz with a proper filter (e.g. `soxr`/`scipy`) before faster-whisper, never feed 8 kHz as 16 kHz;
   (3) fixed `language` per call, set by an IVR choice ("Deutsch 1, francais 2"); (4) closed questions with short answers
@@ -118,6 +123,8 @@ Phone Link test (about 30 minutes, Efe's phone, fictional personas only):
      cancellation may suppress it.
    - **VB-CABLE (free, donationware; Efe installs it himself):** set "CABLE Output" as the default communication
      microphone, Piper plays into "CABLE Input". Pass: the caller hears Piper clearly.
+   - **Result (Efe, 5 Dec, observed in one test, not measured):** the no-install path failed: the call's echo
+     cancellation suppressed Piper played on the speaker and picked up by the laptop mic. VB-CABLE is the return path.
 5. (25-30) Full loop with persona 3 (methotrexate flip): loopback -> VAD -> Whisper -> parser -> `/api/decide` ->
    Piper -> return path. Mute STT while TTS plays (or the loopback hears our own voice). Go / no-go; on no-go, buy the
    USB sound card (plan B above).
@@ -146,4 +153,5 @@ Phone Link test (about 30 minutes, Efe's phone, fictional personas only):
 
 Sunrise/Salt analog-ISDN dates; what Swiss pharmacies actually use; G.722 and SIP-URI forwarding at peoplefone and
 Swisscom Business; whether Phone Link call audio follows the Windows default devices (needs our test); Bluetooth
-codec actually used; German/French Whisper WER on 8 kHz calls; prices of RJ9-USB adapters and VB-CABLE A+B.
+codec actually used; German/French Whisper WER on real 8 kHz calls (only synthetic voices on simulated telephone
+audio are measured, `eval/results/2026-12-05-voice-telephone.md`); prices of RJ9-USB adapters and VB-CABLE A+B.

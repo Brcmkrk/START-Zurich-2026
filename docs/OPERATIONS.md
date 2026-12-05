@@ -25,12 +25,13 @@ metadata, rule code and synthetic fixtures belong in Git.
 | D03 | Commentary on KLV changes of 9 June 2026, published 24 June 2026 | Pharmacy permissions, the 1 January 2027 reform and medical-order exceptions | `sources.py`, `rules.py` |
 | D04 | pharmaSuisse pharmacy/canton overview, status 11 November 2026 | Registered source metadata and comparison context for the canton table | `sources.py`, `canton.py` |
 | D05 | BAG/EKIF RSV bulletin 2026, published 29 September 2026 | RSV recommendations and payment boundary | `sources.py`, `rules.py` |
-| T01 | Cantonal table `02_Cantonal_table.xlsx`, frozen 2 December 2026 | Per-canton permission, minimum age, notes and source/date | `canton.py`, loaded from `DATAPACK_DIR` |
+| T01 | Cantonal table (data-pack workbook), frozen 2 December 2026 | Per-canton permission, minimum age, notes and source/date | `canton.py`, loaded from `DATAPACK_DIR` |
 | RULE | Engine rule text | Deterministic calculations and explicit precedence | `backend/navigator/rules.py` |
 
 `backend/navigator/sources.py` is the citation registry. `rules.py` attaches citations to every verdict, while
 `canton.py` keeps the source, URL and source date from each T01 row. `backend/navigator/engine.py` currently reports
 `datapack-2026-12-02 / engine 0.1.0` as `rules_version`; a source or rule update must change that version visibly.
+The `backend/` files named in this runbook live on the `task/2-engine` branch until it is merged into `main`.
 
 ## Updating BAG, KLV or cantonal rules
 
@@ -78,7 +79,9 @@ TODO(jr): confirm the named human escalation contact and the audit record requir
 ## Local pharmacy installation
 
 The current backend is a standard-library HTTP server. It reads the private pack at startup from `DATAPACK_DIR`; it
-does not copy the pack into the repository. Set the environment for the process and start it from `backend/`:
+does not copy the pack into the repository. Until the engine is merged, `backend/` exists only on the `task/2-engine`
+branch, so check out that branch first (for example `git switch task/2-engine`). Set the environment for the process
+and start it from `backend/`:
 
 ```sh
 cd backend
@@ -97,7 +100,8 @@ The repository convention is to keep local values in `.env`, but this server rea
 must receive the variables through the shell or an approved environment loader. `DECISION_LOG` is optional and is
 unset by default. If enabled, it appends the request facts and verdict IDs to a local JSONL file, so it must remain on
 the pharmacy machine with a documented retention period. Do not enable it for a demo or pharmacy workflow unless the
-retention decision is approved.
+retention decision is approved. Keep it unset for phone tests: for `POST /api/ask` it also logs the caller's raw
+question text.
 
 The frontend runs locally and proxies `/api` to the backend. From `frontend/`, use the lockfile and the scripts in
 `package.json`:
@@ -113,15 +117,30 @@ Patient facts, uploads and decisions live in browser memory during the current f
 preference that may be persisted is the selected language. Clear the session after the pharmacist finishes; never put
 real patient data in the replay fixtures.
 
-The current backend routes are `GET /api/meta`, `POST /api/decide` and `POST /api/ask`. On the `origin/task/2-engine`
-branch, `POST /api/booklet/read` returns a 501 placeholder because the reader is not wired into that server.
+The engine on `task/2-engine` serves four routes: `GET /api/meta`, `POST /api/decide`, `POST /api/ask` and
+`POST /api/booklet/read` (multipart field `image`). There is no `/api/voice/transcribe` route; the phone voice loop is
+a separate local process in `voice/` (see `voice/README.md`).
+
+The booklet reader (`backend/navigator/booklet.py`) runs on this machine by default (team decision: no cloud model, recorded in
+the engine docstring; see CASE.md open question 2). Its settings, all read from the process environment:
+
+- `BOOKLET_PROVIDER`: default `ollama`, a local Ollama server at `BOOKLET_BASE_URL` (default
+  `http://127.0.0.1:11434`).
+- `BOOKLET_MODELS`: comma-separated, one model per read; default `qwen3-vl:4b-instruct`.
+- `BOOKLET_NUM_CTX`: context size passed to Ollama, default `16384`.
+- There is no cloud switch: a base URL that leaves this machine, or a model name containing `cloud`, is refused.
+  See `docs/NO_CLOUD.md` for Ollama hardening.
+
+If the reader model is unreachable or answers nonsense, the route answers 502 `reader_unavailable`.
 
 TODO(jr): confirm the supported `.env` loader, process supervisor, TLS/auth boundary and the production booklet-reader
-implementation before this runbook is used for a real deployment.
+setup before this runbook is used for a real deployment.
 
 ## Verification before a rollout
 
-From the repository root, run the checks that are available in the checkout:
+From the repository root, `./scripts/check` runs every part that exists on the branch. The steps one by one (the
+`backend/` step needs the `task/2-engine` branch until it is merged, and the last command needs the engine running on
+port 8000 as above):
 
 ```sh
 python -m py_compile tools/team.py
@@ -130,12 +149,13 @@ cd backend
 python -m pytest -q
 cd ..
 python eval/score.py --validate
-python eval/score.py --url http://127.0.0.1:8000 --languages de,fr
+python eval/score.py --url http://127.0.0.1:8000 --languages de,fr --out <folder outside the repo>
 ```
 
 The source/quote tests that need the private pack are skipped or incomplete without `DATAPACK_DIR`; run them on the
-controlled machine with the pack and `pdftotext` available. A score run writes results under `eval/results/`; use those
-files as the only source for measured accuracy, agreement or timing numbers in the pitch.
+controlled machine with the pack and `pdftotext` available. The raw score run goes to a folder outside the repo, because it
+holds citation locations taken from the pack. Only the public summary made by `eval/public_results.py`
+(`eval/results/*.md` and `*.json`) is the source for measured accuracy, agreement or timing numbers in the pitch.
 
 Before a rollout, review:
 

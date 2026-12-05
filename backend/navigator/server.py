@@ -1,0 +1,134 @@
+"""HTTP layer for contracts/openapi.yaml, standard library only, so the demo machine needs nothing installed.
+
+    DATAPACK_DIR=/path/to/GSK_Data_pack python3 -m navigator.server --port 8000
+
+GET /api/meta, POST /api/decide, POST /api/ask, POST /api/booklet/read (multipart field image; navigator/booklet.py).
+Decision log: set DECISION_LOG=/path/decisions.jsonl to append one line per decision (time, decision_id, rules
+version, the facts sent, every verdict with its rule id). It holds patient facts, so it stays on the demo machine.
+"""
+import argparse, json, os
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from .canton import default_table
+from .ask import ask
+from .engine import decide, meta, InputError
+
+TABLE = None
+
+
+def _table():
+    global TABLE
+    if TABLE is None:
+        TABLE = default_table()
+    return TABLE
+
+
+def log_decision(req: dict, out: dict) -> None:
+    path = os.environ.get("DECISION_LOG")
+    if not path:
+        return
+    rec = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "decision_id": out["decision_id"],
+           "rules_version": out["rules_version"], "request": req,
+           "question": out["question"] and out["question"]["field"],
+           "verdicts": {v["vaccine"]: {k: (p["value"], p["rule_id"]) for k, p in
+                                       (("recommended", v["recommended"]), ("pharmacy", v["pharmacy"]),
+                                        ("today", v["coverage"]["today"]), ("from_2027", v["coverage"]["from_2027_01_01"]))}
+                        for v in out["vaccines"]}}
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def handle(method: str, path: str, body: bytes | None, content_type: str | None = None) -> tuple[int, dict]:
+    """Pure routing function, so tests can call it without a socket. Any unexpected error still answers in the
+    contract's error shape (500), so a client never sees a dropped connection."""
+    try:
+        return _route(method, path, body, content_type)
+    except Exception as e:  # noqa: BLE001 - the last line of defence for the HTTP thread
+        return 500, {"error": {"code": "internal_error", "message": f"{type(e).__name__}: {e}", "field": None}}
+
+
+def _route(method: str, path: str, body: bytes | None, content_type: str | None = None) -> tuple[int, dict]:
+    path = path.split("?", 1)[0].rstrip("/")
+    if method == "GET" and path == "/api/meta":
+        return 200, meta(_table())
+    if method == "POST" and path == "/api/decide":
+        try:
+            req = json.loads(body or b"{}")
+        except ValueError:
+            return 422, {"error": {"code": "invalid_input", "message": "Body is not valid JSON.", "field": None}}
+        if not isinstance(req, dict):
+            return 422, {"error": {"code": "invalid_input", "message": "Body must be a JSON object.", "field": None}}
+        if _table() is None:
+            return 503, {"error": {"code": "table_missing", "message": "Cantonal table not loaded: set DATAPACK_DIR.", "field": None}}
+        try:
+            out = decide(req, _table())
+        except InputError as e:
+            return 422, {"error": {"code": "invalid_input", "message": str(e), "field": e.field}}
+        log_decision(req, out)
+        return 200, out
+    if method == "POST" and path == "/api/ask":
+        try:
+            req = json.loads(body or b"{}")
+        except ValueError:
+            return 422, {"error": {"code": "invalid_input", "message": "Body is not valid JSON.", "field": None}}
+        if not isinstance(req, dict) or not isinstance(req.get("question"), str):
+            return 422, {"error": {"code": "invalid_input", "message": "Send {\"question\": \"...\"}.", "field": "question"}}
+        try:
+            out = ask(req, _table())
+        except InputError as e:
+            return 422, {"error": {"code": "invalid_input", "message": str(e), "field": e.field}}
+        if out["decision"]:
+            log_decision({"question": req["question"], "patient": out["read"]["patient"]}, out["decision"])
+        return 200, out
+    if method == "POST" and path == "/api/booklet/read":
+        from . import booklet
+        try:
+            image, media_type, _lang, birth = booklet.parse_request(body or b"", content_type)
+        except ValueError as e:
+            return 422, {"error": {"code": "invalid_input", "message": str(e), "field": "image"}}
+        try:
+            return 200, booklet.read(image, media_type, birth)
+        except Exception as e:  # noqa: BLE001 - the reader model is unreachable or answered nonsense
+            return 502, {"error": {"code": "reader_unavailable", "message": f"Booklet reader failed: {e}", "field": None}}
+    return 404, {"error": {"code": "not_found", "message": f"No route {method} {path}.", "field": None}}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send(self, status: int, payload: dict):
+        data = json.dumps(payload, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_OPTIONS(self):
+        self._send(204, {})
+
+    def do_GET(self):
+        self._send(*handle("GET", self.path, None))
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        self._send(*handle("POST", self.path, self.rfile.read(n) if n else b"", self.headers.get("Content-Type")))
+
+    def log_message(self, format, *args):  # quiet by default
+        return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8000)
+    a = ap.parse_args()
+    if _table() is None:
+        print("warning: DATAPACK_DIR not set or table missing; /api/decide will answer 503")
+    print(f"navigator on http://{a.host}:{a.port}")
+    ThreadingHTTPServer((a.host, a.port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

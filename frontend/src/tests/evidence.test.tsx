@@ -133,6 +133,23 @@ describe('EvidenceItem', () => {
     expect(article.textContent).not.toMatch(/Seite \d/);
   });
 
+  it('shows the rule id last, as a folded technical reference, and nothing when there is none', () => {
+    const { unmount } = render(<EvidenceItem evidence={ref(woundD03, 'status', { rule_id: 'dtp.wound' })} />);
+    const article = screen.getByRole('article');
+    const id = within(article).getByText('dtp.wound', { exact: true });
+    const fold = id.closest('details')!;
+    expect(fold.querySelector('summary')).toHaveTextContent('Technische Details');
+    expect(within(fold).getByText('Technische Referenz des Beurteilungsdienstes')).toBeInTheDocument();
+    // Not among the source's own details (page, section, …) and after the passage.
+    expect(article.querySelector('dl')!.textContent).not.toMatch(/dtp\.wound|Regel/);
+    expect(article.querySelector('blockquote')!.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(article.lastElementChild).toBe(fold);
+    unmount();
+
+    render(<EvidenceItem evidence={ref(woundD03, 'status')} />);
+    expect(screen.getByRole('article').querySelector('details')).toBeNull();
+  });
+
   it('renders an empty passage as "Keine Textstelle geliefert." without a quote block', () => {
     // T01 'National_2027!B5' arrives with quote '' and url '' in the recordings.
     const empty: Citation = { doc_id: 'T01', title: neT01.title, version: neT01.version, page: null, section: 'National_2027!B5', quote: '', url: '' };
@@ -238,8 +255,18 @@ describe('CalculationPanel', () => {
     });
     // An engine display oddity is shown as given, not corrected.
     expect(screen.getByText('Dosen: ja; vollständig: ja')).toBeInTheDocument();
-    expect(within(items[1]!).getByText('Regel-ID: dtp.table4')).toBeInTheDocument();
-    expect(within(items[0]!).queryByText(/Regel-ID/)).toBeNull();
+    // Rule ids are not part of the steps: they sit in one "Technische Details" fold after the result, per step.
+    for (const li of items) expect(li.textContent).not.toMatch(/dtp\.table4|dtp\.wound|Regel/);
+    const id = screen.getByText('dtp.table4', { exact: true });
+    const fold = id.closest('details')!;
+    expect(fold.querySelector('summary')).toHaveTextContent('Technische Details');
+    expect(within(fold).getByText('Technische Referenz des Beurteilungsdienstes')).toBeInTheDocument();
+    expect(id.previousElementSibling).toHaveTextContent('Schritt 2');
+    expect(within(fold).getByText('dtp.wound', { exact: true }).previousElementSibling).toHaveTextContent('Schritt 3');
+    expect(within(fold).queryByText('Schritt 1')).toBeNull();
+    expect(
+      screen.getByTestId('calculation-result').compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     const result = screen.getByTestId('calculation-result');
     expect(result).toHaveTextContent('Nächstes Datum: 07.09.2024');

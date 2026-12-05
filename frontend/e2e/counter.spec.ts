@@ -36,17 +36,22 @@ function decideAfterNone() {
   return d;
 }
 
-async function mockApi(page: Page, evidence: Record<string, unknown> = { age_years: 'bin 55', canton: 'Zürich' }) {
+async function mockApi(
+  page: Page,
+  evidence: Record<string, unknown> = { age_years: 'bin 55', canton: 'Zürich' },
+  /** The language the question was written in, as the engine reads it. */
+  questionLang: 'de' | 'fr' | 'en' = 'de',
+) {
   const decideBodies: any[] = [];
   await page.route('**/api/meta', (r) => r.fulfill({ json: META }));
   await page.route('**/api/ask', (r) =>
     r.fulfill({
       json: {
-        language: 'de',
+        language: questionLang,
         recognised: true,
         missing: [],
         read: {
-          language: 'de',
+          language: questionLang,
           vaccines: DECIDE.vaccines.map((v: any) => v.vaccine),
           out_of_scope: [],
           patient: { canton: 'ZH', age_years: 55 },
@@ -123,6 +128,17 @@ test.describe('counter screen', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('blockquote').first()).not.toBeEmpty();
+    // The engine's rule id is no part of the answer or the reason: it follows the sources, folded as a technical
+    // reference that opens from the keyboard and shows the id verbatim with its label.
+    const ruleId: string = DECIDE.vaccines.find((v: any) => v.vaccine === 'influenza').pharmacy.rule_id;
+    await expect(dialog.locator('.cx-ev-answer')).not.toContainText(ruleId);
+    await expect(dialog.locator('.cx-ev-reason')).not.toContainText(ruleId);
+    const tech = dialog.locator('.cx-ev-cites ~ details.cx-tech');
+    await expect(tech.getByText(ruleId, { exact: true })).toBeHidden();
+    await tech.getByText('Technische Details', { exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(tech.getByText(ruleId, { exact: true })).toBeVisible();
+    await expect(tech.getByText('Technische Referenz des Beurteilungsdienstes')).toBeVisible();
     // Measure the sheet as it rests, not halfway through its fade-in.
     await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
     await noSevereA11y(page, 'source sheet');
@@ -244,5 +260,143 @@ test.describe('counter screen', () => {
     expect(bodies.at(-1).patient.conditions).toEqual(['asthma']);
     expect(bodies.every((b) => b.patient?.conditions == null || Array.isArray(b.patient.conditions))).toBe(true);
     expect(errors).toEqual([]);
+  });
+
+  test('for the patient: one sheet in the patient\'s language, a QR code with no personal fact, printable', async ({ page }) => {
+    await mockApi(page);
+    await askExample(page);
+    await page.getByRole('button', { name: 'Für die Person (Deutsch)', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Ihre Impfübersicht' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('.ps-vac')).toHaveCount(DECIDE.vaccines.length);
+    await expect(sheet.locator('.ps-qr svg')).toBeVisible();
+    const text = await sheet.innerText();
+    expect(text).not.toMatch(/shingrix|prevenar|comirnaty|spikevax|boostrix|arexvy|abrysvo|vaxigrip|efluelda|fluad/i);
+    for (const q of ['Wo', 'Wer bezahlt', 'Nächster Termin']) await expect(sheet.getByText(q, { exact: true }).first()).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Drucken oder als PDF' })).toBeEnabled();
+    await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await noSevereA11y(page, 'patient sheet');
+    // another language: asked again; while it loads, nothing of the previous language stays on the sheet
+    const dialog = page.locator('dialog.cx-ps-dialog');
+    await dialog.getByRole('button', { name: 'FR', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Votre résumé de vaccination' })).toBeVisible();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route('**/api/decide', async (r) => {
+      await held;
+      return r.fulfill({ json: { ...DECIDE, language: 'en' } });
+    });
+    await dialog.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(dialog.locator('.ps')).toHaveCount(0);
+    await expect(dialog.getByText('Loading in the patient’s language')).toBeVisible();
+    release();
+    await expect(page.getByRole('dialog', { name: 'Your vaccination summary' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  test('the sheet in another language never shows the answer of an earlier case', async ({ page }) => {
+    await mockApi(page);
+    await askExample(page);
+    const dialog = page.locator('dialog.cx-ps-dialog');
+    await page.getByRole('button', { name: 'Für die Person (Deutsch)', exact: true }).click();
+    await dialog.getByRole('button', { name: 'FR', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Votre résumé de vaccination' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Schliessen' }).or(dialog.getByRole('button', { name: 'Fermer' })).click();
+    // the case changes: the open question is answered
+    await page.getByRole('complementary').getByRole('button', { name: /^Nein/ }).click();
+    await expect(page.locator('[data-key="herpes_zoster.recommended"]')).toHaveAttribute('data-tone', 'no');
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route('**/api/decide', async (r) => {
+      await held;
+      return r.fallback();
+    });
+    await page.getByRole('button', { name: 'Für die Person (Deutsch)', exact: true }).click();
+    await dialog.getByRole('button', { name: 'FR', exact: true }).click();
+    await expect(dialog.locator('.ps')).toHaveCount(0);
+    release();
+    await expect(dialog.locator('.ps')).toHaveCount(1);
+  });
+
+  test('the sheet button is the pharmacist’s: it follows the screen language and names the sheet’s language', async ({
+    page,
+  }) => {
+    await mockApi(page, { age_years: '72 ans', canton: 'VD' }, 'fr');
+    await openCounter(page);
+    await page.getByRole('textbox', { name: 'Was fragt die Person?' }).fill('72 ans, Lausanne, VD, grippe + Covid, remboursé ?');
+    await page.getByRole('button', { name: 'Beurteilen' }).click();
+    // A French question switches the screen to French; the sheet will be in French.
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr-CH');
+    await expect(page.getByRole('button', { name: 'Pour la personne (français)', exact: true })).toBeVisible();
+    // The pharmacist switches the screen to English: the button follows, and still names French.
+    await page.getByRole('button', { name: /^EN,/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-CH');
+    const open = page.getByRole('button', { name: 'For the patient (French)', exact: true });
+    await expect(open).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Pour la personne/ })).toHaveCount(0);
+    // The sheet itself stays in the patient's language.
+    await open.click();
+    const sheet = page.getByRole('dialog', { name: 'Votre résumé de vaccination' });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Fermer' }).click();
+    await expect(sheet).toBeHidden();
+  });
+
+  test('public patient page: reads only the fragment and offers a calendar reminder', async ({ page }) => {
+    await page.goto('/p/index.html?l=en#dtp.LQP.20270102~flu.RAP~bogus.ZZZ');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your vaccination summary');
+    await expect(page.locator('section')).toHaveCount(2);
+    await expect(page.getByRole('heading', { level: 2 }).first()).toContainText('Tetanus');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Add a calendar reminder' }).click();
+    expect((await download).suggestedFilename()).toBe('dtp_booster-2027-01-02.ics');
+    await page.getByRole('button', { name: 'DE', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ihre Impfübersicht');
+    await noSevereA11y(page, 'public patient page');
+    await noHorizontalScroll(page, 'public patient page');
+  });
+
+  test('install with navigator.install: the button calls it from the click', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'install', {
+        configurable: true,
+        value: () => {
+          (window as any).__installs = ((window as any).__installs ?? 0) + 1;
+          return Promise.resolve();
+        },
+      });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'App installieren' }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__installs)).toBe(1);
+  });
+
+  test('install: no button until the browser offers it, then one prompt and the button goes', async ({ page }) => {
+    // Chromium 159 ships navigator.install; remove it to test the beforeinstallprompt path (Chrome and Edge before it).
+    await page.addInitScript(() => delete (Navigator.prototype as any).install);
+    await page.goto('/');
+    const install = page.getByRole('button', { name: 'App installieren' });
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(install).toHaveCount(0);
+    const prevented = await page.evaluate(() => {
+      const e = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: () => {
+          (window as any).__prompts = ((window as any).__prompts ?? 0) + 1;
+          return Promise.resolve();
+        },
+        userChoice: Promise.resolve({ outcome: 'accepted' }),
+      });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    expect(prevented).toBe(true);
+    await install.click();
+    await expect(install).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).__prompts)).toBe(1);
+    const manifest = await (await page.request.get('/manifest.webmanifest')).json();
+    expect(manifest.id).toBe('/');
+    for (const icon of manifest.icons) expect((await page.request.get(icon.src)).ok(), icon.src).toBe(true);
+    expect(manifest.icons.some((i: any) => i.sizes === '512x512' && i.purpose === 'maskable')).toBe(true);
   });
 });

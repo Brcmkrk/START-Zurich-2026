@@ -306,6 +306,13 @@ main:has(> div:not([hidden]) > .cx) {
   font-size: 17px;
   line-height: 1.45;
 }
+.cx-example-said {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
 
 /* the poster: dark field, the questions in white, the possible answers cycling in their state colours */
 .cx-reel {
@@ -1335,18 +1342,6 @@ main:has(> div:not([hidden]) > .cx) {
   font-size: 17px;
   line-height: 1.5;
 }
-.cx-ev-rule {
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink-3);
-}
-.cx-rule {
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--accent-wash);
-  padding: 1px 6px;
-  color: var(--ink-2);
-}
 .cx-ev-sub {
   margin: 16px 0 0;
   font-size: 15px;
@@ -1406,7 +1401,7 @@ main:has(> div:not([hidden]) > .cx) {
 }
 .cx-calc li::before {
   content: counter(step, decimal-leading-zero);
-  grid-row: span 3;
+  grid-row: span 2;
   font-size: 13px;
   font-weight: 650;
   color: var(--ink-3);
@@ -1420,8 +1415,76 @@ main:has(> div:not([hidden]) > .cx) {
   font-size: 17px;
   font-weight: 650;
 }
-.cx-calc .cx-rule {
-  justify-self: start;
+/* the engine's rule id: a technical reference for audits and support, folded after the explanation and the sources */
+.cx-tech {
+  margin-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+.cx-tech-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+}
+.cx-tech-sum::-webkit-details-marker {
+  display: none;
+}
+.cx-tech-sum::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 120ms var(--ease);
+}
+.cx-tech[open] > .cx-tech-sum::before {
+  transform: translateY(1px) rotate(-135deg);
+}
+.cx-tech-sum:hover {
+  color: var(--ink);
+}
+.cx-tech-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 0 4px 14px;
+  border-left: 1px solid var(--rule);
+}
+.cx-tech-label,
+.cx-tech-hint {
+  margin: 0;
+}
+.cx-tech-label {
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.cx-tech-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cx-tech-list > div {
+  display: flex;
+  gap: 12px;
+}
+.cx-tech-list dt {
+  flex: none;
+}
+.cx-tech-list dd {
+  margin: 0;
+}
+.cx-rule {
+  margin: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 
 /* ---------- narrow screens: the question first, one block per vaccine ---------- */
@@ -1524,3 +1587,48 @@ main:has(> div:not([hidden]) > .cx) {
 .cx-token--read:hover {
   background-size: 100% 0.42em;
 }
+
+/* ---- the sheet to hand over: one page in the patient's language, with a QR code to the public page ---- */
+.cx-ps-open {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.cx-ps-dialog {
+  width: min(840px, 100vw);
+}
+.cx-ps {
+  padding: 20px 24px 32px;
+}
+.cx-ps-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--ink);
+}
+.cx-ps-bar .cx-close {
+  position: static;
+  margin-left: auto;
+}
+.cx-ps-bar .cx-lang {
+  display: inline-flex;
+  border: 1px solid var(--ink);
+}
+.cx-ps-bar .cx-lang button {
+  min-width: 44px;
+  min-height: 40px;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cx-ps-bar .cx-lang button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+

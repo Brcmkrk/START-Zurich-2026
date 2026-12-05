@@ -15,8 +15,9 @@ interface Props {
 }
 
 /**
- * The source behind one answer: the reason, the rule id and every cited passage with its document, version, page and
- * section, in a modal side sheet (native <dialog>: focus is trapped and Escape closes it).
+ * The source behind one answer: the reason and every cited passage with its document, version, page and section, then
+ * the engine's rule id folded away as a technical reference, in a modal side sheet (native <dialog>: focus is trapped
+ * and Escape closes it).
  */
 export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props) {
   const { t } = useTranslation(COUNTER_NS);
@@ -66,15 +67,17 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
             </button>
           </header>
           {isCalc && v ? (
-            <ol className="cx-calc">
-              {v.calculation.map((c, i) => (
-                <li key={i}>
-                  <span className="cx-calc-step">{c.step}</span>
-                  <span className="cx-calc-val">{c.value}</span>
-                  {c.rule_id ? <code className="cx-rule">{c.rule_id}</code> : null}
-                </li>
-              ))}
-            </ol>
+            <>
+              <ol className="cx-calc">
+                {v.calculation.map((c, i) => (
+                  <li key={i}>
+                    <span className="cx-calc-step">{c.step}</span>
+                    <span className="cx-calc-val">{c.value}</span>
+                  </li>
+                ))}
+              </ol>
+              <RuleRef refs={v.calculation.flatMap((c, i) => (c.rule_id ? [{ id: c.rule_id, step: i + 1 }] : []))} />
+            </>
           ) : verdict ? (
             <>
               <p className="cx-ev-answer" data-tone={toneOf(verdict.value)}>
@@ -82,20 +85,53 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
                 <span>{t(`value.${verdict.value}`, { defaultValue: verdict.value })}</span>
               </p>
               <p className="cx-ev-reason">{keepPunct(verdict.reason)}</p>
-              <p className="cx-ev-rule">
-                {t('rule')} <code className="cx-rule">{verdict.rule_id}</code>
-              </p>
               <h3 className="cx-ev-sub">{verdict.citations.length > 1 ? t('sources') : t('source')}</h3>
               <ul className="cx-ev-cites">
                 {verdict.citations.map((c, i) => (
                   <CiteCard key={i} c={c} />
                 ))}
               </ul>
+              {verdict.rule_id ? <RuleRef refs={[{ id: verdict.rule_id }]} /> : null}
             </>
           ) : null}
         </div>
       ) : null}
     </dialog>
+  );
+}
+
+/**
+ * The engine's rule id(s), verbatim, folded under "Technical details" after the explanation: a reference for audits and
+ * support, never described here (what a rule means comes only from the engine's reason, steps and sources).
+ */
+function RuleRef({ refs }: { refs: { id: string; step?: number }[] }) {
+  const { t } = useTranslation(COUNTER_NS);
+  if (refs.length === 0) return null;
+  const stepped = refs.some((r) => r.step != null);
+  return (
+    <details className="cx-tech">
+      <summary className="cx-tech-sum">{t('ruleRef.details')}</summary>
+      <div className="cx-tech-body">
+        <p className="cx-tech-label">{t('ruleRef.label')}</p>
+        {stepped ? (
+          <dl className="cx-tech-list">
+            {refs.map((r, i) => (
+              <div key={i}>
+                <dt>{t('ruleRef.step', { n: String(r.step).padStart(2, '0') })}</dt>
+                <dd className="cx-rule">{r.id}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          refs.map((r, i) => (
+            <p key={i} className="cx-rule">
+              {r.id}
+            </p>
+          ))
+        )}
+        <p className="cx-tech-hint">{t('ruleRef.hint')}</p>
+      </div>
+    </details>
   );
 }
 

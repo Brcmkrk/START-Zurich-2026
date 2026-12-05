@@ -137,8 +137,20 @@ test.describe('STEP 3: results from recorded engine answers', () => {
       const item = steps.getByRole('listitem').filter({ hasText: s.step });
       await expect(item).toBeVisible();
       if (s.value) await expect(item).toContainText(s.value);
-      if (s.rule_id) await expect(item).toContainText(tr('de-CH', 'calculation.ruleId', { id: s.rule_id }));
+      // The rule id is no part of the step: it is a technical reference, folded after the calculation.
+      if (s.rule_id) await expect(item).not.toContainText(s.rule_id);
     }
+    const ruleIds = tbe.calculation.flatMap((s) => (s.rule_id ? [s.rule_id] : []));
+    expect(ruleIds.length).toBeGreaterThan(0);
+    const calcPanel = card.getByRole('region', { name: tr('de-CH', 'calculation.heading') });
+    const fold = calcPanel.locator('details', { hasText: tr('de-CH', 'results.ruleReference.label') });
+    for (const id of ruleIds) await expect(fold.getByText(id, { exact: true })).toBeHidden();
+    // A native fold: it opens from the keyboard and then shows every step's id, verbatim, with its label.
+    await fold.getByText(tr('de-CH', 'results.ruleReference.details'), { exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(fold).toHaveAttribute('open', '');
+    for (const id of ruleIds) await expect(fold.getByText(id, { exact: true })).toBeVisible();
+    await expect(fold.getByText(tr('de-CH', 'results.ruleReference.hint'))).toBeVisible();
 
     // Sources of the recommendation: drawer, verbatim passages, page numbers; Esc closes and focus returns.
     const button = sourcesButton(card, tr('de-CH', 'results.dimension.recommendation'));
@@ -416,7 +428,10 @@ test.describe('STEP 3: results from recorded engine answers', () => {
       const calcNumbers = calcFacts(await steps.innerText());
       const dates = await card.locator('time[datetime]').evaluateAll((els) => els.map((e) => e.getAttribute('datetime')));
       const rules = [v.recommended, v.pharmacy, v.coverage.today, v.coverage.from_2027_01_01].map((x) => x.rule_id);
-      for (const rule of rules) await expect(card.getByText(tr(locale, 'results.rule', { rule })).first()).toBeVisible();
+      // The rule ids sit in "Technical details" folds after each reason and its sources: open them, then read them.
+      const closed = card.locator('details:not([open]) > summary', { hasText: tr(locale, 'results.ruleReference.details') });
+      while ((await closed.count()) > 0) await closed.first().click();
+      for (const rule of rules) await expect(card.getByText(rule, { exact: true }).first()).toBeVisible();
 
       await sourcesButton(card, tr(locale, 'results.dimension.recommendation')).click();
       const drawer = drawerFor(page, locale, nameOf(locale, v));

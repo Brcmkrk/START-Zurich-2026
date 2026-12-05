@@ -7,7 +7,8 @@
     "remoteApi": {
       "title": "Warning: the assessment service is not running on this device",
       "body": "This build sends entries to {{base}}. Patient data would therefore leave this device. In the pharmacy, use a local service only."
-    }
+    },
+    "install": "Install app"
   },
   "nav": {
     "label": "Main navigation",
@@ -188,7 +189,6 @@
     "historyCount_other": "{{count}} vaccinations entered",
     "answeredFacts": "Answers to follow-up questions",
     "engineTexts": "Reasons and sources come unchanged from the assessment service.",
-    "calculationRule": "Rule {{rule}}",
     "statusLabel": "Status",
     "notSupplied": "Not supplied by the assessment service",
     "open": "Cannot determine with the available information.",
@@ -196,7 +196,11 @@
     "notEvaluatedBody": "The assessment service supplied no answer for this vaccine. This does not mean the vaccination status is up to date.",
     "notAuthoritative": "Not authoritative: no source passage was supplied for this conclusion.",
     "reasonLabel": "Reason given by the assessment service",
-    "rule": "Rule {{rule}}",
+    "ruleReference": {
+      "details": "Technical details",
+      "label": "Technical reference of the assessment service",
+      "hint": "Identifies the rule for audits and support. The content is the explanation above."
+    },
     "sourcesButton": "Show sources ({{n}})",
     "sourcesButtonFor": "Show sources ({{n}}): {{conclusion}}",
     "drawerTitle": "Sources: {{vaccine}}",
@@ -207,7 +211,7 @@
       "pharmacy": "Pharmacy vaccination authorisation",
       "coverage_today": "Reimbursement on the assessment date",
       "coverage_2027": "Reimbursement from 1 January 2027",
-      "medical_order": "Medical assessment or prescription",
+      "medical_order": "Medical assessment or medical order",
       "next_due": "Next vaccination",
       "coadministration": "Given at the same visit"
     },
@@ -254,6 +258,24 @@
       "reassess": "Assess again",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all"
+    },
+    "flip": {
+      "title": "Live demo: change one fact",
+      "hint": "Change one fictional fact and reassess. The engine's changed verdicts are highlighted below.",
+      "age": "Age preset",
+      "canton": "Pharmacy canton",
+      "pregnancy": "Pregnancy",
+      "immunodeficiency": "Immunodeficiency",
+      "language": "Assessment language",
+      "changed": "Changed after flip",
+      "values": {
+        "pregnant": "Pregnant",
+        "notPregnant": "Not pregnant",
+        "unknown": "Unknown",
+        "none": "No immunodeficiency",
+        "moderate": "Moderate",
+        "severe": "Severe"
+      }
     },
     "summary": {
       "title": "Overview",
@@ -372,7 +394,7 @@
     "doctor_needed": "Medical assessment needed",
     "followup_doses_only": "Follow-up doses only",
     "covered_pharmacy": "Covered (pharmacy)",
-    "covered_with_medical_order": "Covered with a medical prescription",
+    "covered_with_medical_order": "Covered with a medical order",
     "not_covered": "Not covered",
     "same_visit_ok": "Possible at the same visit"
   },
@@ -584,6 +606,14 @@
       "pending": "PDF export and QR code will follow in a later step."
     }
   },
+  "patientSheet": {
+    "open": "For the patient ({{language}})",
+    "language": {
+      "de": "German",
+      "fr": "French",
+      "en": "English"
+    }
+  },
   "voice": {
     "title": "Voice input (local)",
     "description": "Speak or type what the person says. Recognised details go into the form only after you confirm them.",
@@ -669,7 +699,7 @@
       "vaccine": "Vaccine",
       "pharmacist": "Whether pharmacists may give this vaccine",
       "minAge": "Minimum age",
-      "prescription": "Whether a medical prescription is needed",
+      "prescription": "Whether a medical order is needed",
       "note": "Note on this vaccine in the canton",
       "pharmaSuisse": "What the pharmaSuisse overview of 11 November 2026 says, for comparison",
       "status": "Status of the row according to the dataset",
@@ -957,6 +987,49 @@
     "resultCount_one": "1 canton",
     "resultCount_other": "{{count}} cantons"
   },
+  "evidenceViewer": {
+    "viewerLabel": "Page image",
+    "keyboardHint": "Plus and minus zoom, arrow keys move the image, 0 resets the view, Page Up and Page Down change the page.",
+    "tools": "Image tools",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "pageOf": "Page {{page}} of {{total}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "resetView": "Reset view",
+    "rotate": "Rotate 90°",
+    "expand": "Expanded view",
+    "leaveExpanded": "Leave expanded view",
+    "loading": "Loading the page image …",
+    "imageError": "This page image cannot be displayed. The entries read from it are unchanged; check them against the paper booklet.",
+    "missing": "This page image is no longer available.",
+    "legend": "Marked regions",
+    "candidate": "possible place",
+    "tone": {
+      "selected": "Selected",
+      "confirmed": "Confirmed",
+      "unclear": "Unclear",
+      "safety": "Safety-relevant",
+      "neutral": "Other region"
+    },
+    "origin": {
+      "manual": "Marked by pharmacist"
+    },
+    "locate": {
+      "start": "Locate manually",
+      "instructions": "Drag a rectangle around the entry on the image.",
+      "keyboard": "Keyboard: Enter places a rectangle, arrow keys move it (with Shift: faster), Alt and arrow keys change its size, Enter confirms, Escape cancels.",
+      "confirm": "Confirm region",
+      "redraw": "Redraw",
+      "cancel": "Cancel",
+      "draft": "Rectangle drawn by you",
+      "tooSmall": "The rectangle is too small. Draw it around the whole entry.",
+      "active": "Manual locating is on. Draw a rectangle around the entry.",
+      "placed": "Rectangle placed. Confirm it or draw it again.",
+      "confirmed": "Region confirmed.",
+      "ended": "Manual locating ended."
+    }
+  },
   "records": {
     "summary": "{{total}} records: {{verified}} verified, {{open}} still open.",
     "bulkConfirm": "Confirm all clearly readable records ({{count}})",
@@ -1189,7 +1262,6 @@
       "section": "Section",
       "table": "Table",
       "rowKey": "Row",
-      "ruleId": "Rule ID",
       "supports": "Supports"
     },
     "dimension": {
@@ -1214,7 +1286,6 @@
     "intro": "The steps appear exactly as the assessment service supplied them. The app calculates nothing itself.",
     "stepsLabel": "Calculation steps",
     "step": "Step {{index}}",
-    "ruleId": "Rule ID: {{id}}",
     "showStepSources_one": "Show the source for this step ({{count}})",
     "showStepSources_other": "Show the sources for this step ({{count}})",
     "hideStepSources": "Hide the sources for this step",
@@ -1272,7 +1343,7 @@
       "booster_due": "Booster due",
       "catch_up": "Catch-up vaccination required",
       "info_missing": "Information missing",
-      "doctor_needed": "Medical assessment required",
+      "doctor_needed": "Doctor required",
       "due_later": "Not yet due",
       "not_recommended": "Not indicated",
       "on_request": "On request"
@@ -1287,18 +1358,18 @@
     "pharmacy": {
       "allowed": "Permitted in the pharmacy",
       "followup_doses_only": "Only follow-up doses permitted",
-      "doctor_needed": "Medical assessment required",
+      "doctor_needed": "Doctor required",
       "needs_info": "Information missing"
     },
     "coverage": {
       "covered_pharmacy": "Covered by OKP (also in the pharmacy)",
-      "covered_with_medical_order": "Covered by OKP only with a medical prescription",
+      "covered_with_medical_order": "Covered by OKP only with a medical order",
       "not_covered": "Not covered by OKP",
       "needs_info": "Information missing"
     },
     "medicalOrder": {
-      "medical_order_required": "Medical prescription required",
-      "doctor_assessment_required": "Medical assessment required"
+      "medical_order_required": "Medical order required",
+      "doctor_assessment_required": "Doctor required"
     },
     "coadministration": {
       "same_visit_ok": "Possible at the same visit",
@@ -1325,5 +1396,107 @@
       "T01": "Cantonal pharmacy vaccination permissions (26 cantons × 8 vaccine categories)"
     },
     "approvedLinksOnly": "Links are shown only to official pages listed in the source catalogue."
+  },
+  "evidenceLens": {
+    "title": "Original evidence",
+    "showInBooklet": "Show in booklet",
+    "showInBookletLabel": "Show in booklet: {{record}}",
+    "showAll": "Show all regions on this page",
+    "page": "Booklet page {{page}}",
+    "manualRecord": "Typed by the pharmacist: there is no booklet evidence for this entry.",
+    "close": "Close",
+    "viewerEmpty": "Choose “Show in booklet” on an entry to see where it was read.",
+    "field": {
+      "vaccine_name": "Vaccine name",
+      "administration_date": "Administration date",
+      "dose": "Dose",
+      "antigen": "Antigens",
+      "allergy": "Allergy",
+      "medical_note": "Medical note"
+    },
+    "value": "Value",
+    "location": "Location",
+    "originalText": "Original extracted text",
+    "correction": "Pharmacist correction",
+    "notRead": "not read",
+    "confirmValue": "Confirm value",
+    "correctValue": "Correct value",
+    "unreadable": "Unreadable",
+    "unknown": "Unknown",
+    "resetReview": "Undo",
+    "locate": "Locate manually",
+    "replaceMark": "Mark again",
+    "removeMark": "Remove mark",
+    "confirmEntry": "Confirm entry",
+    "review": {
+      "unreviewed": "Needs review",
+      "confirmed": "Confirmed by pharmacist",
+      "corrected": "Corrected by pharmacist",
+      "unreadable": "Unreadable",
+      "unknown": "Unknown"
+    },
+    "precision": {
+      "field": "Exact location of this value",
+      "record": "Only the whole entry is located",
+      "page": "Page known, location unavailable",
+      "multiple": "Several possible locations: check which one is meant",
+      "unavailable": "Location unavailable",
+      "manual": "Marked by pharmacist"
+    },
+    "origin": {
+      "reader": "region estimated by the booklet reader, not checked",
+      "ocr": "text region from text recognition",
+      "deterministic_match": "matched exactly to the recognised text",
+      "manual": "Marked by pharmacist"
+    },
+    "candidate": "possible location, not confirmed",
+    "unusable": {
+      "none_supplied": "The booklet reader gave no location for this entry.",
+      "invalid": "The location from the booklet reader lies outside the image and is not used.",
+      "orientation_unknown": "This photo carries a rotation tag, and the booklet reader does not say which orientation its location refers to, so no box is shown.",
+      "other_revision": "The location refers to another version of this image and is not shown.",
+      "image_missing": "The original image is no longer available (removed or replaced), so the evidence cannot be shown."
+    },
+    "manualHint": "A mark shows where you found the value. It does not confirm the value.",
+    "locatingHint": "Draw a rectangle around the {{target}} on the image, then confirm the region.",
+    "target": {
+      "record": "entry"
+    },
+    "evidenceKinds": "Booklet evidence shows what was written in the booklet. It does not prove that a vaccination recommendation is correct: the guideline, cantonal and insurance sources are listed with each result.",
+    "staleNote": "Values changed: the last assessment no longer applies. Run the assessment again.",
+    "notes": "Notes on this page",
+    "noteKind": {
+      "allergy": "Allergy note, needs clarification",
+      "other": "Note"
+    },
+    "announce": {
+      "selected": "{{record}} is shown in the booklet image.",
+      "marked": "Region marked by pharmacist."
+    },
+    "demo": {
+      "badge": "Demo",
+      "title": "Synthetic demonstration page",
+      "body": "Adds a generated booklet page with six labelled demo entries and one allergy note, to show every evidence situation. It contains no real data and nothing is sent anywhere.",
+      "load": "Load synthetic demo page",
+      "loaded": "Synthetic demo page added as page {{page}}.",
+      "failed": "The demo page could not be created in this browser.",
+      "field": "Demo: every value is located",
+      "record": "Demo: only the entry’s row is located",
+      "page": "Demo: page known, no location",
+      "missing": "Demo: the reader returned an empty location",
+      "multiple": "Demo: the same date appears twice",
+      "manual": "Demo: no location, mark it by hand"
+    }
+  },
+  "incomingCalls": {
+    "title": "Incoming calls",
+    "description": "Phone pre-checks waiting for callback. No names or phone numbers stored.",
+    "allVaccines": "All 8 vaccines",
+    "allAnswered": "All questions answered",
+    "endedEarly": "Call ended early",
+    "statusLabel": "Status",
+    "noFactsYet": "No facts collected yet",
+    "open": "Open",
+    "calledBack": "Called back"
   }
 }
