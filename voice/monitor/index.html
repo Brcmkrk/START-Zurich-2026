@@ -256,7 +256,8 @@ const on = {
       text.append(el("div", "name", c.received_at.slice(11, 16) + " · " + show(c.vaccines) + " · " + c.language.toUpperCase()),
                   el("div", "small", known || "no answers yet"),
                   el("div", "small" + (c.complete ? "" : " open"), c.complete ? (c.headline || "All questions answered.")
-                    : "Still open: " + (c.open_question ? c.open_question.text : "the call ended early") ));
+                    : "Still open: " + (c.open_question ? c.open_question.text
+                      : c.no_answer ? "everything (the caller did not answer)" : "the call ended early") ));
       const done = el("button", "quiet", "Called back");
       done.onclick = () => post("calls/done", { id: c.id });
       row.append(text, done);

@@ -9,15 +9,23 @@ The inbox entry holds what POST /api/decide gets and nothing else: canton, age i
 enum answers. No name, no phone number, no transcript, no audio. The pharmacist finds the number in the pharmacy
 phone's own call list, by the time of the call.
 
-brain.py is not edited: CollectCall overrides one method of LLMCall.
+brain.py is not edited: CollectCall overrides two methods of LLMCall (engine_turn, run).
 """
 from __future__ import annotations
 
+import re
 import time
 
 from voice.brain import LLMCall
 from voice.dialogue import PATIENT_KEYS, ask_text, volunteered
 from voice.events import CELLS, safe
+
+class NoAnswer(str):
+    """What io.listen() returns when nobody spoke within the no-answer time: empty text, so code that does not know
+    it treats it as 'nothing heard', but CollectCall closes the call on it."""
+
+
+NO_ANSWER = NoAnswer("")
 
 CLOSING = {
     "en": "Thank you. I have noted your answers and passed them to the pharmacy. Your pharmacist will call you "
@@ -30,7 +38,19 @@ CLOSING = {
 
 
 class CollectCall(LLMCall):
-    """LLMCall that ends with the callback sentence instead of a read-back of the verdicts."""
+    """LLMCall that ends with the callback sentence instead of a read-back of the verdicts.
+
+    The call never waits for the pharmacist (decision on issue #43, 5 Dec): the pharmacist is busy elsewhere while the
+    agent answers. Facts are taken as heard, after the usual guards and the reader/LLM cross-check (on a disagreement
+    the reader's value is kept, as in LLMCall). What would have stopped the console is kept as field names in
+    `to_check`; the pharmacist reviews them on the callback, where /api/decide runs again on the facts he accepts."""
+
+    def confirm(self, notes) -> bool:
+        self.to_check = sorted(set(getattr(self, "to_check", ())) | {
+            k for n in notes for k in ("vaccines", *self.patient) if re.search(rf"\b{re.escape(k)}\b", str(n))})
+        for n in notes:
+            self.log(f"for the callback review: {n}")
+        return True
 
     def engine_turn(self, prefix, info) -> bool:
         while True:
@@ -59,11 +79,53 @@ class CollectCall(LLMCall):
             self.speak(prefix + [("fixed", CLOSING[self.lang])])
             return False  # run() says goodbye
 
+    def run(self):
+        """LLMCall.run, plus: a question that gets no answer in time (listen() returns NO_ANSWER) ends the call with
+        one closing sentence (no 'bye' after it). The inbox entry is written by the caller of run(), as for any call
+        that ends. Text that Whisper could not read ('') is still met with 'repeat'."""
+        self.speak([("fixed", self.t("hello"))])
+        misses = 0
+        try:
+            while True:
+                text = self.io.listen()
+                if text is None:
+                    break
+                if isinstance(text, NoAnswer):
+                    self.log("no answer in time: closing the call")
+                    self.speak([("fixed", self.t("no_answer"))])
+                    self.no_answer = True
+                    return
+                if not text.strip():
+                    misses += 1
+                    if self.last is not None or misses >= 3:
+                        break
+                    self.speak([("fixed", self.t("repeat"))])
+                    continue
+                misses = 0
+                if not self.turn(text):
+                    break
+            self.speak([("fixed", self.t("bye"))])
+        except KeyboardInterrupt:
+            self.log("hung up by the Operator (Ctrl+C)")
+        finally:
+            self.heard.clear()
+            self.history.clear()
+
+
+def no_answer_entry(lang: str) -> dict:
+    """The inbox entry for a call that was closed because nobody answered, before anything was collected. The closing
+    sentence promised a callback, so the pharmacist must see the call: its time (received_at) is how the number is
+    found in the pharmacy phone's call list. Nothing else is known."""
+    return {"language": lang, "vaccines": [], "patient": {k: None for k in PATIENT_KEYS}, "complete": False,
+            "open_question": None, "headline": None, "engine": [], "no_answer": True}
+
 
 def summary(call, lang: str) -> dict | None:
-    """What the pharmacist's screen gets for one call, or None if the caller said nothing we can use."""
+    """What the pharmacist's screen gets for one call, or None if the caller said nothing we can use. A call closed
+    for no answer (the closing promised a callback) always gets an entry, if need be an empty one."""
+    no_answer = bool(getattr(call, "no_answer", False))
     if not call.vaccines and call.patient.get("age_years") is None:
-        return None
+        return no_answer_entry(lang) if no_answer else None
     res = call.results[-1] if call.results else {}
     q = res.get("question")
     engine = []
@@ -86,4 +148,8 @@ def summary(call, lang: str) -> dict | None:
                            "options": [o.get("label") for o in q.get("options") or []]} if q else None),
         "headline": res.get("headline"),
         "engine": engine,
+        "no_answer": no_answer,
+        # fields the pharmacist should look at first on the callback (reader and model disagreed, a fact only one of
+        # them heard, a fact taken from earlier words): field names only, never the words
+        "to_check": safe(list(getattr(call, "to_check", ()))),
     }

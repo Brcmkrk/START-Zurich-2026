@@ -15,16 +15,19 @@ import argparse
 import copy
 import json
 import os
+import queue
 import re
 import socket
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 
 from eval.voice_score import VoiceAdapter  # the engine's field reader (POST /api/ask), shared with the voice eval
-from voice.dialogue import PATIENT_KEYS, Call, EngineError, redact
+from voice.collect import NO_ANSWER
+from voice.dialogue import PATIENT_KEYS, TEXT, Call, EngineError, redact
 from voice.events import Tap
 from voice.llm import DEFAULT_MODEL, DEFAULT_TIMEOUT, DEFAULT_URL, LLMError, Ollama
 
@@ -44,7 +47,13 @@ HELP_CONFIRM = ("Enter = confirm | field=value ... to correct (e.g. immunodefici
 # Our Piper servers do not use Piper's usual 5055: a voice server left there by another run would answer our text
 # in its own language (seen on 5 Dec 2026: English text read by a German voice).
 PIPER_PORT = 5061
-ASK_LANGUAGE = "Hello. Which language would you like: English, German or French?"
+# The language question, asked in each of the three languages one after the other, each in its own voice.
+ASK_LANGUAGE = {
+    "en": "Hello. Which language would you like: English, German or French?",
+    "de": "Hallo. Welche Sprache möchten Sie: Englisch, Deutsch oder Französisch?",
+    "fr": "Bonjour. Quelle langue souhaitez-vous : anglais, allemand ou français ?",
+}
+LANGUAGE_ORDER = ("en", "de", "fr")
 LANGUAGE_WORDS = (("de", r"german|deutsch|allemand"), ("fr", r"french|fran[cç]ais|franz[oö]s"),
                   ("en", r"english|englisch|anglais"))
 
@@ -58,6 +67,12 @@ def choose_language(text: str, offered) -> str | None:
         if lang in offered and re.search(rx, low):
             return lang
     return None
+
+
+def wall() -> str:
+    """Wall-clock time with milliseconds, to line the console up with a screen recording of the phone."""
+    t = time.time()
+    return time.strftime("%H:%M:%S", time.localtime(t)) + f".{int(t * 1000) % 1000:03d}"
 
 
 def gpu_whisper(audio, lang: str):
@@ -141,15 +156,15 @@ def parse_fixes(line: str) -> tuple:
     return fixes, bad
 
 
-def console_confirm(state: dict, notes) -> dict | None:
-    """The pharmacist-confirms step, on the Operator's console."""
+def console_confirm(state: dict, notes, read=input) -> dict | None:
+    """The pharmacist-confirms step, on the Operator's console. read(prompt) -> line, EOFError at the end."""
     for n in notes:
         print(f"  ! {n}")
     done = {}
     while True:
         print("  fields: " + "  ".join(f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in state.items()))
         try:
-            line = input("  operator [Enter/fix/q]> ").strip()
+            line = read("  operator [Enter/fix/q]> ").strip()
         except EOFError:
             return None
         if line.lower() == "q":
@@ -164,31 +179,88 @@ def console_confirm(state: dict, notes) -> dict | None:
         done.update(fixes)
 
 
+STDIN_THREAD = "stdin-reader"
+
+
+def stdin_reader_alive() -> bool:
+    """True while TextIO's stdin reader thread is blocked in a read. Python then cannot shut down cleanly (the thread
+    holds stdin's lock: 'Fatal Python error: _enter_buffered_busy'), so the script exits with os._exit."""
+    return any(t.name == STDIN_THREAD and t.is_alive() for t in threading.enumerate())
+
+
 class TextIO:
+    """Typed caller. no_answer: seconds without a typed line before the turn counts as no answer (NO_ANSWER); None =
+    wait for ever (the default in text mode, so scripts piping lines in are not cut off)."""
+
+    def __init__(self, no_answer: float | None = None):
+        self.no_answer = no_answer
+        self.lines = None  # with no_answer: one reader thread feeds stdin lines here (None = end of input)
+
+    def read(self):
+        if not self.no_answer:
+            try:
+                return input("caller> ")
+            except EOFError:
+                return None
+        if self.lines is None:
+            self.lines = queue.Queue()
+
+            def feed():  # readline, not input(): input() is not meant for a second thread
+                while True:
+                    line = sys.stdin.readline()
+                    if not line:
+                        self.lines.put(None)
+                        return
+                    self.lines.put(line.rstrip("\r\n"))
+            threading.Thread(target=feed, name=STDIN_THREAD, daemon=True).start()
+        print("caller> ", end="", flush=True)
+        try:
+            return self.lines.get(timeout=self.no_answer)
+        except queue.Empty:
+            print(f"(no answer for {self.no_answer:g} s)")
+            return NO_ANSWER
+
     def say(self, text: str):
         print(f"assistant> {text}")
 
     def listen(self):
-        try:
-            return input("caller> ")
-        except EOFError:
-            return None
+        return self.read()
 
-    confirm = staticmethod(console_confirm)
+    def confirm(self, state, notes):
+        if self.lines is None:
+            return console_confirm(state, notes)
+
+        def read(prompt):  # stdin belongs to the reader thread now; the Operator has no time limit
+            print(prompt, end="", flush=True)
+            line = self.lines.get()
+            if line is None:
+                raise EOFError
+            return line
+        return console_confirm(state, notes, read)
 
     def use(self, lang: str):
         pass
 
-    def ask_language(self, say, default: str) -> tuple:
-        say(ASK_LANGUAGE)
-        try:
-            text = input("caller> ")
-        except EOFError:
-            text = ""
-        return choose_language(text, ("de", "fr", "en")) or default, text
+    def start_call(self, answered_at=None):
+        pass
+
+    def ask_language(self, say, default: str, closing: str = "no_answer") -> tuple:
+        """(language, what was typed); language None = no answer in time: the closing was said, end the call."""
+        for lang in LANGUAGE_ORDER:
+            say(ASK_LANGUAGE[lang])
+        text = self.read()
+        if text is NO_ANSWER:
+            for lang in LANGUAGE_ORDER:
+                say(TEXT[lang][closing])
+            return None, ""
+        text = text or ""
+        return choose_language(text, LANGUAGE_ORDER) or default, text
 
 
 class AudioIO:
+    clock = staticmethod(time.monotonic)
+    sleep = staticmethod(time.sleep)
+
     def __init__(self, args, langs=None):
         from voice import audio
         self.audio = audio
@@ -200,11 +272,14 @@ class AudioIO:
             if args.stt_device == "cuda":
                 raise SystemExit("--stt-device cuda: Whisper could not start on the GPU")
             print("loading Whisper small (int8, CPU) ...")
+            print("WARNING: Whisper runs on the CPU. Every reply waits for it, so the caller hears a long pause "
+                  "after each answer. Use a laptop with an NVIDIA GPU and the CUDA libraries (voice/README.md); "
+                  "the 'caller (whisper, N s)' lines show the time per turn.")
             whisper = audio.Whisper(args.lang)
         else:
             print("Whisper small on the GPU (float16)")
+        self.timings(args)
         self.voices = {}  # lang -> (Whisper told that language, Piper voice); one Whisper model for all
-        self.ready = {}   # (lang, sentence) -> (audio, rate) of fixed sentences, synthesized before the call
         for i, lang in enumerate(dict.fromkeys([args.lang, *(langs or [])])):
             if not port_free(PIPER_PORT + i):
                 raise SystemExit(f"port {PIPER_PORT + i} on 127.0.0.1 is in use: another voice loop is running, "
@@ -214,9 +289,37 @@ class AudioIO:
             print(f"loading the {lang} voice ...")
             self.voices[lang] = (stt, audio.Piper(lang, port=PIPER_PORT + i))
         self.use(args.lang)
+
+    def timings(self, args):
+        """The turn-taking settings from the command line, and the per-call state. Tests call it on fakes."""
+        self.greet_delay = args.greet_delay        # s from the answer to the first sound
+        self.language_gap = args.language_gap      # s between the language question's three sentences
+        self.silence_end = args.silence_end        # s of quiet that end the caller's turn
+        self.max_turn = args.max_turn              # s, longest caller turn
+        self.no_answer = args.no_answer or None    # s without speech: the call closes (None: 'repeat' after 20 s)
+        self.floor = self.audio.NoiseFloor()       # the line's noise level, kept from turn to turn
+        self.ready = {}    # (lang, sentence) -> (audio, rate) of fixed sentences, synthesized before the call
+        self.cache = {}    # (lang, sentence) -> (audio, rate) synthesized during this call (engine questions)
         self.heard_at = None
+        self.answered_at = self.greet_at = None    # clock() of the answer, and when the first sentence may play
         self.timing = {}            # last stt_ms / tts_ms / first_sound_ms, for the live monitor
         self.on_first_sound = None  # called when a reply starts to play
+
+    def start_call(self, answered_at=None):
+        """The call was answered at `answered_at` (clock(); now if None): the first sentence plays greet_delay s
+        after that, not at once (the caller is still bringing the phone to the ear) and not later."""
+        self.answered_at = self.clock() if answered_at is None else answered_at
+        self.greet_at = self.answered_at + self.greet_delay
+        self.cache = {}  # nothing synthesized for one call is kept for the next
+        self.floor = self.audio.NoiseFloor()  # a new line: the last call's noise level says nothing about it
+        print(f"  [t={self.clock():.2f} {wall()}] call answered at t={self.answered_at:.2f}; "
+              f"first sentence at t={self.greet_at:.2f}")
+
+    def record(self, wait=None):
+        """One caller turn (record_turn), or None when nobody spoke within `wait` s (default: the no-answer time)."""
+        return self.audio.record_turn(self.mic, wait=(self.no_answer or 20.0) if wait is None else wait,
+                                      silence=self.silence_end, longest=self.max_turn, floor=self.floor,
+                                      log=lambda s: print(f"  {s}"), clock=self.clock)
 
     def use(self, lang: str):
         self.lang = lang
@@ -230,17 +333,44 @@ class AudioIO:
                 for line in lines:
                     self.ready[(lang, line)] = (tts(line), tts.rate)
 
-    def ask_language(self, say, default: str) -> tuple:
-        """Ask in English which language the caller wants; (language, what was heard). Asked up to three times;
-        without a clear answer the call goes on in the default language. Whisper drops the parts of the clip without
-        speech first (its built-in voice detection), so noise on the line is not turned into words."""
-        self.use("en" if "en" in self.voices else default)
+    def say_each(self, say, texts: dict, order, listen=False):
+        """One sentence per language, each in its own voice, language_gap s apart. listen=True: the gaps are spent
+        recording, and a caller who starts to speak in a gap stops the round; returns that clip (else None). Nothing
+        is recorded while a sentence plays (the loopback input would hear our own voice)."""
+        for i, lang in enumerate(order):
+            if i:
+                gap = max(0.0, self.language_gap - self.audio.DRAIN)  # play() already waited DRAIN s
+                if listen:
+                    # record_turn returns None after the first 0.1 s block past `wait`: stop one block early
+                    clip = self.record(wait=max(0.0, gap - self.audio.BLOCK / self.audio.RATE))
+                    if clip is not None:
+                        print(f"  the caller spoke after the {order[i - 1]} sentence")
+                        return clip
+                else:
+                    self.sleep(gap)
+            self.use(lang)
+            say(texts[lang])
+        return None
+
+    def ask_language(self, say, default: str, rounds: int = 2, closing: str = "no_answer") -> tuple:
+        """Ask which language the caller wants, in English, German and French one after the other (language_gap s
+        apart, listening in the gaps), then listen; (language, what was heard). Asked up to `rounds` times; without a
+        clear answer the call goes on in the default language. No speech for no_answer s after the last sentence: the
+        closing (TEXT[lang][closing]) in the three languages, and (None, "") = end the call. Whisper drops the parts
+        of the clip without speech first (its built-in voice detection), so noise on the line is not turned into
+        words."""
+        order = [lang for lang in LANGUAGE_ORDER if lang in self.voices] or [self.lang]
         text = ""
-        for _ in range(3):
-            say(ASK_LANGUAGE)
-            print("  listening ...")
-            clip = self.audio.record_turn(self.mic)
+        for _ in range(rounds):
+            clip = self.say_each(say, ASK_LANGUAGE, order, listen=True)
             if clip is None:
+                print("  listening ...")
+                clip = self.record()
+            if clip is None:
+                if self.no_answer:
+                    print(f"  no answer for {self.no_answer:g} s: closing the call")
+                    self.say_each(say, {lang: TEXT[lang][closing] for lang in order}, order)
+                    return None, ""
                 continue
             segments, info = self.stt.model.transcribe(clip, beam_size=1, condition_on_previous_text=False,
                                                        vad_filter=True, initial_prompt="English, Deutsch, français.")
@@ -253,10 +383,25 @@ class AudioIO:
         self.use(default)
         return default, text
 
+    def synth(self, text: str):
+        key = (self.lang, text)
+        if key in self.ready:
+            return self.ready[key]
+        if key not in self.cache:  # an engine question asked again: synthesize it once per call
+            if len(self.cache) >= 32:
+                self.cache.pop(next(iter(self.cache)))
+            self.cache[key] = (self.tts(text), self.tts.rate)
+        return self.cache[key]
+
     def say(self, text: str):
         print(f"assistant> {text}")
         t0 = time.perf_counter()
-        pcm, rate = self.ready.get((self.lang, text)) or (self.tts(text), self.tts.rate)
+        pcm, rate = self.synth(text)
+        if self.greet_at is not None:  # the first sentence of the call: greet_delay s after the answer
+            self.sleep(max(0.0, self.greet_at - self.clock()))
+            self.greet_at = None
+            now = self.clock()
+            print(f"  [t={now:.2f} {wall()}] first sound, {now - self.answered_at:.2f} s after the answer")
         if self.heard_at is not None:
             print(f"  [latency] end of speech -> first sound {time.perf_counter() - self.heard_at:.1f} s "
                   f"(tts {time.perf_counter() - t0:.1f} s)")
@@ -269,9 +414,9 @@ class AudioIO:
 
     def listen(self):
         print("  listening ...")
-        clip = self.audio.record_turn(self.mic)
+        clip = self.record()
         if clip is None:
-            return ""
+            return NO_ANSWER if self.no_answer else ""
         self.heard_at = time.perf_counter()
         text = self.stt(clip)
         self.timing = {"stt_ms": round((time.perf_counter() - self.heard_at) * 1000)}
@@ -308,7 +453,20 @@ def main(argv=None):
                     help="with the monitor: wait; the page shows an incoming call and a person starts the agent, "
                          "confirms fields and hangs up there. Call after call until Ctrl+C")
     ap.add_argument("--ask-language", action="store_true",
-                    help="the agent first asks in English: English, German or French? Loads all three voices")
+                    help="the agent first asks which language, in English, German and French one after the other. "
+                         "Loads all three voices")
+    ap.add_argument("--greet-delay", type=float, default=1.0,
+                    help="audio: seconds from the answer to the first sentence (default 1.0)")
+    ap.add_argument("--language-gap", type=float, default=1.0,
+                    help="audio, --ask-language: seconds between the English, German and French question (1.0)")
+    ap.add_argument("--silence-end", type=float, default=0.8,
+                    help="audio: seconds of quiet after which the caller's turn is over (default 0.8)")
+    ap.add_argument("--max-turn", type=float, default=12.0,
+                    help="audio: longest caller turn in seconds (default 12)")
+    ap.add_argument("--no-answer", type=float, default=None,
+                    help="seconds without an answer after which the agent says one closing sentence and ends the "
+                         "call (callback mode; the inbox entry is still written). Default 10 with audio, off with "
+                         "--text; 0 = off (say 'repeat' instead)")
     ap.add_argument("--stt-device", choices=("auto", "cpu", "cuda"), default="auto",
                     help="where Whisper runs: auto = the NVIDIA GPU if its libraries are installed, else the CPU")
     ap.add_argument("--callback", action=argparse.BooleanOptionalAction, default=None,
@@ -321,6 +479,8 @@ def main(argv=None):
                          "the microphone of this laptop, and hang up when it stops (default on)")
     args = ap.parse_args(argv)
     no_proxy_for_local()
+    if args.no_answer is None:
+        args.no_answer = 0.0 if args.text else 10.0
 
     if args.callback is None:
         args.callback = args.brain == "llm"
@@ -353,13 +513,14 @@ def main(argv=None):
     log = tap.log(lambda s: print(f"  [{s}]"))
     desk = None
     langs = ("en", "de", "fr") if args.ask_language else ()
-    raw_io = TextIO() if args.text else AudioIO(args, langs)  # Whisper and Piper load once, before the first call
+    # Whisper and Piper load once, before the first call
+    raw_io = TextIO(no_answer=args.no_answer or None) if args.text else AudioIO(args, langs)
     if not args.text:
         from voice.collect import CLOSING
-        from voice.dialogue import TEXT
         print("preparing the fixed sentences ...")
-        raw_io.prepare({"en": [ASK_LANGUAGE]} if args.ask_language else {})
-        raw_io.prepare({lang: [TEXT[lang]["hello"], TEXT[lang]["repeat"], TEXT[lang]["bye"], CLOSING[lang]]
+        raw_io.prepare({lang: [ASK_LANGUAGE[lang]] for lang in langs})
+        raw_io.prepare({lang: [TEXT[lang]["hello"], TEXT[lang]["repeat"], TEXT[lang]["bye"], TEXT[lang]["no_answer"],
+                               CLOSING[lang]]
                         for lang in (langs or (args.lang,))})
     if args.standby:
         from voice.standby import Desk, mic_users
@@ -377,10 +538,20 @@ def main(argv=None):
                 desk.wait(raw_io)
             lang = tap.lang = args.lang
             raw_io.use(lang)
+            raw_io.start_call(desk.answered_at if desk else None)
             tap.started(args.canton.upper(), args.brain, "text" if args.text else "audio")
             try:
                 if args.ask_language:
-                    lang, heard = raw_io.ask_language(io.say, args.lang)
+                    lang, heard = raw_io.ask_language(io.say, args.lang,
+                                                      closing="no_answer" if args.callback else "bye")
+                    if lang is None:  # nobody answered the language question: closed, nothing was collected
+                        if args.callback:  # the closing promised a callback: the pharmacist sees the call
+                            from voice.collect import no_answer_entry
+                            entry = monitor.add_call(no_answer_entry(args.lang))
+                            print(f"  [call inbox: entry {entry['id']}, no answer to the language question]")
+                        if not desk:
+                            break
+                        continue
                     tap.lang = lang
                     clean, removed = redact(heard)
                     tap.emit("caller_heard", text=clean, removed=removed, stt_ms=None)
@@ -422,4 +593,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    if stdin_reader_alive():  # --text with --no-answer: the stdin reader thread would crash the interpreter's exit
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code or 0)
+    sys.exit(code)

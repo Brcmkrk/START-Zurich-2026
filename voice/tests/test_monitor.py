@@ -430,6 +430,21 @@ class Callback(unittest.TestCase):
         self.assertEqual(entry["open_question"]["options"][0], "Nein")
         self.assertIsNone(entry["patient"]["immunodeficiency"])
 
+    def test_the_call_never_waits_for_the_pharmacist(self):
+        """Issue #43, 5 Dec: the pharmacist is busy; nothing during the call waits for a confirm."""
+        from voice.collect import CLOSING, CollectCall, summary
+        io = ScriptIO(["Gürtelrose, ich bin 55 Jahre alt.", "Nein."])
+        c = CollectCall("de", "ZH", FakeReader(), CostEngine(), io,
+                        FakeLLM([ans("Danke.", vaccines=["herpes_zoster"], age_years=55),
+                                 ans("Danke.", intent="answer", immunodeficiency="moderate")]),
+                        log=lambda s: None, conditions=CONDITIONS)
+        c.run()
+        self.assertEqual(io.confirmed, [])                          # the Operator console was never asked
+        self.assertIn(CLOSING["de"], " ".join(io.said))
+        entry = summary(c, "de")
+        self.assertIsInstance(entry["to_check"], list)
+        self.assertTrue(all(isinstance(k, str) and " " not in k for k in entry["to_check"]))  # field names only
+
     def test_a_call_with_nothing_usable_leaves_no_entry(self):
         io, entry = self.call(["Hallo?"], [ans("Um welche Impfung geht es?", intent="unclear")])
         self.assertIsNone(entry)
