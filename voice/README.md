@@ -7,7 +7,8 @@ caller speaks -> WASAPI loopback (or mic) -> energy VAD (0.8 s of quiet ends the
   -> faster-whisper small, int8, CPU, language fixed by --lang
   -> numbers ("5 und 50" -> 55) and redaction (names, ID numbers) in this process
   -> the engine's own reader, POST 127.0.0.1:8000/api/ask (via eval/voice_score.py VoiceAdapter)
-     + answers to the engine's question ("Nein", "Ja, den hab ich") mapped to its options
+     + direct answers mapped to the engine's options
+     + chronic conditions sent as a list of codes, with [] for an explicit denial and null while unknown
   -> Operator confirms or corrects the fields on the console (the pharmacist-confirms step)
   -> POST 127.0.0.1:8000/api/decide (structured fields only, unknown = null, no name, no free text)
   -> engine question, spoken in second person, and loop; or a read-back of at most three sentences taken from the
@@ -364,7 +365,8 @@ the live LLM scenes also need Ollama with the model (`VOICE_LLM_MODEL` to change
 - Caller audio and transcripts stay in memory; nothing is written to disk.
 - Before any text leaves the loop process, phrases after "mein Name ist / je m'appelle / my name is", after an
   insurance or AHV number cue, and long digit runs are removed; the caller hears that we do not need them.
-- `/api/decide` gets only canton, age in years, vaccine ids and yes/no or enum answers.
+- `/api/decide` receives structured fields such as canton, age in years, vaccine IDs, yes/no or enum answers,
+  and lists of condition codes.
 - The local model gets the redacted text only, runs in Ollama on 127.0.0.1, and the conversation history lives in
   memory for the call and is cleared at hang-up.
 

@@ -32,9 +32,14 @@ def verdict(result, vaccine):
             cov["from_2027_01_01"]["rule_id"])
 
 
+def fail_on_engine_error(message):
+    if message.startswith("engine error:"):
+        raise AssertionError(message)
+
+
 def run(lang, canton, lines, fixes=None):
     io = ScriptIO(lines, fixes)
-    c = Call(lang, canton, VoiceAdapter(ENGINE, timeout=30), engine_client(ENGINE), io, log=lambda s: None)
+    c = Call(lang, canton, VoiceAdapter(ENGINE, timeout=30), engine_client(ENGINE), io, log=fail_on_engine_error)
     c.run()
     return c, io
 
@@ -64,7 +69,8 @@ class Scenes(unittest.TestCase):
 
     def test_scene_b_and_c_methotrexate_flip(self):
         c, io = run("de", "ZH", ["Grüezi. Es geht um die, ähm, Gürtelrose. Ich bin fünfund... nein, Moment: ich bin 55.",
-                                 "Nein. Nein, nichts.", "Ah, warten Sie. Ähm, ich nehme Methotrexat. Ist das wichtig?",
+                                 "Nein. Nein, nichts. Ich habe keine Vorerkrankungen.",
+                                 "Ah, warten Sie. Ähm, ich nehme Methotrexat. Ist das wichtig?",
                                  ""])
         first, after_b, after_c = c.results[0], c.results[1], c.results[-1]
         self.assertEqual(first["question"]["field"], "immunodeficiency")
@@ -79,7 +85,7 @@ class Scenes(unittest.TestCase):
     def test_scene_b_telephone_transcript(self):
         """What Whisper small wrote for scene B on 8 kHz audio (#58): '5 und 50' must still give 55 and B."""
         c, _ = run("de", "ZH", ["Grüezi. Es geht um die, ähm, Gürtelrose. Ich bin 5 und... nein, Moment, ich bin "
-                                "5 und 50.", "Nein. Nein, nichts.", ""])
+                                "5 und 50.", "Nein. Nein, nichts. Ich habe keine Vorerkrankungen.", ""])
         self.assertEqual(c.results[0]["vaccines"][0]["status"], "info_missing")
         self.assertEqual(verdict(c.results[-1], "herpes_zoster"), B)
 
@@ -87,15 +93,18 @@ class Scenes(unittest.TestCase):
         """The script's Operator path: the Operator sets immunodeficiency=moderate on the confirm screen."""
         c, io = run("de", "ZH", ["Gürtelrose. Ich bin 55.", "Nein.", "Moment, ich nehme ein Medikament.", ""],
                     fixes=[{}, {}, {"immunodeficiency": "moderate"}])
+        self.assertIsNone(io.confirmed[1]["conditions"])
+        self.assertEqual(c.results[1]["question"]["field"], "conditions")
         self.assertEqual(verdict(c.results[-1], "herpes_zoster"), C)
 
     def test_scene_d_french_vaud(self):
-        c, io = run("fr", "VD", ["Bonjour. Euh, c'est pour le vaccin contre le zona. J'ai 55 ans.", "Non, rien.",
+        c, io = run("fr", "VD", ["Bonjour. Euh, c'est pour le vaccin contre le zona. J'ai 55 ans.",
+                                 "Non, rien. Je n'ai pas de maladie chronique.",
                                  "Ah, attendez... euh, je prends du méthotrexate.", ""])
         self.assertEqual(verdict(c.results[1], "herpes_zoster")[2:4],
                          ("followup_doses_only", "canton.VD.herpes_zoster.followup"))
-        # after methotrexate the running engine (datapack-2026-12-02) gives the VD immunodeficiency rule, not the
-        # follow-up-doses rule (docs/PHONE_TEST_SCRIPT.md scene D, updated 5 Dec)
+        # After methotrexate the running engine (datapack-2026-12-02) gives the VD immunodeficiency rule,
+        # as recorded in docs/PHONE_TEST_SCRIPT.md on 5 Dec.
         self.assertEqual(verdict(c.results[-1], "herpes_zoster")[2:4], ("doctor_needed", "canton.VD.immunodeficiency"))
         self.assertEqual(c.results[-1]["vaccines"][0]["status"], "doctor_needed")
         for got, want in ((verdict(c.results[1], "herpes_zoster"), B), (verdict(c.results[-1], "herpes_zoster"), C)):
@@ -106,9 +115,9 @@ class Scenes(unittest.TestCase):
         sent = []
         engine = engine_client(ENGINE)
         io = ScriptIO(["Grüezi, mein Name ist Anna Beispiel, meine Versichertennummer ist 756 000 123. Ähm, ich bin "
-                       "55 und möchte mich gegen Gürtelrose impfen.", "Nein.", ""])
+                       "55 und möchte mich gegen Gürtelrose impfen.", "Nein. Ich habe keine Vorerkrankungen.", ""])
         c = Call("de", "ZH", VoiceAdapter(ENGINE, timeout=30), lambda r: sent.append(r) or engine(r), io,
-                 log=lambda s: None)
+                 log=fail_on_engine_error)
         c.run()
         self.assertEqual(verdict(c.results[-1], "herpes_zoster"), B)
         body = json.dumps(sent, ensure_ascii=False)

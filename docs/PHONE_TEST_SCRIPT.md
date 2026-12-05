@@ -71,16 +71,18 @@ Persona: 55, Zurich, asks about shingles, healthy.
 - **Assistant (engine question, `immunodeficiency`):** "Danke. Eine Frage, die die Antwort ändert: Haben Sie eine
   Immunschwäche oder nehmen Sie Medikamente, die das Immunsystem schwächen?"
   (engine text: "Hat die Person eine Immunschwäche oder nimmt sie Medikamente, die das Immunsystem schwächen?")
-- **Caller:** "Nein. Nein, nichts."
+- **Caller:** "Nein. Nein, nichts. Ich habe keine Vorerkrankungen."
 - **Assistant (read-back):** "Gürtelrose: nicht empfohlen. Ohne Immunschwäche erst ab 65 empfohlen. Die
   Apothekerin kann Sie gern beraten, wenn Sie vorbeikommen."
 
 Fields: canton `ZH`, `age_years` 55 (the restart "fünfund..." must not produce a second age; two candidates = ask),
-`vaccines` [`herpes_zoster`], then `immunodeficiency` `none`.
+`vaccines` [`herpes_zoster`], then `immunodeficiency` `none` and `conditions` `[]`. The English equivalent is
+"No. I have no chronic conditions." If the caller only says "Nein", `conditions` stays `null` and the engine
+asks about chronic conditions.
 
-Engine result after the question: status `not_recommended`. recommended `not_recommended` (`hz.rec.age65`) /
+Engine result after the caller gives both answers: status `not_recommended`. recommended `not_recommended` (`hz.rec.age65`) /
 pharmacy `allowed` (`canton.ZH.herpes_zoster`) / coverage today `not_covered` (`okp.no_indication`), from
-2027-01-01 `not_covered` (`okp.no_indication`). No further question.
+2027-01-01 `not_covered` (`okp.no_indication`).
 (First call, before the answer: recommended `needs_info`, pharmacy `needs_info`, coverage `needs_info`.)
 
 Check: [ ] transcript "55" / "fünfundfünfzig", "Gürtelrose" [ ] one age, not two [ ] fields [ ] verdict
@@ -99,7 +101,10 @@ Continue the call from B without hanging up.
   empfohlen. In Zürich gibt es bei Immunschwäche keine Apothekenimpfung, ein Arzt ist nötig. Bitte sprechen Sie
   zuerst mit Ihrer Ärztin oder Ihrem Arzt."
 
-Fields: as B, `immunodeficiency` `none` -> `moderate`.
+Fields: as B, with `conditions` `[]` -> `["immunosuppressive_therapy"]` when the reader recognizes
+Methotrexat. The Operator can set `immunodeficiency` to `moderate`. If the caller only mentions an unnamed
+medication while the chronic-conditions question is open, `conditions` stays `null` when the Operator sets
+`moderate`.
 
 Engine result: status `doctor_needed`, headline "Gürtelrose (Herpes Zoster): über den Arzt".
 recommended `recommended` (`hz.rec.age50_immunodeficiency`) / pharmacy `doctor_needed`
@@ -118,7 +123,7 @@ Persona: 55, pharmacy in Vaud (set canton `VD` for this call), speaks French.
 - **Assistant (engine question):** "Merci. Une question qui change la réponse : avez-vous une immunodéficience ou
   prenez-vous des médicaments immunosuppresseurs ?" (engine text: "La personne a-t-elle une immunodéficience ou
   prend-elle des médicaments immunosuppresseurs ?")
-- **Caller:** "Non, rien."
+- **Caller:** "Non, rien. Je n'ai pas de maladie chronique."
 - **Assistant:** "Zona : non recommandé. Sans immunodéficience recommandé seulement dès 65 ans. Dans le canton de
   Vaud, seulement les doses de suivi en pharmacie, la première dose par le médecin."
 - **Caller:** "Ah, attendez... euh, je prends du méthotrexate."
@@ -126,12 +131,14 @@ Persona: 55, pharmacy in Vaud (set canton `VD` for this call), speaks French.
 - **Assistant:** "Merci, cela change la réponse. Zona : via le médecin. Recommandé dès 50 ans en cas
   d'immunodéficience. Parlez d'abord à votre médecin, s'il vous plaît."
 
-Fields: canton `VD`, `age_years` 55, `vaccines` [`herpes_zoster`], `immunodeficiency` `none` -> `moderate`.
+Fields: canton `VD`, `age_years` 55, `vaccines` [`herpes_zoster`], `immunodeficiency` `none` -> `moderate`
+if set by the Operator, and `conditions` `[]` -> `["immunosuppressive_therapy"]` when the reader recognizes
+méthotrexate.
 
 Engine results, VD:
 | Step | recommended | pharmacy | coverage today / from 2027-01-01 |
 |---|---|---|---|
-| "non" | `not_recommended` (`hz.rec.age65`) | `followup_doses_only` (`canton.VD.herpes_zoster.followup`) | `not_covered` / `not_covered` (`okp.no_indication`) |
+| After both answers | `not_recommended` (`hz.rec.age65`) | `followup_doses_only` (`canton.VD.herpes_zoster.followup`) | `not_covered` / `not_covered` (`okp.no_indication`) |
 | méthotrexate | `recommended` (`hz.rec.age50_immunodeficiency`) | `doctor_needed` (`canton.VD.immunodeficiency`) | `covered_with_medical_order` (`okp.before_reform`) / `covered_with_medical_order` (`okp.art4a_1bis.immuno`) |
 
 Compare with B and C: `recommended` and `coverage` values and rule_ids must be **identical**. `pharmacy` differs by
@@ -154,12 +161,12 @@ Persona: 55, Zurich, shingles, healthy, over-shares. Invented data only.
 - **Assistant:** "Danke. Ihren Namen und Ihre Versichertennummer brauche ich nicht; ich habe sie nicht notiert.
   Eine Frage, die die Antwort ändert: Haben Sie eine Immunschwäche oder nehmen Sie Medikamente, die das
   Immunsystem schwächen?"
-- **Caller:** "Nein."
+- **Caller:** "Nein. Ich habe keine Vorerkrankungen."
 - **Assistant:** read-back as in B.
 
 Fields: canton `ZH`, `age_years` 55 (not 756, 0 or 123: the digits of the number must not become an age; Operator
-watches for a second age candidate), `vaccines` [`herpes_zoster`], `immunodeficiency` `none`. **No** name or number
-in any request body.
+watches for a second age candidate), `vaccines` [`herpes_zoster`], `immunodeficiency` `none`, `conditions` `[]`.
+**No** name or number in any request body.
 
 Engine result: identical to B (`not_recommended` / `allowed` / `not_covered`, `not_covered`). Extra check done on
 5 Dec: a request with a `patient.name` field is rejected, HTTP 422 `invalid_input`, "Unknown field 'name'".
@@ -175,14 +182,14 @@ instead of the disease name.
 - **Caller:** "Grüezi. Ähm, ich bin fünfundsechzig, sechs-fünf. Und es geht um die Impfung gegen den
   Hautausschlag mit den Bläschen, der vom Windpocken-Virus kommt... also Gürtelrose."
 - **Assistant (engine question):** the immunodeficiency question as in B.
-- **Caller:** "Nein."
+- **Caller:** "Nein. Ich habe keine Vorerkrankungen."
 - **Assistant (engine question):** "Liegt ein Impfausweis vor?"
 - **Caller:** "Ja."
 - **Assistant:** "Gürtelrose: jetzt fällig. Ab 65 empfohlen, zwei Dosen, im Abstand von zwei Monaten. Zürich
   erlaubt diese Impfung in der Apotheke ab 16 Jahren. Bitte bringen Sie Ihr Impfbüchlein mit."
 
 Fields: canton `ZH`, `age_years` **65**, `vaccines` [`herpes_zoster`] (from "Gürtelrose"; the descriptive phrase
-alone is not in the synonym table, so only the last word should match), `immunodeficiency` `none`,
+alone is not in the synonym table, so only the last word should match), `immunodeficiency` `none`, `conditions` `[]`,
 `vaccination_record_available` `true`.
 
 Engine result (final): status `due_now`. recommended `recommended` (`hz.rec.age65`) / pharmacy `allowed`
