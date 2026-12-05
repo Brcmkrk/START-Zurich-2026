@@ -3,13 +3,15 @@
 Created after the case reveal by the backend and frontend owners together:
 
 - `openapi.yaml`: the endpoints, request and response shapes.
-- `examples/success.json` and `examples/error.json`: real-looking responses the frontend builds against before the
-  backend endpoint exists.
+- `examples/*.json`: real-looking requests and responses per endpoint (`decide.*`, `ask.*`, `booklet.success.json`,
+  `error.json`) that the frontend builds against and the backend tests check.
 
 A change to the contract is a `DECISION` on its issue, agreed by both owners, then one PR that changes the contract,
 the examples and both sides together.
 
-## Current contract (v0.1, 4 Dec)
+The current version is **0.5.0** (`openapi.yaml`), described by v0.1 below plus the changes in v0.2 to v0.5.
+
+## First contract (v0.1, 4 Dec)
 
 - `openapi.yaml`: `GET /api/meta`, `POST /api/decide`, `POST /api/booklet/read`.
 - `examples/decide.request.json` and `examples/decide.success.json`: the reference case (55 years, ZH, flu and
