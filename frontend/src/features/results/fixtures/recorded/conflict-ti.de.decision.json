@@ -1,0 +1,434 @@
+{
+  "decision_id": "d_ca8fb650de3a",
+  "today": "2026-12-05",
+  "language": "de",
+  "rules_version": "datapack-2026-12-02 / engine 0.1.0",
+  "headline": "Grippe (saisonal): jetzt fällig · Pneumokokken: jetzt fällig",
+  "question": null,
+  "vaccines": [
+    {
+      "vaccine": "influenza",
+      "label": "Grippe (saisonal)",
+      "status": "due_now",
+      "recommended": {
+        "value": "recommended",
+        "rule_id": "flu.rec.age65",
+        "reason": "Ab 65 jährlich empfohlen.",
+        "citations": [
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 15,
+            "section": "1.5 c",
+            "quote": "Die jährliche Impfung gegen saisonale Influenza wird Personen im Alter von ≥ 65 Jahre als ergänzende Impfung primär für den individuellen Schutz empfohlen.",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "allowed",
+        "rule_id": "canton.TI.influenza",
+        "reason": "TI erlaubt diese Impfung in der Apotheke ab 16 Jahren.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules TI · Rendiconto Ufficio del farmacista cantonale 2024; Info med 2024 (2024)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons)",
+            "url": "https://www4.ti.ch/fileadmin/DSS/DSP/UFC/PDF/Rendiconto_OFCT_2024.pdf"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons TI · Rendiconto Ufficio del farmacista cantonale 2024; Info med 2024 (2024)",
+            "quote": "Excluded: persons under 16, pregnant women, immunocompromised patients. Vaccine and act paid by patient.",
+            "url": "https://www4.ti.ch/fileadmin/DSS/DSP/UFC/PDF/Rendiconto_OFCT_2024.pdf"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "covered_with_medical_order",
+          "rule_id": "okp.before_reform",
+          "reason": "Vor dem 1.1.2027 zahlt die OKP nur bei ärztlicher Durchführung oder Verordnung.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 6,
+              "section": "4.6",
+              "quote": "1 Dosis jährlich zur Abdeckung der Grippesaison",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=6"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Personen ab 6 Monaten aufgrund einer der folgenden",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Schwangere Personen und Personen, die in den letzten 4 Wochen entbunden haben",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Bewohnende und Patientinnen und Patienten in Pflegeheimen",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 4,
+              "section": "2.1",
+              "quote": "Diese Änderung tritt per 1. Januar 2027 in Kraft.",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=4"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "covered_pharmacy",
+          "rule_id": "okp.pharmacy_2027",
+          "reason": "Ab 1.1.2027 von der OKP bezahlt, ohne ärztliche Anordnung in der Apotheke. Die Kantonsangabe «Patient zahlt» (TI, 2024) stammt von vor dieser Bundesänderung.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 6,
+              "section": "4.6",
+              "quote": "1 Dosis jährlich zur Abdeckung der Grippesaison",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=6"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Personen ab 6 Monaten aufgrund einer der folgenden",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Schwangere Personen und Personen, die in den letzten 4 Wochen entbunden haben",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 7,
+              "section": "4.6",
+              "quote": "Bewohnende und Patientinnen und Patienten in Pflegeheimen",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=7"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 3,
+              "section": "2.1",
+              "quote": "von einzelnen Ausnahmen abgesehen bei Versicherten ab 16 Jahren ohne ärztliche Anordnung",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 2,
+              "section": "2",
+              "quote": "Seit dem 1. Januar 2026 sind die Impfungen nach Artikel 12a KLV und die dazugehörige Beratung von der Franchise befreit.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=2"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 2,
+              "section": "2",
+              "quote": "Der Selbstbehalt für die Versicherten bleibt unverändert.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=2"
+            },
+            {
+              "doc_id": "T01",
+              "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+              "version": "Stand 02.12.2026",
+              "page": null,
+              "section": "Cantons TI · Rendiconto Ufficio del farmacista cantonale 2024; Info med 2024 (2024)",
+              "quote": "Excluded: persons under 16, pregnant women, immunocompromised patients. Vaccine and act paid by patient.",
+              "url": "https://www4.ti.ch/fileadmin/DSS/DSP/UFC/PDF/Rendiconto_OFCT_2024.pdf"
+            }
+          ]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 70",
+          "rule_id": null
+        },
+        {
+          "step": "Saison 2026/27 schon geimpft?",
+          "value": "Saisonbeginn: 01.09.2026; erledigt: nein",
+          "rule_id": "flu.season"
+        }
+      ],
+      "conflicts": [
+        {
+          "winner": {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "von einzelnen Ausnahmen abgesehen bei Versicherten ab 16 Jahren ohne ärztliche Anordnung",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          },
+          "loser": {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons TI · Rendiconto Ufficio del farmacista cantonale 2024; Info med 2024 (2024)",
+            "quote": "Excluded: persons under 16, pregnant women, immunocompromised patients. Vaccine and act paid by patient.",
+            "url": "https://www4.ti.ch/fileadmin/DSS/DSP/UFC/PDF/Rendiconto_OFCT_2024.pdf"
+          },
+          "precedence_rule": "lex_superior"
+        }
+      ]
+    },
+    {
+      "vaccine": "pneumococcal",
+      "label": "Pneumokokken",
+      "status": "due_now",
+      "recommended": {
+        "value": "recommended",
+        "rule_id": "pcv.rec.age65",
+        "reason": "Ab 65 einmalig 1 Dosis PCV empfohlen.",
+        "citations": [
+          {
+            "doc_id": "D01",
+            "title": "Schweizerischer Impfplan 2026",
+            "version": "Stand Februar 2026",
+            "page": 15,
+            "section": "1.5 d",
+            "quote": "Seit 2024 wird allen Personen im Alter von ≥ 65 Jahre eine einmalige Impfdosis mit einem zugelassenen und vergüteten konjugierten Pneumokokken-Impfstoff (PCV) als ergänzende Impfung empfohlen",
+            "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=15"
+          }
+        ]
+      },
+      "pharmacy": {
+        "value": "allowed",
+        "rule_id": "canton.TI.pneumococcal",
+        "reason": "TI erlaubt diese Impfung in der Apotheke ab 16 Jahren.",
+        "citations": [
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Rules TI · Rendiconto Ufficio del farmacista cantonale 2024; Info med 2024 (2024)",
+            "quote": "Pharmacist may vaccinate: Allowed; Min. age: 16; Prescription needed: No, if the canton's general conditions are met (see Cantons); Vaccine-specific note: From pharmaSuisse overview only",
+            "url": "https://www4.ti.ch/fileadmin/DSS/DSP/UFC/PDF/Rendiconto_OFCT_2024.pdf"
+          },
+          {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons TI · Rendiconto Ufficio del farmacista cantonale 2024; Info med 2024 (2024)",
+            "quote": "Excluded: persons under 16, pregnant women, immunocompromised patients. Vaccine and act paid by patient.",
+            "url": "https://www4.ti.ch/fileadmin/DSS/DSP/UFC/PDF/Rendiconto_OFCT_2024.pdf"
+          },
+          {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "erteilen die Kantone den Apothekerinnen und Apothekern die Bewilligung zum Impfen und bezeichnen, welche Impfungen dies im jeweiligen Kanton betrifft.",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          }
+        ]
+      },
+      "coverage": {
+        "today": {
+          "value": "covered_with_medical_order",
+          "rule_id": "okp.before_reform",
+          "reason": "Vor dem 1.1.2027 zahlt die OKP nur bei ärztlicher Durchführung oder Verordnung.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 10,
+              "section": "4.8",
+              "quote": "Einmalig 1 Dosis eines möglichst hochvalenten konjugierten PCV",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=10"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 4,
+              "section": "2.1",
+              "quote": "Diese Änderung tritt per 1. Januar 2027 in Kraft.",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=4"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 1,
+              "section": null,
+              "quote": "Die Version vom 1. Januar 2027 ersetzt die Version vom 1. Juli 2026.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=1"
+            }
+          ]
+        },
+        "from_2027_01_01": {
+          "value": "covered_pharmacy",
+          "rule_id": "okp.pharmacy_2027",
+          "reason": "Ab 1.1.2027 von der OKP bezahlt, ohne ärztliche Anordnung in der Apotheke. Die Kantonsangabe «Patient zahlt» (TI, 2024) stammt von vor dieser Bundesänderung.",
+          "citations": [
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 10,
+              "section": "4.8",
+              "quote": "Einmalig 1 Dosis eines möglichst hochvalenten konjugierten PCV",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=10"
+            },
+            {
+              "doc_id": "D03",
+              "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+              "version": "publiziert 24.06.2026",
+              "page": 3,
+              "section": "2.1",
+              "quote": "von einzelnen Ausnahmen abgesehen bei Versicherten ab 16 Jahren ohne ärztliche Anordnung",
+              "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 2,
+              "section": "2",
+              "quote": "Seit dem 1. Januar 2026 sind die Impfungen nach Artikel 12a KLV und die dazugehörige Beratung von der Franchise befreit.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=2"
+            },
+            {
+              "doc_id": "D02",
+              "title": "Referenzdokument Prophylaktische Impfungen (Art. 12a KLV)",
+              "version": "vom 1. Januar 2027",
+              "page": 2,
+              "section": "2",
+              "quote": "Der Selbstbehalt für die Versicherten bleibt unverändert.",
+              "url": "https://www.bag.admin.ch/dam/de/sd-web/i47oc0NkmKhD/KLV_Art.%2012a_Referenzdokument%20Prophylaktische%20Impfungen%20vom%201.%20Januar%202027.pdf#page=2"
+            },
+            {
+              "doc_id": "T01",
+              "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+              "version": "Stand 02.12.2026",
+              "page": null,
+              "section": "Cantons TI · Rendiconto Ufficio del farmacista cantonale 2024; Info med 2024 (2024)",
+              "quote": "Excluded: persons under 16, pregnant women, immunocompromised patients. Vaccine and act paid by patient.",
+              "url": "https://www4.ti.ch/fileadmin/DSS/DSP/UFC/PDF/Rendiconto_OFCT_2024.pdf"
+            }
+          ]
+        }
+      },
+      "next_due": null,
+      "calculation": [
+        {
+          "step": "Alter am 05.12.2026",
+          "value": "Alter: 70",
+          "rule_id": null
+        }
+      ],
+      "conflicts": [
+        {
+          "winner": {
+            "doc_id": "D03",
+            "title": "Kommentar zu den Änderungen der KLV vom 9. Juni 2026 (AS 2026 336)",
+            "version": "publiziert 24.06.2026",
+            "page": 3,
+            "section": "2.1",
+            "quote": "von einzelnen Ausnahmen abgesehen bei Versicherten ab 16 Jahren ohne ärztliche Anordnung",
+            "url": "https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf#page=3"
+          },
+          "loser": {
+            "doc_id": "T01",
+            "title": "Kantonale Tabelle: Impfungen in Apotheken (26 Kantone x 8 Impfungen)",
+            "version": "Stand 02.12.2026",
+            "page": null,
+            "section": "Cantons TI · Rendiconto Ufficio del farmacista cantonale 2024; Info med 2024 (2024)",
+            "quote": "Excluded: persons under 16, pregnant women, immunocompromised patients. Vaccine and act paid by patient.",
+            "url": "https://www4.ti.ch/fileadmin/DSS/DSP/UFC/PDF/Rendiconto_OFCT_2024.pdf"
+          },
+          "precedence_rule": "lex_superior"
+        }
+      ]
+    }
+  ],
+  "coadministration": {
+    "value": "same_visit_ok",
+    "rule_id": "coadmin.inactivated",
+    "reason": "Gleichzeitig möglich: zwischen inaktivierten Impfstoffen ist kein Abstand nötig (verschiedene Injektionsstellen).",
+    "citations": [
+      {
+        "doc_id": "D01",
+        "title": "Schweizerischer Impfplan 2026",
+        "version": "Stand Februar 2026",
+        "page": 43,
+        "section": "Abstände",
+        "quote": "Bei inaktivierten Impfstoffen oder sequentieller Gabe von inaktivierten und Lebendimpfstoffen ist ein solcher Abstand nicht nötig",
+        "url": "https://www.bag.admin.ch/dam/de/sd-web/Oj0BSN-w-Ggs/Schweizerischer%20Impfplan_2026_DE_Web_final%20(3).pdf#page=43"
+      }
+    ]
+  },
+  "disclaimer": "Allgemeine Information aus offiziellen Quellen (Stand Datenpaket 02.12.2026). Die Apothekerin oder der Apotheker entscheidet."
+}

@@ -1,0 +1,17 @@
+{
+  "today": "2026-12-05",
+  "language": "de",
+  "vaccines": [
+    "influenza",
+    "pneumococcal"
+  ],
+  "patient": {
+    "canton": "TI",
+    "age_years": 70,
+    "immunodeficiency": "none",
+    "conditions": [],
+    "vaccination_record_available": true,
+    "nursing_home_resident": false,
+    "history": []
+  }
+}

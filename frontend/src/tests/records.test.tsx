@@ -157,15 +157,21 @@ describe('RecordsTable, review', () => {
     const duplicate = extracted({ original_vaccine_name: 'Boostrix' }, { possible_duplicate_of: readable.temporary_record_id });
     const unidentified = extracted({ vaccine_id: null, verification_status: 'information_missing' });
     const undated = extracted({ administration_date: null, date_precision: 'unknown' });
-    expect([readable, unclear, duplicate, unidentified, undated].map(isClearlyReadable)).toEqual([
+    // From a page the reader read only once (reads < 2): otherwise clean, still never bulk-confirmed.
+    const singleRead = extracted({ original_vaccine_name: 'FSME' }, { unclear: true, unclear_reason: 'booklet.singleRead' });
+    expect([readable, unclear, duplicate, unidentified, undated, singleRead].map(isClearlyReadable)).toEqual([
       true,
+      false,
       false,
       false,
       false,
       false,
     ]);
 
-    const form = renderTable(<RecordsTable variant="review" />, [readable, unclear, duplicate, unidentified, undated]);
+    const form = renderTable(<RecordsTable variant="review" />, [readable, unclear, duplicate, unidentified, undated, singleRead]);
+    // The app's own reason is translated; the reader's reason is shown as written.
+    expect(screen.getByText('Unclear: Read only once, not cross-checked')).toBeInTheDocument();
+    expect(screen.getByText('Unclear: smudged date')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm all clearly readable records (1)' }));
     const statuses = form.records().map((r) => [r.verification_status, r.meta.human_confirmed]);
     expect(statuses).toEqual([
@@ -173,6 +179,7 @@ describe('RecordsTable, review', () => {
       ['needs_review', false],
       ['needs_review', false],
       ['information_missing', false],
+      ['needs_review', false],
       ['needs_review', false],
     ]);
   });

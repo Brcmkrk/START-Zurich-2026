@@ -73,6 +73,23 @@ describe('ExtractionPanel', () => {
     expect(screen.queryByText(/Not read from your images/)).not.toBeInTheDocument();
   });
 
+  it('names the pages the reader read only once and shows the single-read reason on their entries', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ ...recorded, reads: 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+    const onExtracted = vi.fn();
+    const { input } = renderPanel(onExtracted);
+    await addPages(input, 2);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Read booklet' }));
+    });
+    await waitFor(() => expect(onExtracted).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Pages 1, 2: read only once, not cross-checked: please check every entry.')).toBeInTheDocument();
+    const result = onExtracted.mock.calls[0]![0] as BookletExtraction;
+    expect(result.records.every((r) => r.meta.unclear && r.verification_status !== 'verified')).toBe(true);
+  });
+
   it('says so when the reader is unavailable and never switches to synthetic data on its own', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
     const onExtracted = vi.fn();

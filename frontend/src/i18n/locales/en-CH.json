@@ -99,7 +99,8 @@
       "demoBadge": "Demonstration date",
       "caseDate": "Case date ({{date}})",
       "demoDate": "Demonstration: {{date}}",
-      "note": "Source data as of {{dataset}}. The new reimbursement framework applies from {{framework}}. The assessment service decides which rules apply to this date."
+      "note": "Source data as of {{dataset}}. The new reimbursement framework applies from {{framework}}. The assessment service decides which rules apply to this date.",
+      "demoDateLimit": "Note: the current assessment service evaluates only the reference date {{date}}. With this date it returns no result. Every result shows reimbursement from 1 January 2027 separately."
     },
     "voice": {
       "show": "Open voice input (local)",
@@ -188,7 +189,149 @@
     "answeredFacts": "Answers to follow-up questions",
     "engineTexts": "Reasons and sources come unchanged from the assessment service.",
     "calculationRule": "Rule {{rule}}",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "notSupplied": "Not supplied by the assessment service",
+    "open": "Cannot determine with the available information.",
+    "notEvaluated": "Not evaluated",
+    "notEvaluatedBody": "The assessment service supplied no answer for this vaccine. This does not mean the vaccination status is up to date.",
+    "notAuthoritative": "Not authoritative: no source passage was supplied for this conclusion.",
+    "reasonLabel": "Reason given by the assessment service",
+    "rule": "Rule {{rule}}",
+    "sourcesButton": "Show sources ({{n}})",
+    "sourcesButtonFor": "Show sources ({{n}}): {{conclusion}}",
+    "drawerTitle": "Sources: {{vaccine}}",
+    "vaccinesTitle": "Vaccines",
+    "dimension": {
+      "status": "Vaccination status",
+      "recommendation": "Vaccination recommendation",
+      "pharmacy": "Pharmacy vaccination authorisation",
+      "coverage_today": "Reimbursement on the assessment date",
+      "coverage_2027": "Reimbursement from 1 January 2027",
+      "medical_order": "Medical assessment or prescription",
+      "next_due": "Next vaccination",
+      "coadministration": "Given at the same visit"
+    },
+    "coverage": {
+      "insurer": "Compulsory health insurance (OKP)",
+      "todayLabel": "Reimbursement on {{date}}",
+      "from2027Label": "Reimbursement from 1 January 2027",
+      "from2027Note": "Applies only from 1 January 2027, not to the assessment date {{date}}."
+    },
+    "medicalOrder": {
+      "notSupplied": "Not supplied separately by the assessment service"
+    },
+    "indicator": {
+      "restriction": "Restriction",
+      "open": "Information missing"
+    },
+    "engineLanguage": {
+      "de": "assessment service text in German",
+      "fr": "assessment service text in French",
+      "en": "assessment service text in English",
+      "it": "assessment service text in Italian"
+    },
+    "header": {
+      "birthDate": "Date of birth (confirmed)",
+      "age": "Age in completed years",
+      "canton": "Canton of the pharmacy",
+      "assessmentDate": "Assessment date",
+      "rulesetVersion": "Ruleset version",
+      "datasetDate": "Source data as of",
+      "datasetNotSupplied": "Not supplied",
+      "datasetNote": "The source data date is the date of the data collection, not the assessment date.",
+      "decisionId": "Assessment no.",
+      "validity": "Validity of the result:"
+    },
+    "validity": {
+      "current": "Current for the assessed information",
+      "stale": "Outdated: information changed",
+      "incomplete": "Incomplete: information missing",
+      "demo": "Demonstration data"
+    },
+    "actions": {
+      "edit": "Edit assessment",
+      "new": "New assessment",
+      "reassess": "Assess again",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all"
+    },
+    "summary": {
+      "title": "Overview",
+      "action_needed": "Action needed",
+      "up_to_date": "Vaccination status up to date",
+      "needs_review": "Review needed",
+      "other": "With their own classification (e.g. not yet due): {{n}}",
+      "not_evaluated": "Not evaluated: {{n}}",
+      "note": "Each vaccine is counted exactly once, by the assessment service’s vaccination status. The overview is not a clinical ranking."
+    },
+    "safety": {
+      "restrictionsTitle": "Restrictions",
+      "restrictionsIntro": "For these vaccines the assessment service reports a restriction:",
+      "openTitle": "Open information",
+      "openIntro": "Information is missing for these vaccines. These points cannot be determined with the available information:"
+    },
+    "lifecycle": {
+      "validating": "Checking the information …",
+      "submitting": "Assessment in progress",
+      "elapsed": "{{seconds}} s elapsed",
+      "cancel": "Cancel",
+      "ready": "Assessment result shown.",
+      "slowTitle": "The assessment is taking longer than usual",
+      "slowBody": "No answer for {{seconds}} seconds. You can wait or cancel. Without an answer after {{limit}} seconds the request is cancelled.",
+      "timeoutTitle": "No answer from the assessment service",
+      "timeoutBody": "The request was cancelled after {{limit}} seconds without an answer. No result is shown. Your entries are kept.",
+      "cancelledTitle": "Assessment cancelled",
+      "cancelledBody": "No result is shown. Your entries are kept.",
+      "staleTitle": "Information changed: result outdated",
+      "staleBody": "The result applies to the information assessed before, not to the current entries. Assess again. Until then the follow-up question and the patient information are locked.",
+      "malformedTitle": "Answer from the assessment service not readable",
+      "malformedBody": "The answer did not match the agreed format and is therefore not shown. Your entries are kept.",
+      "serverTitle": "Error at the assessment service",
+      "serverBody": "The assessment service could not produce an assessment. Your entries are kept.",
+      "invalidInputTitle": "An entry was not accepted",
+      "invalidInputBody": "The assessment service rejected an entry. The field concerned is marked in the form. No result is shown.",
+      "invalidField": "Not accepted by the assessment service. Please check.",
+      "unsupportedDateTitle": "Assessment date not supported",
+      "unsupportedDateBody": "The assessment service does not assess this date. No results are shown. Choose another assessment date in section 3.",
+      "unsupportedDateField": "This assessment date is not supported by the assessment service.",
+      "changeDate": "Change the assessment date"
+    },
+    "nextDueView": {
+      "inRow": "Next vaccination:",
+      "window": "Between {{earliest}} and {{latest}}",
+      "earliest": "Not before {{date}}",
+      "latest": "By {{date}} at the latest",
+      "notDeterminable": "Not determinable",
+      "overdue": "Overdue (according to the assessment service)"
+    }
+  },
+  "followUp": {
+    "title": "Question from the assessment service",
+    "incompleteTitle": "Incomplete assessment",
+    "intro": "This information is missing and can change the result.",
+    "field": "Information asked for (field): {{field}}",
+    "answerStatus": "Answer:",
+    "unanswered": "Not answered yet",
+    "unknown": "Unknown",
+    "unknownRecorded": "Noted as “Unknown”. The points concerned stay open.",
+    "unknownHint": "“Unknown” is only noted here and not sent: the assessment service already treats a missing fact as unknown.",
+    "changeAnswer": "Change the answer",
+    "changes": "This answer can change:",
+    "answerLabel": "Answer",
+    "apply": "Apply",
+    "invalidNumber": "Please enter a whole number.",
+    "noneOfThese": "None of these",
+    "search": "Filter the options",
+    "searchCount": "{{shown}} of {{total}} options",
+    "noMatch": "No option matches the filter.",
+    "applySelection": "Apply selection ({{n}})",
+    "replayDisabled": "The question cannot be answered in the offline demo or while the result is outdated.",
+    "openTitle": "Open points",
+    "why": "Reason:",
+    "verify": "To verify:",
+    "verifyQuestion": "Answer the question above, or clarify the information with the person or in the vaccination booklet.",
+    "verifyGeneric": "Clarify the missing information with the person or in the vaccination booklet, then assess again.",
+    "partialNote": "Results that do not depend on missing information stay visible below."
   },
   "question": {
     "title": "Decisive follow-up question",
@@ -347,22 +490,99 @@
     "pending_one": "{{count}} entry still needs your confirmation.",
     "pending_other": "{{count}} entries still need your confirmation.",
     "nothingToAdd": "No confirmed entry to add yet.",
-    "remove": "Remove booklet"
+    "remove": "Remove booklet",
+    "singleRead": "Read only once, not cross-checked"
   },
-  "explainer": {
-    "title": "Explanation for the person",
-    "summary": "To hand over, in plain language.",
-    "note": "Neutral, plain-language information to hand over. The texts come from the assessment. The pharmacist makes the decision.",
-    "demoNotice": "Based on demonstration data. Do not use for a real person.",
-    "asOf": "As of: {{date}}",
-    "recommendation": "Recommendation",
-    "pharmacy": "Vaccination in the pharmacy",
-    "costsToday": "Coverage by compulsory health insurance today",
-    "costs2027": "Coverage by compulsory health insurance from 1 January 2027",
-    "nextDose": "Next dose: {{date}}",
-    "openQuestion": "Still to clarify",
-    "print": "Print or save as PDF",
-    "printTitle": "VaxGuide CH – Explanation for the person"
+  "patientInfo": {
+    "title": "Patient explanation",
+    "intro": "A plain summary of the result for the patient, in larger type and in the language they prefer.",
+    "show": "Show patient explanation",
+    "back": "Back to professional view",
+    "languageLabel": "Language of the patient explanation",
+    "languageHint": "Changes only the text of the patient explanation, not the interface language. Values and dates stay the same.",
+    "templateNote": "The patient explanation is built from fixed text templates, one for each assessment result. It contains no freely written sentences and no product names. Please read it before handing it over.",
+    "staleNote": "The details have changed since the last assessment. The patient explanation will be available again after a new assessment.",
+    "noResult": "The patient explanation is available once an assessment has been made.",
+    "partialNote": "Not all questions are settled yet, so this information is incomplete.",
+    "demoNotice": "Demonstration with synthetic data. Not for patients.",
+    "asOf": "Assessment as of {{date}}",
+    "notEvaluated": "Not assessed",
+    "print": "Print",
+    "printTitle": "Patient explanation",
+    "label": {
+      "status": "Result",
+      "recommendation": "Recommendation",
+      "pharmacy": "Vaccination at the pharmacy",
+      "important": "Important",
+      "costsToday": "Costs (as of {{date}})",
+      "costsTodayNoDate": "Costs today",
+      "costs2027": "Costs from {{date}}",
+      "nextSteps": "Next steps"
+    },
+    "status": {
+      "due_now": "Vaccination due now.",
+      "booster_due": "Booster due.",
+      "catch_up": "Catch-up needed.",
+      "up_to_date": "Up to date, according to the records checked.",
+      "due_later": "Not due yet.",
+      "not_recommended": "Not indicated, based on the information given.",
+      "info_missing": "Information missing. No conclusion is possible yet.",
+      "doctor_needed": "Medical assessment required.",
+      "on_request": "Possible on request.",
+      "unknown": "No result received."
+    },
+    "recommendation": {
+      "recommended": "Recommended in your situation.",
+      "optional_on_request": "Possible on request.",
+      "not_recommended": "Not recommended in your situation.",
+      "due_later": "Recommended only at a later time.",
+      "needs_info": "More information is needed for a recommendation.",
+      "unknown": "No recommendation received."
+    },
+    "pharmacy": {
+      "allowed": "Vaccination possible at the pharmacy.",
+      "followup_doses_only": "Only follow-up doses are allowed at the pharmacy.",
+      "doctor_needed": "The pharmacy cannot vaccinate without a medical assessment.",
+      "needs_info": "Whether the pharmacy can vaccinate is still open.",
+      "unknown": "No information received."
+    },
+    "coverage": {
+      "covered_pharmacy": "Basic health insurance can cover the costs if the conditions are met.",
+      "covered_with_medical_order": "Basic health insurance can cover the costs only with a medical order, if the conditions are met.",
+      "not_covered": "Basic health insurance does not cover the costs in your situation.",
+      "needs_info": "Whether basic health insurance covers the costs is still open.",
+      "not_supplied": "No information on costs received.",
+      "unknown": "Information on costs not available."
+    },
+    "coverageCondition": "Payment is not guaranteed; your health insurer decides. A deductible and co-payment may apply.",
+    "requirement": {
+      "doctor": "Medical assessment required.",
+      "medicalOrderToday": "Medical order required for the costs to be covered.",
+      "medicalOrder2027": "From {{date}}: medical order required for the costs to be covered."
+    },
+    "history": {
+      "clarify": "Some details of the vaccination history are still open and need to be clarified."
+    },
+    "nextDue": {
+      "date": "Next date according to the assessment: {{date}}.",
+      "window": "Next date according to the assessment: between {{from}} and {{to}}.",
+      "earliest": "Next date according to the assessment: {{date}} at the earliest."
+    },
+    "next": {
+      "discussVaccination": "Talk to your pharmacist about the vaccination.",
+      "seeDoctor": "Contact your doctor for a medical assessment.",
+      "askMedicalOrder": "Ask your doctor for a medical order if you want your health insurer to cover the costs.",
+      "bringRecords": "Bring your vaccination booklet or other vaccination records, if you have them."
+    },
+    "closing": {
+      "pharmacist": "If you have questions, your pharmacist can help.",
+      "notAdvice": "This information does not replace a consultation."
+    },
+    "export": {
+      "pdf": "Export PDF",
+      "qr": "Show QR code",
+      "pending": "PDF export and QR code will follow in a later step."
+    }
   },
   "voice": {
     "title": "Voice input (local)",
@@ -397,7 +617,69 @@
     "unavailableBody": "The assessment service cannot be reached. The sources appear as soon as it is connected.",
     "empty": "The assessment service reported no sources.",
     "count_one": "{{count}} source",
-    "count_other": "{{count}} sources"
+    "count_other": "{{count}} sources",
+    "catalogueTitle": "Source catalogue",
+    "catalogueIntro": "The documents the assessment service relies on. These details do not yet support any single conclusion; the exact passages are listed with each result under “Show sources”.",
+    "catalogueStatic": "The fixed source catalogue is shown. Links and further details from the assessment service appear as soon as it is connected.",
+    "noLink": "No approved link",
+    "openLink": "Open the source ({{host}})",
+    "passagesTitle": "Passages reported by the assessment service",
+    "field": {
+      "publisher": "Publisher",
+      "version": "Source version",
+      "publicationDate": "Published",
+      "effectiveDate": "Effective from",
+      "type": "Type",
+      "language": "Original language",
+      "pages": "Pages",
+      "purpose": "Used for"
+    },
+    "type": {
+      "official_recommendation": "Official recommendation",
+      "legal_reference": "Legal reference document",
+      "commentary": "Authority commentary",
+      "industry_overview": "Industry overview",
+      "bulletin": "Bulletin",
+      "dataset": "Dataset",
+      "rule_text": "Rule text of the assessment service"
+    },
+    "language": {
+      "de": "German",
+      "fr": "French",
+      "it": "Italian",
+      "en": "English"
+    },
+    "t01Title": "Cantonal table (T01)",
+    "t01Intro": "The hackathon dataset's table summarises which vaccines pharmacies may give in the 26 cantons. Quotes from it appear as a dataset extract, not as the original text of a regulation.",
+    "t01SheetsTitle": "Sheets",
+    "sheet": {
+      "Overview": "Overview per vaccine and canton: Y (yes), N (no) or F (follow-up doses only).",
+      "Rules": "One row per canton and vaccine: authorisation, minimum age, conditions, source and link.",
+      "Cantons": "General conditions per canton, with source and source date.",
+      "National_2027": "Federal rules from 1 January 2027, including when compulsory health insurance requires a medical order.",
+      "README": "How the table is built, how differing sources are handled, and the data's cut-off date."
+    },
+    "t01RulesTitle": "Columns of the “Rules” sheet",
+    "columnHeader": {
+      "name": "Column (as in the dataset)",
+      "meaning": "Meaning"
+    },
+    "col": {
+      "canton": "Canton (abbreviation)",
+      "vaccine": "Vaccine",
+      "pharmacist": "Whether pharmacists may give this vaccine",
+      "minAge": "Minimum age",
+      "prescription": "Whether a medical prescription is needed",
+      "note": "Note on this vaccine in the canton",
+      "pharmaSuisse": "What the pharmaSuisse overview of 11 November 2026 says, for comparison",
+      "status": "Status of the row according to the dataset",
+      "source": "Cantonal source",
+      "sourceUrl": "Link to the source",
+      "sourceDate": "Date of the source"
+    },
+    "precedenceTitle": "Dataset note on differing sources",
+    "precedenceNote": "According to the dataset, the table follows the cantonal text where it differs from the pharmaSuisse overview.",
+    "precedenceScope": "This is a statement of the dataset, not a rule of this app. The assessment service decides which source applies in an assessment and shows it under “Conflicting sources”."
   },
   "about": {
     "title": "About VaxGuide CH",
@@ -548,7 +830,7 @@
     "failedTitle": "Extraction failed",
     "unavailable": "The booklet reader of this application is not reachable, so nothing was read. No synthetic data was used instead.",
     "rejected": "The booklet reader could not read the images.",
-    "serviceMessage": "Message from the service: {{message}}",
+    "rejectedInput": "The booklet reader did not accept the image. Please check the image format and size.",
     "failedNext": "Enter the records manually (“Enter records manually as well”), try again later, or explicitly use the synthetic demonstration data below.",
     "doneTitle": "Extraction complete: review required",
     "demoDoneTitle": "Demonstration booklet loaded: review required",
@@ -558,6 +840,8 @@
     "demoRecords_other": "{{count}} synthetic entries loaded. They stay unverified until you confirm them.",
     "pagesFailed_one": "Page {{pages}} could not be read.",
     "pagesFailed_other": "Pages {{pages}} could not be read.",
+    "singleReadPages_one": "Page {{pages}}: read only once, not cross-checked: please check every entry.",
+    "singleReadPages_other": "Pages {{pages}}: read only once, not cross-checked: please check every entry.",
     "notes_one": "{{count}} note from the booklet is shown in section 4 for you to confirm or clarify.",
     "notes_other": "{{count}} notes from the booklet are shown in section 4 for you to confirm or clarify.",
     "reviewNext": "Check the entries in section 2.",
@@ -870,5 +1154,176 @@
     },
     "demoLabel": "Synthetic demo data",
     "notSentYet": "Recorded for the pharmacy. The assessment service does not evaluate this answer yet."
+  },
+  "evidence": {
+    "view": "Show sources",
+    "supports": "These sources support: {{conclusion}}",
+    "count_one": "{{count}} reference",
+    "count_other": "{{count}} references",
+    "originalText": "Original source text",
+    "datasetExtract": "Extract from the hackathon dataset (cantonal table), not the original text of a regulation",
+    "ruleText": "Rule text of the assessment service, not an original source",
+    "noExcerpt": "No passage supplied.",
+    "notSupplied": "not supplied",
+    "openSource": "Open the official source",
+    "opensNewWindow": "(opens in a new window)",
+    "kind": {
+      "document": "Document",
+      "dataset_extract": "Dataset extract",
+      "rule_text": "Rule text"
+    },
+    "quality": {
+      "cantonal_source": "Supported by a cantonal source",
+      "secondary_only": "Supported by a secondary source only",
+      "resolved_conflict": "Source conflict resolved",
+      "unresolved_conflict": "Source conflict not resolved",
+      "verification_required": "Verification required",
+      "not_supplied": "Source quality not supplied"
+    },
+    "field": {
+      "publisher": "Publisher",
+      "version": "Source version",
+      "publicationDate": "Published",
+      "effectiveDate": "Effective from",
+      "page": "Page",
+      "section": "Section",
+      "table": "Table",
+      "rowKey": "Row",
+      "ruleId": "Rule ID",
+      "supports": "Supports"
+    },
+    "dimension": {
+      "status": "Vaccination status",
+      "recommendation": "Vaccination recommendation",
+      "pharmacy": "Pharmacy vaccination authorisation",
+      "coverage_today": "Cost coverage on the assessment date",
+      "coverage_2027": "Cost coverage from 1 January 2027",
+      "medical_order": "Medical order"
+    },
+    "missing": {
+      "title": "No source for this conclusion",
+      "body": "The assessment service supplied no passage for this conclusion, so it is not treated as supported.",
+      "bodyFor": "The assessment service supplied no passage for “{{conclusion}}”, so this conclusion is not treated as supported.",
+      "verify": "Check the official source under “Reference sources” before relying on it."
+    }
+  },
+  "calculation": {
+    "show": "Show calculation",
+    "hide": "Hide calculation",
+    "heading": "Calculation by the assessment service",
+    "intro": "The steps appear exactly as the assessment service supplied them. The app calculates nothing itself.",
+    "stepsLabel": "Calculation steps",
+    "step": "Step {{index}}",
+    "ruleId": "Rule ID: {{id}}",
+    "showStepSources_one": "Show the source for this step ({{count}})",
+    "showStepSources_other": "Show the sources for this step ({{count}})",
+    "hideStepSources": "Hide the sources for this step",
+    "result": "Result according to the assessment service",
+    "nextDate": "Next date: {{date}}",
+    "window": "Period: {{earliest}} to {{latest}}",
+    "earliest": "Earliest: {{date}}",
+    "latest": "Latest: {{date}}",
+    "overdue": "Overdue",
+    "noDate": "The assessment service supplied no next date.",
+    "missing": "Information missing: with the available information, the calculation is incomplete.",
+    "empty": "The assessment service supplied no calculation for this vaccine."
+  },
+  "conflict": {
+    "title": "Conflicting sources",
+    "intro": "Two sources say different things here. Both are shown; the assessment service decided which one applies.",
+    "applied": "Applied by the assessment service",
+    "notApplied": "Not applied",
+    "precedence": "Reason given by the assessment service",
+    "rule": {
+      "lex_superior": "The higher-ranking source prevails.",
+      "lex_specialis": "The more specific source takes precedence."
+    },
+    "ruleId": "Identifier: {{id}}",
+    "noPrecedence": "The assessment service supplied no reason.",
+    "limitation": "The order of precedence is set by the assessment service, not by this app. If in doubt, check both original texts, especially when one source is older or only a secondary source."
+  },
+  "apiError": {
+    "invalidInput": "The assessment service did not accept an entry. Please check the marked field.",
+    "server": "The assessment service could not process the request. Your entries are kept.",
+    "unavailable": "The assessment service cannot be reached at the moment. Your entries are kept.",
+    "timeout": "The assessment service did not answer in time. The request was cancelled.",
+    "malformed": "The answer from the assessment service was incomplete or faulty. Nothing from it is shown.",
+    "retryHint": "You can start the assessment again."
+  },
+  "lifecycle": {
+    "state": {
+      "idle": "No assessment yet",
+      "validating": "Checking the information",
+      "submitting": "Assessment in progress",
+      "follow_up_required": "Question from the assessment service",
+      "completed": "Assessment completed",
+      "incomplete": "Assessment incomplete",
+      "failed": "Assessment failed",
+      "timed_out": "No answer within the time limit",
+      "cancelled": "Assessment cancelled",
+      "stale": "Information changed: result outdated"
+    },
+    "demo": "Demonstration data: recorded answer of the assessment service"
+  },
+  "presentation": {
+    "status": {
+      "up_to_date": "Vaccination status up to date",
+      "due_now": "Due now",
+      "booster_due": "Booster due",
+      "catch_up": "Catch-up vaccination required",
+      "info_missing": "Information missing",
+      "doctor_needed": "Medical assessment required",
+      "due_later": "Not yet due",
+      "not_recommended": "Not indicated",
+      "on_request": "On request"
+    },
+    "recommendation": {
+      "recommended": "Recommended",
+      "optional_on_request": "Possible on request",
+      "not_recommended": "Not indicated",
+      "due_later": "Not yet due",
+      "needs_info": "Information missing"
+    },
+    "pharmacy": {
+      "allowed": "Permitted in the pharmacy",
+      "followup_doses_only": "Only follow-up doses permitted",
+      "doctor_needed": "Medical assessment required",
+      "needs_info": "Information missing"
+    },
+    "coverage": {
+      "covered_pharmacy": "Covered by OKP (also in the pharmacy)",
+      "covered_with_medical_order": "Covered by OKP only with a medical prescription",
+      "not_covered": "Not covered by OKP",
+      "needs_info": "Information missing"
+    },
+    "medicalOrder": {
+      "medical_order_required": "Medical prescription required",
+      "doctor_assessment_required": "Medical assessment required"
+    },
+    "coadministration": {
+      "same_visit_ok": "Possible at the same visit",
+      "needs_info": "Information missing"
+    },
+    "bucket": {
+      "action_needed": "Action needed",
+      "up_to_date": "Vaccination status up to date",
+      "needs_review": "Review needed",
+      "other": "Other classification",
+      "not_evaluated": "Not evaluated"
+    },
+    "open": "Cannot determine with the available information.",
+    "okp": "Compulsory health insurance (OKP)",
+    "originalSourceText": "Original source text"
+  },
+  "sourceCatalogue": {
+    "purpose": {
+      "D01": "Indications, schedules, boosters and catch-up vaccination",
+      "D02": "Reimbursement by OKP (KLV Art. 12a)",
+      "D03": "Pharmacy reform, qualification and medical-order exceptions",
+      "D04": "Secondary overview of cantonal pharmacy vaccination permissions",
+      "D05": "RSV vaccination and immunisation",
+      "T01": "Cantonal pharmacy vaccination permissions (26 cantons × 8 vaccine categories)"
+    },
+    "approvedLinksOnly": "Links are shown only to official pages listed in the source catalogue."
   }
 }

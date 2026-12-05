@@ -4,12 +4,13 @@ import { ESSENTIAL_SAFETY_QUESTIONS } from './model';
 import type { AssessmentFormValues } from './schema';
 
 /**
- * Error texts for the form. Client-side messages are i18n keys (validation.*) and are translated when shown, so a
- * language switch also switches them. Messages set from a 422 answer (type "server") are the engine's own text.
+ * Error texts for the form. Every message is an i18n key (validation.*, or results.lifecycle.* for a field the
+ * engine refused with 422) and is translated when shown, so a language switch also switches it. The engine's own
+ * message text is never shown.
  */
 export function errorText(t: TFunction, error: FieldError | undefined): string | undefined {
   if (!error?.message) return undefined;
-  return error.type === 'server' ? error.message : t(error.message);
+  return t(error.message);
 }
 
 export interface ErrorSummaryItem {

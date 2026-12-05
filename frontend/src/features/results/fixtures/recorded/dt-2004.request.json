@@ -1,0 +1,20 @@
+{
+  "today": "2026-12-05",
+  "language": "de",
+  "vaccines": [
+    "dtp_booster"
+  ],
+  "patient": {
+    "canton": "SG",
+    "birth_date": "1974-11-02",
+    "history": [
+      {
+        "vaccine": "dT",
+        "date": "2004-09-07",
+        "product": "Td-pur",
+        "source": "booklet",
+        "confirmed": true
+      }
+    ]
+  }
+}

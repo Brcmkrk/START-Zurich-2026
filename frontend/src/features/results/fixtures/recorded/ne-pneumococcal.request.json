@@ -1,0 +1,11 @@
+{
+  "today": "2026-12-05",
+  "language": "de",
+  "vaccines": [
+    "pneumococcal"
+  ],
+  "patient": {
+    "canton": "NE",
+    "age_years": 70
+  }
+}

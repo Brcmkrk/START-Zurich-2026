@@ -1,0 +1,20 @@
+{
+  "today": "2026-12-05",
+  "language": "de",
+  "vaccines": [
+    "influenza",
+    "covid19",
+    "tbe",
+    "herpes_zoster",
+    "dtp_booster",
+    "pneumococcal",
+    "meningococcal_acwy",
+    "rsv"
+  ],
+  "patient": {
+    "canton": "ZH",
+    "age_years": 32,
+    "pregnant": true,
+    "pregnancy_week": 33
+  }
+}

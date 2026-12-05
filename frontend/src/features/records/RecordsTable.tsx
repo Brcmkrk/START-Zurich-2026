@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Ban, Check, CheckCheck, ChevronDown, Pencil, Plus, Trash2, Undo2, UserCheck } from 'lucide-react';
 import { Alert, Button, cx, DemoBadge, VisuallyHidden } from '../../components/ui';
 import { formatPartialDate, isValidPartialDate } from '../../lib/datePrecision';
+import { UNCLEAR_REASON_KEYS } from '../../lib/api/bookletReader';
 import { newId } from '../../lib/ids';
 import type { BookletNote, RecordDraft, VerificationStatus } from '../assessment/model';
 import type { AssessmentFormValues } from '../assessment/schema';
@@ -372,7 +373,12 @@ export function RecordsTable({ variant }: RecordsTableProps) {
                         {r.meta.unclear && r.verification_status !== 'verified' && (
                           <span className="text-[15px] font-semibold leading-snug text-warning [overflow-wrap:anywhere]">
                             {r.meta.unclear_reason
-                              ? t('records.unclearWithReason', { reason: r.meta.unclear_reason })
+                              ? t('records.unclearWithReason', {
+                                  // App reasons are i18n keys (e.g. a single read); reader reasons are shown as written.
+                                  reason: UNCLEAR_REASON_KEYS.has(r.meta.unclear_reason)
+                                    ? t(r.meta.unclear_reason)
+                                    : r.meta.unclear_reason,
+                                })
                               : t('records.unclear')}
                           </span>
                         )}

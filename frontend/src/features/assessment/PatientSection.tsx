@@ -179,6 +179,12 @@ export function PatientSection() {
             dataset: formatIsoDate(DATASET_DATE, i18n.language),
             framework: formatIsoDate(DEMO_ASSESSMENT_DATE, i18n.language),
           })}
+          {/* Measured: the engine answers 422 for any other date than the case date (fixtures/recorded/date-2027). */}
+          {isDemoDate && (
+            <span className="mt-1 block font-semibold text-ink">
+              {t('patient.assessmentDate.demoDateLimit', { date: formatIsoDate(REFERENCE_DATE, i18n.language, 'long') })}
+            </span>
+          )}
         </p>
       </div>
 

@@ -1,0 +1,23 @@
+{
+  "today": "2026-12-05",
+  "language": "de",
+  "vaccines": [
+    "dtp_booster"
+  ],
+  "patient": {
+    "canton": "ZH",
+    "birth_date": "1974-11-02",
+    "immunodeficiency": "none",
+    "dt_basic_complete": true,
+    "injury": "other_wound",
+    "history": [
+      {
+        "vaccine": "dT",
+        "date": "2014-09-07",
+        "product": "Td-pur",
+        "source": "booklet",
+        "confirmed": true
+      }
+    ]
+  }
+}
