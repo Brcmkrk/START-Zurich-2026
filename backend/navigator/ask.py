@@ -160,6 +160,37 @@ _CARE = r"(?:sport\w*|alkohol|alcool|alcohol|duschen|douche|shower|sauna|baden|j
 AFTERCARE = (r"\b(?:nebenwirkung\w*|impfreaktion\w*|effets?\s+(?:secondaires?|indésirables?)|side[- ]effects?|"
              r"(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r"\b[^.?!]{0,40}?\b" + _CARE + r"|"
              + _CARE + r"\b[^.?!]{0,40}?\b(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r")\b")
+# 'darf er danach duschen', 'boire de l'alcool ensuite': the vaccination is named elsewhere in the question
+_THEN = r"(?:danach|nachher|anschliessend|anschließend|ensuite|afterwards|after\s+that|après\s+(?:ça|cela))"
+AFTERCARE_THEN = r"\b" + _THEN + r"\b[^.?!]{0,30}?\b" + _CARE + r"\b|\b" + _CARE + r"\b[^.?!]{0,30}?\b" + _THEN + r"(?![\w'])"
+_SIDE_EFFECT = re.compile(r"nebenwirkung|impfreaktion|effets?\s|side[- ]effect")
+# a stated absence of side effects ('Nebenwirkungen bisher keine', 'no side effects so far') is a fact, not a question
+_NONE_AFTER = r"\s*(?::\s*)?(?:\w+\s+){0,2}?(?:keine|keiner|nie|aucun\w*|jamais|none|never)\b"
+# a question that asks for a medicine: 'was soll sie nehmen', 'welches Medikament', 'que prendre', 'which medicine'
+MEDICINE_QUESTION = (r"\bwas\s+(?:\w+\s+){0,4}?(?:nehmen|einnehmen|geben)\b|"
+                     r"\bwelche[smnr]?\s+(?:\w+\s+)?(?:medikament|mittel|tablette|arznei|salbe|tropfen|sirup)\w*|"
+                     r"\bque\s+(?:\w+\s+){0,3}?(?:prendre|donner)\b|"
+                     r"\bquel(?:le)?s?\s+(?:\w+\s+)?(?:médicament|traitement|remède|comprimé|pommade|sirop)s?\b|"
+                     r"\bwhat\s+(?:\w+\s+){0,4}?(?:take|give)\b|"
+                     r"\bwhich\s+(?:\w+\s+)?(?:medicines?|medications?|drugs?|tablets?|pills?|treatments?)\b")
+# a medicine asked against an illness the vaccine also names ('welches Medikament gegen Grippe'): treatment, no vaccine
+MEDICINE_AGAINST = r"(?:" + MEDICINE_QUESTION + r")[^.?!]{0,25}?\b(?:gegen|contre|for|against)\b"
+# 'was tun', 'que faire', 'what to do' asked about a symptom or a disorder
+DO_QUESTION = (r"\bwas\s+(?:\w+\s+){0,3}?(?:tun|machen|hilft|helfen)\b|\bque\s+(?:\w+\s+){0,3}?faire\b|"
+               r"\bqu'est-ce\s+qu[ei']\s*(?:\w+\s+){0,3}?faire\b|\bwhat\s+(?:\w+\s+){0,3}?(?:do|helps?)\b")
+_SYMPTOM_WORDS = (r"kopfschmerz\w*|kopfweh|fieber\w*|schmerz\w*|husten|schnupfen|halsweh|halsschmerz\w*|durchfall|übelkeit|"
+           r"erbrechen|blutdruck|ausschlag|juckreiz|verstopfung|sodbrennen|migräne|schlaflos\w*|"
+           r"fièvre|douleur\w*|mal\s+(?:de|à|au|aux)\s+\w+|maux\s+de\s+\w+|toux|rhume|diarrhée|nausée\w*|vomissement\w*|"
+           r"tension|hypertension|éruption|démangeaison\w*|insomnie|constipation|migraine|brûlures?\s+d'estomac|"
+           r"headache|fever|pain|cough|cold|sore\s+throat|diarrh\w*|nausea|vomiting|blood\s+pressure|rash|itch\w*|"
+           r"insomnia|heartburn")
+SYMPTOM = r"\b(?:" + _SYMPTOM_WORDS + r")\b"
+# a symptom after a vaccination ('Schmerzen im Arm nach der Grippeimpfung, was tun?'): an after-care question, but it can
+# also tell a past reaction beside a new request, so it never replaces the verdict
+AFTER_SYMPTOM = (r"\b(?:" + _SYMPTOM_WORDS + r")\b[^.?!]{0,30}?\b(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r"\b|"
+                 r"\b(?:nach|after|après)\s+(?:der|dem|the|la|le|l')?\s*" + _SHOT + r"\b[^.?!]{0,30}?\b(?:" + _SYMPTOM_WORDS + r")\b")
+CONTRACEPTION = (r"\b(?:pille\s+danach|notfallverhütung|notfallkontrazepti\w*|verhütung\w*|pilule\s+du\s+lendemain|"
+                 r"contracepti\w*|morning[- ]after\s+pill)\b")
 # words that ask for the vaccination verdict itself, beside an after-care question
 ELIGIBILITY = (r"\b(?:fällig|empfohlen|empfiehlt|bezahlt|zahlt|kasse|krankenkasse|heute|today|due|recommended|covered|pays?|"
                r"insurance|rembours\w*|recommandé\w*|aujourd'hui|assurance|caisse|braucht|needs?|besoin|soll\w*|should|"
@@ -192,12 +223,16 @@ PERTUSSIS_ANY = (r"(?:" + PERTUSSIS_DOSE[3:-1] + r"|(?:vaccin|rappel|dose)\w*\s+
 # group; the footnote on D01 p30 (to 3.1 k, Covid-19) names "B-Zell-depletierende Therapien" (anti-CD20) and a
 # "Kombinationstherapie verschiedener immunsupprimierender Medikamente" among the treatments causing severe
 # immunosuppression.
-JAK_INHIBITORS = r"tofacitinib\w*|baricitinib\w*|upadacitinib\w*|filgotinib\w*|ruxolitinib\w*"
-B_CELL_DEPLETING = r"rituximab\w*|ocrelizumab\w*|ofatumumab\w*|obinutuzumab\w*"
+# active substances and their Swiss brand names ('nimmt Humira'): a brand is read as its substance, never recommended
+JAK_INHIBITORS = r"tofacitinib\w*|baricitinib\w*|upadacitinib\w*|filgotinib\w*|ruxolitinib\w*|xeljanz|olumiant|rinvoq|jyseleca|jakavi"
+B_CELL_DEPLETING = r"rituximab\w*|ocrelizumab\w*|ofatumumab\w*|obinutuzumab\w*|mabthera|rixathon|truxima|ocrevus|kesimpta|gazyvaro"
 IMMUNOSUPPRESSANT_DRUGS = (r"adalimumab\w*|infliximab\w*|etanercept\w*|étanercept\w*|certolizumab\w*|golimumab\w*|"
                            r"tocilizumab\w*|sarilumab\w*|abatacept\w*|ustekinumab\w*|secukinumab\w*|vedolizumab\w*|"
                            r"mycoph[eé]nol\w*|ciclosporin\w*|cyclosporin\w*|tacrolimus|sirolimus|everolimus|"
                            r"évérolimus|cyclophosphamid\w*|leflunomid\w*|léflunomide|fingolimod\w*|"
+                           r"humira|hyrimoz|amgevita|imraldi|idacio|yuflyma|hulio|remicade|inflectra|remsima|enbrel|benepali|"
+                           r"erelzi|cimzia|simponi|actemra|roactemra|kevzara|orencia|stelara|cosentyx|entyvio|cellcept|"
+                           r"myfortic|sandimmun\w*|prograf|advagraf|envarsus|rapamune|certican|endoxan|arava|gilenya|"
                            + JAK_INHIBITORS + "|" + B_CELL_DEPLETING)
 # definite codes: the words name one code of /api/meta
 CONDITION_WORDS = [
@@ -739,6 +774,8 @@ def _illness_at(t: str, start: int, end: int) -> bool:
     if re.fullmatch(PRODUCTS + r"[\w-]*", t[start:end]):
         return False
     after = t[end:end + 16]
+    if re.match(r"[\s-]{0,2}(?:\w*impf|vakzin|vacc|shot|jab|booster|spritze)", after):
+        return False  # 'after the flu shot', 'nach der Grippe-Impfung': the vaccine, not the illness
     if re.match(r"[- ]?(?:infekt\w*|infektion\w*|erkrank\w*|infection\w*|infected|infizier\w*|positiv\w*|"
                 r"krank\w*|durchgemacht|gehabt|getestet|tested|test\w*|disease|illness|maladie|confirm\w*|bestätigt\w*)", after):
         return True
@@ -750,7 +787,9 @@ def _illness_at(t: str, start: int, end: int) -> bool:
                  t[max(0, start - 70):start]):
         return True
     return bool(re.search(r"(?:bestätigt\w*|confirmed|confirmée?s?|hatte|had|a eu|ai eu|(?:a|ai|avait|as)\s+fait|durchgemacht|überstanden|"
-                          r"nach einer?|nach einem|après (?:une?|le|la)|after (?:an?|the))\s+(?:\w+\s+)?(?:le |la |l')?$", before))
+                          r"nach einer?|nach einem|après (?:une?|le|la)|after (?:an?|the))\s+"
+                          # 'après le vaccin grippe', 'after the shot flu': the word between names the vaccine, not the illness
+                          r"(?:(?!vaccin|impf|shot|jab|rappel|booster|spritze|piq)\w+\s+)?(?:le |la |l')?$", before))
 
 
 # A confirmed COVID-19 infection with its date (D01 p16 and p30: the next dose comes at least six months after it). Read
@@ -1256,7 +1295,22 @@ _BIRTH_NAMED = (r"(?:born|geb\.?|geboren|née?|date de naissance|d\.?o\.?b\.?|da
 # a pregnancy word that states the person's state now (a wish, a plan or a question states nothing)
 _PREG_STATE = r"pregnan\w*|schwanger\w*|enceinte|incinta"
 _PREG_NOT_STATED = (r"(?:werden|become|get|tomber|ob|whether|si|wish|wunsch|souhaite)\s*$", r"\s*(?:werden|zu\s+werden|\?|geplant|planned|prévue?|wish)")
-_PREG_DENIED_AFTER = r"\s*(?:[:,]\s*)?(?:nein|non|no|ausgeschlossen|exclue?|excluded|ruled\s+out)\b"
+_PREG_DENIED_AFTER = r"\s*(?:[:,?]\s*)?(?:nein|non|no|ausgeschlossen|exclue?|excluded|ruled\s+out)\b"
+# 'schwanger? ja', 'enceinte ? oui': a question answered in the text is a statement
+_PREG_CONFIRMED_AFTER = r"\s*[:?]\s*(?:ja|oui|yes)\b"
+
+
+def _preg_wishes(gestation: str) -> list[tuple[int, int]]:
+    """Pregnancy words that state no pregnancy: a wish or plan ('möchte schwanger werden', 'souhaite tomber enceinte',
+    'wants to get pregnant') or an unanswered question ('schwanger?'). An answered question ('schwanger? nein') states."""
+    out = []
+    for pm in re.finditer(_PREG_STATE, gestation):
+        before, after = gestation[max(0, pm.start() - 30):pm.start()], gestation[pm.end():pm.end() + 30]
+        if re.match(_PREG_DENIED_AFTER, after) or re.match(_PREG_CONFIRMED_AFTER, after):
+            continue
+        if re.search(_PREG_NOT_STATED[0], before) or re.match(_PREG_NOT_STATED[1], after):
+            out.append(pm.span())
+    return out
 # subject words without the pregnancy words, to tell a woman from a man
 FEMALE_SUBJECT = FEMALE.replace(r"|schwanger\w*|enceinte|pregnan\w*", "")
 
@@ -1557,9 +1611,11 @@ def extract(question: str) -> dict:
     pertussis_statements = list(_pertussis_statements(t))
     dose_weeks = [(start + w.start(), start + w.end()) for start, _, weeks, _ in pertussis_statements for w in weeks]
     gestation = _mask(_OTHER_PREGNANCY.sub(blank, t), dose_weeks)
+    wishes = _preg_wishes(gestation)
     m = re.search(r"pregnan\w*|schwanger\w*|enceinte|grossesse|\bssw\b|"  # 'SSW' is the pregnancy week
                   r"(?<=\d)\s*sa\b|\b\d{1,2}\s+sa\s*\+|\b\d{1,2}(?:e|ème|eme)\s+semaine\b|"  # '24 SA' (semaines d'aménorrhée)
-                  r"(?:terme|accouchement)\s+prévu|geburtstermin|\bet\s+(?:am|ist|ca\.?)\s+\d|\bdue\s+(?:date|on|in)\b", gestation)
+                  r"(?:terme|accouchement)\s+prévu|geburtstermin|\bet\s+(?:am|ist|ca\.?)\s+\d|\bdue\s+(?:date|on|in)\b",
+                  _mask(gestation, wishes))  # 'möchte schwanger werden' states no pregnancy
     if not m and (re.search(FEMALE, t) or re.search(FEMALE_PRONOUN, t)):
         m = re.search(r"(?<![\d.,/])\d{1,2}\s*\+\s*[0-6](?![\d%]|[.,/]\d)", gestation)  # a woman at '22+6': the gestational age
     due_span = None
@@ -1569,7 +1625,7 @@ def extract(question: str) -> dict:
         stated = {}
         for pm in re.finditer(_PREG_STATE, gestation):
             before, after = gestation[max(0, pm.start() - 30):pm.start()], gestation[pm.end():pm.end() + 30]
-            if re.search(_PREG_NOT_STATED[0], before) or re.match(_PREG_NOT_STATED[1], after):
+            if pm.span() in wishes:
                 continue
             denied = _negated(gestation, pm.start(), pm.end()) or bool(re.match(_PREG_DENIED_AFTER, after))
             # the statement's own words: from the clause start ('nicht schwanger', 'en fait enceinte')
@@ -1580,6 +1636,10 @@ def extract(question: str) -> dict:
             # the 'pregnant' reading the question evaluates
             preg_conflict = {"field": "pregnant", "item": "conflict", "words": [stated[False], stated[True]]}
             neg = False
+        elif stated:
+            # one polarity stated ('möchte schwanger werden, nicht schwanger', 'schwanger? nein'): that statement decides,
+            # not the first pregnancy word
+            neg = not next(iter(stated))
         patient["pregnant"] = not neg
         ev["pregnant"] = span(m)
         gestation = NUMBER_WORD_RX.sub(lambda x: str(NUMBER_WORDS[x.group(1)]).ljust(len(x.group(1))), gestation)
@@ -2559,7 +2619,8 @@ def extract(question: str) -> dict:
             ev["pertussis_this_pregnancy"] = ev["history"][dose] if dose < len(ev.get("history", [])) else hist[dose]["product"]
     basic = r"(?:grundimmunisierung|grundserie|basic (?:series|immuni[sz]ation|vaccination)|primary series|primovaccination|vaccination de base|série de base)"
     full = r"(vollständig\w*|complete|complète|komplett\w*|full|entière)"
-    m = re.search(basic + r"[\s:=-]*(?:\w+[\s:]+){0,2}?(un|in|not |nicht |pas )?" + full, t) or \
+    # 'vaccination de base contre le tétanos complète': three words between
+    m = re.search(basic + r"[\s:=-]*(?:\w+[\s:]+){0,3}?(un|in|not |nicht |pas )?" + full, t) or \
         re.search(r"(un|in|not |nicht |pas )?" + full + r"\s+(?:\w+\s+){0,1}?" + basic, t) or \
         re.search(r"(nicht |not |pas |un)?(?:vollständig\s+)?grundimmunisiert", t)
     other_vacc = "|".join(rx for rx, _ in OUT_OF_SCOPE.values()) + "|" + "|".join(
@@ -2623,12 +2684,31 @@ def extract(question: str) -> dict:
     recognised = bool(vaccines or oos or patient or general or not t.strip())
     # a question about something else than the eight vaccines: a medicine, or what to do after a vaccination
     off_topic = None
-    care = re.search(AFTERCARE, t_all)
-    other = re.search(OTHER_TOPIC, t_all)
+    cares = list(re.finditer(AFTERCARE, t_all))
+    if vaccines or general:
+        cares += list(re.finditer(AFTERCARE_THEN, t_all))
+    symptoms = list(re.finditer(AFTER_SYMPTOM, t_all))
+    cares += symptoms
+    care = next((c for c in sorted(cares, key=lambda c: c.start())
+                 if not (_SIDE_EFFECT.match(c.group()) and (_negated(t_all, c.start(), c.end())
+                                                            or re.match(_NONE_AFTER, t_all[c.end():c.end() + 30])))), None)
+    other = (re.search(OTHER_TOPIC, t_all) or re.search(MEDICINE_QUESTION, t_all) or re.search(CONTRACEPTION, t_all)
+             or (re.search(DO_QUESTION, t_all) and re.search(SYMPTOM, t_all)))
     if care:
-        rest = t_all[:care.start()] + " " * (care.end() - care.start()) + t_all[care.end():]
-        off_topic = {"kind": "aftercare", "words": span(care), "only": not re.search(ELIGIBILITY, rest)}
-    elif other and not vaccines and not oos and not general and not hist:
+        # the after-care answer alone only when nothing outside the after-care words asks about a vaccine: a vaccine
+        # named elsewhere keeps its verdict and gets the after-care line beside it
+        end = care.end()
+        if re.search(r"(?:impfung|spritze|shot|jab|vaccin\w*|vaccination)$", care.group()):
+            # 'après le vaccin grippe', 'after the shot against flu': the vaccine named right after the shot is its name
+            end += len(re.match(r"(?:\s+(?:contre|gegen|against|for)?\s*(?:la\s+|le\s+|l'|die\s+|the\s+)?[\w-]+)?",
+                                t_all[end:]).group())
+        rest = _mask(t_all, [(care.start(), end)])
+        asks_vaccine = re.search(ELIGIBILITY, rest) or re.search(GENERAL_VACCINE, rest) or any(
+            re.search(r"(?<![\w-])" + re.escape(w) + GERMAN_SUFFIX + r"(?![\w])", rest)
+            for ws in VACCINE_WORDS.values() for w in ws)
+        off_topic = {"kind": "aftercare", "words": span(care), "only": not asks_vaccine and care not in symptoms}
+    elif other and not oos and not general and not hist and (
+            not vaccines or (other.re.pattern == MEDICINE_QUESTION and re.search(MEDICINE_AGAINST, t_all))):
         off_topic = {"kind": "not_vaccination", "words": span(other), "only": True}
     permission = re.search(PERMISSION_QUESTION, t_all)
     if permission and (re.search(MALE, t_all) or re.search(FEMALE, t_all) or re.search(FIRST_PERSON, t_all)):
@@ -2713,7 +2793,9 @@ def _ask(req: dict, table=None) -> dict:
     if x["out_of_scope"] and not x["vaccines"] and not req.get("vaccines"):
         return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": None, "answer": oos_line}
     if x.get("outside_switzerland") and not patient.get("canton"):
-        return {"language": lang, "read": x, "recognised": True, "missing": ["canton"], "decision": None,
+        # no 'missing': the counter shows a canton request in place of the answer, and the answer already says to give
+        # the pharmacy's Swiss canton
+        return {"language": lang, "read": x, "recognised": True, "missing": [], "decision": None,
                 "answer": "\n".join(s for s in (text("ask_liechtenstein", lang), oos_line) if s)}
     if off and off["kind"] == "aftercare":
         oos_line = "\n".join(s for s in (oos_line, text("ask_aftercare", lang)) if s)

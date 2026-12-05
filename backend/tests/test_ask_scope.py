@@ -123,14 +123,19 @@ def test_after_care_beside_an_eligibility_question_adds_a_line(synth_table):
 @pytest.mark.parametrize("q,lang", [("Frau, 66, wohnt in Schaan in Liechtenstein, möchte die Grippeimpfung.", "de"),
                                     ("Femme de 66 ans, Schaan (FL), vaccin contre la grippe ?", "fr")])
 def test_liechtenstein_says_the_table_covers_the_26_cantons(synth_table, q, lang):
+    # missing is empty: with missing ['canton'] the counter shows only the canton picker and hides this answer (the
+    # answer itself asks for the pharmacy's Swiss canton)
     r = _ask(q, synth_table, lang)
-    assert r["decision"] is None and r["missing"] == ["canton"]
+    assert r["decision"] is None and r["missing"] == []
     assert "26" in r["answer"] and r["read"]["outside_switzerland"]
 
 
 def test_pointer_quotes_are_verbatim_on_their_page():
     cites = {c for _, cs in OOS_POINTER.values() for c in cs}
     assert cites
+    if quotes.pages("D01") is None:
+        # without pdftotext or the data pack the checker returns 'skipped' for every quote: report a skip, not a pass
+        pytest.skip("no source text (pdftotext or DATAPACK_DIR missing)")
     for c in cites:
         ok, why = quotes.check(c)
         assert ok, (c.page, c.quote, why)

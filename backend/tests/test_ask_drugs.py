@@ -58,3 +58,25 @@ def test_two_different_immunosuppressants_are_a_combination_therapy(q):
 
 def test_one_drug_named_twice_is_no_combination():
     assert "immunodeficiency" not in extract("Frau 60, Bern, nimmt Adalimumab, seit 2020 Adalimumab, Grippe?")["patient"]
+
+
+@pytest.mark.parametrize("template,lang", [("Frau 60, Luzern, nimmt {d}, FSME?", "de"),
+                                           ("Femme 60 ans, Lucerne, sous {d}, vaccin FSME ?", "fr"),
+                                           ("Frau 70, Zürich, nimmt {d}, Gürtelrose?", "de")])
+@pytest.mark.parametrize("brand,substance", [("Humira", "adalimumab"), ("Remicade", "infliximab"),
+                                             ("Xeljanz", "tofacitinib"), ("Mabthera", "rituximab")])
+def test_brand_names_read_as_their_substance(synth_table, template, lang, brand, substance):
+    def run(d):
+        r = ask({"question": template.format(d=d), "language": lang}, synth_table)
+        return r["read"]["patient"], [(v["vaccine"], v["status"]) for v in r["decision"]["vaccines"]]
+    assert run(brand) == run(substance)
+    assert "immunosuppressive_therapy" in run(brand)[0]["conditions"]
+
+
+@pytest.mark.parametrize("q,lang", [
+    ("Femme 50 ans, Genève, vaccination de base contre le tétanos complète, rappel ?", "fr"),
+    ("Frau 50, Genf, Grundimmunisierung gegen Tetanus vollständig, Auffrischung?", "de"),
+])
+def test_tetanus_basic_series_named_with_its_vaccine_is_read(synth_table, q, lang):
+    from navigator.ask import extract
+    assert extract(q)["patient"].get("dt_basic_complete") is True

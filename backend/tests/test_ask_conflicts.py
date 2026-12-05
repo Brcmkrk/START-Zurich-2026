@@ -88,3 +88,34 @@ def test_a_year_that_starts_before_the_birth_is_counted_from_the_birth():
     x = extract("Frau, geboren 01.06.1990, Basel, letzte Tetanusimpfung 1990, Grundimmunisierung vollständig")
     assert x["patient"]["history"][0]["date"] == "1990-06-01"
     assert x["dates"] == [(0, "1990-06-01", "1990-12-31")]
+
+
+@pytest.mark.parametrize("q,lang", [
+    ("Frau 30, Zürich, möchte schwanger werden, nicht schwanger, Grippe?", "de"),
+    ("Frau 30, Zürich, schwanger? nein. Grippe?", "de"),
+    ("Femme 30 ans, Genève, souhaite tomber enceinte, pas enceinte actuellement, grippe ?", "fr"),
+    ("Femme 30 ans, Genève, enceinte ? non. Grippe ?", "fr"),
+    ("Woman 30, Zurich, wants to get pregnant, not pregnant now, flu?", "en"),
+])
+def test_a_wish_or_answered_question_is_not_a_pregnancy(synth_table, q, lang):
+    r = ask({"question": q, "language": lang}, synth_table)
+    assert r["read"]["patient"].get("pregnant") is False
+
+
+@pytest.mark.parametrize("q,lang", [
+    ("Frau 30, Zürich, möchte schwanger werden. Grippe?", "de"),
+    ("Femme 30 ans, Genève, souhaite tomber enceinte. Grippe ?", "fr"),
+])
+def test_a_wish_alone_leaves_pregnancy_unread(synth_table, q, lang):
+    r = ask({"question": q, "language": lang}, synth_table)
+    assert "pregnant" not in r["read"]["patient"]
+
+
+@pytest.mark.parametrize("q,lang", [
+    ("Frau 30, Zürich, schwanger? ja, 20. Woche. Grippe?", "de"),
+    ("Frau 30, Zürich, 24. SSW, Grippe?", "de"),
+    ("Femme 30 ans, Genève, enceinte de 20 semaines, grippe ?", "fr"),
+])
+def test_a_stated_pregnancy_is_still_read(synth_table, q, lang):
+    r = ask({"question": q, "language": lang}, synth_table)
+    assert r["read"]["patient"].get("pregnant") is True
