@@ -1254,7 +1254,7 @@ test.describe('the product as the booklet gives it (pneumococcal type)', () => {
     await expect(card.getByText(/Bei Pneumokokken entscheidet der Impfstofftyp/)).toBeVisible();
     await product.fill('PCV20');
     // the card with its product field and hint stays inside the screen, phone included
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    await noHorizontalScroll(page, 'check card with the product field');
     // the card itself (the answers behind it are dimmed while an entry waits, which is checked elsewhere), once the
     // rail has faded in: mid-fade its white text is measured against a lighter blue
     await page.locator('.cx-rail').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
