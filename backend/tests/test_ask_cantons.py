@@ -54,6 +54,8 @@ def test_a_ticino_resident_elsewhere_gets_the_risk_area_line(pack_table):
 
 @pytest.mark.parametrize("q,lang,canton,vaccine", [
     ("Ab welchem Alter darf eine Apotheke im Kanton Thurgau gegen Gürtelrose impfen?", "de", "TG", "herpes_zoster"),
+    ("Ab welchem Alter kann man sich in einer Apotheke im Kanton Thurgau gegen Gürtelrose impfen lassen?", "de", "TG",
+     "herpes_zoster"),
     ("Dès quel âge une pharmacie du canton de Thurgovie peut-elle vacciner contre le zona ?", "fr", "TG", "herpes_zoster"),
     ("From what age may a pharmacy in canton Thurgau give the shingles vaccine?", "en", "TG", "herpes_zoster"),
     ("À partir de quel âge une pharmacie à Genève peut-elle vacciner contre la grippe ?", "fr", "GE", "influenza"),

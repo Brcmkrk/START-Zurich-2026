@@ -67,15 +67,15 @@ def test_other_vaccine_points_to_a_doctor(synth_table):
 
 
 @pytest.mark.parametrize("q,lang", [
-    ("Welche Impfungen braucht ein 30-jähriger Mann aus Zürich vor einer Reise nach Thailand?", "de"),
-    ("Quels vaccins pour un homme de 30 ans de Zurich avant un voyage en Thaïlande ?", "fr"),
-    ("Which vaccines does a 30-year-old man from Zurich need before a trip to Thailand?", "en"),
+    ("Ein Mann (33) aus Basel fliegt im März nach Vietnam: welche Impfungen soll er machen?", "de"),
+    ("Homme de 33 ans de Bâle qui part au Vietnam en mars : quels vaccins faire ?", "fr"),
+    ("A 33-year-old man from Basel is flying to Vietnam in March. Which vaccines should he get?", "en"),
 ])
 def test_trip_abroad_is_not_the_eight_vaccine_screen(synth_table, q, lang):
     r = _ask(q, synth_table, lang)
     assert r["decision"] is None
     item = r["read"]["out_of_scope"][0]
-    assert item["vaccine"] == "travel_vaccines" and "tha" in item["words"].lower()
+    assert item["vaccine"] == "travel_vaccines" and "viet" in item["words"].lower()
     assert "www.healthytravel.ch" in r["answer"]
 
 
@@ -95,8 +95,8 @@ def test_a_swiss_holiday_or_no_trip_is_no_travel_item(synth_table, q):
 
 
 @pytest.mark.parametrize("q,lang", [
-    ("Paracetamol Dosierung für eine 70-jährige Frau aus Zürich?", "de"),
-    ("Posologie du paracétamol pour une femme de 70 ans de Zurich ?", "fr"),
+    ("Wie hoch ist die Ibuprofen-Dosierung für eine Patientin von 68 Jahren aus Luzern?", "de"),
+    ("Quelle posologie d'ibuprofène pour une patiente de 68 ans de Lucerne ?", "fr"),
 ])
 def test_medicine_question_is_not_a_vaccination_answer(synth_table, q, lang):
     r = _ask(q, synth_table, lang)
@@ -105,8 +105,8 @@ def test_medicine_question_is_not_a_vaccination_answer(synth_table, q, lang):
 
 
 @pytest.mark.parametrize("q,lang", [
-    ("Mann 70, Zürich, darf er nach der Grippeimpfung Sport machen?", "de"),
-    ("Homme 70 ans, Zurich, peut-il faire du sport après le vaccin contre la grippe ?", "fr"),
+    ("Frau 64 aus Thun: darf sie nach der Grippeimpfung Sport treiben?", "de"),
+    ("Femme de 64 ans, Thoune : peut-elle faire du sport après le vaccin grippe ?", "fr"),
 ])
 def test_after_care_alone_is_not_the_eligibility_verdict(synth_table, q, lang):
     r = _ask(q, synth_table, lang)
@@ -120,8 +120,8 @@ def test_after_care_beside_an_eligibility_question_adds_a_line(synth_table):
     assert T["ask_aftercare"][0] in r["answer"]
 
 
-@pytest.mark.parametrize("q,lang", [("70-jähriger Mann aus Vaduz, Liechtenstein, Grippeimpfung?", "de"),
-                                    ("Homme de 70 ans de Vaduz (FL), vaccin grippe ?", "fr")])
+@pytest.mark.parametrize("q,lang", [("Frau, 66, wohnt in Schaan in Liechtenstein, möchte die Grippeimpfung.", "de"),
+                                    ("Femme de 66 ans, Schaan (FL), vaccin contre la grippe ?", "fr")])
 def test_liechtenstein_says_the_table_covers_the_26_cantons(synth_table, q, lang):
     r = _ask(q, synth_table, lang)
     assert r["decision"] is None and r["missing"] == ["canton"]

@@ -142,16 +142,19 @@ OOS_POINTER = {
     "chikungunya": ("travel", _D01_TRAVEL), "travel_vaccines": ("travel", _D01_TRAVEL),
     "mpox": ("doctor", []),
 }
-# a trip abroad named without a vaccine ('vor einer Reise nach Thailand'): one travel item, never the eight
-TRAVEL = r"\b(?:reise\w*|auslandreise\w*|voyage\w*|voyager|travel\w*|trips?|ferien|vacances|urlaub|holidays?|vacation)\b"
+# a trip abroad named without a vaccine ('fliegt nächste Woche nach Peru'): one travel item, never the eight
+TRAVEL = (r"\b(?:reise\w*|auslandreise\w*|voyage\w*|voyager|travel\w*|trips?|ferien|vacances|urlaub|holidays?|vacation|"
+          r"flieg\w*|fliegt|reist|(?<!à )(?<!de ma )(?<!de sa )(?<!de ta )(?<!d'une )(?<!pour )part|partir|flying|flies|fly)\b")
 ABROAD = r"\b(?:ausland\w*|(?:à|a) l'étranger|abroad|overseas|tropen\w*|tropiques|tropics|fernreise\w*)\b"
 TRAVEL_TO = (r"\s+(?:[\w'-]+\s+){0,3}?(?:nach|in|im|ins|en|au|aux|to|vers|à)\s+(?:die\s+|den\s+|der\s+|the\s+|la\s+|le\s+|les\s+|l')?"
              r"([a-zà-ÿ][a-zà-ÿ'-]+)")
+TRAVEL_TO_ONE = (r"(?<![\w'-])(?:nach|in|im|ins|en|au|aux|to|vers|à)\s+(?:die\s+|den\s+|der\s+|the\s+|la\s+|le\s+|les\s+|l')?"
+                 r"([a-zà-ÿ][a-zà-ÿ'-]+)")
 _NOT_A_PLACE = {"hause", "haus", "home", "maison", "der", "die", "das", "ein", "eine", "the", "a", "une", "un"}
 # a question about something other than vaccination: medicines and their dosing
 OTHER_TOPIC = (r"\b(?:dosierung\w*|dosage|posologie|paracetamol|paracétamol|ibuprofen|ibuprofène|aspirin\w*|antibiotik\w*|"
                r"antibiotique\w*|antibiotics?|schmerzmittel\w*|painkillers?|antidouleur\w*|tablette\w*|comprimés?|pills?)\b")
-# after-care ('darf er nach der Grippeimpfung Sport machen', 'effets secondaires'): not in the data of this tool
+# after-care ('Sauna am Abend nach der Impfung?', 'effets secondaires'): not in the data of this tool
 _SHOT = r"(?:[\w-]*(?:impfung|spritze)|(?:\w+\s+)?(?:shot|jab|vaccin\w*|vaccination))"
 _CARE = r"(?:sport\w*|alkohol|alcool|alcohol|duschen|douche|shower|sauna|baden|joggen|jogging|exercise|training|trinken|boire|drink\w*)"
 AFTERCARE = (r"\b(?:nebenwirkung\w*|impfreaktion\w*|effets?\s+(?:secondaires?|indésirables?)|side[- ]effects?|"
@@ -184,9 +187,11 @@ PERTUSSIS_DOSE = r"(?:boostrix(?:[- ]polio)?|dtpa(?:-ipv)?|tdap(?:-ipv)?|adacel(
 PERTUSSIS_ANY = (r"(?:" + PERTUSSIS_DOSE[3:-1] + r"|(?:vaccin|rappel|dose)\w*\s+(?:contre\s+la\s+|de\s+|anti-?)?coqueluche|"
                  r"keuchhusten\w*(?:impf\w*|booster|auffrisch\w*|spritze)|keuchhusten\b(?=(?:[^.;!?]|(?<=\d)\.(?=\d)){0,60}\b(?:geimpft|verabreicht|erhalten|bekommen)\b)|"
                  r"vaccin\w*\s+(?:contre\s+la\s+)?coqueluche|(?:pertussis|whooping\s+cough)\s+(?:vaccin\w*|jab|shot|booster|dose))")
-# immunosuppressants named by their active substance. D01 p24 (3.1 h, herpes zoster) puts JAK inhibitors among the
+# immunosuppressants named by their active substance. D01 p24 (3.1 d, herpes zoster) puts JAK inhibitors among the
 # severely immunosuppressed and "Personen unter Biologika, Azathioprin, niedrig dosiertem Methotrexat" in the lower
-# group; D01 p30 (3.1 l) counts B-cell depleting therapies (anti-CD20) as treatments causing severe immunosuppression.
+# group; the footnote on D01 p30 (to 3.1 k, Covid-19) names "B-Zell-depletierende Therapien" (anti-CD20) and a
+# "Kombinationstherapie verschiedener immunsupprimierender Medikamente" among the treatments causing severe
+# immunosuppression.
 JAK_INHIBITORS = r"tofacitinib\w*|baricitinib\w*|upadacitinib\w*|filgotinib\w*|ruxolitinib\w*"
 B_CELL_DEPLETING = r"rituximab\w*|ocrelizumab\w*|ofatumumab\w*|obinutuzumab\w*"
 IMMUNOSUPPRESSANT_DRUGS = (r"adalimumab\w*|infliximab\w*|etanercept\w*|étanercept\w*|certolizumab\w*|golimumab\w*|"
@@ -405,7 +410,7 @@ HEALTHY = (r"(?<!wieder )(?<!again )\b(?:healthy|gsund\w*|gesund(?:e[rsnm]?)?|en
            r"(?:aucune|pas de|sans) (?:autre )?maladie(?:s)?(?: chroniques?)?|"
            r"sans antécédents?(?: (?:médicaux|particuliers|notables|pathologiques))?(?!\s+(?:de\s+|d')?vacc)|"
            r"no (?:relevant |significant )?(?:past )?medical history|no pre-?existing conditions?)\b")
-MALE = r"\b(?:mann|herr|vater|sohn|bruder|grossvater|grossvater|opa|ehemann|homme|monsieur|père|fils|frère|grand-père|mari|man|male|father|son|brother|grandfather|husband|gentleman)\b"
+MALE = r"\b(?:mann|herr|vater|sohn|bruder|grossvater|grossvater|opa|ehemann|homme|monsieur|père|fils|frère|grand-père|mari|(?<!kann )(?<!darf )(?<!muss )(?<!soll )(?<!sollte )(?<!wann )(?<!wie )(?<!wo )(?<!ob )(?<!was )(?<!wenn )(?<!dass )man(?!\s+(?:sich|das|die|den|dem|es|noch|auch|nicht|im|bei|ab|eine?[nmrs]?|mit|nach|vor|hier|jetzt|heute|schon|gegen|bereits)\b)|male|father|son|brother|grandfather|husband|gentleman)\b"
 FEMALE = (r"\b(?:frau|patientin|mutter|tochter|schwester|grossmutter|oma|ehefrau|femme|madame|patiente|mère|fille|sœur|"
           r"soeur|grand-mère|woman|female|mother|daughter|sister|grandmother|wife|lady|schwanger\w*|enceinte|pregnan\w*)\b")
 # pronouns: German "er/ihn/ihm", French "il" (not the impersonal "il y a", "il faut", "il est possible"), English
@@ -1332,7 +1337,7 @@ def extract(question: str) -> dict:
         other_people.append((0, proxy.end()))
     t_rel = _mask(_relative_sentences(t), other_people)
     fact_conflicts = []
-    # two different birth dates of the person ('geboren 12.03.1980 ... geboren am 4.5.1990'): a stated age that fits only
+    # two different birth dates of the person ('geb. 02.02.1971 ... laut Karte geboren am 03.02.1975'): a stated age that fits only
     # one of them decides; otherwise neither is read and the pharmacist is asked which is right
     births = _birth_candidates(t, t_rel)
     birth_conflict = False
@@ -1497,14 +1502,21 @@ def extract(question: str) -> dict:
             if re.fullmatch(ABROAD, tm.group()):
                 trip = (tm.start(), tm.end())
                 break
-            dest = re.match(TRAVEL_TO, t[tm.end():tm.end() + 70])
-            if dest:
+            # the first place word after the travel word, skipping a month ('fliegt im März nach Vietnam')
+            tail = re.split(r"[.;!?]", t[tm.end():tm.end() + 70])[0]
+            for dest in re.finditer(TRAVEL_TO_ONE, tail):
+                if len(tail[:dest.start()].split()) > 4:
+                    break
                 a, b = tm.end() + dest.start(1), tm.end() + dest.end(1)
                 word = dest.group(1)
+                if re.fullmatch(MONTH_RX, word):
+                    continue
                 upper = (question if same else t)[a:a + 1].isupper()
                 if upper and word not in _HOME_NAMES and word not in _NOT_A_PLACE:
                     trip = (tm.start(), b)
-                    break
+                break
+            if trip:
+                break
         if trip:
             words = (question if same else t)[trip[0]:trip[1]].strip()
             oos.append({"vaccine": "travel_vaccines", "words": words, "pointer": _pointer("travel_vaccines")})
@@ -1564,7 +1576,7 @@ def extract(question: str) -> dict:
             a = max(max(gestation.rfind(c, 0, pm.start()) for c in ",;.:!?") + 1, pm.start() - 40)
             stated.setdefault(not denied, (question if same else t)[a:pm.end()].strip())
         if len(stated) == 2:
-            # 'nicht schwanger. Korrektur: doch schwanger, 20. Woche': read neither; the week and due date are kept for
+            # 'zuerst nicht schwanger, dann doch schwanger in Woche 15': read neither; the week and due date are kept for
             # the 'pregnant' reading the question evaluates
             preg_conflict = {"field": "pregnant", "item": "conflict", "words": [stated[False], stated[True]]}
             neg = False
@@ -1828,6 +1840,16 @@ def extract(question: str) -> dict:
         days = int(duration) * (28 if unit.startswith("m") else 7 if unit.startswith(("w", "s")) else 1)
         if float(amount.replace(",", ".")) > 20 and days > 14:
             high = sustained_prednisone
+    # two different immunosuppressants together are a combination therapy (D01 p30 footnote): severe
+    if not high:
+        named = {}
+        for dm in re.finditer(r"\b(?:" + IMMUNOSUPPRESSANT_DRUGS + r"|methotrex\w*|méthotrex\w*|\bmtx\b|azathioprin\w*)", t):
+            if not _negated(t, dm.start(), dm.end()):
+                g = dm.group().replace("é", "e")
+                named.setdefault("methotr" if g == "mtx" else g[:7].replace("ciclosp", "cyclosp"), dm)
+        if len(named) >= 2:
+            first, last = min(m.start() for m in named.values()), max(m.end() for m in named.values())
+            high = re.compile(re.escape(t[first:last])).search(t, first)
     if high and any(c in conds for c in ("immunosuppressive_therapy", "autoimmune_immunosuppressed")):
         patient["immunodeficiency"] = "severe"
         ev["immunodeficiency"] = span(high)
@@ -2153,7 +2175,7 @@ def extract(question: str) -> dict:
                 r"(?:(?:zuletzt|zletscht|im|in|en|am|on|le|vom|du|erhalten|bekommen|reçu\w*|received)\s+)*")
     bare_ordinal = (r"\s*(?:(?:und|and|et|puis|dann|then)\s+)?(?:die\s+|the\s+|la\s+|le\s+)?(?:zweite\w*|dritte\w*|vierte\w*|"
                     r"deuxième|seconde?|troisième|quatrième|second|third|fourth|[2-4]\.|[2-4](?:e|ème|nd|rd|th))\s+"
-                    r"(?:(?:am|le|on|im|en|in|vom|du)\b|\d)")
+                    r"(?:(?:dosis|dose|shot|jab|injection|impfung|spritze)\s+)?(?:(?:am|le|on|im|en|in|vom|du)\b|\d)")
     same_day = re.compile(r"\b(?:am selben tag|am gleichen tag|le même jour|on the same day|that same day)\b")
     dose_sentence = re.compile(r"(?:[^.;!?]|(?<=\d)\.(?=\d|\s*(?:" + MONTH_RX +
                                r"|dosis\b|dose\b|impfung\b|spritze\b|teilimpfung\b)))+")
@@ -2545,7 +2567,7 @@ def extract(question: str) -> dict:
     if m and re.search(r"(?:" + other_vacc + r")[\w-]*[\s:-]*$", t[max(0, m.start() - 30):m.start()]):
         m = None  # the basic series of another vaccine
     if m and re.search(r"(?:" + other_vacc + r")", m.group()):
-        m = None  # 'primovaccination FSME complète', 'Grundimmunisierung FSME vollständig'
+        m = None  # 'Grundimmunisierung FSME vollständig', 'vaccination de base FSME complète'
     if m:
         patient["dt_basic_complete"] = not (m.group(1) or "").strip()
         ev["dt_basic_complete"] = span(m)

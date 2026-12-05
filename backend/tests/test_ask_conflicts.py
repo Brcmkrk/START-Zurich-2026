@@ -13,8 +13,8 @@ def _q(r):
 
 
 @pytest.mark.parametrize("q,lang", [
-    ("Frau 30, Basel, nicht schwanger. Korrektur: sie ist doch schwanger, 20. Woche. Grippe?", "de"),
-    ("Femme 30 ans, Bâle, pas enceinte, en fait enceinte de 20 semaines, grippe ?", "fr"),
+    ("Patientin 27, Olten, zuerst nicht schwanger. Dann: sie ist doch schwanger, in der 18. Woche. Grippeimpfung?", "de"),
+    ("Patiente de 27 ans, Neuchâtel, pas enceinte selon la fiche, mais enceinte de 18 semaines selon elle, vaccin grippe ?", "fr"),
 ])
 def test_pregnant_and_not_pregnant_is_asked_never_chosen(synth_table, q, lang):
     r = ask({"question": q, "language": lang}, synth_table)
@@ -29,14 +29,14 @@ def test_pregnant_and_not_pregnant_is_asked_never_chosen(synth_table, q, lang):
 
 
 def test_the_pharmacists_answer_closes_the_pregnancy_conflict(synth_table):
-    q = "Frau 30, Basel, nicht schwanger. Korrektur: sie ist doch schwanger, 20. Woche. Grippe?"
-    r = ask({"question": q, "patient": {"pregnant": True, "pregnancy_week": 20}}, synth_table)
+    q = "Patientin 27, Olten, zuerst nicht schwanger. Dann: sie ist doch schwanger, in der 18. Woche. Grippeimpfung?"
+    r = ask({"question": q, "patient": {"pregnant": True, "pregnancy_week": 18}}, synth_table)
     assert _q(r).get("field") != "pregnant"
     assert r["decision"]["vaccines"][0]["recommended"]["value"] == "recommended"
 
 
-@pytest.mark.parametrize("q,lang", [("Mann 45, schwanger, Basel, Keuchhusten?", "de"),
-                                    ("Homme 45 ans, enceinte, Bâle, coqueluche ?", "fr")])
+@pytest.mark.parametrize("q,lang", [("Herr 52 aus Aarau, schwanger laut Formular, Impfung gegen Keuchhusten?", "de"),
+                                    ("Monsieur de 52 ans, Aarau, enceinte selon le formulaire, vaccin coqueluche ?", "fr")])
 def test_pregnancy_stated_for_a_man_is_asked(synth_table, q, lang):
     r = ask({"question": q, "language": lang}, synth_table)
     assert "pregnant" not in r["read"]["patient"]
@@ -44,13 +44,13 @@ def test_pregnancy_stated_for_a_man_is_asked(synth_table, q, lang):
 
 
 def test_a_conflict_that_changes_nothing_is_still_said(pack_table):
-    r = ask({"question": "Frau 70, Neuenburg, nicht schwanger, Korrektur: doch schwanger. Pneumokokken?"}, pack_table)
+    r = ask({"question": "Patientin 71 aus Neuenburg, laut Fiche nicht schwanger, im Gespräch: doch schwanger. Pneumokokken?"}, pack_table)
     assert _q(r).get("field") != "pregnant"
-    assert "Der Text widerspricht sich (nicht schwanger / doch schwanger)" in r["answer"]
+    assert "Der Text widerspricht sich (laut Fiche nicht schwanger / doch schwanger)" in r["answer"]
 
 
-@pytest.mark.parametrize("q,lang", [("Frau, geboren 12.03.1980, Basel, geboren am 4.5.1990, Grippe?", "de"),
-                                    ("Femme née le 12.03.1980, Bâle, née le 04.05.1990, grippe ?", "fr")])
+@pytest.mark.parametrize("q,lang", [("Frau aus Chur, geb. 12.03.1980; im Formular steht geboren am 04.05.1990. Grippeimpfung?", "de"),
+                                    ("Femme de Coire, née le 12.03.1980 ; le formulaire indique née le 04.05.1990. Vaccin grippe ?", "fr")])
 def test_two_birth_dates_ask_which_one(synth_table, q, lang):
     r = ask({"question": q, "language": lang}, synth_table)
     assert "birth_date" not in r["read"]["patient"]
@@ -63,7 +63,7 @@ def test_two_birth_dates_ask_which_one(synth_table, q, lang):
 
 
 def test_a_stated_age_picks_one_of_two_birth_dates():
-    x = extract("Frau 46, geboren 12.03.1980, Basel, geboren am 4.5.1990, Grippe?")
+    x = extract("Frau, 46 Jahre, aus Chur, geb. 12.03.1980; im Formular steht geboren am 04.05.1990. Grippeimpfung?")
     assert x["patient"]["birth_date"] == "1980-03-12"
     assert not [o for o in x["open"] if o.get("item") == "conflict"]
 

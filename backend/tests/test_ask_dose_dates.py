@@ -10,12 +10,12 @@ from navigator.ask import ask, extract
 
 
 @pytest.mark.parametrize("q", [
-    "35-jährige Frau aus Sion, FSME: erste Dosis am 1. Oktober 2026, zweite am 1. November 2026. Wann die dritte?",
-    "35-jährige Frau aus Sion, FSME-Dosen am 01.10.2026 und 01.11.2026. Wann die dritte?",
-    "Femme de 35 ans de Sion, pas enceinte. FSME : doses le 01.10.2026 et le 01.11.2026. Quand la troisième ?",
-    "Femme de 35 ans de Sion, FSME : première dose le 1er octobre 2026, deuxième le 1er novembre 2026. Quand la troisième ?",
-    "Woman, 35, from Sion, TBE: first dose on 1 October 2026, second on 1 November 2026. When is the third?",
-    "Woman, 35, Sion, TBE doses on 01.10.2026 and 01.11.2026. Third dose when?",
+    "Frau, 42, wohnt in Martigny. FSME-Impfung: erste Dosis am 1. Oktober 2026, zweite Dosis am 1. November 2026. Wann ist die dritte fällig?",
+    "Frau 42 aus Martigny, FSME geimpft am 01.10.2026 und am 01.11.2026, wann folgt die dritte Dosis?",
+    "Femme, 42 ans, Martigny, pas enceinte. Vaccin FSME : injections le 01.10.2026 et le 01.11.2026. Date de la troisième ?",
+    "Femme de 42 ans à Martigny, FSME : 1re dose le 1er octobre 2026, 2e dose le 1er novembre 2026. Et la troisième ?",
+    "Woman aged 42 in Martigny, TBE: first dose on 1 October 2026, second dose on 1 November 2026. When is the third due?",
+    "Woman 42, Martigny, TBE doses on 01.10.2026 and 01.11.2026. When is dose three?",
 ])
 def test_two_dates_are_two_doses_and_the_third_follows_the_schedule(synth_table, q):
     r = ask({"question": q, "patient": {"immunodeficiency": "none"}}, synth_table)
