@@ -10,7 +10,6 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { SYNTHETIC_SCENARIOS } from '../src/features/evidence-lens/fixtures/syntheticBooklet';
 import {
   answerEssential,
   birthDate,
@@ -29,7 +28,19 @@ import {
 } from './support';
 
 const L: Locale = 'en-CH';
-const scenario = (situation: string) => SYNTHETIC_SCENARIOS.find((s) => s.situation === situation)!;
+/**
+ * The demo entries of the synthetic page (src/features/evidence-lens/fixtures/syntheticBooklet.ts, SYNTHETIC_SCENARIOS),
+ * written out here because the e2e typecheck does not include the app's module graph.
+ */
+const SCENARIOS = {
+  field: { original_vaccine_name: 'Boostrix Polio', dose_annotation: '1/2' },
+  multiple: { original_vaccine_name: 'Encepur N', dose_annotation: '1/3' },
+  record: { original_vaccine_name: 'Td-pur', dose_annotation: '2/2' },
+  page: { original_vaccine_name: 'FSME-Immun CC', dose_annotation: '2/3' },
+  missing: { original_vaccine_name: 'Revaxis', dose_annotation: '1/1' },
+  manual: { original_vaccine_name: 'Ticovac', dose_annotation: '3/3' },
+} as const;
+const scenario = (situation: keyof typeof SCENARIOS) => SCENARIOS[situation];
 
 async function loadLensDemo(page: Page) {
   const s2 = step(page, 2);
@@ -56,10 +67,11 @@ const fieldItem = (panel: Locator, field: string) => panel.getByRole('listitem')
  */
 async function expectAligned(page: Page, overlay: Locator) {
   const stageBox = (await stage(page).boundingBox())!;
-  const { x, y, w, h, vw, vh } = await overlay.evaluate((el) => {
+  const { x, y, w, h, vw, vh } = await overlay.evaluate((node) => {
+    const el = node as unknown as SVGGraphicsElement;
     const svg = el.ownerSVGElement!;
     const [, , vw0, vh0] = svg.getAttribute('viewBox')!.split(/\s+/).map(Number);
-    const r = (el as SVGGraphicsElement).getBBox();
+    const r = el.getBBox();
     return { x: r.x, y: r.y, w: r.width, h: r.height, vw: vw0!, vh: vh0! };
   });
   const box = (await overlay.boundingBox())!;
