@@ -69,6 +69,9 @@ export function EvidenceSheet({ decision, selection, rowLabel, onClose }: Props)
     if (!selection && d.open) d.close();
   }, [selection]);
 
+  // The bottom sheet's extra page room never outlives the sheet.
+  useEffect(() => () => document.documentElement.classList.remove('cx-sheet-low'), []);
+
   const v = selection ? decision.vaccines.find((x) => x.vaccine === selection.vaccine) : undefined;
   const isCalc = selection?.row === 'calc';
   const verdict =

@@ -164,8 +164,9 @@ export function CounterPage({ onNavigate }: { onNavigate?: (v: View) => void }) 
                 placeholder={t('askPlaceholder')}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  // Return sends, Shift+Return adds a line; never while an IME is composing.
-                  if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+                  // Return sends, Shift+Return adds a line; never while an IME is composing (Safari reports the
+                  // composition's closing Enter with keyCode 229 and isComposing false).
+                  if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
                   e.preventDefault();
                   if (draft.trim() && !s.busy) void submit(draft);
                 }}
