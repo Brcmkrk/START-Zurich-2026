@@ -3,8 +3,8 @@
 Standard library only, so the logic is testable without audio. The field reader is the engine's own (POST /api/ask,
 through eval/voice_score.py VoiceAdapter); this module adds only what a phone turn needs on top of it:
 - answers to the engine's question ("Nein", "Ja, den hab ich") mapped to that question's options,
-- a fact the caller already volunteered for that question ("keine Immunschwäche"),
-- an age fallback for "ich bin 55." without "Jahre",
+- backups for older reader builds: a fact volunteered before the question ("keine Immunschwäche") and an age
+  without "Jahre" ("ich bin 55."); the reader's own value always wins,
 - redaction of names and ID numbers before any text leaves this process.
 The engine decides; this module never invents a verdict (docs/VOICE.md, docs/PHONE_TEST_SCRIPT.md).
 """
@@ -13,7 +13,8 @@ from __future__ import annotations
 import re
 
 # Facts this loop tracks and sends (every unknown one as null); never name, birth date or free text.
-PATIENT_KEYS = ("canton", "age_years", "pregnant", "immunodeficiency", "conditions", "vaccination_record_available")
+PATIENT_KEYS = ("canton", "age_years", "pregnant", "immunodeficiency", "immunodeficiency_present", "conditions",
+                "vaccination_record_available")
 VACCINES = ("influenza", "covid19", "tbe", "herpes_zoster", "dtp_booster", "pneumococcal", "meningococcal_acwy", "rsv")
 
 TEXT = {
@@ -104,6 +105,37 @@ ID_CUE = (r"(?:versichert\w*nummer|versicherungsnummer|ahv[- ]?nummer|kartennumm
 LONG_NUMBER = r"\d[\d .'/-]{3,}\d"  # 756.000.123, 12.03.1971: never an age
 AGE_RX = (r"(?:\bich bin|\bbin|\bj'ai|\bi am|\bi'm|\baged?)\s+(\d{1,3})\b(?!\s*(?:mal|fois|times|dosen|doses)\b)",
           r"\b(\d{1,3})\s*(?:jahre|jährig|ans|years|yo)\b")
+
+
+UNITS_DE = {"ein": 1, "eins": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8,
+            "neun": 9}
+TENS_DE = {"zwanzig": 20, "dreissig": 30, "dreißig": 30, "vierzig": 40, "fünfzig": 50, "sechzig": 60, "siebzig": 70,
+           "achtzig": 80, "neunzig": 90}
+TEENS_DE = {"zehn": 10, "elf": 11, "zwölf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16,
+            "siebzehn": 17, "achtzehn": 18, "neunzehn": 19}
+UNITS_FR = {"un": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9}
+TENS_FR = {"vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60}
+
+
+def numbers(text: str, lang: str) -> str:
+    """Spoken two-digit numbers -> digits, before any reading. Whisper on telephone audio writes German
+    'fünfundfünfzig' as '5 und 50' (cem's measurement, #58); left alone, the reader takes that as age 5."""
+    def alt(d):
+        return "|".join(sorted(d, key=len, reverse=True))
+    if lang == "de":
+        unit, ten = rf"(\d|{alt(UNITS_DE)})", rf"([2-9]0|{alt(TENS_DE)})"
+        val = {**UNITS_DE, **TENS_DE, **TEENS_DE}
+        num = lambda w: int(w) if w.isdigit() else val[w.lower()]  # noqa: E731
+        text = re.sub(rf"(?<![\w.,]){unit}\s*und\s*(?:\.\.\.|…|-)", "…", text, flags=re.IGNORECASE)  # cut off
+        text = re.sub(rf"(?<![\w.,]){unit}\s*und\s*{ten}\b", lambda m: str(num(m[1]) + num(m[2])), text,
+                      flags=re.IGNORECASE)
+        text = re.sub(rf"\b({alt(TEENS_DE)}|{alt(TENS_DE)})\b", lambda m: str(num(m[1])), text, flags=re.IGNORECASE)
+    elif lang == "fr":
+        def fr(m):
+            return str(TENS_FR[m[1].lower()] + (UNITS_FR[m[3].lower()] if m[3] else 1 if m[2] else 0))
+        text = re.sub(rf"\b({alt(TENS_FR)})(?:([- ]et[- ]un)|[- ]({alt(UNITS_FR)}))?\b", fr, text,
+                      flags=re.IGNORECASE)
+    return text
 
 
 def words(text: str) -> list:
@@ -240,7 +272,7 @@ class Call:
 
     def hear(self, text: str) -> tuple:
         """Update the fields from one utterance. Returns (notes for the Operator, removed personal data?)."""
-        clean, removed = redact(text)
+        clean, removed = redact(numbers(text, self.lang))
         self.heard.append(clean)
         notes = []
         try:
@@ -271,6 +303,9 @@ class Call:
                 self.patient[q["field"]] = got[0]
             else:
                 notes.append(f"no clear answer to '{q['field']}': Operator sets it or Enter to ask again")
+        if "immunosuppressive_therapy" in (self.patient["conditions"] or []) and self.patient["immunodeficiency"] == "none":
+            notes.append("immunosuppressive therapy heard but immunodeficiency=none: set immunodeficiency=moderate "
+                         "or severe")
         if removed:
             notes.append("name / ID number removed from the text before reading")
         return notes, removed

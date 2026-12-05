@@ -1,7 +1,7 @@
 """parse -> decide -> reply logic of the phone loop, with a fake reader and a fake engine (stdlib unittest)."""
 import unittest
 
-from voice.dialogue import Call, ages, answer, readback, redact, volunteered
+from voice.dialogue import Call, ages, answer, numbers, readback, redact, volunteered
 
 IMMUNO_Q = {"field": "immunodeficiency", "text": "Hat die Person eine Immunschwäche ...?",
             "options": [{"value": "none", "label": "Nein"}, {"value": "moderate", "label": "Ja (z. B. Methotrexat)"},
@@ -85,6 +85,14 @@ class Parsing(unittest.TestCase):
     def test_age_restart_gives_one_age(self):
         self.assertEqual(ages("Ich bin fünfund... nein, Moment: ich bin 55."), [55])
 
+    def test_telephone_whisper_numbers_become_55(self):
+        # Whisper small on 8 kHz audio writes "fünfundfünfzig" as "5 und 50" (#58)
+        for said in ("Ich bin 5 und 50.", "ich bin fünf und fünfzig", "Ich bin fünfundfünfzig Jahre alt", "ich bin 55"):
+            self.assertEqual(ages(numbers(said, "de")), [55], said)
+        self.assertEqual(ages(numbers("ich bin 5 und 60", "de")), [65])
+        self.assertEqual(ages(numbers("J'ai cinquante-cinq ans.", "fr")), [55])
+        self.assertEqual(numbers("meine Nummer ist 756 und 000", "de"), "meine Nummer ist 756 und 000")
+
     def test_two_ages_are_both_reported(self):
         self.assertEqual(ages("Ich bin 55, nein 65 Jahre alt"), [55, 65])
 
@@ -130,6 +138,11 @@ class Dialogue(unittest.TestCase):
         self.assertIn("über den Arzt", io.said[3])
         self.assertEqual([r["patient"]["immunodeficiency"] for r in engine.requests], [None, "none", "moderate"])
         self.assertEqual(io.said[-1], "Danke für Ihren Anruf. Auf Wiederhören.")
+
+    def test_5_und_50_reaches_engine_as_55(self):
+        _, _, engine, reader = call(["Gürtelrose. Ich bin 5 und 50.", "Nein.", ""])
+        self.assertEqual(engine.requests[0]["patient"]["age_years"], 55)
+        self.assertIn("55", reader.texts[0])  # the reader gets the normalised text, never "5 und 50"
 
     def test_operator_correction_reaches_engine(self):
         _, io, engine, _ = call(["Gürtelrose, ich bin 55.", "Ich nehme ein Rheumamittel.", ""],

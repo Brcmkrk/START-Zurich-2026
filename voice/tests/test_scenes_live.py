@@ -50,8 +50,11 @@ class Scenes(unittest.TestCase):
     def test_scene_a_flu_67(self):
         c, io = run("de", "ZH", ["Ja, grüezi. Ähm, ich hätte gern die Grippeimpfung. Ich bin 67 Jahre alt. Und ich hab "
                                  "keine Immunschwäche, nichts.", "Ja, den hab ich.", ""])
-        questions = [r["question"]["field"] for r in c.results if r.get("question")]
-        self.assertEqual(questions, ["immunodeficiency", "vaccination_record_available"])
+        # "keine Immunschwäche" is read up front (by the engine's reader, or the volunteered() backup): the only
+        # question spoken is the booklet one.
+        self.assertEqual(c.results[-1]["question"], None)
+        self.assertEqual(c.patient["immunodeficiency"], "none")
+        self.assertFalse(any("Immunschwäche" in s for s in io.said[1:]))
         self.assertEqual(io.said[1], "Danke. Eine Frage, die die Antwort ändert: Liegt ein Impfausweis vor?")
         self.assertEqual(c.results[-1]["vaccines"][0]["status"], "due_now")
         self.assertEqual(verdict(c.results[-1], "influenza"),
@@ -72,6 +75,13 @@ class Scenes(unittest.TestCase):
         self.assertEqual(after_c["vaccines"][0]["status"], "doctor_needed")
         self.assertTrue(io.said[3].startswith("Danke, das ändert die Antwort."))
         print("\nB+C:", *io.said[1:], sep="\n  ")
+
+    def test_scene_b_telephone_transcript(self):
+        """What Whisper small wrote for scene B on 8 kHz audio (#58): '5 und 50' must still give 55 and B."""
+        c, _ = run("de", "ZH", ["Grüezi. Es geht um die, ähm, Gürtelrose. Ich bin 5 und... nein, Moment, ich bin "
+                                "5 und 50.", "Nein. Nein, nichts.", ""])
+        self.assertEqual(c.results[0]["vaccines"][0]["status"], "info_missing")
+        self.assertEqual(verdict(c.results[-1], "herpes_zoster"), B)
 
     def test_scene_c_operator_sets_moderate(self):
         """The script's Operator path: the Operator sets immunodeficiency=moderate on the confirm screen."""

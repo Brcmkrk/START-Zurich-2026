@@ -1,19 +1,24 @@
 """Audio for the phone loop: capture (WASAPI loopback or mic) with an energy VAD, faster-whisper STT, Piper TTS.
 
-Nothing here opens a network connection: Whisper loads from a local folder with HF_HUB_OFFLINE=1, Piper runs as a
-separate local process (it is GPL-3.0: never imported) and writes raw PCM to our stdin pipe. Caller audio stays in
+Nothing here talks to another host: Whisper loads from a local folder with HF_HUB_OFFLINE=1, Piper runs as a
+separate local process (it is GPL-3.0: never imported) bound to 127.0.0.1. Caller audio stays in
 memory; nothing is written to disk.
 """
 from __future__ import annotations
 
+import atexit
+import io
 import json
 import os
 import subprocess
 import sys
 import time
+import urllib.request
+import wave
 from pathlib import Path
 
 os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["NO_PROXY"] = "127.0.0.1,localhost"  # local calls never go through a proxy
 
 import numpy as np  # noqa: E402
 import soundcard as sc  # noqa: E402
@@ -80,25 +85,40 @@ class Whisper:
 
 
 class Piper:
-    """Piper TTS as a child process: text on stdin, 16-bit mono PCM on stdout."""
+    """Piper TTS as its own local process (GPL-3.0, never imported): `python -m piper.http_server` on 127.0.0.1,
+    started once so the voice loads once; each reply is one POST /synthesize answered with a WAV."""
 
-    def __init__(self, lang: str, voice_dir: Path = MODELS / "voices"):
+    def __init__(self, lang: str, voice_dir: Path = MODELS / "voices", port: int = 5055):
         name = VOICES.get(lang)
         if name is None:
             raise SystemExit(f"no Piper voice chosen for '{lang}' (licence-checked voices: de, fr)")
-        self.model = Path(voice_dir) / f"{name}.onnx"
-        if not self.model.exists():
-            raise SystemExit(f"Piper voice missing: {self.model} (see voice/README.md)")
-        cfg = json.loads(Path(f"{self.model}.json").read_text(encoding="utf-8"))
-        self.rate = int(cfg["audio"]["sample_rate"])
-        self.cmd = [sys.executable, "-m", "piper", "-m", str(self.model), "--output-raw"]
+        model = Path(voice_dir) / f"{name}.onnx"
+        if not model.exists():
+            raise SystemExit(f"Piper voice missing: {model} (see voice/README.md)")
+        self.url = f"http://127.0.0.1:{port}"
+        env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+        self.proc = subprocess.Popen([sys.executable, "-m", "piper.http_server", "-m", str(model), "--host",
+                                      "127.0.0.1", "--port", str(port), "--data-dir", str(voice_dir)],
+                                     env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        atexit.register(self.proc.terminate)
+        for _ in range(120):  # wait up to 30 s for the voice to load
+            if self.proc.poll() is not None:
+                raise SystemExit("piper did not start: " + self.proc.stderr.read().decode("utf-8", "replace")[-400:])
+            try:
+                urllib.request.urlopen(self.url + "/health", timeout=1).read()
+                break
+            except OSError:
+                time.sleep(0.25)
+        else:
+            raise SystemExit(f"piper did not answer on {self.url}")
+        self("ok")  # the first synthesis is slow (about 10 s here): pay it before the call, not on the first reply
 
     def __call__(self, text: str):
-        env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
-        p = subprocess.run(self.cmd, input=text.encode("utf-8"), capture_output=True, env=env, timeout=60)
-        if p.returncode != 0 or not p.stdout:
-            raise RuntimeError(f"piper failed: {p.stderr.decode('utf-8', 'replace')[-300:]}")
-        return np.frombuffer(p.stdout, dtype="<i2").astype(np.float32) / 32768.0
+        req = urllib.request.Request(self.url + "/synthesize", data=json.dumps({"text": text}).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=60) as r, wave.open(io.BytesIO(r.read())) as w:
+            self.rate = w.getframerate()
+            return np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768.0
 
 
 def play(speaker, audio, rate: int):
