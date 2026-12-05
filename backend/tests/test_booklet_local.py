@@ -91,6 +91,8 @@ def test_a_host_that_resolves_off_this_machine_is_refused_at_request_time(monkey
 @pytest.mark.parametrize("box, want", [
     ([0.1, 0.2, 0.5, 0.1], {"x": 0.1, "y": 0.2, "w": 0.5, "h": 0.1}),
     ([0.1, 0.2, 1.5, 0.1], dict.fromkeys("xywh", 0.0)),
+    ([0, 0, 1.00005, 1], {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}),
+    ([1, 0, 0.1, 0.1], dict.fromkeys("xywh", 0.0)),
     ([-0.1, 0.2, 0.5, 0.1], dict.fromkeys("xywh", 0.0)),
     ([120, 340, 200, 40], dict.fromkeys("xywh", 0.0)),
     ([0.1, 0.2, 0, 0.1], dict.fromkeys("xywh", 0.0)),

@@ -327,9 +327,10 @@ def _crop(box) -> dict:
         x, y, w, h = (float(v) for v in (list(box or []) + [0, 0, 0, 0])[:4])
     except (TypeError, ValueError):
         return dict.fromkeys("xywh", 0.0)
-    if not (0 <= x <= 1 and 0 <= y <= 1 and 0 < w and 0 < h and x + w <= 1.0001 and y + h <= 1.0001):
+    if not (0 <= x < 1 and 0 <= y < 1 and 0 < w and 0 < h and x + w <= 1.0001 and y + h <= 1.0001):
         return dict.fromkeys("xywh", 0.0)
-    return {"x": x, "y": y, "w": w, "h": h}
+    # an edge past 1 by rounding only is pulled back onto the image, so every returned box lies within 0..1
+    return {"x": x, "y": y, "w": min(w, 1 - x), "h": min(h, 1 - y)}
 
 
 def entries_from(reads: list[dict], birth: date | None = None) -> dict:
