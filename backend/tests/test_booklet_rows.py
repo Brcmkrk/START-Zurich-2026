@@ -61,7 +61,7 @@ def test_ordinary_rows_are_not_read_as_crossed_out(kw):
 
 
 @pytest.mark.parametrize("note", ["falsche Person", "irrtümlich eingetragen", "storniert", "annulé", "barré",
-                                  "crossed out", "Fehleintrag", "nicht verabreicht", "errore"])
+                                  "crossed off", "Fehleintrag", "nicht verabreicht", "errore"])
 def test_remarks_that_void_the_row_are_read_as_crossed_out(note):
     e = one(row(note=note))
     assert e["unclear"] and e["unclear_reason"].startswith(CROSSED)
