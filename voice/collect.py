@@ -2,21 +2,22 @@
 
 The agent asks what the engine asks (the same questions, in the same order, from POST /api/decide) but reads no
 verdict to the caller. When the engine has no further question the phone can ask, the caller hears that the answers
-were passed to the pharmacy and that the pharmacist will call back. The collected fields, the engine's result and
+were passed to the pharmacy and that the pharmacist will call back, then "anything else?": the call ends on the
+caller's goodbye, on silence or when the caller hangs up, never in the middle of what the caller is saying. The collected fields, the engine's result and
 what is still open go to the call inbox of the monitor server (GET /calls), for the pharmacist's screen.
 
 The inbox entry holds what POST /api/decide gets and nothing else: canton, age in years, vaccine ids, yes/no and
 enum answers. No name, no phone number, no transcript, no audio. The pharmacist finds the number in the pharmacy
 phone's own call list, by the time of the call.
 
-brain.py is not edited: CollectCall overrides two methods of LLMCall (engine_turn, run).
+CollectCall overrides LLMCall.engine_turn, after_answer and run, and confirm (it never waits for the pharmacist).
 """
 from __future__ import annotations
 
 import re
 import time
 
-from voice.brain import LLMCall
+from voice.brain import REPEAT_RX, YES_ONLY_RX, LLMCall
 from voice.dialogue import PATIENT_KEYS, ask_text, volunteered
 from voice.events import CELLS, safe
 
@@ -34,6 +35,12 @@ CLOSING = {
           "zurück.",
     "fr": "Merci. J'ai noté vos réponses et je les ai transmises à la pharmacie. Votre pharmacienne vous "
           "rappellera.",
+}
+# After the closing the caller may still talk: a question gets this, never a verdict (the pharmacist answers it).
+LATER = {
+    "en": "Your pharmacist will answer that when she calls you back.",
+    "de": "Das beantwortet Ihnen die Apothekerin, wenn sie zurückruft.",
+    "fr": "La pharmacienne vous répondra quand elle vous rappellera.",
 }
 
 
@@ -75,9 +82,20 @@ class CollectCall(LLMCall):
                     self.speak(prefix + [("fixed", self.t("question")), ("engine", ask_text(q, self.lang))])
                     return True
             # No question left that the phone can ask (a date, the dose history: the pharmacist asks on the callback).
+            # The call does not end here: the caller may still want to add something. It ends on a goodbye, on
+            # silence or when the caller hangs up.
             self.pending = None
-            self.speak(prefix + [("fixed", CLOSING[self.lang])])
-            return False  # run() says goodbye
+            self.closed = True
+            self.speak(prefix + [("fixed", CLOSING[self.lang]), ("fixed", self.t("anything_else"))])
+            return True
+
+    def after_answer(self, res, intent, low) -> list:
+        """After the closing: no verdict, no cost, no model words. A request to repeat hears the closing again."""
+        if intent == "repeat" or re.search(REPEAT_RX, low):
+            return [("fixed", CLOSING[self.lang]), ("fixed", self.t("anything_else"))]
+        if re.search(YES_ONLY_RX, low):
+            return [("fixed", self.t("what_else"))]
+        return [("fixed", LATER[self.lang]), ("fixed", self.t("anything_else"))]
 
     def run(self):
         """LLMCall.run, plus: a question that gets no answer in time (listen() returns NO_ANSWER) ends the call with
@@ -90,6 +108,9 @@ class CollectCall(LLMCall):
                 text = self.io.listen()
                 if text is None:
                     break
+                if isinstance(text, NoAnswer) and getattr(self, "closed", False):
+                    self.log("no answer after the closing: goodbye")
+                    break  # the callback was already promised: the usual goodbye, the entry is complete as it is
                 if isinstance(text, NoAnswer):
                     self.log("no answer in time: closing the call")
                     self.speak([("fixed", self.t("no_answer"))])
@@ -97,9 +118,9 @@ class CollectCall(LLMCall):
                     return
                 if not text.strip():
                     misses += 1
-                    if self.last is not None or misses >= 3:
+                    if self.done_misses(misses):
                         break
-                    self.speak([("fixed", self.t("repeat"))])
+                    self.speak([("fixed", self.t("anything_else" if self.answered_once() else "repeat"))])
                     continue
                 misses = 0
                 if not self.turn(text):

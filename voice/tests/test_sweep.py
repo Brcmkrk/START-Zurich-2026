@@ -11,7 +11,7 @@ import unittest
 from voice import audio
 from voice.brain import HUMAN_RX, LLMCall
 from voice.collect import CollectCall
-from voice.dialogue import TEXT, numbers, redact
+from voice.dialogue import TEXT, ages, numbers, redact
 from voice.tests.test_brain import CONDITIONS, CostEngine, FakeLLM, ans, call
 from voice.tests.test_dialogue import FakeReader, ScriptIO
 
@@ -160,6 +160,114 @@ class Redaction(unittest.TestCase):
             self.assertTrue(removed, text)
             self.assertNotIn("born", clean)
             self.assertNotRegex(clean, r"March|1958")
+
+
+class ReviewFixes(unittest.TestCase):
+    """Review of the sweep fixes: counts, percentages and time spans are no age; tens merge only for one age; more ways
+    to ask for a person; and the call no longer says goodbye while the caller is still talking."""
+
+    def test_a_denied_count_is_no_age_correction(self):
+        for lang, line, want in (
+                ("de", "Ich bin 72 und hatte keine 2 Impfungen, sondern 3.", None),
+                ("de", "Ich bin 72. Ich hatte nicht 3 Dosen, nur 2.", None),
+                ("en", "I'm 72, I had not 2 doses but 3 doses.", None),
+                ("en", "I'm 72 and I'm not 100% sure, maybe 2 doses.", None),
+                ("fr", "J'ai 72 ans, pas 2 fois mais 3 fois.", None),
+                ("de", "Ich bin 72, nicht 62, und hatte schon 2 Impfungen.", 72),
+                ("en", "I'm not 62 but 72 years old, and I've had diabetes for 3 years.", 72),
+                ("fr", "J'ai 72 ans, pas 62, et j'ai eu 2 doses.", 72),
+                ("de", "Entschuldigung, 70 Jahre, seit 5 Jahren krank.", 70),
+                ("de", "Es geht um Gürtelrose. Ich bin 55, nein 65.", 65),
+                ("en", "I am 55, no, 65.", 65),
+                ("fr", "J'ai 55 ans, non, 65.", 65)):
+            self.assertEqual(llm_call(lang).corrected_age(redact(numbers(line, lang))[0]), want, line)
+
+    def test_a_hundred_percent_is_no_age(self):
+        for lang, line in (("en", "Sorry, I'm 72 and I'm a hundred percent sure."),
+                           ("en", "Actually I'm 72, I've had it a hundred times."),
+                           ("fr", "En fait j'ai 72 ans et je suis sûr à cent pour cent."),
+                           ("de", "Ich meine, ich bin 72, hundert Prozent sicher.")):
+            clean = numbers(line, lang)
+            self.assertEqual((ages(clean), llm_call(lang).corrected_age(clean)), ([72], 72), line)
+
+    def test_a_time_span_is_no_second_age(self):
+        for lang, line in (("fr", "J'ai 72 ans, ma dernière dose il y a dix ans."),
+                           ("fr", "J'ai soixante-douze ans, depuis quinze ans je fume."),
+                           ("en", "I'm 72, my last shot was 10 years ago.")):
+            self.assertEqual(ages(numbers(line, lang)), [72], line)
+
+    def test_tens_merge_only_for_one_age(self):
+        for lang, line, want in (("de", "Ich bin 80, 84 ist mein Mann.", [80]),
+                                 ("en", "I'm seventy, seventy-five next year", [70]),
+                                 ("de", "Ich bin 60, 65 werde ich bald", [60]),
+                                 ("fr", "j'ai cinquante, cinquante-cinq ans.", [55])):
+            self.assertEqual(ages(numbers(line, lang)), want, line)
+        self.assertEqual(numbers("zéro septante-neuf, cinquante, cinquante-cinq, vingt, vingt-deux", "fr"),
+                         "zéro 79, 50, 55, 20, 22")
+
+    def test_more_ways_to_ask_for_a_person(self):
+        for line in ("Est-ce que je peux parler au pharmacien ?", "passez-moi le pharmacien", "je veux un humain",
+                     "Ich möchte mit der Apothekerin sprechen", "Verbinden Sie mich mit einem Mitarbeiter",
+                     "Ich möchte mit jemand reden", "Ist da ein Mensch?", "Can I get a pharmacist on the phone",
+                     "I want a real pharmacist", "put me through to the pharmacy"):
+            self.assertRegex(line.lower(), HUMAN_RX)
+        for line in ("Should I talk to the pharmacist about the shingles vaccine?", "Ist da eine Gebühr?"):
+            self.assertNotRegex(line.lower(), HUMAN_RX)
+
+    def test_goodbye_words_inside_an_answer_do_not_end_the_call(self):
+        first = {"de": "Grüezi, es geht um die Gürtelrose.", "en": "Hello, it is about shingles.",
+                 "fr": "Bonjour, c'est pour le zona."}
+        for lang, line in (("de", "Ich weiß nichts mehr genau, ich glaube ich bin 70."),
+                           ("en", "That's all I know, I'm about 70 I think."),
+                           ("fr", "C'est tout ce que je sais, j'ai 70 ans.")):
+            c, io, engine, _ = call([first[lang], line, ""], [ans("Danke.", vaccines=["herpes_zoster"]),
+                                                              ans("Danke.", age_years=70)], lang=lang)
+            self.assertTrue(engine.requests, line)  # the call went on to the engine
+            self.assertEqual(engine.requests[0]["patient"]["age_years"], 70, line)
+            self.assertNotEqual(io.said[2], TEXT[lang]["bye"], line)
+
+    def test_a_bare_goodbye_still_ends_the_call(self):
+        for lang, line in (("de", "Nein danke, das wär's."), ("en", "No thanks, that's all."),
+                           ("fr", "Non merci, c'est tout."), ("de", "Auf Wiederhören.")):
+            c, io, engine, _ = call([line, "Gürtelrose, ich bin 55."], [ans("Danke.")], lang=lang)
+            self.assertEqual(io.said[-1], TEXT[lang]["bye"], line)
+            self.assertEqual(engine.requests, [], line)  # the next line was never heard
+
+    def test_one_empty_turn_after_the_answer_does_not_end_the_call(self):
+        c, io, _, _ = call(["Gürtelrose, ich bin 55 Jahre alt.", "Nein.", "", "Was kostet das?", "", ""],
+                           [ans("Danke.", vaccines=["herpes_zoster"], age_years=55),
+                            ans("Danke.", immunodeficiency="none"), ans("", intent="coverage")])
+        self.assertEqual(io.said[3], TEXT["de"]["anything_else"])  # the first empty turn: "anything else?"
+        self.assertIn("Kosten", io.said[4])                          # the caller's next line was heard
+        self.assertEqual(io.said[-2:], [TEXT["de"]["anything_else"], TEXT["de"]["bye"]])
+
+    def test_callback_mode_lets_the_caller_finish(self):
+        from voice.collect import CLOSING, LATER, NO_ANSWER
+        io = ScriptIO(["Gürtelrose, ich bin 55 Jahre alt.", "Nein.", "Ist das für mich möglich?", NO_ANSWER])
+        c = CollectCall("de", "ZH", FakeReader(), CostEngine(), io,
+                        FakeLLM([ans("Danke.", vaccines=["herpes_zoster"], age_years=55),
+                                 ans("Danke.", intent="answer", immunodeficiency="none"),
+                                 ans("Ja, das geht.", intent="unclear")]),
+                        log=lambda s: None, conditions=CONDITIONS)
+        c.run()
+        self.assertEqual(io.said[2], CLOSING["de"] + " " + TEXT["de"]["anything_else"])  # not the end of the call
+        self.assertEqual(io.said[3], LATER["de"] + " " + TEXT["de"]["anything_else"])    # no verdict, no model words
+        self.assertNotIn("nicht empfohlen", " ".join(io.said))
+        self.assertEqual(io.said[-1], TEXT["de"]["bye"])               # silence after the closing: the usual goodbye
+        self.assertFalse(getattr(c, "no_answer", False))
+
+    def test_redaction_gaps(self):
+        for lang, line, gone in (("de", "Frau Neumoser, 72 Jahre", "Neumoser"), ("en", "Mr Neumo Smith", "Smith"),
+                                 ("en", "re-born on 3 May", "May"), ("en", "my number is 079, 123, 45, 67", "123"),
+                                 ("fr", "mon numéro est zéro septante-neuf, cent vingt-trois, quarante-cinq", "79"),
+                                 ("en", "I was born on the twenty-first of May", "May"),
+                                 ("de", "geboren am einundzwanzigsten März neunzehnhundertachtundfünfzig", "März"),
+                                 ("fr", "née le vingt et un mars mille neuf cent cinquante-huit", "mars"),
+                                 ("en", "55 Baker Street", "Baker")):
+            clean, removed = redact(numbers(line, lang))
+            self.assertTrue(removed, line)
+            self.assertNotIn(gone, clean, line)
+        self.assertEqual(redact("Ich bin 72, 75 und 80")[1], False)
 
 
 if __name__ == "__main__":

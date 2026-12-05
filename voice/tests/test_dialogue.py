@@ -1,7 +1,7 @@
 """parse -> decide -> reply logic of the phone loop, with a fake reader and a fake engine (stdlib unittest)."""
 import unittest
 
-from voice.dialogue import Call, ages, answer, first_sentence, numbers, readback, redact, volunteered
+from voice.dialogue import TEXT, Call, ages, answer, first_sentence, numbers, readback, redact, volunteered
 
 IMMUNO_Q = {"field": "immunodeficiency", "text": "Hat die Person eine Immunschwäche ...?",
             "options": [{"value": "none", "label": "Nein"}, {"value": "moderate", "label": "Ja (z. B. Methotrexat)"},
@@ -190,7 +190,9 @@ class Dialogue(unittest.TestCase):
         _, io, engine, _ = call(["Gürtelrose, ich bin 55.", "Ich nehme ein Rheumamittel.", ""],
                                 fixes=[{}, {"immunodeficiency": "moderate"}])
         self.assertEqual(engine.requests[-1]["patient"]["immunodeficiency"], "moderate")
-        self.assertIn("über den Arzt", io.said[-2])
+        self.assertIn("über den Arzt", io.said[-3])
+        # one empty turn after the answer no longer ends the call: "anything else?" first, then the goodbye
+        self.assertEqual(io.said[-2], TEXT["de"]["anything_else"])
 
     def test_nothing_reaches_engine_without_confirm(self):
         _, io, engine, _ = call(["Gürtelrose, ich bin 55."], fixes=[None])  # Operator hangs up at confirm

@@ -47,15 +47,25 @@ VACCINE_WORDS = {
 }
 MEDICINE_WORDS = (r"methotrex|cortison|kortison|prednis|biolog|chemo|transplant|\bhiv\b|dialys|rheuma|jak\b|"
                   r"immunsuppress|immunosuppress|immunsystem|immune system|syst[eè]me immunitaire")
-BYE_WORDS = (r"\bbye\b|goodbye|that'?s all|nothing else|no thanks|tsch[üu]ss|auf wieder|wiederh[öo]ren|"
-             r"das w[äa]r'?s|nichts mehr|nein danke|\bade\b|au revoir|adieu|rien d'autre|non merci|c'est tout")
+# Goodbye words end the call only when the line says nothing else (no new fact, no question, no ask for a person):
+# "Ich weiss nichts mehr genau, ich glaube ich bin 70" and "That's all I know, I'm 70" are answers, not a goodbye.
+BYE_WORDS = r"\bbye\b|goodbye|tsch[üu]ss|auf wieder|wiederh[öo]ren|\bade\b|au revoir|adieu"
+# "Das wär's", "nein danke", "c'est tout": a goodbye only as the whole line (with fillers), never inside a sentence.
+SOFT_BYE = (r"that'?s all|that'?s it|nothing else|no thanks?(?: you)?|das w[äa]r'?s|das ist alles|nichts mehr|"
+            r"nein,? danke|rien d'autre|non,? merci|c'est tout|[çc]a ira|c'est bon")
+BYE_FILLER = (r"okay|ok|gut|also|so|ja|yes|oui|nein|no|non|danke(?: sch[öo]n| vielmals)?|vielen dank|merci(?: beaucoup)?|"
+              r"thanks?(?: you)?|alles klar|d'accord|bon|bien|fine|great|super|perfekt|prima|parfait|then|dann|alors")
 # The caller asks for a person: the fixed pharmacist line, then the call goes on (callback mode promises a callback).
-HUMAN_RX = (r"real (?:person|human)|human being|\ba human\b|(?:speak|talk) (?:to|with) (?:a |an |the )?(?:human|"
-            r"person|someone|somebody|pharmacist|employee|staff|operator)|"
-            r"\b(?:mit|einen?|einer|einem|die|den) (?:echten |richtigen )?(?:menschen?|person|mitarbeiter(?:in)?|"
-            r"apotheker(?:in)?|jemandem)\b[^.?!]{0,30}\b(?:sprechen|reden|verbunden|verbinden)\b|"
-            r"(?:echten|richtigen) (?:menschen|person)|vraie personne|personne r[ée]elle|[êe]tre humain|"
-            r"parler (?:[àa]|avec) (?:quelqu'un|une personne|un humain|une vraie|la pharmacienne|le pharmacien)")
+HUMAN_RX = (r"real (?:person|human|pharmacist)|human being|\ba human\b|(?<!should i )(?<!do i need to )(?<!do i have to )(?:speak|talk) (?:to|with) (?:a |an |the )?"
+            r"(?:real |actual )?(?:human|person|someone|somebody|pharmacist|employee|staff|operator)|"
+            r"\b(?:get|put|connect|transfer) (?:me )?(?:with |to )?(?:a |the )?(?:pharmacist|someone|somebody|human|"
+            r"person)? ?(?:on the (?:phone|line)|through)|"
+            r"\b(?:mit|einen?|einer|einem|die|der|den) (?:echten |richtigen )?(?:menschen?|person|mitarbeiter(?:in)?|"
+            r"apotheker(?:in)?|jemand(?:em)?)\b[^.?!]{0,30}\b(?:sprechen|reden|verbunden|verbinden)\b|"
+            r"verbinden sie mich|ist da (?:jemand|(?:ein|eine) (?:mensch|person))\b|"
+            r"(?:echten|richtigen) (?:menschen|person)|vraie personne|personne r[ée]elle|[êe]tre humain|un humain|"
+            r"parler (?:[àa]|au|avec) (?:quelqu'un|une personne|un humain|une vraie|(?:la |le |un |une )?"
+            r"pharmacien(?:ne)?)|passez-moi|passe-moi")
 # After the official answer: a caller line that is only thanks / no / okay closes the call ("Okay, danke.", "No.").
 CLOSE_RX = (r"^\W*(?:(?:okay|ok|gut|alles klar|super|perfekt|prima|great|fine|good|all right|alright|d'accord|parfait|"
             r"tr[èe]s bien|bon|ah|aha|so|also|nein|no|non|nope)\W+)*(?:danke(?: sch[öo]n| vielmals)?|vielen dank|"
@@ -147,12 +157,29 @@ LANG_WORDS = {
 REPEAT_RX = r"noch ?(?:ein)?mal|wiederhol|repeat|say (?:that|it) again|once more|r[ée]p[ée]t|encore une fois"
 COST_RX = (r"kost|bezahl|zahlt|krankenkass|versicher|kasse|insurance|cover|\bcost|\bpay|price|rembours|assurance|"
            r"co[uû]te?|prix|payer|selbst zahl|for free|gratis|gratuit|franchise")
-# "55, no wait, 65": the last number after a correction cue is the one the caller means.
+# "55, no wait, 65": the last number after a correction cue is the one the caller means. "55, nein 65" / "55, no,
+# 65": a bare no directly before a number is a correction too.
 CORRECTION_RX = (r"no,? wait|nein,? (?:warten|moment)|non,? attendez|\bactually\b|eigentlich|vertan|mistake|correction|"
-                 r"korrektur|en fait|je me suis tromp|ich meine|i mean|je veux dire|\bsorry\b|entschuldigung|pardon")
+                 r"korrektur|en fait|je me suis tromp|ich meine|i mean|je veux dire|\bsorry\b|entschuldigung|pardon|"
+                 r"\b(?:nein|no|non)\b[,.]?\s+(?=\d)")
 # A number the caller denies ("72, nicht 62", "not 62 but 72", "pas 62 ans") is never the corrected one, and the
-# denial is itself a correction. "nein 65" / "non 65" / "no 65" is left out on purpose: there it is the new number.
+# denial of an age-like number is itself a correction. "nein 65" / "non 65" / "no 65" is not a denial: there it is the
+# new number.
 NEGATED_RX = r"\b(?:nicht|kein\w*|not|pas)\s+(?:mehr\s+|plus\s+)?(\d{1,3})\b(?:\s*(?:ans|jahre?|years?)\b)?"
+# A number that counts something or measures a time span is never an age: "2 Impfungen", "3 doses", "100 Prozent",
+# "deux fois", "seit 5 Jahren", "for 3 years", "il y a 10 ans", "10 years ago".
+NOT_AGE_AFTER = (r"\s*(?:%|prozent|percent|per cent|pour ?cent|pour ?100|mal\b|fois\b|times?\b|dos(?:en|es|is|e)\b|"
+                 r"impfung\w*|vaccin\w*|shots?\b|spritz\w*|piq[uû]res?\b|injections?\b|monat\w*|months?\b|mois\b|"
+                 r"wochen?\b|weeks?\b|semaines?\b|tage?n?\b|days?\b|jours?\b|years? ago\b|jahren\b|"
+                 r"\w+ (?:ago|her)\b)")
+NOT_AGE_BEFORE = r"(?:\bseit|\bvor|\bsince|\bfor|\bdepuis|\bil y a|\bpendant|\bduring|\bwährend)\s*$"
+
+
+def age_like(text: str, m) -> bool:
+    """The number of match m (group 1) could be an age: 2-110, not a count, a percentage or a time span."""
+    n = int(m.group(1))
+    return (2 <= n <= 110 and not re.match(NOT_AGE_AFTER, text[m.end(1):], re.IGNORECASE)
+            and not re.search(NOT_AGE_BEFORE, text[:m.start(1)], re.IGNORECASE))
 
 
 def digits(text: str, lang: str) -> set:
@@ -473,12 +500,15 @@ class LLMCall(Call):
 
     def corrected_age(self, clean: str):
         """'55, nein Moment, 65' -> 65; 'ich bin 72, nicht 62' -> 72: the last age-like number after a correction cue
-        that the caller does not deny, else None."""
+        that the caller does not deny, else None. A count, a percentage or a time span is never taken ('nicht 3
+        Dosen, nur 2', 'a hundred percent', 'seit 5 Jahren'), and denying one is no correction."""
         low = clean.lower()
-        if not re.search(CORRECTION_RX, low) and not re.search(NEGATED_RX, low):
+        denied = [m for m in re.finditer(NEGATED_RX, low) if age_like(low, m)]
+        if not re.search(CORRECTION_RX, low) and not denied:
             return None
-        kept = re.sub(NEGATED_RX, " ", low)
-        nums = [int(n) for n in re.findall(r"\b\d{1,3}\b", kept) if 2 <= int(n) <= 110]
+        spans = [m.span() for m in denied]
+        nums = [int(m.group(1)) for m in re.finditer(r"\b(\d{1,3})\b", low)
+                if age_like(low, m) and not any(a <= m.start() < b for a, b in spans)]
         return nums[-1] if nums else None
 
     def matters(self) -> tuple:
@@ -552,15 +582,16 @@ class LLMCall(Call):
         changed = (list(self.vaccines), dict(self.patient)) != before
         answered = bool(self.results) and not self.pending
 
-        # the caller ends the call: our own word lists decide, whatever the model's intent
-        if not self.pending and (re.search(BYE_WORDS, low) or (answered and not changed and re.search(CLOSE_RX, low))):
+        # the caller asks for a person: the fixed pharmacist line, never the model, then the call goes on
+        human = bool(re.search(HUMAN_RX, low))
+        # the caller ends the call: our own word lists decide, whatever the model's intent. Only a line that is a
+        # goodbye and nothing else: a new fact, a question or an ask for a person keeps the call going.
+        if not self.pending and not human and self.says_bye(low, answered, changed):
             if prefix:
                 self.speak(prefix)
             self.log_latency(info)
             return False  # run() says the fixed goodbye
 
-        # the caller asks for a person: the fixed pharmacist line, never the model, then the call goes on
-        human = bool(re.search(HUMAN_RX, low))
         if human:
             prefix = prefix + [("fixed", self.t("off_topic"))]
             info.setdefault("guard", []).append("caller asked for a person: fixed text")
@@ -577,21 +608,7 @@ class LLMCall(Call):
 
         if answered:
             # after the official answer the model says nothing of its own: engine text or a fixed line
-            res = self.results[-1]
-            if intent == "repeat" or re.search(REPEAT_RX, low):
-                parts = [("engine", readback(res, self.lang))]
-            elif intent == "coverage" or re.search(COST_RX, low):
-                parts = [("engine", self.coverage(res) or readback(res, self.lang))]
-            elif re.search(YES_ONLY_RX, low):
-                parts = [("fixed", self.t("what_else"))]
-            elif re.search(ELIGIBLE_RX, low) and not re.search(DETAIL_RX, low):
-                parts = [("engine", readback(res, self.lang))]
-            elif re.search(QUESTION_RX, low):
-                parts = [("fixed", self.t("cannot")), ("fixed", self.t("anything_else"))]
-            elif intent == "off_topic":
-                parts = [("fixed", self.t("off_topic")), ("fixed", self.t("anything_else"))]
-            else:
-                parts = [("fixed", self.t("anything_else"))]
+            parts = self.after_answer(self.results[-1], intent, low)
             self.speak(prefix + parts)
             self.log_latency(info)
             return True
@@ -615,6 +632,36 @@ class LLMCall(Call):
             self.speak(prefix + [("llm", line)])
         self.log_latency(info)
         return True
+
+    @staticmethod
+    def says_bye(low: str, answered: bool, changed: bool) -> bool:
+        """The line is a goodbye and nothing else: 'Auf Wiederhören' / 'bye' anywhere, or a line made only of 'das
+        wär's', 'nein danke', 'c'est tout' and fillers; after the answer also a bare 'okay, danke' / 'no'. Never when
+        the line brought a new fact or asks something."""
+        if changed or "?" in low:
+            return False
+        if re.search(BYE_WORDS, low):
+            return True
+        rest = re.sub(rf"\b(?:{SOFT_BYE})(?!\w)", " ", low)
+        if rest != low and not re.search(r"\w", re.sub(rf"\b(?:{BYE_FILLER})\b", " ", rest)):
+            return True
+        return answered and bool(re.search(CLOSE_RX, low))
+
+    def after_answer(self, res, intent, low) -> list:
+        """What the caller hears after the official answer: engine text or fixed text, never the model."""
+        if intent == "repeat" or re.search(REPEAT_RX, low):
+            return [("engine", readback(res, self.lang))]
+        if intent == "coverage" or re.search(COST_RX, low):
+            return [("engine", self.coverage(res) or readback(res, self.lang))]
+        if re.search(YES_ONLY_RX, low):
+            return [("fixed", self.t("what_else"))]
+        if re.search(ELIGIBLE_RX, low) and not re.search(DETAIL_RX, low):
+            return [("engine", readback(res, self.lang))]
+        if re.search(QUESTION_RX, low):
+            return [("fixed", self.t("cannot")), ("fixed", self.t("anything_else"))]
+        if intent == "off_topic":
+            return [("fixed", self.t("off_topic")), ("fixed", self.t("anything_else"))]
+        return [("fixed", self.t("anything_else"))]
 
     def confirm_turn(self, notes, pause) -> bool:
         """Auto-confirm only when nothing needs the pharmacist (reader and LLM agree on every new fact, and no new
@@ -663,6 +710,14 @@ class LLMCall(Call):
             self.speak(prefix + head + [("engine", readback(res, self.lang))])
             return True
 
+    def answered_once(self) -> bool:
+        return self.last is not None or bool(getattr(self, "closed", False))
+
+    def done_misses(self, misses: int) -> bool:
+        """Empty or unreadable turns before the call ends: 3 before the answer, 2 after it (one empty Whisper turn
+        after the read-back is often a breath or line noise, not the end of the call)."""
+        return misses >= (2 if self.answered_once() else 3)
+
     def log_latency(self, info):
         self.turns.append(info)
         ms = lambda k: "-" if info.get(k) is None else f"{info[k]:.0f} ms"  # noqa: E731
@@ -680,9 +735,9 @@ class LLMCall(Call):
                     break
                 if not text.strip():
                     misses += 1
-                    if self.last is not None or misses >= 3:
+                    if self.done_misses(misses):
                         break
-                    self.speak([("fixed", self.t("repeat"))])
+                    self.speak([("fixed", self.t("anything_else" if self.answered_once() else "repeat"))])
                     continue
                 misses = 0
                 if not self.turn(text):
