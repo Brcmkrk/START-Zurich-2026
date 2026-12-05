@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from navigator.booklet import CROSSED, YEAR_ONLY, entries_from
+from navigator.booklet import CROSSED, YEAR_ONLY, _cancelled, entries_from
 
 
 def row(**kw):
@@ -65,3 +65,65 @@ def test_ordinary_rows_are_not_read_as_crossed_out(kw):
 def test_remarks_that_void_the_row_are_read_as_crossed_out(note):
     e = one(row(note=note))
     assert e["unclear"] and e["unclear_reason"].startswith(CROSSED)
+
+
+STAMPS = ["Cachet du Dr L. Cancellara, Sion", "Stempel Apotheke Biffiger, Visp", "Farmacia Stornetta, Lugano",
+          "Cachet du Dr A. Barré", "Signatur Dr. Huber", "Annulla Apotheke", "Dr. Falschlunger",
+          "Dr méd. Biffi", "Dr. med. R. Rayer", "Prof. Dr. Storno", "Timbro Farmacia Annulli", "Praxis Strickler",
+          "Apotheke Storchen", "Pharmacie Rayé", "Pharmacie Barré, Sion", "Stempel Apotheke Barré, Visp",
+          "Cachet Pharmacie Barré", "Rayé Pharmacie", "Barré Apotheke", "Docteur A. Barré", "Dr.Barré",
+          "Storno-Apotheke Thun", "Dott. Annullo"]
+REMARKS_BY_A_NAME = ["Cachet du Dr A. Barré, annulé", "Dr L. Cancellara: cancelled", "Dr. Huber Storno",
+                     "Dr. Huber, falsch eingetragen", "Stempel ungültig", "Stempel Apotheke Muster, storniert",
+                     "Pharmacie du Lac, barré", "Apotheke Muster: Fehleintrag", "Dr.Barré, gestrichen"]
+REMARK_FORMS = ["durchgestrichen", "ungültig", "Storno", "STORNIERT", "void", "VOID", "annulliert", "annulée",
+                "annullato", "cancelled", "canceled", "cancellato", "biffé", "rayée", "BARRÉ", "faux patient",
+                "wrong patient", "non administré", "non effectué", "par erreur", "sbagliato", "Irrtum", "Fehler",
+                "fehlerhafter Eintrag", "strikethrough", "struck through", "crossed out", "Falscher Eintrag",
+                "nicht geimpft"]
+
+
+@pytest.mark.parametrize("note", STAMPS)
+def test_a_stamp_or_doctor_named_like_a_remark_keeps_a_sure_dose(note):
+    # a sure, legible row whose note is only a stamp or a name stays a dose: a name is no remark
+    e = one(row(date_raw="12.3.19", product_raw="Boostrix Polio", sticker=True, lot="AB12C", note=note))
+    assert (e["unclear"], e["unclear_reason"], e["date"]) == (False, None, "2019-03-12")
+
+
+@pytest.mark.parametrize("note", REMARKS_BY_A_NAME)
+def test_a_remark_beside_a_stamp_or_a_name_still_voids_the_row(note):
+    e = one(row(date_raw="12.3.19", product_raw="Boostrix Polio", sticker=True, lot="AB12C", note=note))
+    assert e["unclear"] and e["unclear_reason"].startswith(CROSSED)
+
+
+@pytest.mark.parametrize("text", REMARK_FORMS)
+def test_every_remark_form_is_still_found(text):
+    assert _cancelled(text)
+
+
+@pytest.mark.parametrize("text", ["Cancellara", "Stornetta", "Biffiger", "Falschlunger", "Cancellieri", "Annulla",
+                                  "Barrett", "Barrière", "Fehraltorf", "Storchen", "Strickhof", "Rayer"])
+def test_a_word_that_only_begins_like_a_remark_is_none(text):
+    assert _cancelled(text) is None
+
+
+# products, notes and names that must never read as a remark; a bare 'Void' or 'Storno' note is a remark and is left out
+ORDINARY = ["Boostrix Polio", "Revaxis", "Td-pur", "Ditanrix", "Infanrix hexa", "Engerix-B 20", "Twinrix 720/20",
+            "FSME-Immun CC", "Encepur N", "Shingrix", "Prevenar 13", "Prevenar 20", "Vaxneuvance", "Arexvy", "Abrysvo",
+            "Menveo", "MenQuadfi", "Nimenrix", "Comirnaty XBB.1.5", "Spikevax", "Nuvaxovid", "Fluarix Tetra",
+            "Influvac Tetra", "Vaxigrip Tetra", "Efluelda", "Stamaril", "Priorix-Tetra", "M-M-RvaxPro", "Varivax",
+            "Gardasil 9", "Rabipur", "Havrix 1440", "Vivotif", "Ixiaro", "Dukoral", "Rappel annuel", "Nachimpfung",
+            "Auffrischimpfung", "2. Dosis", "Booster", "Rappel", "Impfung gut vertragen", "leichte Rötung",
+            "Arzt: Dr. Fehr", "Praxis Strickler", "Annulla Apotheke", "Dr. med. Annuß", "Apotheke Storchen",
+            "Storchen-Apotheke Zürich", "Dr. Falschlunger", "Dr. Cancellieri", "Strickhof", "Lot AB12C", "Ch.-B. 7X91",
+            "Fehraltorf", "Biffiger Apotheke", "Rayé Pharmacie", "Dr Barré"]
+
+
+@pytest.mark.parametrize("text", ORDINARY)
+def test_ordinary_products_notes_and_names_are_no_remark(text):
+    assert _cancelled(text) is None
+
+
+@pytest.mark.parametrize("text", ["Void", "Storno"])
+def test_a_bare_void_or_storno_note_is_a_remark(text):
+    assert _cancelled(text)

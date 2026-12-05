@@ -822,11 +822,35 @@ def _crop(box) -> dict:
     return {"x": x, "y": y, "w": min(w, 1 - x), "h": min(h, 1 - y)}
 
 
-# A row whose own text says it was struck out or entered by mistake ('falscher Patient', 'annulé', 'storniert'): the
+# A row whose own text says it was struck out or entered by mistake ('falsche Person', 'annulé', 'storniert'): the
 # reader often copies that remark into the note and keeps the row, so the remark alone decides it is not a given dose.
-_CANCELLED = re.compile(r"falsch|irrt[üu]m|storn|annul|gestrichen|ung[üu]ltig|\bcrossed|\bstruck|\bstrike|cancel|\bvoid\b"
-                        r"|wrong patient|erreur|\bbarr[ée]|\bray[ée]|\bbiff|\bfehler|fehleintrag|faux patient|nicht verabreicht|nicht geimpft"
-                        r"|non administr|non effectu|errore|sbagliat", re.I)
+# Whole words only, so a name that merely begins like a remark (Cancellara, Stornetta, Biffiger, Falschlunger) is none.
+_CANCELLED = re.compile(r"\bfalsch(?=(?:e[mnrs]?)?\b)|\birrt(?:[üu]|ue)m\w*|\bstorn(?:o|iert\w*|ierung|at[oaie])\b"
+                        r"|\bannul(?:é|ée|és|ées|ation|liert\w*|lierung|lat[oaie]|led)\b|\w*gestrichen\b"
+                        r"|\bung(?:[üu]|ue)ltig\w*|\bcrossed\b|\bstruck\b|\bstrike(?:through|out|d)?\b"
+                        r"|\bcancel(?:l?ed|lation|lat[oaie])?\b|\bvoid\b|\bwrong patient\b|\berreurs?\b"
+                        r"|\bfaux patient\b|\bbarr[ée](?:e|s|es)?\b|\bray[ée](?:e|s|es)?\b|\bbiff(?:[ée](?:e|s|es)?|ure)\b"
+                        r"|\bfehler(?:haft\w*)?\b|\bfehleintrag\w*|\bnicht verabreicht|\bnicht geimpft|\bnon administr"
+                        r"|\bnon effectu|\berror[ei]\b|\bsbagliat[oaie]\b", re.I)
+# The name of a doctor or a pharmacy is no remark, even when it is spelled like one ('Cachet du Dr A. Barré', 'Pharmacie
+# Barré', 'Rayé Pharmacie'), so it is taken out before the search. A remark after the name still counts ('Dr A. Barré,
+# annulé'), and so does one written where a name could follow a stamp word ('Stempel ungültig', 'Dr. Huber Storno').
+_NAME = r"[A-ZÀ-ÖØ-Þ][\w'’-]*"
+_NOT_REMARK = r"(?!(?i:" + _CANCELLED.pattern + r"))"
+_PLACE = r"(?i:apotheke|pharmacie|farmacia|pharmacy)"
+_OF = r"(?:(?:du|de|des|la|le|am|zum|zur|der|di|della|dello)\s+)*"
+_TITLE_NAME = re.compile(r"\b(?:(?i:dr|dre|drs|prof|pd|med|méd|docteur|doktor|dott)(?:\.\s*|\s+))+(?:[A-ZÀ-ÖØ-Þ]\.\s*)*"
+                         + _NAME + r"(?:\s+" + _NOT_REMARK + _NAME + r"){0,2}")
+_PLACE_NAME = re.compile(r"\b(?:" + _PLACE + r"|(?i:praxis|cabinet))\s+" + _OF + _NAME + r"(?:\s+" + _NOT_REMARK + _NAME
+                         + r"){0,2}|\b" + _NAME + r"[\s-]+(?=" + _PLACE + r"\b)")
+_STAMP_NAME = re.compile(r"\b(?i:cachet|stempel|timbro)\s+" + _OF + r"(?:" + _NOT_REMARK + _NAME + r"\s*){1,3}")
+
+
+def _cancelled(text: str) -> re.Match | None:
+    """The remark that voids the row, if its text has one outside a stamp or a doctor's name."""
+    return _CANCELLED.search(_STAMP_NAME.sub(" ", _PLACE_NAME.sub(" ", _TITLE_NAME.sub(" ", text))))
+
+
 # a dose given in the USA is written month first, so 06/05/2019 there is 5 June, not 6 May
 _US = re.compile(r"\bUSA\b|\bU\.\s?S\.|united states|[ée]tats[- ]unis|vereinigte staaten|stati uniti|\bamerica\b"
                  r"|\bamerika\b|\bam[ée]rique\b|new york", re.I)
@@ -898,7 +922,8 @@ def entries_from(reads: list[dict], birth: date | None = None, language: str = "
         if mwhy:
             dates += [d for d in mf if d not in dates]
             why.append(mwhy)
-        hit = _CANCELLED.search(" ".join(str(r.get(k) or "") for r in [row] + matched for k in ("note", "product_raw", "date_raw")))
+        hit = _cancelled(" ".join(str(r.get(k) or "") for r in [row] + matched
+                                    for k in ("note", "product_raw", "date_raw")))
         if hit:
             why.append(f"{CROSSED} ('{hit.group(0)}' is written next to it)")
         name, vacc = _vaccine(row)
