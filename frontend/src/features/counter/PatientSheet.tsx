@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { apiClient } from '../../lib/api/client';
-import type { Decision, VaccineId } from '../../types/api';
+import type { Citation, Decision, VaccineId } from '../../types/api';
 import type { Lang } from './format';
 import { patientBody, type Facts } from './model';
 import { encode, LABELS, longDate, tone } from './patientLink.js';
@@ -109,6 +109,18 @@ const SHEET: Record<Lang, Record<string, string>> = {
   en: { page: 'p.', print: 'Print or PDF', close: 'Close',
     loading: 'Loading in the patient’s language', failed: 'Could not load in this language.' },
 };
+
+/**
+ * The source line under a vaccine: the edition in the sheet's language when the engine sent one (the French plan on a
+ * French sheet, Citation.doc_local), else the cited document itself.
+ */
+export function sourceLine(cite: Citation, word: string, pageWord: string): string {
+  const local = cite.quote_local && cite.doc_local ? cite.doc_local : null;
+  const title = local ? local.title : cite.title;
+  const version = local ? local.version : cite.version;
+  const page = local ? cite.page_local : cite.page;
+  return `${word}: ${title}, ${version}${page ? `, ${pageWord} ${page}` : ''}`;
+}
 
 /**
  * Where the QR code points: the static page shipped with the app (public/p/index.html).
@@ -268,7 +280,7 @@ export function PatientSheet({ open, decision, facts, vaccines, patientLang, onC
                       </div>
                     </dl>
                     <p className="ps-src">
-                      {cite ? `${L.sourceWord}: ${cite.title}, ${cite.version}${cite.page ? `, ${S.page} ${cite.page}` : ''}` : L.source}
+                      {cite ? sourceLine(cite, L.sourceWord, S.page ?? '') : L.source}
                     </p>
                   </article>
                 );

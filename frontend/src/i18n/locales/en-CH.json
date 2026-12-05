@@ -26,7 +26,14 @@
   },
   "footer": {
     "disclaimer": "Hackathon prototype, not an official federal or cantonal service. General information from official sources: the pharmacist decides.",
-    "privacy": "Fictional data. Nothing is stored, nothing leaves the device."
+    "privacy": "Fictional data. Nothing is stored, nothing leaves the device.",
+    "rulesVersion": "Rules version: {{version}}",
+    "sourcesOk_one": "Sources checked at start: {{count}} passage found",
+    "sourcesOk_other": "Sources checked at start: all {{count}} passages found",
+    "sourcesPartial": "Sources partly checked at start: {{checked}} of {{total}} passages",
+    "sourcesUnchecked": "Sources not checked at start",
+    "sourcesChanged_one": "Source changed: {{count}} passage no longer found; the answers that rest on it are held",
+    "sourcesChanged_other": "Source changed: {{count}} passages no longer found; the answers that rest on them are held"
   },
   "common": {
     "optional": "optional",
@@ -1277,7 +1284,9 @@
       "body": "The assessment service supplied no passage for this conclusion, so it is not treated as supported.",
       "bodyFor": "The assessment service supplied no passage for “{{conclusion}}”, so this conclusion is not treated as supported.",
       "verify": "Check the official source under “Reference sources” before relying on it."
-    }
+    },
+    "otherEdition": "Same passage in the German edition",
+    "openOtherEdition": "Open the German edition"
   },
   "calculation": {
     "show": "Show calculation",

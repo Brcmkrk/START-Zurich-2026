@@ -90,6 +90,22 @@ export interface Citation {
   section?: string | null;
   quote: string;
   url?: string;
+  /**
+   * Contract addition (Citation.quote_local, page_local, doc_local): in a French answer, a plan (D01) citation also
+   * carries the same passage verbatim from the French edition of the plan. doc_id, page and quote stay the original's.
+   */
+  quote_local?: string;
+  page_local?: number | null;
+  doc_local?: LocalEdition;
+}
+
+/** The edition a citation's quote_local comes from (contract Citation.doc_local). */
+export interface LocalEdition {
+  doc_id: string;
+  title: string;
+  version: string;
+  publisher?: string;
+  url?: string;
 }
 
 export interface Verdict {
@@ -172,6 +188,8 @@ export interface Decision {
   vaccines: VaccineDecision[];
   coadministration?: Verdict | null;
   disclaimer?: string;
+  /** The data pack's freeze date (contract Decision.dataset_date); null without a pack. */
+  dataset_date?: string | null;
 }
 
 export interface Meta {
@@ -181,6 +199,19 @@ export interface Meta {
   conditions?: Record<string, unknown>[];
   languages?: string[];
   sources?: Citation[];
+  /** Same value as Decision.rules_version: the pack's freeze date and file hash, and the engine version. */
+  rules_version?: string;
+  dataset_date?: string | null;
+  /** Every cited passage checked against the loaded pack once at start (contract Meta.source_check). */
+  source_check?: SourceCheck;
+}
+
+export interface SourceCheck {
+  status: 'ok' | 'partial' | 'changed' | 'unchecked';
+  extractor?: string | null;
+  checked: number;
+  unchecked: number;
+  changed: unknown[];
 }
 
 export interface ApiErrorBody {

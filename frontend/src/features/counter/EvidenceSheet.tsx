@@ -192,25 +192,52 @@ function RuleRef({ refs }: { refs: { id: string; step?: number }[] }) {
   );
 }
 
+/**
+ * One cited passage. In a French answer a plan passage arrives with the same passage from the French edition
+ * (quote_local): that edition leads with its own title, version, page and link, and the original German passage
+ * stays folded beneath it, so the pharmacist reads the source in the answer's language and can still check the original.
+ */
 function CiteCard({ c }: { c: Citation }) {
   const { t } = useTranslation(COUNTER_NS);
-  const where = [c.page != null ? `${t('page')} ${c.page}` : null, c.section].filter(Boolean).join(' · ');
+  const where = (page: number | null | undefined) =>
+    [page != null ? `${t('page')} ${page}` : null, c.section].filter(Boolean).join(' · ');
+  const local = c.quote_local && c.doc_local ? c.doc_local : null;
+  const lead = local
+    ? { title: local.title, version: local.version, page: c.page_local, quote: c.quote_local, url: local.url, lang: 'fr' }
+    : { title: c.title, version: c.version, page: c.page, quote: c.quote, url: c.url, lang: 'de' };
+  const w = where(lead.page);
   return (
     <li className="cx-cite-card">
       <p className="cx-cite-doc">
-        <span className="cx-cite-title">{c.title}</span>
+        <span className="cx-cite-title">{lead.title}</span>
         <span className="cx-cite-meta">
-          {c.version}
-          {where ? ` · ${where}` : ''}
+          {lead.version}
+          {w ? ` · ${w}` : ''}
         </span>
       </p>
-      <blockquote className="cx-quote" lang="de">
-        {c.quote}
+      <blockquote className="cx-quote" lang={lead.lang}>
+        {lead.quote}
       </blockquote>
-      {c.url ? (
-        <a className="cx-link" href={c.url} target="_blank" rel="noreferrer noopener">
+      {lead.url ? (
+        <a className="cx-link" href={lead.url} target="_blank" rel="noreferrer noopener">
           {t('openSource')}
         </a>
+      ) : null}
+      {local ? (
+        <details className="cx-cite-orig">
+          <summary>{t('otherEdition')}</summary>
+          <p className="cx-cite-meta">
+            {[c.title, c.version, where(c.page)].filter(Boolean).join(' · ')}
+          </p>
+          <blockquote className="cx-quote" lang="de">
+            {c.quote}
+          </blockquote>
+          {c.url ? (
+            <a className="cx-link" href={c.url} target="_blank" rel="noreferrer noopener">
+              {t('openOtherEdition')}
+            </a>
+          ) : null}
+        </details>
       ) : null}
     </li>
   );
