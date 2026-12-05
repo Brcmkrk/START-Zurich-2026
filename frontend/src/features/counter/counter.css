@@ -11,28 +11,7 @@
  * tabular figures). No monospace anywhere. Bundled (OFL), nothing is fetched.
  */
 .cx {
-  --bg: #ffffff;
-  --ink: #0b0b0c;
-  --ink-2: #3d4148;
-  --ink-3: #6b7079;
-  --rule: #e3e4e6;
-  --rule-strong: #0b0b0c;
-  --accent: #1455c3;
-  --accent-ink: #0e3f93;
-  --accent-wash: #eef3f9;
-  --yes: #0e7a43;
-  --yes-wash: #ecf6f0;
-  --cond: #945800;
-  --cond-wash: #fdf3e1;
-  --later: #475467;
-  --later-wash: #f2f4f7;
-  --no: #b42318;
-  --no-wash: #fdf0ef;
-  --stop: #98305b;
-  --stop-wash: #f9eef3;
-  --flash: #fff1b8;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-
+  /* tokens: :root in styles/index.css, shared by every view */
   font-family: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
   color: var(--ink);
   font-feature-settings: 'tnum' 1;
@@ -42,11 +21,8 @@
   min-height: calc(100vh - 48px);
 }
 
-/* the counter view owns its page */
-body:has(.cx) {
-  background: var(--bg, #fff);
-}
-body:has(.cx) main {
+/* the counter view is wider than the reading views (the views stay mounted, so test the visible one) */
+main:has(> div:not([hidden]) > .cx) {
   max-width: 1480px;
 }
 
@@ -91,6 +67,36 @@ body:has(.cx) main {
   gap: 4px 20px;
   margin-left: auto;
   flex-wrap: wrap;
+}
+/* the same header above every other view (components/layout/AppHeader) */
+.cx-brand--link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+.cx-badge {
+  border: 1px solid var(--ink);
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+.cx-views-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cx-link[aria-current='page'] {
+  color: var(--accent-ink);
+  font-weight: 700;
+  text-decoration-color: var(--accent);
 }
 .cx-top [role='group'] {
   border: 1px solid var(--ink);

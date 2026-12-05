@@ -123,6 +123,8 @@ test.describe('counter screen', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('blockquote').first()).not.toBeEmpty();
+    // Measure the sheet as it rests, not halfway through its fade-in.
+    await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
     await noSevereA11y(page, 'source sheet');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();

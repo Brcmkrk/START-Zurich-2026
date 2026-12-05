@@ -24,6 +24,7 @@ const PRINT_CSS = `
 function printSheet(node: HTMLElement, title: string, lang: string) {
   const copy = node.cloneNode(true) as HTMLElement;
   copy.querySelectorAll('[data-print-hide]').forEach((el) => el.remove());
+  copy.querySelectorAll('[data-print-only]').forEach((el) => el.removeAttribute('hidden'));
 
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
@@ -77,23 +78,31 @@ export function PatientExplainer({ decision, demo }: { decision: Decision; demo:
   }
 
   return (
-    <section aria-labelledby={headingId} className="rounded-md border border-line bg-surface p-4 shadow-sm sm:p-5">
-      <div ref={sheetRef} className="flex flex-col gap-3 text-ink">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id={headingId} className="text-xl font-semibold leading-tight">
+    <section aria-labelledby={headingId} className="border border-line bg-surface">
+      <details>
+        <summary className="flex cursor-pointer select-none flex-wrap items-baseline justify-between gap-x-3 gap-y-1 p-4 hover:bg-primary-soft sm:px-5">
+          <h2 id={headingId} className="text-xl font-semibold leading-tight text-ink">
             {t('explainer.title')}
           </h2>
-          <div data-print-hide="">
-            <Button
-              variant="secondary"
-              icon={<Printer aria-hidden="true" className="size-5 shrink-0" />}
-              onClick={() => {
-                if (sheetRef.current) printSheet(sheetRef.current, t('explainer.printTitle'), locale);
-              }}
-            >
-              {t('explainer.print')}
-            </Button>
-          </div>
+          <span className="text-[15px] text-ink-muted">{t('explainer.summary')}</span>
+        </summary>
+      <div ref={sheetRef} className="flex flex-col gap-3 border-t border-line p-4 text-ink sm:p-5">
+        <h2 data-print-only="" hidden>
+          {t('explainer.title')}
+        </h2>
+        <div data-print-hide="" className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[15px] text-ink-muted">
+            {isIsoDate(decision.today) && t('explainer.asOf', { date: formatIsoDate(decision.today, locale, 'long') })}
+          </p>
+          <Button
+            variant="secondary"
+            icon={<Printer aria-hidden="true" className="size-5 shrink-0" />}
+            onClick={() => {
+              if (sheetRef.current) printSheet(sheetRef.current, t('explainer.printTitle'), locale);
+            }}
+          >
+            {t('explainer.print')}
+          </Button>
         </div>
 
         {demo && (
@@ -105,11 +114,11 @@ export function PatientExplainer({ decision, demo }: { decision: Decision; demo:
           </div>
         )}
 
-        <p data-muted="" className="text-[15px] leading-snug text-ink-muted">
+        <p data-muted="" data-print-only="" hidden>
           {t('explainer.note')}
         </p>
         {isIsoDate(decision.today) && (
-          <p data-muted="" className="text-[15px] text-ink-muted">
+          <p data-muted="" data-print-only="" hidden>
             {t('explainer.asOf', { date: formatIsoDate(decision.today, locale, 'long') })}
           </p>
         )}
@@ -150,6 +159,7 @@ export function PatientExplainer({ decision, demo }: { decision: Decision; demo:
           </p>
         )}
       </div>
+      </details>
     </section>
   );
 }

@@ -160,12 +160,15 @@ function DecisionView({ decision, replay, stale, submitted, extraAnswers, onAnsw
 
       <div>
         {decision.headline && <p className="text-lg font-semibold leading-snug text-ink">{decision.headline}</p>}
-        <p className="mt-1 text-[15px] text-ink-muted [overflow-wrap:anywhere]">
-          {t('results.rulesVersion', { version: decision.rules_version })}
-          <span aria-hidden="true"> · </span>
-          {t('results.decisionId', { id: decision.decision_id })}
-        </p>
-        <p className="mt-1 text-[15px] text-ink-muted">{t('results.engineTexts')}</p>
+        <details className="mt-1 text-[15px] text-ink-muted">
+          <summary className="cursor-pointer select-none hover:text-accent">{t('results.provenance')}</summary>
+          <p className="mt-1 [overflow-wrap:anywhere]">
+            {t('results.rulesVersion', { version: decision.rules_version })}
+            <span aria-hidden="true"> · </span>
+            {t('results.decisionId', { id: decision.decision_id })}
+          </p>
+          <p className="mt-1">{t('results.engineTexts')}</p>
+        </details>
       </div>
 
       {question && (

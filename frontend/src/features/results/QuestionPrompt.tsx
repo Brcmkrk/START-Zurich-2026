@@ -113,14 +113,16 @@ export function QuestionPrompt({ decision, question, replay, onAnswer }: Questio
       {replay && <p className="mt-2 text-[15px] text-ink-muted">{t('question.replayDisabled')}</p>}
 
       {changes.length > 0 && (
-        <div className="mt-3">
-          <p className="text-[15px] font-semibold text-ink">{t('question.changes')}</p>
+        <details className="mt-3">
+          <summary className="cursor-pointer select-none text-[15px] font-semibold text-ink hover:text-accent">
+            {t('question.changes').replace(/:\s*$/, '')} ({changes.length})
+          </summary>
           <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[15px] text-ink">
             {changes.map((c) => (
               <li key={c}>{changeLabel(t, decision, c)}</li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
     </section>
   );
