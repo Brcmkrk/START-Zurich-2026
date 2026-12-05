@@ -12,7 +12,7 @@ from .facts import Patient, Dose, VACCINES, TODAY, REFORM, add_months, add_years
 from .i18n import (text, LABELS, CALC, QUESTIONS, CONFIRM_OPTIONS, LANG_IX, PARAM, VALUE, STATUS, fmt_date,
                    LAST_DOSE_Q, LAST_DOSE_UNKNOWN, STATUS_NOTE)
 from .rules import (RULES, Result, V, _young, _merge, child_rule_applies, cantonal_cite, contraindications,
-                    DUE_STATUSES)
+                    DUE_STATUSES, next_if_given_today)
 
 CANDIDATES = {  # field -> values to try (order = priority on ties)
     "immunodeficiency": ["none", "moderate", "severe"],
@@ -421,19 +421,29 @@ def render_v(v: V, lang: str) -> dict:
 
 
 def _val(v, lang):
+    """A yes/no or a coded value in words; a count as a number (1 is not "yes"); a date in the language's format."""
     li = LANG_IX.get(lang, 0)
-    if isinstance(v, bool) or v in VALUE:
-        return VALUE.get(v, (str(v),) * 3)[li]
+    if type(v) is bool or (isinstance(v, str) and v in VALUE):
+        return VALUE[v][li]
+    if isinstance(v, int):
+        return str(v)
     return str(fmt_date(v, lang))
 
 
-def render_calc(r: Result, lang: str) -> list:
+def render_calc(steps, lang: str) -> list:
+    """Each step: its label, the facts it used and the rule; a step that carries the passage it applies cites it.
+    A step whose facts are all unknown says nothing and is left out; an open-fact step (no facts) is its label."""
     out = []
     li = LANG_IX.get(lang, 0)
-    for key, params, rule_id in r.calc:
-        label = CALC.get(key, (key,) * 3)[li]
+    for key, params, rule_id, *rest in steps:
+        if params and all(v is None for v in params.values()):
+            continue
+        label = CALC.get(key) or (CALC["unknown_fact"] if key.startswith("unknown_") else (key,) * 3)
         val = "; ".join(f"{PARAM.get(k, (k,) * 3)[li]}: {_val(v, lang)}" for k, v in params.items() if v is not None)
-        out.append({"step": label, "value": val, "rule_id": rule_id})
+        step = {"step": label[li], "value": val, "rule_id": rule_id}
+        if rest and rest[0]:
+            step["citations"] = [c.to_json() for c in dict.fromkeys(rest[0])]
+        out.append(step)
     return out
 
 
@@ -493,12 +503,14 @@ def decide(req: dict, table=None) -> dict:
     vacs = []
     for v in vaccines:
         r = res[v]
+        if_today, if_today_step = next_if_given_today(p, v, r)
         vacs.append({
             "vaccine": v, "label": LABELS[v][li], "status": r.status, "status_text": status_line(r, li, True),
             "recommended": render_v(r.recommended, lang), "pharmacy": render_v(r.pharmacy, lang),
             "coverage": {"today": render_v(_today_version(r.today), lang), "from_2027_01_01": render_v(r.from_2027, lang)},
             "next_due": r.next_due.isoformat() if r.next_due else None,
-            "calculation": render_calc(r, lang),
+            "next_if_given_today": if_today.isoformat() if if_today else None,
+            "calculation": render_calc(r.calc + ([if_today_step] if if_today_step else []), lang),
             "conflicts": [{"winner": w.to_json(), "loser": l.to_json(), "precedence_rule": prec} for w, l, prec in r.conflicts],
         })
     co = None

@@ -103,6 +103,7 @@ D01_COADMIN = c("D01", 43, "Abstände", "Bei inaktivierten Impfstoffen oder sequ
 D01_RSV_FRAIL = c("D05", 9, "Tabelle 3", "Gebrechliche Personen und Personen, die in Pflegeheimen oder anderen Langzeit-Pflegeeinrichtungen leben")
 D01_PERT_PREG = c("D01", 26, "3.1 g", "sie kann aber bis 14 Tage vor Geburtstermin nachgeholt werden")
 D01_TBE_BOOST = c("D01", 22, "3.1 a", "Eine Auffrischimpfung wird alle 10 Jahre empfohlen.")
+D01_TBE_SCHEME = c("D01", 22, "3.1 a", "3 Dosen zu den Zeitpunkten 0, 1 und 6 – 12 Monate")
 D02_PCV_EXTRA = c("D02", 10, "4.8", "seit dem 01.01.2023 bis 31.12.2025 mit einem 13-")
 D02_RSV_PREG = c("D02", 21, "4.20", "bis und mit 36 0/7 Schwangerschaftswochen zur")
 D02_PAYERS = c("D02", 2, "2", "Bei beruflichen und reisemedizinischen Indikationen erfolgt keine Kostenübernahme durch die OKP.")

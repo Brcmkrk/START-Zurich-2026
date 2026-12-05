@@ -249,6 +249,57 @@ def contraindications(p: Patient, r: Result) -> Result:
     return r
 
 
+def next_if_given_today(p: Patient, vaccine: str, r: Result, on: date = TODAY) -> tuple[date | None, tuple | None]:
+    """Contract I2: the next dose date if the dose that is due is given today, and the calculation step behind it.
+    None where today's dose ends the series (shingles dose 2, pneumococcal, RSV, MenACWY), where the date depends on
+    the product (TBE dose 3 after a dose 2 today) or on a fact that is still open (two possible intervals)."""
+    if r.status not in DUE_STATUSES or r.recommended.value not in ("recommended", "optional_on_request"):
+        return None, None
+    age = p.age(on)
+
+    def step(nd, params, rule, cites):
+        return nd, ("if_today", {**params, "next": nd}, rule, cites)
+
+    if vaccine == "herpes_zoster":
+        if max(len(p.doses("herpes_zoster")), p.zoster_dose_count or 0) == 0:
+            return step(add_months(on, 2), {"first": on, "interval_months": 2}, "hz.schedule", [S.D01_HZ_SCHEME])
+    elif vaccine == "tbe":
+        doses = p.doses("tbe")
+        n = max(len(doses), p.tbe_dose_count or 0) if doses else 0
+        if n == 0:
+            return step(add_months(on, 1), {"first": on, "interval_months": 1}, "tbe.schedule", [S.D01_TBE_SCHEME])
+        if n >= 2:  # today's dose completes the series or is the booster: the next one 10 years later
+            return step(add_years(on, 10), {"last": on, "interval": 10}, "tbe.booster", [S.D01_TBE_BOOST])
+    elif vaccine == "dtp_booster":
+        if (r.status == "catch_up" or r.recommended.rule_id in ("dtp.rec.catchup", "dtp.rec.unknown_status")
+                or age is None or _dt_series(p)[0] is not True):
+            return None, None  # a catch-up series (Table 4) or a series that may be one: no single next date
+        if age < 25:
+            # 10 years after a dose at 16-24, but the dTpa dose at 25 comes first when it is earlier (D01 p14, p19)
+            if p.birth_date is None:
+                return None, None
+            nd, t25 = add_years(on, 10), p.birthday(25)
+            if t25 < nd:
+                return step(t25, {"last": on, "age_last": age}, "dtp.rec.age25_dtpa", [S.D01_DT_ADULT, S.D01_DT_T4_25])
+            return step(nd, {"last": on, "age_last": age, "interval": 10}, "dtp.rec.16_24",
+                        [S.D01_DT_AGE_AT_DOSE, S.D02_DT_16_24])
+        imm = immuno_level(p)
+        if age < 65 and imm is None:  # 10 years with immunodeficiency, else 20: the fact is open
+            return None, None
+        interval, rule, cite = _dt_interval(age, age, imm)
+        extra = [S.D01_DT_65] if age < 65 and interval == 20 else []
+        return step(add_years(on, interval), {"last": on, "age_last": age, "interval": interval}, rule, [cite] + extra)
+    elif vaccine == "influenza":
+        if r.recommended.rule_id in ("flu.rec.age65", "flu.rec.chronic", "flu.rec.nursing", "flu.rec.contact"):
+            season = on.year if on.month >= 9 else on.year - 1
+            return step(date(season + 1, 10, 15), {}, "flu.season", [S.D01_FLU_SEASON])
+    elif vaccine == "covid19":
+        if r.recommended.rule_id in ("covid.rec.age65", "covid.rec.risk"):
+            six = S.D01_COVID_RISK_6M if r.recommended.rule_id == "covid.rec.risk" else S.D01_COVID_6M
+            return step(_covid_next(on, None)[1], {"last": on}, "covid.interval6m", [six, S.D01_COVID_65])
+    return None, None
+
+
 def _young(p: Patient, vaccine: str, table, on: date = TODAY) -> Result:
     v = V("needs_info", "scope.under16", "under16", {}, [S.D03_UNDER16, S.D03_UNDER16_DOCTOR])
     ph = V("doctor_needed", "canton.min_age", "canton_min_age", {"canton": p.canton, "min_age": 16, "note": ""}, [S.D03_PHARMACY])
@@ -439,7 +490,14 @@ def tbe(p: Patient, table, on: date = TODAY) -> Result:
     else:
         nd = add_years(doses[-1].date, 10)
         due = "booster" if nd <= on else "up_to_date"
-    calc.append(("tbe_doses", {"n": n, "last": doses[-1].date if doses else None, "next": nd}, "tbe.schedule"))
+    if n in (1, 2):  # schedule 0, 1 and 6-12 months, counted from the first dose (D01 p22)
+        calc.append(("tbe_doses", {"n": n, "first": doses[0].date, "interval_months": 1 if n == 1 else 6, "next": nd},
+                     "tbe.schedule", [S.D01_TBE_SCHEME]))
+    elif n >= 3:
+        calc.append(("tbe_doses", {"n": n, "last": doses[-1].date, "interval": 10, "next": nd}, "tbe.schedule",
+                     [S.D01_TBE_BOOST]))
+    else:
+        calc.append(("tbe_doses", {"n": n, "next": nd}, "tbe.schedule", [S.D01_TBE_SCHEME]))
     if due == "catch_up" and nd and nd > on:
         due = "due_later"
     ind = {"recommended": True, "not_recommended": False}.get(rec.value)
@@ -493,7 +551,9 @@ def herpes_zoster(p: Patient, table, on: date = TODAY) -> Result:
             nd = add_months(live[-1].date, 2)
             if nd > on:
                 due = "due_later"
-    calc.append(("hz_doses", {"n": len(doses), "next": nd}, "hz.schedule"))
+    calc.append(("hz_doses", {"n": len(doses), "first": doses[0].date if len(doses) == 1 else None,
+                              "interval_months": 2 if len(doses) == 1 or nd else None, "next": nd},
+                 "hz.schedule", [S.D01_HZ_SCHEME]))
     ind = {"recommended": True, "needs_info": None}.get(rec.value, False)
     ph = pharmacy(p, "herpes_zoster", table, first_dose=len(doses) == 0, on=on)
     rows = {"hz.rec.age65": [S.D02_HZ_65], "hz.rec.age18_severe": [S.D02_HZ_18],
