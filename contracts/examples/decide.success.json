@@ -381,7 +381,7 @@
           "rule_id": "hz.rec.age50_immunodeficiency"
         },
         {
-          "step": "Shingrix-Dosen, nächste",
+          "step": "Gürtelrose-Impfdosen, nächste",
           "value": "Dosen: nein",
           "rule_id": "hz.schedule"
         }
