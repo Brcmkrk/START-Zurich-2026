@@ -1487,5 +1487,16 @@
       "multiple": "Demo: Dasselbe Datum steht zweimal",
       "manual": "Demo: Keine Position, von Hand markieren"
     }
+  },
+  "incomingCalls": {
+    "title": "Eingehende Anrufe",
+    "description": "Telefonische Vorabklärungen für den Rückruf. Keine Namen oder Telefonnummern gespeichert.",
+    "allVaccines": "Alle 8 Impfungen",
+    "allAnswered": "Alle Fragen beantwortet",
+    "endedEarly": "Anruf vorzeitig beendet",
+    "statusLabel": "Status",
+    "noFactsYet": "Noch keine Angaben erfasst",
+    "open": "Öffnen",
+    "calledBack": "Zurückgerufen"
   }
 }

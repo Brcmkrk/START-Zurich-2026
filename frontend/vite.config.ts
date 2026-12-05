@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
   const apiTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://127.0.0.1:8000';
   assertLoopbackUrl(apiTarget, 'VITE_API_PROXY_TARGET');
 
+  const voiceDeskTarget = process.env.VITE_VOICE_DESK_PROXY_TARGET ?? 'http://127.0.0.1:8765';
+  assertLoopbackUrl(voiceDeskTarget, 'VITE_VOICE_DESK_PROXY_TARGET');
+
   // Fail the build if VITE_API_BASE is set to an absolute URL that is not loopback.
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const apiBase = env.VITE_API_BASE ?? process.env.VITE_API_BASE;
@@ -31,7 +34,14 @@ export default defineConfig(({ mode }) => {
     assertLoopbackUrl(apiBase, 'VITE_API_BASE');
   }
 
-  const proxy = { '/api': { target: apiTarget, changeOrigin: true } };
+  const proxy = {
+    '/api': { target: apiTarget, changeOrigin: true },
+    '/voice-desk': {
+      target: voiceDeskTarget,
+      changeOrigin: true,
+      rewrite: (path: string) => path.replace(/^\/voice-desk/, ''),
+    },
+  };
 
   return {
     plugins: [react(), tailwindcss()],

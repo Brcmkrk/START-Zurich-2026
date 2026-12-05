@@ -1487,5 +1487,16 @@
       "multiple": "Demo: the same date appears twice",
       "manual": "Demo: no location, mark it by hand"
     }
+  },
+  "incomingCalls": {
+    "title": "Incoming calls",
+    "description": "Phone pre-checks waiting for callback. No names or phone numbers stored.",
+    "allVaccines": "All 8 vaccines",
+    "allAnswered": "All questions answered",
+    "endedEarly": "Call ended early",
+    "statusLabel": "Status",
+    "noFactsYet": "No facts collected yet",
+    "open": "Open",
+    "calledBack": "Called back"
   }
 }
