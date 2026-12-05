@@ -184,10 +184,16 @@ def test_a_confirmed_dose_after_today_is_refused(pack_table):
     assert e.value.field == "patient.history[0].date"
 
 
-def test_an_exact_dose_date_before_an_exact_birth_date_is_refused_in_ask(pack_table):
-    with pytest.raises(InputError):
-        ask({"question": "Frau geboren am 15.06.1990, Zürich, Tetanus am 14.06.1990 laut Impfausweis, "
-                         "Auffrischung?"}, pack_table)
+def test_an_exact_dose_date_before_an_exact_birth_date_is_never_counted_in_ask(pack_table):
+    # refused like /api/decide refuses it, or (with the reader that asks about it) left out and asked
+    q = "Frau geboren am 15.06.1990, Zürich, Tetanus am 14.06.1990 laut Impfausweis, Auffrischung?"
+    try:
+        r = ask({"question": q}, pack_table)
+    except InputError as e:
+        assert e.field == "patient.history[0].date"
+    else:
+        assert not any(h["date"] < "1990-06-15" for h in r["read"]["patient"].get("history", []))
+        assert any(o.get("item") == "dose_before_birth" for o in r["read"]["open"])
     # the birth date itself and a year-only dose in the birth year stay accepted
     ask({"question": "Frau geboren am 15.06.1990, Zürich, Tetanus am 15.06.1990 laut Impfausweis, Auffrischung?"},
         pack_table)
