@@ -77,9 +77,53 @@ class Desk:
             threading.Thread(target=self.watch_calls, args=(mic_users, call_apps, poll), name="call-watch",
                              daemon=True).start()
         self.lines = queue.Queue()
-        monitor.actions.update(answer=lambda body: self.answered("the answer button on the page"),
+        self.pick_up = None  # call app hook (phone_loop --answer-call): accepts the ringing call, True when it is on
+        monitor.actions.update(answer=lambda body: self.page_answer(),
                                hangup=lambda body: self.page_hangup(),
                                confirm=lambda body: self.lines.put(str(body.get("line", ""))[:200]))
+
+    def page_answer(self):
+        """The page's answer button: pick the call up in the call app first (--answer-call), so one press takes the
+        call; the greeting counts from when the call is on. A call accepted by hand is answered as before."""
+        if self.answer.is_set():
+            return
+        if self.pick_up:
+            threading.Thread(target=lambda: (self.pick_up(), self.answered("the answer button on the page")),
+                             name="pick-up", daemon=True).start()
+        else:
+            self.answered("the answer button on the page")
+
+    def watch_app(self, state, after, poll=0.3, rounds=None, clock=None):
+        """The call app's own state (phone_loop --call-state: ringing, call or idle). While we wait, a call that
+        has rung for `after` s is picked up and answered (after = 0: only the button answers). During a call, the
+        app showing no call for 1 s, after it showed the call, means the caller hung up: the agent hangs up too."""
+        clock = clock or self.clock
+        rang = gone = None
+        seen_call = False
+        while rounds is None or rounds > 0:
+            rounds = None if rounds is None else rounds - 1
+            try:
+                now = state()
+            except Exception:
+                now = "unknown"
+            t = clock()
+            if self.waiting and not self.answer.is_set():
+                rang = (rang or t) if now == "ringing" else None
+                if rang is not None and after > 0 and t - rang >= after:
+                    rang = None
+                    self.publish({"type": "standby", "ringing": True})
+                    if self.pick_up is None or self.pick_up():
+                        self.answered(f"picked up after {after:g} s of ringing")
+            elif not self.waiting and self.answer.is_set() and not self.hang.is_set():
+                seen_call = seen_call or now == "call"
+                gone = (gone or t) if now == "idle" and seen_call else None
+                if gone is not None and t - gone >= 1.0:
+                    gone = None
+                    self.hangup("the caller hung up")
+            else:
+                rang = gone = None
+                seen_call = False
+            time.sleep(poll)
 
     def page_hangup(self):
         """The page's hang-up button; ignored within HANGUP_GRACE s of the answer (a double click on 'answer')."""
@@ -92,6 +136,9 @@ class Desk:
     def hangup(self, how: str = "the Operator"):
         self.log(f"hang-up: {how}")
         self.hang.set()
+        on_hangup = getattr(self, "on_hangup", None)  # ends the call in the call app at once (--end-call)
+        if on_hangup:
+            on_hangup()
         self.lines.put("q")
 
     def answered(self, how: str):
@@ -130,6 +177,7 @@ class Desk:
             text = None if self.hang.is_set() else listen()
             return None if self.hang.is_set() else text
         io.listen, io.confirm = listen_or_hang, self.confirm
+        io.hung_up = self.hang.is_set  # the language question checks it too (5 Dec: two presses were ignored there)
         return io
 
     # ---- waiting for a call -------------------------------------------------------------------------------------
