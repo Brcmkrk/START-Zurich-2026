@@ -20,7 +20,7 @@ the same `POST /api/decide`, built only once the three mandatory parts work.
 
 The voice agent never decides anything itself. It turns speech into the fields of `DecideRequest`, calls the
 engine as a tool, asks the one question the engine returns in `question`, and reads back `headline`. This keeps the
-GSK rule "age limits, intervals, cantonal permissions and insurance rules are coded as rules, not guessed by a model".
+case rule "age limits, intervals, cantonal permissions and insurance rules are coded as rules, not guessed by a model".
 
 ## Call flow
 
@@ -103,7 +103,7 @@ The agent cannot stop someone from speaking. Where the name goes, and what we do
 The real risk is the combination: a name plus "I take methotrexate" in one transcript is identifiable health data.
 That is why Zero Retention Mode is a must for real use, not a nice-to-have.
 
-Open conflict: GSK's slides list "nothing leaves the device". A phone call always leaves the device. We ask GSK whether
+Open conflict: the case partner's slides list "nothing leaves the device". A phone call always leaves the device. We ask the case partner whether
 the phone pre-check is acceptable as a separate opt-in channel with the measures above, or out of scope.
 
 ## Demo: web call first, real number if time allows
@@ -145,7 +145,7 @@ the phone pre-check is acceptable as a separate opt-in channel with the measures
 
 No independent study measures AI voice use at a pharmacy counter or on a pharmacy phone line; the pitch says so.
 
-## Questions for GSK
+## Questions for the case partner
 
 1. Is a phone pre-check by the patient in scope, given "the tool informs, the pharmacist decides"?
 2. Is a cloud speech service acceptable with fictional data and zero retention, or must voice run on the device?

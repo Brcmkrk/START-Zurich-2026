@@ -20,7 +20,7 @@ here is measured by us.
   Line Plus 39.50/month) ([Swisscom SME fixed network](https://www.swisscom.ch/en/business/sme/internet-fixednetwork-television/fixednetwork.html)).
   peoplefone vPBX (cloud PBX, "Hosted in Switzerland"): BASIC CHF 20/month for 1-5 users, PLUS CHF 30/month, with
   call forwarding, IVR, queues and softphones ([peoplefone vPBX](https://www.peoplefone.com/en-ch/customer/products/telephony/peoplefone-vpbx), vendor page).
-  We found **no source on what Swiss pharmacies specifically use**; ask GSK / a pharmacist.
+  We found **no source on what Swiss pharmacies specifically use**; ask the case partner or a pharmacist.
 
 | Product | Can we attach our own SIP endpoint? | Source |
 |---|---|---|
@@ -133,7 +133,7 @@ Phone Link test (about 30 minutes, Efe's phone, fictional personas only):
 1. Does anyone have Swisscom SIP credentials, a peoplefone/sipcall account, or a PBX extension we may use today?
 2. Which phone do we use (Android or iPhone), and does the demo laptop have Bluetooth with hands-free calling?
 3. Who buys the USB sound card / TRRS splitter today, and where (shop opening hours Saturday)?
-4. Does GSK accept a phone channel at all (see `VOICE.md` questions) and an IVR language choice?
+4. Does the case partner accept a phone channel at all (see `VOICE.md` questions) and an IVR language choice?
 5. Contract: new endpoint for streamed audio or reuse `/api/voice/transcribe` per turn (decision with `jr`, `merouane`).
 
 ## 5. Swiss legal notes (short, not legal advice)
@@ -147,7 +147,7 @@ Phone Link test (about 30 minutes, Efe's phone, fictional personas only):
   Fedlex text **not verified**). We hold audio in memory per turn and never write it to disk or logs.
 - **Health data are sensitive personal data** (DSG Art. 5 lit. c, cited from the EDÖB guide in `VOICE.md`; not
   re-opened here). Duty to inform (DSG Art. 19) and pharmacists' professional secrecy (Art. 321 StGB): **not verified**,
-  ask GSK/legal. The carrier and PBX provider still see call metadata (numbers, times); that is the same as any call.
+  ask the case partner or a lawyer. The carrier and PBX provider still see call metadata (numbers, times); that is the same as any call.
 
 ## What we could not verify
 

@@ -37,7 +37,7 @@ The voice loop decides nothing: every verdict comes from the engine (`docs/VOICE
 ## LLM brain (`--brain llm`, default): a real conversation, the engine still decides
 
 A local model (Qwen3-VL 2B instruct through Ollama, nothing leaves the laptop) talks with the caller; the rules
-engine keeps every decision (GSK: "rules coded, not guessed by a model").
+engine keeps every decision (case requirement: "rules coded, not guessed by a model").
 
 ```
 agent speaks first: fixed greeting + disclosure (automatic assistant, nothing recorded, the pharmacist decides,
@@ -303,7 +303,7 @@ text was synthesized during the call, and the caller waited after answering the 
 | Flag | Default | What |
 |---|---|---|
 | `--greet-delay` | 1.0 | seconds from the answer (button or auto-answer) to the first sentence |
-| `--language-gap` | 1.0 | seconds between the English, German and French language question |
+| `--language-gap` | 0.4 | seconds between the English, German and French language question |
 | `--silence-end` | 0.8 | seconds of quiet that end the caller's turn |
 | `--max-turn` | 12 | longest caller turn in seconds |
 | `--no-answer` | 10 with audio, off with `--text` | seconds without an answer: one closing sentence ("I am ending the call now. Your pharmacist will call you back.", in the call language) and the call ends; the inbox entry is still written. `0` = off ("repeat" after 20 s, as before) |
@@ -381,7 +381,7 @@ the live LLM scenes also need Ollama with the model (`VOICE_LLM_MODEL` to change
 - **Language is fixed per call** (`--lang`). A caller who switches language mid-call comes out garbled, because
   Whisper is told the language (cem's telephone measurement, #58). The Operator restarts the loop in the other language.
 - Standard German only; Swiss German is not supported (`docs/VOICE_LOCAL.md` section 2).
-- No English Piper voice was licence-checked yet: `--lang en` works with `--text` only. Italian is not in the contract.
+- Italian is not in the contract.
 - Only a medication name ("Methotrexat") gives `conditions=[immunosuppressive_therapy]` from the reader, not a
   severity; the engine flips the verdict, and the Operator sets `immunodeficiency` when asked to.
 

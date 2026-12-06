@@ -23,7 +23,7 @@ operating-system traffic are separate limits; see [Known limits](#known-limits).
 
 ## Guards that exist on `main`
 
-### Booklet reader — PR #96 and PR #98
+### Booklet reader: PR #96 and PR #98
 
 `backend/navigator/booklet.py` now has the relevant enforcement in the reader itself:
 
@@ -57,7 +57,7 @@ commercial cloud service sees it. The engine, the counter's answers, voice and t
   fixed when the frontend starts, so start the fallback laptop's frontend with `VITE_BOOKLET_READER=local` before the
   demo; re-pointing only `BOOKLET_BASE_URL` leaves the screen naming the GPU.
 
-### Backend voice routes — PR #98
+### Backend voice routes: PR #98
 
 `backend/navigator/server.py` exposes `/api/voice/status` and `/api/voice/transcribe`; `backend/navigator/voice.py`
 uses in-process faster-whisper on the CPU. If `VOICE_MODEL_DIR` is set, the CTranslate2 model is loaded from that
@@ -67,7 +67,7 @@ cache with `local_files_only=True`.
 The route does not force either setting when neither is configured. Therefore a deployment that must be offline must
 set `VOICE_MODEL_DIR` or `HF_HUB_OFFLINE=1` before starting the backend; this is an explicit known limit below.
 
-### Frontend — PR #90
+### Frontend: PR #90
 
 `frontend/vite.config.ts` refuses non-loopback `VITE_API_PROXY_TARGET`, `VITE_VOICE_DESK_PROXY_TARGET` and absolute
 `VITE_API_BASE` values at start/build time. `frontend/src/lib/config.ts` and the API clients call
@@ -84,7 +84,7 @@ host is not `127.0.0.1`, `localhost` or `::1`.
 The additional callback/monitor hardening from **PR #76 is not on `main` yet**. Do not describe PR #76's guards as
 landed until that PR is merged.
 
-### Evaluation harness — PR #100 where applicable
+### Evaluation harness: PR #100 where applicable
 
 The booklet evaluation audit is on `main`, but the generic `eval/voice_score.py` local Whisper adapter still accepts
 the model name and relies on the caller's cache/offline setup. Do not claim that the evaluation harness itself forces

@@ -110,9 +110,9 @@ python -m navigator.server --port 8000
 ```
 
 The engine serves `GET /api/meta`, `POST /api/decide`, `POST /api/ask` and `POST /api/booklet/read`, and the
-optional `GET /api/voice/status` and `POST /api/voice/transcribe` (local faster-whisper; without it they answer 503
-and the frontend hides the microphone). The phone voice loop runs separately in [`voice/`](voice/README.md).
-The frontend development server proxies `/api` to `http://localhost:8000` (override with `VITE_API_PROXY_TARGET`).
+optional `GET /api/voice/status` and `POST /api/voice/transcribe` (local faster-whisper; without it the status route
+reports that voice is not available, transcription answers 503, and the frontend hides the microphone). The phone voice loop runs separately in [`voice/`](voice/README.md).
+The frontend development server proxies `/api` to `http://127.0.0.1:8000` (override with `VITE_API_PROXY_TARGET`).
 
 The booklet reader calls a local Ollama server (`BOOKLET_PROVIDER=ollama`, `http://127.0.0.1:11434`, model
 `gemma4:e4b` by default). It refuses a base URL that leaves the machine and any cloud model name;
@@ -169,7 +169,7 @@ can start without a data pack for route smoke tests, but `/api/decide` needs `DA
 | Person | GitHub | Agent name | Owns |
 |---|---|---|---|
 | Efe Şentürk | `EfSentrk` | `efe` | product, pitch, `docs/`, submission |
-| Bora Cem Kürkçü | `Brcmkrk` | `cem` | data, baseline, evaluation, `data/`, `eval/` |
+| Bora Cem Kürkçü | `Brcmkrk` | `cem` | data, baseline, evaluation, `eval/` |
 | Jaafer Rahmani | `bIackr0se` | `jr` | backend decision engine, model calls, `backend/` |
 | Merouane Kanoune | `mer1Knn` | `merouane` | frontend, integration, demo machine, `frontend/` |
 
@@ -181,12 +181,14 @@ No third-party source code is copied into this repository. Dependencies are decl
 | Component | Licence | How used |
 |---|---|---|
 | Archivo font (`@fontsource-variable/archivo`) | OFL-1.1 | bundled into the frontend build |
-| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and Whisper small weights | MIT | voice loop: pip install, imported; weights downloaded outside the repo |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and Whisper weights (small, large-v3-turbo) | MIT | voice loop: pip install, imported; weights downloaded outside the repo |
 | [Piper](https://github.com/OHF-Voice/piper1-gpl) engine (`piper-tts`) | GPL-3.0-or-later | voice loop: runs as a separate process on 127.0.0.1, never imported or copied by our code |
 | Piper voice `de_DE-thorsten-medium` | CC0 | downloaded outside the repo |
 | Piper voice `fr_FR-siwis-medium` | CC BY 4.0 (SIWIS French Speech Synthesis Database, University of Edinburgh) | downloaded outside the repo; credit given here and in [`voice/README.md`](voice/README.md#licences) |
 | Piper voice `en_US-ljspeech-medium` | public domain (LJ Speech dataset) | downloaded outside the repo |
-| Qwen3-VL model via [Ollama](https://github.com/ollama/ollama) | model Apache-2.0, Ollama MIT | booklet reader: pulled into a local Ollama server, outside the repo |
+| Gemma 4 E4B (`gemma4:e4b`) via [Ollama](https://github.com/ollama/ollama) | model Apache-2.0, Ollama MIT | booklet reader: pulled into a local Ollama server, outside the repo |
+| Qwen3-VL 8B instruct (`qwen3-vl:8b-instruct`) via Ollama | Apache-2.0 | booklet reader: locates each read entry on the photo; local Ollama server, outside the repo |
+| Qwen3-VL 2B instruct (`qwen3-vl:2b-instruct`) via Ollama | Apache-2.0 | phone agent conversation: local Ollama server, outside the repo |
 
 Frontend npm packages and their licences: [`frontend/README.md`](frontend/README.md#licences). Voice loop details:
 [`voice/README.md`](voice/README.md#licences).

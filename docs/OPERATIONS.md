@@ -55,7 +55,7 @@ When an official source changes, use this sequence:
 7. If the request/response shape changes, record a `DECISION` on the relevant GitHub issue, get backend and frontend
    owner agreement, and change the OpenAPI file, examples and both implementations together.
 
-TODO(jr): confirm the production source-update owner, approval/sign-off role and the exact policy for bumping the
+Open for a pilot: confirm the production source-update owner, approval/sign-off role and the exact policy for bumping the
 `engine` part of `rules_version`.
 
 ## Resolving conflicting sources
@@ -74,7 +74,7 @@ Recommendation, pharmacy permission and coverage are not merged into one opaque 
 disagreement, stop the action and ask a pharmacist or the responsible medical/legal reviewer rather than selecting a
 winner in the UI.
 
-TODO(jr): confirm the named human escalation contact and the audit record required for an unresolved legal conflict.
+Open for a pilot: confirm the named human escalation contact and the audit record required for an unresolved legal conflict.
 
 ## Local pharmacy installation
 
@@ -144,7 +144,7 @@ read from the process environment:
 
 If the reader model is unreachable or answers nonsense, the route answers 502 `reader_unavailable`.
 
-TODO(jr): confirm the supported `.env` loader, process supervisor, TLS/auth boundary and the production booklet-reader
+Open for a pilot: confirm the supported `.env` loader, process supervisor, TLS/auth boundary and the production booklet-reader
 setup before this runbook is used for a real deployment.
 
 ## Verification before a rollout
@@ -189,5 +189,5 @@ The safe model inferred from the current code is a local service per pharmacy or
 This repository does not yet confirm a multi-site deployment, identity/access control, encrypted transport, centralized
 monitoring, backup/restore or a retention/deletion service.
 
-TODO(jr): define and approve the pharmacy-chain topology, update channel, authentication/TLS, audit-log retention,
+Open for a pilot: define and approve the pharmacy-chain topology, update channel, authentication/TLS, audit-log retention,
 incident response and rollback owner before production use.

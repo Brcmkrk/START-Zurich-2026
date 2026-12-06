@@ -42,7 +42,7 @@ uncommitted changes) and prints a Markdown summary you can paste into an issue. 
 
 ## The data pack stays outside the repo
 
-The GSK data pack is internal and this repository goes public. Never copy files or text from it into `eval/`.
+The case data pack is internal and this repository goes public. Never copy files or text from it into `eval/`.
 The engine reads it from `DATAPACK_DIR` on your machine. Cases point to sources (document id, edition, page,
 section); they never quote them. The results file holds codes, rule ids, citation locations (doc id, page,
 section) and timings, never citation quotes or other source text.

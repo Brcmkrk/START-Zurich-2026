@@ -13,12 +13,12 @@ GitHub link, demo video, ZIP and thumbnail. Keep all final media and the private
 
 | Field | Ready-to-use content | Owner / final check |
 |---|---|---|
-| Title | **Trusted Vaccine Navigator** (documentation/pitch name), or **VaxGuide CH** (the name currently shown by the app). | Efe chooses one spelling and uses it consistently. |
+| Title | **VaxGuide CH** (the app, film, pitch and README all use it; the case is "The Trusted Vaccine Navigator"). | Efe pastes it. |
 | Short description | Use the draft below; it is under 600 characters and contains only built features described in docs/PITCH.md. | Efe pastes it into the form and checks the platform counter. |
-| GitHub link | https://github.com/Brcmkrk/START-Zurich-2026 | Efe makes the repository public only after the release gate, then tests it without authentication. |
+| GitHub link | https://github.com/Brcmkrk/START-Zurich-2026 | The repository is public; check that the link opens without signing in. |
 | Demo video | Final uploaded link/file, following [docs/DEMO_VIDEO.md](DEMO_VIDEO.md). | Efe coordinates capture/export; Merouane checks the demo machine. The terms page states no video duration limit; confirm the form does not add one. |
-| ZIP | Trusted-Vaccine-Navigator.zip built from a clean clone of final main; command below. | Efe builds and inspects the exact archive uploaded. |
-| Thumbnail | Neutral pharmacy/citation visual from the brief in docs/DEMO_VIDEO.md. | Efe confirms creator, dimensions, format and upload. No company or vaccine brand names. |
+| ZIP | VaxGuide-CH.zip built from a clean clone of final main; command below. | Efe builds and inspects the exact archive uploaded. |
+| Thumbnail | `vaxguide-thumb-A-light-panels-1920x1080.png` (PNG, 1920x1080, under 0.5 MB): name, one line, three panels of real app footage. No company or vaccine brand names. | Efe uploads it. |
 
 ### Draft short description
 
@@ -60,7 +60,7 @@ git archive includes tracked files only:
 ~~~powershell
 git clone --branch main --single-branch https://github.com/Brcmkrk/START-Zurich-2026.git submission-check
 if ((git -C submission-check status --porcelain) -ne '') { throw 'submission clone is not clean' }
-git -C submission-check archive --format=zip --output=Trusted-Vaccine-Navigator.zip HEAD
+git -C submission-check archive --format=zip --output=VaxGuide-CH.zip HEAD
 ~~~
 
 The archive must not contain the private data pack, .env, local_reads, audio recordings or model directories/files.
@@ -69,7 +69,7 @@ It may contain fictional fixtures, source code, tests, documentation and offline
 List the archive and fail on forbidden entries:
 
 ~~~powershell
-$entries = @(tar -tf Trusted-Vaccine-Navigator.zip)
+$entries = @(tar -tf VaxGuide-CH.zip)
 $entries
 $forbidden = $entries | Select-String -Pattern '(^|/)(\.env($|\.)|local_reads|audio|models)(/|$)|data-pack|private-pack|\.(wav|mp3|m4a|webm|bin)$'
 if ($forbidden) { $forbidden; throw 'forbidden submission content found' }
@@ -103,7 +103,7 @@ models to make a local demo easier to run.
 | 05:35 | Update final pitch/form copy from those reports and built features. | No [TBD], unmeasured speed/accuracy claim or company/vaccine brand name in submitted copy. |
 | 05:50 | Record the demo video on the frozen build. | Fictional data only; keep a text/replay fallback if a live device fails. |
 | 06:30 | Export and inspect the video and thumbnail. | Link/file opens; captions, audio and thumbnail are readable. |
-| 06:45 | Build Trusted-Vaccine-Navigator.zip from the clean clone and run the archive check above. | Required directories present; forbidden entries absent. |
+| 06:45 | Build VaxGuide-CH.zip from the clean clone and run the archive check above. | Required directories present; forbidden entries absent. |
 | 07:00 | Submit the form with title, description, public GitHub link, video, ZIP and thumbnail. | Team target reached; save the confirmation screen/link. |
 | 07:15 | Verify every submitted asset from a private browser or a second device. | Public repository, video and ZIP download without local credentials. |
 | 07:30 | Rehearse the pitch and keep the frozen laptop/demo backup ready. | No code changes after this point unless the submission is broken. |
@@ -117,6 +117,5 @@ models to make a local demo easier to run.
   current history unless Efe explicitly gets a separate, coordinated decision.
 - **Pitch moments from issue #19:** choose the final order from (a) the offline opening, (b) booklet-first review of
   uncertain entries, (c) the one-fact jury flip, (d) a citation checked on paper, and (e) the optional QR closer.
-  The live phone population/callback rehearsal remains in progress (#55) and should be labelled accordingly if shown.
 - **Media logistics:** confirm the presenter, recorder/editor, upload location, thumbnail creator, dimensions and
   export format before 05:50.
