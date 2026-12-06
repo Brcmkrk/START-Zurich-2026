@@ -685,15 +685,21 @@ def main(argv=None):
         desk = Desk(monitor, parse_fixes, log=log,
                     mic_users=mic_users if args.auto_answer and not args.text else None)
         desk.attach(raw_io)
+    ending = threading.Lock()
+
     def end_call():
-        """Ends the call in the call app too (--end-call); quiet when there is no call to end."""
-        if args.end_call:
-            import shlex
-            import subprocess
-            try:
-                subprocess.run(shlex.split(args.end_call), timeout=10)
-            except Exception as e:
-                print(f"  [end-call command failed: {e}]")
+        """Ends the call in the call app too (--end-call); quiet when there is no call to end. One at a time: a
+        hang-up pressed while the end of a call already runs the command does not run it again."""
+        if not args.end_call or not ending.acquire(blocking=False):
+            return
+        import shlex
+        import subprocess
+        try:
+            subprocess.run(shlex.split(args.end_call), timeout=10)
+        except Exception as e:
+            print(f"  [end-call command failed: {e}]")
+        finally:
+            ending.release()
     if desk:
         desk.on_hangup = lambda: threading.Thread(target=end_call, name="end-call", daemon=True).start()
         import shlex

@@ -97,8 +97,11 @@ class Desk:
 
         def pick_up():
             # also when nothing rang: the call was accepted by hand, or it is on a phone beside the laptop
-            self.run_pick_up()
-            self.answered("the answer button on the page")
+            try:
+                self.run_pick_up()
+                self.answered("the answer button on the page")
+            finally:
+                self.picking = False
         threading.Thread(target=pick_up, name="pick-up", daemon=True).start()
 
     def begin_pick_up(self) -> bool:
@@ -109,13 +112,12 @@ class Desk:
             return True
 
     def run_pick_up(self) -> bool:
+        """The call-app hook; the caller clears self.picking once the answer is recorded (or the pick-up failed)."""
         try:
             return bool(self.pick_up())
         except Exception as e:
             self.log(f"pick-up failed ({e})")
             return False
-        finally:
-            self.picking = False
 
     def watch_app(self, state, after, poll=0.3, rounds=None, clock=None):
         """The call app's own state (phone_loop --call-state: ringing, call or idle). While we wait, a call that
@@ -142,8 +144,12 @@ class Desk:
                     self.publish({"type": "standby", "ringing": True})
                     if self.pick_up is None:
                         self.answered(f"picked up after {after:g} s of ringing")
-                    elif self.begin_pick_up() and self.run_pick_up():
-                        self.answered(f"picked up after {after:g} s of ringing")
+                    elif self.begin_pick_up():
+                        try:
+                            if self.run_pick_up():
+                                self.answered(f"picked up after {after:g} s of ringing")
+                        finally:
+                            self.picking = False
             elif not self.waiting and self.answer.is_set() and not self.hang.is_set():
                 seen_call = seen_call or now == "call"
                 gone = (gone or t) if now == "idle" and seen_call else None
@@ -180,6 +186,7 @@ class Desk:
             if self.answer.is_set():
                 return
             self.answered_at = self.clock()
+            self.hang.clear()  # a hang-up from before this answer belongs to no call
             self.answer.set()
         self.log(f"t={self.answered_at:.2f}: call answered ({how})")
 
@@ -199,7 +206,7 @@ class Desk:
             call = any(app in name.lower() for name in now for app in call_apps)
             if call and not on_call and self.waiting:
                 self.answered("a call was accepted on this laptop")
-            elif not call and on_call and not self.waiting:
+            elif not call and on_call and self.answer.is_set() and not self.hang.is_set():
                 self.hangup("the call app released the microphone")
             on_call = call
             time.sleep(poll)
@@ -219,6 +226,7 @@ class Desk:
     def wait(self, io):
         """Blocks until someone presses 'answer' on the page. Meanwhile the page shows standby, or ringing while
         there is sound on the call input."""
+        self.waiting = True  # first: from here a hang-up is a stray press in standby
         self.answer.clear()
         self.hang.clear()
         self.answered_at = None
@@ -226,7 +234,6 @@ class Desk:
         while not self.lines.empty():
             self.lines.get_nowait()
         self.publish({"type": "standby", "ringing": False})
-        self.waiting = True
         stop = threading.Event()
         mic = getattr(io, "mic", None)
         if mic is not None:
