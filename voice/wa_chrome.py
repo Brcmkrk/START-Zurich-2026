@@ -3,39 +3,60 @@ port): the agent picks up a ringing call, and a hang-up on the page or the end o
 
     python wa_chrome.py hangup   click the end-call button in every WhatsApp Web page; exit 0 if one was clicked
     python wa_chrome.py answer   click the accept button of a ringing call, then wait until the call is on; exit 0 if so
-    python wa_chrome.py state    print ringing, call or idle (what WhatsApp Web shows now); exit 0
+    python wa_chrome.py state    print ringing, call, idle (what WhatsApp Web shows now) or unknown (it could not be
+                                 read); exit 0
     python wa_chrome.py buttons  list the buttons WhatsApp Web shows now (to adjust the labels below after a UI change)
 
 Only talks to 127.0.0.1. Nothing is recorded or stored."""
 import json
+import socket
 import sys
+import urllib.error
 import urllib.request
 
 import websocket
 
 PORT = 9229
 # the end-call button's accessible name in the languages WhatsApp Web may run in (matched case-insensitively)
-END_CALL = r"end call|end the call|hang up|leave call|anruf beenden|auflegen|raccrocher|terminer l.appel|fin de l.appel"
+END_CALL = (r"end call|end the call|hang up|leave call|anruf beenden|anruf verlassen|auflegen|^beenden$|raccrocher|"
+            r"terminer l.appel|quitter l.appel|fin de l.appel|^terminer$")
 
 # the accept and decline buttons of a ringing call; a ringing call shows both (an "Accept" alone may be another dialog)
 ACCEPT = r"^(accept|accept call|answer|answer call|annehmen|anruf annehmen|accepter|accepter l.appel|r[ée]pondre)$"
-DECLINE = r"^(decline|decline call|ignore|reject|ablehnen|anruf ablehnen|ignorieren|refuser|rejeter|ignorer)$"
+DECLINE = (r"^(decline|decline call|ignore|ignore call|reject|reject call|ablehnen|anruf ablehnen|ignorieren|"
+           r"refuser|refuser l.appel|rejeter|rejeter l.appel|ignorer|ignorer l.appel)$")
 ACCEPT_ICON = '[data-icon*="call-accept"], [data-icon*="accept-call"], [data-icon*="call-answer"], [data-icon*="answer-call"]'
 DECLINE_ICON = '[data-icon*="call-decline"], [data-icon*="decline-call"], [data-icon*="call-reject"]'
+END_ICON = '[data-icon*="call-end"], [data-icon*="end-call"], [data-icon*="hangup"]'
 
+# A ringing call: an accept button with a decline button (or the hang-up glyph some toasts use for decline) in the
+# same small container. Buttons inside chat messages never count: a message with "Accept" and "Decline" reply buttons
+# is not a call, and a click there would send a reply.
 STATE = r"""
 (() => {
   const name = el => (el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText || '').trim();
-  const buttons = [...document.querySelectorAll('button, [role=button]')];
-  const by = (re, icons) => buttons.find(b => new RegExp(re, 'i').test(name(b))) ||
-    [...document.querySelectorAll(icons)].map(i => i.closest('button, [role=button]')).find(Boolean);
-  const accept = by(%s, %s), decline = by(%s, %s);
-  if (accept && decline) {
-    if (%s) { accept.click(); return JSON.stringify('accepted:' + (name(accept) || 'icon')); }
-    return JSON.stringify('ringing');
+  const inChat = el => !!el.closest('.message-in, .message-out, [data-id], [role=row]');
+  const button = el => el && el.closest('button, [role=button]');
+  const all = (root, re, icons) => {
+    const rx = new RegExp(re, 'i');
+    const named = [...root.querySelectorAll('button, [role=button]')].filter(b => rx.test(name(b)));
+    const drawn = [...root.querySelectorAll(icons)].map(button).filter(Boolean);
+    return [...new Set([...named, ...drawn])].filter(b => !inChat(b));
+  };
+  const near = (el, re, icons) => {
+    for (let p = el.parentElement, i = 0; p && i < 5; p = p.parentElement, i++) {
+      const hit = all(p, re, icons).find(b => b !== el && !b.contains(el));
+      if (hit) return hit;
+    }
+    return null;
+  };
+  for (const accept of all(document, %s, %s)) {
+    if (near(accept, %s, %s) || near(accept, '(?!)', %s)) {
+      if (%s) { accept.click(); return JSON.stringify('accepted:' + (name(accept) || 'icon')); }
+      return JSON.stringify('ringing');
+    }
   }
-  const end = by(%s, '[data-icon*="call-end"], [data-icon*="end-call"], [data-icon*="hangup"]');
-  return JSON.stringify(end ? 'call' : 'idle');
+  return JSON.stringify(all(document, %s, %s).length ? 'call' : 'idle');
 })()
 """
 
@@ -72,35 +93,45 @@ def evaluate(target, expression):
         while True:
             msg = json.loads(ws.recv())
             if msg.get("id") == 1:
-                return json.loads(msg.get("result", {}).get("result", {}).get("value") or "null")
+                result = msg.get("result") or {}
+                value = (result.get("result") or {}).get("value")
+                if "exceptionDetails" in result or value is None:  # the page could not be read: never "no call"
+                    raise RuntimeError(f"page script failed: {str(msg)[:200]}")
+                return json.loads(value)
     finally:
         ws.close()
 
 
 def state(click: bool = False) -> str:
     """ringing, call or idle over every WhatsApp page (ringing wins); with click, a ringing call is accepted and the
-    answer is accepted:<button>. No agent Chrome: idle."""
+    answer is accepted:<button>. No agent Chrome (connection refused): idle. A page or the DevTools list that could not
+    be read: unknown, so a slow moment during a call never reads as the caller having hung up."""
     try:
         targets = pages()
+    except (socket.timeout, TimeoutError):
+        return "unknown"
+    except urllib.error.URLError as e:
+        return "unknown" if isinstance(e.reason, (socket.timeout, TimeoutError)) else "idle"
     except OSError:
         return "idle"
     expr = STATE % (json.dumps(ACCEPT), json.dumps(ACCEPT_ICON), json.dumps(DECLINE), json.dumps(DECLINE_ICON),
-                    "true" if click else "false", json.dumps(END_CALL))
-    seen = []
+                    json.dumps(END_ICON), "true" if click else "false", json.dumps(END_CALL), json.dumps(END_ICON))
+    seen, failed = [], False
     for t in targets:
         try:
             seen.append(evaluate(t, expr) or "idle")
-        except Exception:  # a page that closed meanwhile
-            pass
+        except Exception:  # a page that closed meanwhile, a stall, a re-render
+            failed = True
     for want in ("accepted:", "ringing", "call"):
         hit = [s for s in seen if s.startswith(want)]
         if hit:
             return hit[0]
-    return "idle"
+    return "unknown" if failed else "idle"
 
 
 def answer(timeout: float = 6.0) -> bool:
-    """Accept the ringing call and wait until WhatsApp shows the call (its end-call button)."""
+    """Accept the ringing call and wait until the ringing is gone: the call is on (its end-call button, or an in-call
+    view whose labels are not known here). False when nothing rang or the ringing stayed."""
     import time
     got = state(click=True)
     if not got.startswith("accepted:"):
@@ -108,11 +139,12 @@ def answer(timeout: float = 6.0) -> bool:
         return got == "call"
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if state() == "call":
-            print(f"wa_chrome: answered the call ({got[9:]})")
+        now = state()
+        if now == "call" or now == "idle":
+            print(f"wa_chrome: answered the call ({got[9:]})" + ("" if now == "call" else "; no end-call button seen"))
             return True
         time.sleep(0.2)
-    print(f"wa_chrome: pressed {got[9:]}, but no call came up within {timeout:.0f} s")
+    print(f"wa_chrome: pressed {got[9:]}, but the call still rings after {timeout:.0f} s")
     return False
 
 
