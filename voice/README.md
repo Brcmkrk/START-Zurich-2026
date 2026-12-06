@@ -259,8 +259,8 @@ presses the button.
 - The inbox is in memory (at most 50 entries) and is gone when the loop stops. Pages on `localhost` / `127.0.0.1`
   (the pharmacist's screen in the app) may read it and tick entries off; other sites get no answer the browser lets
   them read. The call buttons (answer, hang up, confirm) follow the same rule.
-- The fixed greeting still says "nothing is recorded". That is true for the audio; with `--callback` the answers are
-  kept for the pharmacist until the callback. The greeting text is in `dialogue.py` and should say so (open).
+- The fixed greeting says that no audio is recorded. With `--callback` the answers themselves are kept in memory for
+  the pharmacist until the callback, as described above.
 
 Speed: fixed sentences (language question, greeting, callback sentence, no-answer closing, goodbye) are synthesized
 before the first call, so the caller does not wait for them; other sentences are synthesized once per call and reused

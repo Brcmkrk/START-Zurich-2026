@@ -141,7 +141,7 @@ Phone Link test (about 30 minutes, Efe's phone, fictional personas only):
 - **Say it is automated.** The FDPIC (EDÖB) states the revised DSG applies directly to AI processing and that users
   have a right to know "ob sie mit einer Maschine sprechen oder korrespondieren"
   ([EDÖB, 9 Nov 2023](https://www.edoeb.admin.ch/de/09112023-geltendes-dsg-ist-auf-ki-anwendbar)). Greeting:
-  "Sie sprechen mit dem automatischen Assistenten der Apotheke; es wird nichts aufgezeichnet."
+  "Sie sprechen mit dem automatischen Assistenten der Apotheke; es wird kein Ton aufgezeichnet."
 - **No recording.** Recording a non-public conversation without consent is a criminal offence (Art. 179bis/179ter
   StGB; secondary sources only: [lawbrary](https://lawbrary.ch/law/art/STGB-v2020.07-en-art-179bis), not opened; official
   Fedlex text **not verified**). We hold audio in memory per turn and never write it to disk or logs.

@@ -27,11 +27,11 @@ answers differently tomorrow, write it in Notes; do not "fix" the script on the 
 **Operator, every scene:** mute STT while Piper speaks. Note latency = end of the Caller's last word to the first
 sound of the reply (stopwatch on the phone is fine). The assistant always opens with the disclosure:
 
-> DE: "Grüezi, Sie sprechen mit dem automatischen Assistenten der Apotheke; es wird nichts aufgezeichnet. Ich gebe
+> DE: "Grüezi, Sie sprechen mit dem automatischen Assistenten der Apotheke; es wird kein Ton aufgezeichnet. Ich gebe
 > allgemeine Informationen aus den offiziellen Schweizer Impfregeln; entscheiden tut die Apothekerin. Bitte nennen Sie
 > keinen Namen. Um welche Impfung geht es?"
 >
-> FR: "Bonjour, vous parlez avec l'assistant automatique de la pharmacie ; rien n'est enregistré. Je donne des
+> FR: "Bonjour, vous parlez avec l'assistant automatique de la pharmacie ; aucun son n'est enregistré. Je donne des
 > informations générales tirées des règles suisses officielles ; c'est la pharmacienne qui décide. Merci de ne pas
 > donner votre nom. De quel vaccin s'agit-il ?"
 

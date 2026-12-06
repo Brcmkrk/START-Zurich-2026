@@ -195,10 +195,10 @@ ONE_QUESTION = {
           "de vaccination. Si vous n'avez pas compris, dites : répéter.",
 }
 ONE_HELLO = {
-    "en": "Hello, this is the pharmacy's automatic assistant. Nothing is recorded; please do not say your name.",
-    "de": "Grüezi, hier ist der automatische Assistent der Apotheke. Es wird nichts aufgezeichnet; bitte nennen Sie "
+    "en": "Hello, this is the pharmacy's automatic assistant. No audio is recorded; please do not say your name.",
+    "de": "Grüezi, hier ist der automatische Assistent der Apotheke. Es wird kein Ton aufgezeichnet; bitte nennen Sie "
           "keinen Namen.",
-    "fr": "Bonjour, ici l'assistant automatique de la pharmacie. Rien n'est enregistré ; merci de ne pas dire votre "
+    "fr": "Bonjour, ici l'assistant automatique de la pharmacie. Aucun son n'est enregistré ; merci de ne pas dire votre "
           "nom.",
 }
 NOT_GOT = {

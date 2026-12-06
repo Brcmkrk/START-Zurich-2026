@@ -99,10 +99,12 @@ test('the lens outlines the half of the photo each entry was read from, and says
   await expect(rect).toHaveAttribute('width', String(0.52 * 1600));
   await expect(lens.locator('[data-testid="evidence-overlay-dim"]')).toHaveCount(1);
   // the outline sits over the right part of the picture on screen
-  const img = await lens.locator('img').boundingBox();
-  const box = await rect.boundingBox();
-  expect(img && box).toBeTruthy();
-  expect(box!.x).toBeGreaterThan(img!.x + img!.width * 0.4);
+  // measured again until the picture has its final size: the panel can still be laying out after the click
+  await expect.poll(async () => {
+    const img = await lens.locator('img').boundingBox();
+    const box = await rect.boundingBox();
+    return !!img && !!box && box.x > img.x + img.width * 0.4;
+  }).toBe(true);
   await noHorizontalScroll(page, 'case view with a half shown');
 
   // the entry to check, in the rail: its left half

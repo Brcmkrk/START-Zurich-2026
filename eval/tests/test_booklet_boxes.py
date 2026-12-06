@@ -164,7 +164,9 @@ class CliTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        # resolved: on macOS the temp folder is under /var, a symlink to /private/var, and the guard compares
+        # resolved paths
+        self.root = Path(self.temp.name).resolve()
         self.repo = self.root / "repository"
         self.repo.mkdir()
         self.other_worktree = self.root / "other-worktree"
