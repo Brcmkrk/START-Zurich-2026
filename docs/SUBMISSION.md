@@ -20,11 +20,11 @@ GitHub link, demo video, ZIP and thumbnail. Keep all final media and the private
 | ZIP | VaxGuide-CH.zip built from a clean clone of final main; command below. | Efe builds and inspects the exact archive uploaded. |
 | Thumbnail | `vaxguide-thumb-A-light-panels-1920x1080.png` (PNG, 1920x1080, under 0.5 MB): name, one line, three panels of real app footage. No company or vaccine brand names. | Efe uploads it. |
 
-### Draft short description
+### Short description (final)
 
-> Trusted Vaccine Navigator is a local pharmacist assistant for vaccination cases. It starts with booklet photos when available: uncertain entries are reviewed before they reach the rules engine. The engine asks only decision-changing facts, then shows recommendation, pharmacy permission and insurance coverage with cited evidence. It supports German, French and English, includes offline replay, a patient explainer and an incoming-call review queue. Deterministic rules keep the pharmacist responsible for the final decision.
+> VaxGuide CH by ClaroTech helps a Swiss pharmacist check whether a person may get a vaccination today and whether basic insurance pays. Coded rules, not a language model, give three separate answers: Swiss vaccination plan, cantonal pharmacy permission, and basic insurance today and from 1 January 2027. Each answer cites passage, document, version and page. On 97 German and French cases, 333 of 337 verdict fields per language match the team's reading of the sources. In all 27 cases with a missing fact, the tool asks instead of answering.
 
-This copy makes no accuracy, speed or coverage claim beyond the built flows documented in docs/PITCH.md. If the form
+The numbers in this copy come from `eval/results/2026-12-05-baseline.md` and were reproduced on `main` on 6 Dec 2026. If the form
 counts punctuation differently, shorten it without adding a new claim.
 
 ## Release gate before making the repository public

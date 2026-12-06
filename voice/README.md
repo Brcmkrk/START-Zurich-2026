@@ -372,9 +372,12 @@ the live LLM scenes also need Ollama with the model (`VOICE_LLM_MODEL` to change
 
 ## Known limits
 
-- **The agent cannot hang up the phone app.** After the no-answer closing the loop ends the call on its side and goes
-  back to standby; the WhatsApp or Phone Link call itself is ended by a person (or by the caller).
-- In standby, the page's **Hang up** is not honoured during the language question; it is from the first turn on.
+- **Picking up and hanging up the call app works with WhatsApp Web only** (Mac, the agent's own Chrome window with a
+  local DevTools port, `wa_chrome.py`). With `--call-state` and `--answer-call` the agent picks up a ringing call by
+  itself after `--answer-after` seconds (1.5 by default; the page's **Let the AI agent answer** button picks up at
+  once), and with `--end-call` a hang-up on the page or the end of the agent's call ends the WhatsApp call too; when
+  the caller hangs up, the agent stops within about a second. With Phone Link or another call app, the call itself is
+  still picked up and ended by a person (or by the caller).
 - In callback mode the first decision and every change of a fact that changes the answer still wait for the Operator
   (console or page) with no time limit; that pause is part of the caller's wait (open decision on issue #43).
 
