@@ -11,6 +11,8 @@ the final decision.
 Built by ClaroTech for START Hack League Zurich 2026, case "The Trusted Vaccine Navigator". The repository contains
 code and fictional examples only; the private case data pack is never committed.
 
+**Demo video (2:11):** https://drive.google.com/file/d/1EpJihhYEXW50k1F-qz8eKg88_QaOtdMP/view
+
 | | |
 |---|---|
 | ![The tool asks for the one fact that changes the answers](docs/img/counter-asked.png) | ![Each answer opens the passage it comes from](docs/img/counter-source.png) |
