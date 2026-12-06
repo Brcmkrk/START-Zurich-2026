@@ -33,10 +33,10 @@ SCENES = {
     "de": {"A": ["Ja, grüezi. Ähm, ich hätte gern die Grippeimpfung. Ich bin 67 Jahre alt. Und ich hab keine "
                  "Immunschwäche, nichts.", "Ja, den hab ich.", ""],
            "BC": ["Grüezi. Es geht um die, ähm, Gürtelrose. Ich bin fünfund... nein, Moment: ich bin 55.",
-                  "Nein. Nein, nichts.", "Ah, warten Sie. Ähm, ich nehme Methotrexat. Ist das wichtig?", ""]},
+                  "Nein. Nein, nichts. Ich habe keine Vorerkrankungen.", "Ah, warten Sie. Ähm, ich nehme Methotrexat. Ist das wichtig?", ""]},
     "en": {"A": ["Yes, hello. Um, I would like the flu shot. I am 67 years old. And I have no immunodeficiency, "
                  "nothing.", "Yes, I have it.", ""],
-           "BC": ["Hello. It's about, um, shingles. I am fifty... no, wait: I am 55.", "No. No, nothing.",
+           "BC": ["Hello. It's about, um, shingles. I am fifty... no, wait: I am 55.", "No. No, nothing. I have no chronic conditions.",
                   "Oh, wait. Um, I take methotrexate. Is that important?", ""]},
 }
 
