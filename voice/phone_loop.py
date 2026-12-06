@@ -122,6 +122,29 @@ def gpu_whisper(audio, lang: str, name: str = "turbo"):
     return None
 
 
+def mps_whisper(audio, lang: str, name: str = "turbo"):
+    """Whisper on the Apple GPU (CTranslate2's MPS backend, float16): `name` (GPU_WHISPER), else small; None when it
+    does not load. jr's Mac, 5 Dec, a 9.6 s answer: turbo 2.3 s on the Apple GPU, 5.3 s on the CPU."""
+    from faster_whisper import WhisperModel
+    for pick in dict.fromkeys([name, "small"]):
+        folder = GPU_WHISPER[pick][0]
+        if not (audio.MODELS / folder / "model.bin").exists():
+            print(f"Whisper {pick}: {audio.MODELS / folder} is missing")
+            continue
+        try:
+            model = WhisperModel(str(audio.MODELS / folder), device="mps", compute_type="float16")
+            segments, _ = model.transcribe(audio.np.zeros(audio.RATE, dtype="float32"), language=lang, beam_size=1)
+            list(segments)  # the first run is slow: pay it before the call
+        except Exception as e:
+            print(f"Whisper {pick} on the Apple GPU is not available ({str(e)[:120]})")
+            continue
+        print(f"Whisper {pick} on the Apple GPU (float16)")
+        stt = object.__new__(audio.Whisper)
+        stt.lang, stt.model = lang, model
+        return stt
+    return None
+
+
 def gpu_whisper_model(audio, lang: str, folder: str, compute: str):
     try:
         import glob
@@ -312,7 +335,12 @@ class AudioIO:
         self.mic = audio.find_input(args.input)
         self.speaker = audio.find_output(args.output)
         print(f"input: {self.mic.name}\noutput: {self.speaker.name}")
-        whisper = gpu_whisper(audio, args.lang, args.stt_model) if args.stt_device != "cpu" else None
+        if args.stt_device == "mps":
+            whisper = mps_whisper(audio, args.lang, args.stt_model)
+            if whisper is None:
+                raise SystemExit("--stt-device mps: Whisper could not start on the Apple GPU")
+        else:
+            whisper = gpu_whisper(audio, args.lang, args.stt_model) if args.stt_device != "cpu" else None
         if whisper is None:
             if args.stt_device == "cuda":
                 raise SystemExit("--stt-device cuda: Whisper could not start on the GPU")
@@ -362,7 +390,8 @@ class AudioIO:
         """One caller turn (record_turn), or None when nobody spoke within `wait` s (default: the no-answer time)."""
         return self.audio.record_turn(self.mic, wait=(self.no_answer or 20.0) if wait is None else wait,
                                       silence=self.silence_end, longest=self.max_turn, floor=self.floor,
-                                      log=lambda s: print(f"  {s}"), clock=self.clock)
+                                      log=lambda s: print(f"  {s}"), clock=self.clock,
+                                      stop=getattr(self, "hung_up", None))  # a hang-up ends the listening at once
 
     def use(self, lang: str):
         self.lang = lang
@@ -391,6 +420,8 @@ class AudioIO:
                         return clip
                 else:
                     self.sleep(gap)
+            if getattr(self, "hung_up", lambda: False)():  # hung up: the other languages' parts are not said
+                return None
             self.use(lang)
             say(texts[lang])
         return None
@@ -405,10 +436,15 @@ class AudioIO:
         words."""
         order = [lang for lang in LANGUAGE_ORDER if lang in self.voices] or [self.lang]
         text = ""
+        hung_up = getattr(self, "hung_up", lambda: False)  # the page's hang-up button (Desk.attach)
         for attempt in range(rounds):
+            if hung_up():
+                return None, ""
             self.say_each(say, ASK_LANGUAGE, order)
             print("  listening ...")
             clip = self.record()
+            if hung_up():
+                return None, ""
             if clip is None:
                 if attempt < rounds - 1:  # silence once: the question is asked again before the call closes
                     print("  no answer to the language question: asking again")
@@ -547,6 +583,18 @@ def main(argv=None):
     ap.add_argument("--monitor", action="store_true",
                     help="live call monitor: a page on 127.0.0.1 with the transcript, facts and verdicts (memory only)")
     ap.add_argument("--monitor-port", type=int, default=8765, help="port of the live monitor on 127.0.0.1")
+    ap.add_argument("--end-call", default=None,
+                    help="a command that ends the call in the call app (Mac: python wa_chrome.py hangup); run when "
+                         "the agent's call ends and at once when the page's hang-up button is pressed")
+    ap.add_argument("--answer-call", default=None,
+                    help="a command that picks up the ringing call in the call app and exits 0 once the call is on "
+                         "(Mac: python wa_chrome.py answer); run when the page's answer button is pressed")
+    ap.add_argument("--call-state", default=None,
+                    help="a command that prints ringing, call or idle for the call app (Mac: python wa_chrome.py "
+                         "state): a ringing call is picked up after --answer-after s, and a call the caller ended "
+                         "ends the agent's call")
+    ap.add_argument("--answer-after", type=float, default=1.5,
+                    help="with --call-state: seconds a call rings before the agent picks it up (0 = only the button)")
     ap.add_argument("--app-port", type=int, action="append", default=None,
                     help="port of the app (frontend/) on localhost that may press the call buttons; repeatable "
                          "(default: 5173 and 4173, the Vite dev server and preview)")
@@ -572,8 +620,9 @@ def main(argv=None):
     ap.add_argument("--stt-model", choices=tuple(GPU_WHISPER), default="turbo",
                     help="audio: the Whisper model on the GPU (turbo = large-v3-turbo, falls back to small when it is "
                          "missing or does not load; on the CPU always small)")
-    ap.add_argument("--stt-device", choices=("auto", "cpu", "cuda"), default="auto",
-                    help="where Whisper runs: auto = the NVIDIA GPU if its libraries are installed, else the CPU")
+    ap.add_argument("--stt-device", choices=("auto", "cpu", "cuda", "mps"), default="auto",
+                    help="where Whisper runs: auto = the NVIDIA GPU if its libraries are installed, else the CPU; "
+                         "mps = the Apple GPU of a Mac")
     ap.add_argument("--one-question", action=argparse.BooleanOptionalAction, default=True,
                     help="callback mode: after the language question ONE question asks for everything; 'repeat' "
                          "asks it again (default; Efe, 5 Dec). --no-one-question asks the engine's question per field")
@@ -636,6 +685,39 @@ def main(argv=None):
         desk = Desk(monitor, parse_fixes, log=log,
                     mic_users=mic_users if args.auto_answer and not args.text else None)
         desk.attach(raw_io)
+    ending = threading.Lock()
+
+    def end_call():
+        """Ends the call in the call app too (--end-call); quiet when there is no call to end. One at a time: a
+        hang-up pressed while the end of a call already runs the command does not run it again."""
+        if not args.end_call or not ending.acquire(blocking=False):
+            return
+        import shlex
+        import subprocess
+        try:
+            subprocess.run(shlex.split(args.end_call), timeout=10)
+        except Exception as e:
+            print(f"  [end-call command failed: {e}]")
+        finally:
+            ending.release()
+    if desk:
+        desk.on_hangup = lambda: threading.Thread(target=end_call, name="end-call", daemon=True).start()
+        import shlex
+        import subprocess
+        if args.answer_call:
+            def pick_up():
+                try:
+                    return subprocess.run(shlex.split(args.answer_call), timeout=15).returncode == 0
+                except Exception as e:
+                    print(f"  [answer-call command failed: {e}]")
+                    return False
+            desk.pick_up = pick_up
+        if args.call_state:
+            def call_state():
+                out = subprocess.run(shlex.split(args.call_state), capture_output=True, text=True, timeout=5)
+                return out.stdout.strip()
+            threading.Thread(target=desk.watch_app, args=(call_state, args.answer_after), name="call-state",
+                             daemon=True).start()
     io = tap.io(raw_io)
     reader, engine, llm = tap.reader(VoiceAdapter(base, timeout=30)), tap.engine(engine_client(base)), tap.llm(llm)
     conditions = meta_conditions(base) if llm is not None else ()
@@ -653,6 +735,8 @@ def main(argv=None):
                 if args.ask_language:
                     lang, heard = raw_io.ask_language(io.say, args.lang,
                                                       closing="no_answer" if args.callback else "bye")
+                    if lang is None and desk and desk.hang.is_set():  # hung up on the page: no callback entry
+                        continue
                     if lang is None:  # nobody answered the language question: closed, nothing was collected
                         if args.callback:  # the closing promised a callback: the pharmacist sees the call
                             from voice.collect import no_answer_entry
@@ -686,6 +770,8 @@ def main(argv=None):
                                   f"{'complete' if entry['complete'] else 'something still open'}]")
             finally:
                 tap.ended()
+                if not (desk and desk.hang.is_set()):  # a hang-up already ended the call in the call app
+                    end_call()
             if not desk:
                 break
         if args.callback and monitor.pending():

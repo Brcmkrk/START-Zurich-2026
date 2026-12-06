@@ -329,10 +329,12 @@ class Standby(unittest.TestCase):
 
         def users():
             polls.append(1)
-            if len(polls) == 2:
-                desk.waiting = True  # the Operator hung up; the app is still on the microphone
+            if len(polls) == 2:  # the Operator hung up; the loop is back in standby (wait() clears the answer)
+                desk.answer.clear()
+                desk.waiting = True  # the app is still on the microphone
             return {"WhatsApp"}
-        desk.waiting = False         # poll 1: the call is running
+        desk.waiting = False         # poll 1: the call is running (it was answered)
+        desk.answer.set()
         desk.watch_calls(users, ("whatsapp",), 0, rounds=4)
         self.assertFalse(desk.answer.is_set())
         self.assertFalse(desk.hang.is_set())

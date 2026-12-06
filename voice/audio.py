@@ -103,9 +103,9 @@ def noise_like(levels, cents) -> bool:
 
 
 def record_turn(device, wait=20.0, silence=0.8, longest=12.0, floor=None, log=print, clock=time.monotonic,
-                hold=1.5):
+                hold=1.5, stop=None):
     """One caller turn: wait up to `wait` s for speech, stop after `silence` s of quiet. Returns float32 audio, or None
-    when nobody spoke within `wait` s.
+    when nobody spoke within `wait` s, or as soon as stop() is true (the call was hung up).
 
     Speech starts on a block louder than max(MIN_LEVEL, 3 x the noise floor). The turn ends when
     - the last `silence` s are quiet: each block below max(that start level, 0.15 x the speech level of this turn
@@ -123,6 +123,8 @@ def record_turn(device, wait=20.0, silence=0.8, longest=12.0, floor=None, log=pr
         pre, out, t0 = [], [], clock()
         while True:
             block = rec.record(numframes=BLOCK)[:, 0]
+            if stop is not None and stop():
+                return None
             level = rms(block)
             start = max(MIN_LEVEL, 3 * floor.level())
             if not out:
