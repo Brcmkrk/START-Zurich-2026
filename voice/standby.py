@@ -164,6 +164,10 @@ class Desk:
         self.hangup("the hang-up button on the page")
 
     def hangup(self, how: str = "the Operator"):
+        if self.waiting and not self.answer.is_set():
+            # no call of the agent's yet: a hang-up now would end the next call the moment it is answered
+            self.log(f"hang-up while waiting ({how}): the agent has no call to end")
+            return
         self.log(f"hang-up: {how}")
         self.hang.set()
         on_hangup = getattr(self, "on_hangup", None)  # ends the call in the call app at once (--end-call)

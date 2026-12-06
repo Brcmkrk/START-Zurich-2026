@@ -73,6 +73,17 @@ class PickUp(unittest.TestCase):
         m.actions["answer"]({})
         self.assertTrue(d.answer.wait(2))
 
+class HangUpWhileWaiting(unittest.TestCase):
+    def test_a_hang_up_in_standby_does_not_end_the_next_call(self):
+        d, m, c = desk(); d.waiting = True
+        m.actions["hangup"]({})
+        self.assertFalse(d.hang.is_set())
+        d.pick_up = lambda: True
+        m.actions["answer"]({})
+        self.assertTrue(d.answer.wait(2))
+        self.assertFalse(d.hang.is_set())
+
+
 class HangUpStopsTheLanguageQuestion(unittest.TestCase):
     def test_no_further_parts_after_a_hang_up(self):
         from voice.phone_loop import AudioIO
