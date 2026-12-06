@@ -31,6 +31,11 @@
   .yes { color: var(--yes); } .cond { color: var(--cond); } .no { color: var(--no); } .later { color: var(--later); } .open { color: var(--accent); }
   button.ics { justify-self: start; margin-top: 14px; padding: 12px 16px; background: var(--ink); color: #fff; font: inherit; font-size: 16px; font-weight: 700; border: 0; cursor: pointer; }
   button.ics:hover { background: var(--accent); }
+  .appt { display: block; padding: 16px 0 20px; }
+  .appt h2 { font-size: 15px; letter-spacing: 0; font-weight: 700; color: var(--ink-2); margin: 0 0 4px; }
+  .appt .when { font-size: clamp(26px, 6.5vw, 38px); line-height: 1.05; font-weight: 800; margin: 0 0 6px; }
+  .appt .what { font-size: 16px; font-weight: 600; margin: 0; }
+  .appt button.ics { display: block; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   footer { border-top: 6px solid var(--ink); padding-top: 12px; color: var(--ink-2); font-size: 14px; }
   @media (min-width: 640px) {
@@ -50,12 +55,19 @@
   </header>
   <h1 id="title"></h1>
   <p class="lead" id="lead"></p>
+  <div id="appt"></div>
   <div id="list"></div>
   <footer id="source"></footer>
 </main>
 <script type="module">
-  import { decode, ics, LABELS, nextLine, tone } from './patient.js';
+  import { appointmentIcs, appointmentLine, appointmentSummary, decode, decodeAppointment, ics, LABELS, nextLine, tone } from './patient.js';
   const items = decode(location.hash);
+  const appt = decodeAppointment(location.hash);
+  function save(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const pick = (l) => (l in LABELS ? l : null);
   let lang = pick(new URLSearchParams(location.search).get('l')) || pick((navigator.language || 'de').slice(0, 2)) || 'de';
   const $ = (id) => document.getElementById(id);
@@ -68,8 +80,18 @@
     document.documentElement.lang = lang;
     document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
     $('title').textContent = L.title;
-    $('lead').textContent = items.length ? L.lead : L.empty;
+    $('lead').textContent = items.length || appt ? L.lead : L.empty;
     $('source').textContent = L.source;
+    const box = $('appt'); box.replaceChildren();
+    if (appt) {
+      // the vaccination itself, first: the day and time the pharmacy gave, and a calendar reminder for it
+      const s = el('section', 'appt');
+      s.append(el('h2', null, L.appt), el('p', 'when', appointmentLine(appt, lang)),
+        el('p', 'what', appointmentSummary(appt, lang)));
+      const b = el('button', 'ics', L.apptIcs); b.type = 'button';
+      b.addEventListener('click', () => save(appointmentIcs(appt, lang), `appointment-${appt.date}.ics`));
+      s.append(b); box.append(s);
+    }
     const list = $('list'); list.replaceChildren();
     for (const it of items) {
       const s = el('section');
@@ -83,11 +105,7 @@
       s.append(head, dl);
       if (it.next) {
         const b = el('button', 'ics', L.ics); b.type = 'button';
-        b.addEventListener('click', () => {
-          const url = URL.createObjectURL(new Blob([ics(it, lang)], { type: 'text/calendar' }));
-          const a = document.createElement('a'); a.href = url; a.download = `${it.vaccine}-${it.next}.ics`;
-          document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-        });
+        b.addEventListener('click', () => save(ics(it, lang), `${it.vaccine}-${it.next}.ics`));
         s.append(b);
       }
       list.append(s);
