@@ -48,6 +48,12 @@ def find_output(spec: str | None):
     return sc.default_speaker() if not spec else sc.get_speaker(spec)
 
 
+# The recorder's buffer size: on macOS CoreAudio limits it to the device's range (15-512 frames on BlackHole 2ch),
+# so there the default is kept; record(numframes=...) still returns whole blocks either way.
+def buffer_frames(n: int):
+    return None if sys.platform == "darwin" else n
+
+
 MIN_LEVEL = 0.006   # RMS below this is never speech (the ring watch in standby.py uses the same level)
 DRAIN = 0.3         # s after play() returns before we listen again
 
@@ -113,7 +119,7 @@ def record_turn(device, wait=20.0, silence=0.8, longest=12.0, floor=None, log=pr
     floor = NoiseFloor() if floor is None else floor
     n_quiet = max(1, round(silence / 0.1))
     n_hold = max(n_quiet, round(hold / 0.1))
-    with device.recorder(samplerate=RATE, channels=1, blocksize=BLOCK) as rec:
+    with device.recorder(samplerate=RATE, channels=1, blocksize=buffer_frames(BLOCK)) as rec:
         pre, out, t0 = [], [], clock()
         while True:
             block = rec.record(numframes=BLOCK)[:, 0]
