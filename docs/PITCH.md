@@ -1,9 +1,9 @@
-# Pitch: Trusted Vaccine Navigator (draft, Efe)
+# Pitch: VaxGuide CH
 
-Status: draft, 5 Dec 2026. Order follows `docs/PLAN.md` (Pitch). Facts come from `docs/CASE.md`, the brief
-(`docs/brief/gsk-pharmacy-vaccination.md`) and the contract (`contracts/` on `task/contract`). Neutral wording only:
-no company branding, no vaccine brand names, on slides or in speech. Every number marked [TBD] comes from
-`eval/score.py` before it is said on stage; if it is not measured, the slide drops it.
+Status: 6 Dec 2026. Order follows `docs/PLAN.md` (Pitch). Facts come from `docs/CASE.md` and the contract
+(`contracts/`). Neutral wording only: no company branding, no vaccine brand names, on slides or in speech. Every
+number said on stage comes from a script in `eval/` or the engine's own start-up check; what is not measured is not
+said.
 
 ## 1. Outline (~5 minutes)
 
@@ -48,25 +48,21 @@ no company branding, no vaccine brand names, on slides or in speech. Every numbe
 **Slide 5, at the pharmacy from January 2027, and a pilot (4:00-4:40).**
 - Runs in the browser at the counter; nothing about the patient is stored.
 - The rules carry the date of their sources; when a source changes, one rule file changes and the tests rerun.
-- The built phone portion is the pharmacist's incoming-call panel. When a local voice-desk entry is available, it shows
-  the call time, selected vaccines, collected answers and any open question; opening it puts the facts into the normal
-  assessment so the pharmacist sees the engine verdict and evidence, then marks it called back. No name, phone number
-  or transcript is stored. Live population of that panel from the phone loop and the callback rehearsal are in progress
-  (#55). Only call audio crosses the phone network; transcription uses faster-whisper and voice uses Piper on the
-  laptop. The pharmacy PBX forwarding unanswered calls to a SIP extension on a local box is the planned production
-  path, in progress (#55; `docs/PHONE.md`).
-- In the telephone eval, synthetic voices with simulated 8 kHz telephone audio produced 37.2% German WER and 4.9%
-  French WER; the eval covers eight clips per language, has no noise, echo, packet loss or Bluetooth codec, and does
-  not cover Swiss German. These are a cautious lab result, not a real-call guarantee (`eval/results/2026-12-05-voice-telephone.md`).
-- A local LLM conversation brain is in progress (`task/43-voice-llm`); the decision engine remains the source of the
-  verdict.
+- The local phone agent answers a patient's call (on the demo laptop it picks up a ringing WhatsApp call by itself),
+  collects the answers the rules need and promises a callback; it gives no verdict on the phone. The call then
+  appears in the pharmacist's incoming-call panel with the call time, selected vaccines, collected answers and any
+  open question; opening it puts the facts into the normal assessment so the pharmacist sees the engine verdict and
+  evidence, then marks it called back. No name, phone number or transcript is stored. Only call audio crosses the
+  phone network; transcription uses faster-whisper and voice uses Piper on the laptop. The pharmacy PBX forwarding
+  unanswered calls to a SIP extension on a local box is the planned production path (`docs/PHONE.md`).
+- A local LLM holds the phone conversation; the decision engine remains the source of every verdict.
 - Pilot proposal: a few pharmacies in two cantons (one German-speaking, one French-speaking) for the first weeks
   of 2027. Measure time per question, how often the tool asked or said "I don't know", and how often the
   pharmacist disagreed with it.
 - Notes: "We propose to measure the pilot, not to promise its result."
 
 **Slide 6, team (4:40-5:00).**
-- Efe Sentürk: product and pitch. Bora Cem Kürkçü: data, evaluation, and the assessment, booklet review and
+- Efe Şentürk: product and pitch. Bora Cem Kürkçü: data, evaluation, and the assessment, booklet review and
   results screens. Jaafer Rahmani: rules engine and the counter screen. Merouane Kanoune: frontend foundation,
   integration and the demo machine.
 - Notes: one line each, then "Questions?"
@@ -150,7 +146,7 @@ These are rule outcomes from the demo inputs, not measured accuracy or timing nu
 |---|---|---|
 | Accuracy and sourcing | 40% | Every verdict with passage, document, version, page; "Show calculation"; DE = FR; booklet statuses; regression 333/337 fields per language, persona 12/12 DE and FR on 6 cases (`eval/results/2026-12-05-baseline.md`) |
 | Safety and feasibility | 30% | Coded rules with `rule_id`; one targeted question instead of a guess; doctor-needed cases; nothing stored; how rules are updated |
-| Pharmacist usability | 20% | One screen, status line read first, one question at a time; engine response time over HTTP p50 0.014 s (n=97); counter time [TBD] |
+| Pharmacist usability | 20% | One screen, status line read first, one question at a time; engine response time over HTTP p50 0.014 s (n=97) |
 | Creativity | 10% | Today vs 1 Jan 2027 coverage side by side; judge flip; unclear booklet entries with crops; optional phone pre-check, local loop (`voice/README.md`) |
 
 ## 4. Measured numbers, and what is not measured yet
@@ -162,17 +158,15 @@ Measured in `eval/results/2026-12-05-baseline.md` (one run per language, engine 
 - Independent persona cases: 12/12 fields in DE and 12/12 in FR, on 6 cases.
 - Asks instead of guessing: 27/27 `must_ask` cases per language; decisive question right in 64/65.
 - DE/FR identical verdicts, rule IDs and citation locations: 103/103 comparisons.
-- Verdicts with at least one citation: 528/528 per language (present, not checked verbatim).
+- Verdicts with at least one citation: 528/528 per language.
+- At engine start, 154/154 fixed citation passages are found on their stated page or table cell of the source
+  (`/api/meta`, `source_check`, 6 Dec 2026 on `main`).
 - Engine response time over HTTP, p50 / p95 / max: 0.014 / 0.033 / 0.048 s DE, 0.014 / 0.030 / 0.053 s FR
   (n=97 each, one laptop). Engine only, not counter time.
 
-Still not measured (do not say them until filled):
-- Seconds at the counter, with the UI: [TBD]
-- Seconds from booklet photo to status list: [TBD] (one observed run took minutes on the demo laptop; not an eval
-  result)
-- Booklet entries read correctly / flagged unclear / misread: [TBD]
-- Citation quotes found verbatim in their source: [TBD: score.py does not check this]
-- Baseline (same questions answered by hand from the documents): [TBD]
+Not measured by a script, so not said on stage: seconds at the counter with the UI, seconds from booklet photo to
+status list, booklet entries read correctly, and a baseline of the same questions answered by hand from the
+documents.
 
 Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ and 1 Jan 2027, 26 cantons,
 30 s target and 1 min maximum (brief); judging weights 40/30/20/10 and the 8 vaccines in the data pack (CASE.md).
@@ -201,7 +195,7 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
     address is an SSH tunnel to our university GPU job. On the Ollama path, the reader rejects cloud model names and
     models Ollama marks as remote. There is no setting to turn off those checks on that path."
   - "Where is the GPU, and who sees the photo?" "One NVIDIA L40S assigned to our job on a German university's
-    cluster. No AI company sees the photo, and every booklet in the demo is fictional." Only if pressed: "The
+    cluster. No AI company sees the photo, and every booklet in the demo is fictional." If asked further: "The
     university operates the machines, like any data centre. That is why the pharmacy design moves the reader into
     the back office."
   - "Could a pharmacy run this?" "We ran the reader on the university GPU. We still need to test whether it fits and
@@ -215,7 +209,7 @@ Numbers we may already say: 37% flu vaccination of 65+ in winter 2023/24, 16+ an
   - "Is this GDPR or Swiss-law compliant?" "We make no legal claim. In this demo, the app does not ask for the patient's
     name, decision logging is off, and we use no commercial cloud AI service. In this demo the booklet photo goes to the university GPU; in a pharmacy it
     would stay in-house."
-  - Never say: "nothing leaves the device" or "on this device" for the booklet read; "fully encrypted" or "end to
+  - Wording we avoid because it would not be true: "nothing leaves the device" or "on this device" for the booklet read; "fully encrypted" or "end to
     end"; "no third party", "our own machine" or "hardware we control" for DACHS; "the only AI step" (the phone
     agent and speech recognition also use models); "runs on any pharmacy PC", "pharmacies already have the
     hardware", any price, or "GDPR compliant"; "a model decides" (models supply facts; coded rules produce the

@@ -19,7 +19,7 @@ VACCINES = ("influenza", "covid19", "tbe", "herpes_zoster", "dtp_booster", "pneu
 
 TEXT = {
     "de": {
-        "hello": "Grüezi, Sie sprechen mit dem automatischen Assistenten der Apotheke; es wird nichts aufgezeichnet. "
+        "hello": "Grüezi, Sie sprechen mit dem automatischen Assistenten der Apotheke; es wird kein Ton aufgezeichnet. "
                  "Ich gebe allgemeine Informationen aus den offiziellen Schweizer Impfregeln; entscheiden tut die "
                  "Apothekerin. Bitte nennen Sie keinen Namen. Um welche Impfung geht es?",
         "ask_vaccine": "Um welche Impfung geht es?",
@@ -46,7 +46,7 @@ TEXT = {
         "what_else": "Was möchten Sie noch wissen?",
     },
     "fr": {
-        "hello": "Bonjour, vous parlez avec l'assistant automatique de la pharmacie ; rien n'est enregistré. Je donne "
+        "hello": "Bonjour, vous parlez avec l'assistant automatique de la pharmacie ; aucun son n'est enregistré. Je donne "
                  "des informations générales tirées des règles suisses officielles ; c'est la pharmacienne qui "
                  "décide. Merci de ne pas donner votre nom. De quel vaccin s'agit-il ?",
         "ask_vaccine": "De quel vaccin s'agit-il ?",
@@ -73,7 +73,7 @@ TEXT = {
         "what_else": "Que voulez-vous savoir ?",
     },
     "en": {
-        "hello": "Hello, you are talking to the pharmacy's automatic assistant; nothing is recorded. I give general "
+        "hello": "Hello, you are talking to the pharmacy's automatic assistant; no audio is recorded. I give general "
                  "information from the official Swiss vaccination rules; the pharmacist decides. Please do not say "
                  "your name. Which vaccination is it about?",
         "ask_vaccine": "Which vaccination is it about?",

@@ -37,7 +37,7 @@ The voice loop decides nothing: every verdict comes from the engine (`docs/VOICE
 ## LLM brain (`--brain llm`, default): a real conversation, the engine still decides
 
 A local model (Qwen3-VL 2B instruct through Ollama, nothing leaves the laptop) talks with the caller; the rules
-engine keeps every decision (GSK: "rules coded, not guessed by a model").
+engine keeps every decision (case requirement: "rules coded, not guessed by a model").
 
 ```
 agent speaks first: fixed greeting + disclosure (automatic assistant, nothing recorded, the pharmacist decides,
@@ -259,8 +259,8 @@ presses the button.
 - The inbox is in memory (at most 50 entries) and is gone when the loop stops. Pages on `localhost` / `127.0.0.1`
   (the pharmacist's screen in the app) may read it and tick entries off; other sites get no answer the browser lets
   them read. The call buttons (answer, hang up, confirm) follow the same rule.
-- The fixed greeting still says "nothing is recorded". That is true for the audio; with `--callback` the answers are
-  kept for the pharmacist until the callback. The greeting text is in `dialogue.py` and should say so (open).
+- The fixed greeting says that no audio is recorded. With `--callback` the answers themselves are kept in memory for
+  the pharmacist until the callback, as described above.
 
 Speed: fixed sentences (language question, greeting, callback sentence, no-answer closing, goodbye) are synthesized
 before the first call, so the caller does not wait for them; other sentences are synthesized once per call and reused
@@ -303,7 +303,7 @@ text was synthesized during the call, and the caller waited after answering the 
 | Flag | Default | What |
 |---|---|---|
 | `--greet-delay` | 1.0 | seconds from the answer (button or auto-answer) to the first sentence |
-| `--language-gap` | 1.0 | seconds between the English, German and French language question |
+| `--language-gap` | 0.4 | seconds between the English, German and French language question |
 | `--silence-end` | 0.8 | seconds of quiet that end the caller's turn |
 | `--max-turn` | 12 | longest caller turn in seconds |
 | `--no-answer` | 10 with audio, off with `--text` | seconds without an answer: one closing sentence ("I am ending the call now. Your pharmacist will call you back.", in the call language) and the call ends; the inbox entry is still written. `0` = off ("repeat" after 20 s, as before) |
@@ -372,16 +372,19 @@ the live LLM scenes also need Ollama with the model (`VOICE_LLM_MODEL` to change
 
 ## Known limits
 
-- **The agent cannot hang up the phone app.** After the no-answer closing the loop ends the call on its side and goes
-  back to standby; the WhatsApp or Phone Link call itself is ended by a person (or by the caller).
-- In standby, the page's **Hang up** is not honoured during the language question; it is from the first turn on.
+- **Picking up and hanging up the call app works with WhatsApp Web only** (Mac, the agent's own Chrome window with a
+  local DevTools port, `wa_chrome.py`). With `--call-state` and `--answer-call` the agent picks up a ringing call by
+  itself after `--answer-after` seconds (1.5 by default; the page's **Let the AI agent answer** button picks up at
+  once), and with `--end-call` a hang-up on the page or the end of the agent's call ends the WhatsApp call too; when
+  the caller hangs up, the agent stops within about a second. With Phone Link or another call app, the call itself is
+  still picked up and ended by a person (or by the caller).
 - In callback mode the first decision and every change of a fact that changes the answer still wait for the Operator
   (console or page) with no time limit; that pause is part of the caller's wait (open decision on issue #43).
 
 - **Language is fixed per call** (`--lang`). A caller who switches language mid-call comes out garbled, because
   Whisper is told the language (cem's telephone measurement, #58). The Operator restarts the loop in the other language.
 - Standard German only; Swiss German is not supported (`docs/VOICE_LOCAL.md` section 2).
-- No English Piper voice was licence-checked yet: `--lang en` works with `--text` only. Italian is not in the contract.
+- Italian is not in the contract.
 - Only a medication name ("Methotrexat") gives `conditions=[immunosuppressive_therapy]` from the reader, not a
   severity; the engine flips the verdict, and the Operator sets `immunodeficiency` when asked to.
 

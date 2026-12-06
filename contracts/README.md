@@ -61,10 +61,9 @@ The current version is **0.6.0** (`openapi.yaml`).
 
 ## Changes in v0.3 (5 Dec, engine b3f683d)
 
-- History entries take product names and booklet spellings as `vaccine` (Boostrix, Revaxis, DiTePer, Infanrix hexa,
-  FSME-Immun, Encepur, Efluelda, Comirnaty, Spikevax, Shingrix, Pneumovax 23, Menveo and others; `product` is tried
-  when `vaccine` does not resolve). Vaccines outside the eight (MMR, Priorix, Engerix-B, Twinrix, Gardasil, Bexsero,
-  travel vaccines) are accepted and count for nothing; `other` is the id for any such entry. A name the engine cannot
+- History entries take product names and booklet spellings as `vaccine` (the full list is in
+  `backend/navigator/facts.py`; `product` is tried when `vaccine` does not resolve). Vaccines outside the eight are
+  accepted and count for nothing; `other` is the id for any such entry. A name the engine cannot
   place returns 422 with `field: patient.history[i].vaccine`: the confirm screen shows it on that row.
 - `confirmed: false` entries are no longer ignored. The engine evaluates the request with and without them; verdicts
   that differ are `needs_info` (`rule_id: unknown.history_confirmed`) and the question can be

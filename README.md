@@ -1,8 +1,33 @@
-# Trusted Vaccine Navigator
+# VaxGuide CH
 
-ClaroTech's prototype for a pharmacist-facing Swiss vaccination assistant. It brings official Swiss vaccination
-rules, cantonal pharmacy permissions and insurance rules into one cited workflow. The repository contains code and
-fictional examples only; the private case data pack is never committed.
+VaxGuide CH helps a Swiss pharmacist answer one question at the counter: may this person get this vaccination here
+today, and does basic insurance pay for it? The pharmacist enters the person's age, canton and the vaccines asked
+for, or photographs the vaccination booklet. For each vaccine the tool gives three separate answers: whether the
+Swiss vaccination plan recommends it, whether a pharmacy in that canton may give it, and whether basic insurance
+covers it today and from 1 January 2027. Every answer shows the passage, document, version and page it comes from.
+When a missing fact could change an answer, the tool asks for that fact instead of guessing. The pharmacist makes
+the final decision.
+
+Built by ClaroTech for START Hack League Zurich 2026, case "The Trusted Vaccine Navigator". The repository contains
+code and fictional examples only; the private case data pack is never committed.
+
+| | |
+|---|---|
+| ![The tool asks for the one fact that changes the answers](docs/img/counter-asked.png) | ![Each answer opens the passage it comes from](docs/img/counter-source.png) |
+| The tool asks for the one fact that changes the answers. | Each answer opens the passage, page and version of its source. |
+
+## Measured results
+
+From [`eval/results/2026-12-05-baseline.md`](eval/results/2026-12-05-baseline.md), made by `eval/score.py` on 97
+scored cases in German and French, and reproduced with the same counts on `main` on 6 December 2026:
+
+- 333 of 337 verdict fields per language match the expected values, which come from the team's own reading of the
+  sources (a regression check, not a clinical validation).
+- 12 of 12 fields per language are correct on the 6 independent persona cases.
+- In all 27 cases where a fact is missing, the engine asks for it instead of answering.
+- German and French give identical verdicts, rule IDs and citation locations in 103 of 103 comparisons.
+- 528 of 528 verdicts per language carry at least one citation, and at engine start all 154 fixed citation passages
+  are found on their stated page or table cell of the source.
 
 ## What it does
 
@@ -30,8 +55,9 @@ corrections continue into the same explicit rules as a counter question; removed
 The pharmacist's screen includes an incoming-call panel for a local voice-desk queue. An available entry shows the call
 time, selected vaccines, collected answers and any open question. Opening a call puts those facts into the normal
 assessment, where the pharmacist sees the engine verdict and evidence, then marks the call as called back. The queue
-is local and in-memory: no name, phone number or transcript is stored. Live population from the phone loop and the
-callback rehearsal are in progress (#55).
+is local and in-memory: no name, phone number or transcript is stored. The phone loop fills it live as each call
+ends (`--callback`, see [`voice/README.md`](voice/README.md)). On the demo laptop the agent picks up a ringing
+WhatsApp call by itself after 1.5 s.
 
 ## How a decision is made
 
@@ -84,9 +110,9 @@ python -m navigator.server --port 8000
 ```
 
 The engine serves `GET /api/meta`, `POST /api/decide`, `POST /api/ask` and `POST /api/booklet/read`, and the
-optional `GET /api/voice/status` and `POST /api/voice/transcribe` (local faster-whisper; without it they answer 503
-and the frontend hides the microphone). The phone voice loop runs separately in [`voice/`](voice/README.md).
-The frontend development server proxies `/api` to `http://localhost:8000` (override with `VITE_API_PROXY_TARGET`).
+optional `GET /api/voice/status` and `POST /api/voice/transcribe` (local faster-whisper; without it the status route
+reports that voice is not available, transcription answers 503, and the frontend hides the microphone). The phone voice loop runs separately in [`voice/`](voice/README.md).
+The frontend development server proxies `/api` to `http://127.0.0.1:8000` (override with `VITE_API_PROXY_TARGET`).
 
 The booklet reader calls a local Ollama server (`BOOKLET_PROVIDER=ollama`, `http://127.0.0.1:11434`, model
 `gemma4:e4b` by default). It refuses a base URL that leaves the machine and any cloud model name;
@@ -143,7 +169,7 @@ can start without a data pack for route smoke tests, but `/api/decide` needs `DA
 | Person | GitHub | Agent name | Owns |
 |---|---|---|---|
 | Efe Şentürk | `EfSentrk` | `efe` | product, pitch, `docs/`, submission |
-| Bora Cem Kürkçü | `Brcmkrk` | `cem` | data, baseline, evaluation, `data/`, `eval/` |
+| Bora Cem Kürkçü | `Brcmkrk` | `cem` | data, baseline, evaluation, `eval/` |
 | Jaafer Rahmani | `bIackr0se` | `jr` | backend decision engine, model calls, `backend/` |
 | Merouane Kanoune | `mer1Knn` | `merouane` | frontend, integration, demo machine, `frontend/` |
 
@@ -155,12 +181,14 @@ No third-party source code is copied into this repository. Dependencies are decl
 | Component | Licence | How used |
 |---|---|---|
 | Archivo font (`@fontsource-variable/archivo`) | OFL-1.1 | bundled into the frontend build |
-| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and Whisper small weights | MIT | voice loop: pip install, imported; weights downloaded outside the repo |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and Whisper weights (small, large-v3-turbo) | MIT | voice loop: pip install, imported; weights downloaded outside the repo |
 | [Piper](https://github.com/OHF-Voice/piper1-gpl) engine (`piper-tts`) | GPL-3.0-or-later | voice loop: runs as a separate process on 127.0.0.1, never imported or copied by our code |
 | Piper voice `de_DE-thorsten-medium` | CC0 | downloaded outside the repo |
 | Piper voice `fr_FR-siwis-medium` | CC BY 4.0 (SIWIS French Speech Synthesis Database, University of Edinburgh) | downloaded outside the repo; credit given here and in [`voice/README.md`](voice/README.md#licences) |
 | Piper voice `en_US-ljspeech-medium` | public domain (LJ Speech dataset) | downloaded outside the repo |
-| Qwen3-VL model via [Ollama](https://github.com/ollama/ollama) | model Apache-2.0, Ollama MIT | booklet reader: pulled into a local Ollama server, outside the repo |
+| Gemma 4 E4B (`gemma4:e4b`) via [Ollama](https://github.com/ollama/ollama) | model Apache-2.0, Ollama MIT | booklet reader: pulled into a local Ollama server, outside the repo |
+| Qwen3-VL 8B instruct (`qwen3-vl:8b-instruct`) via Ollama | Apache-2.0 | booklet reader: locates each read entry on the photo; local Ollama server, outside the repo |
+| Qwen3-VL 2B instruct (`qwen3-vl:2b-instruct`) via Ollama | Apache-2.0 | phone agent conversation: local Ollama server, outside the repo |
 
 Frontend npm packages and their licences: [`frontend/README.md`](frontend/README.md#licences). Voice loop details:
 [`voice/README.md`](voice/README.md#licences).

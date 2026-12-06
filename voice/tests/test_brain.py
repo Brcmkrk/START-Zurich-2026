@@ -63,7 +63,7 @@ class Greeting(unittest.TestCase):
         c, io, _, llm = call(["Gürtelrose, ich bin 55 Jahre alt.", ""], [ans("Danke.", vaccines=["herpes_zoster"],
                                                                              age_years=55)])
         self.assertEqual(io.said[0], TEXT["de"]["hello"])
-        for part in ("automatischen Assistenten", "nichts aufgezeichnet", "Apothekerin", "keinen Namen"):
+        for part in ("automatischen Assistenten", "kein Ton aufgezeichnet", "Apothekerin", "keinen Namen"):
             self.assertIn(part, io.said[0])
         # the model saw the greeting as the first assistant turn, before any caller words
         first = llm.calls[0]

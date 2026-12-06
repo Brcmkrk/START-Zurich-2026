@@ -1,4 +1,4 @@
-# Local TTS options — research, 5 Dec 2026
+# Local TTS options: research, 5 Dec 2026
 
 For the Windows 11 laptop (RTX 2050, 4 GB, Whisper and Ollama sharing GPU), keep Piper as fallback and trial CPU Pocket TTS first. No model was installed or timed here. **First audio under ~1 s is a target**, not a measured laptop result. “Unknown” means no measurement on this machine.
 

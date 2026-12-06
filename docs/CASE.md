@@ -1,12 +1,12 @@
-# Case: GSK "The Trusted Vaccine Navigator" (our allocated case)
+# Case: "The Trusted Vaccine Navigator" (our allocated case)
 
 Allocated to ClaroTech in the START Hack app on 4 Dec 2026 (evening). Sources, strongest first: the data pack
-`00_README.pdf`, the GSK case page in the app, the GSK case slides from the opening (dated 3 December 2026,
-photographed by JR), and JR's questions to GSK at their table.
+`00_README.pdf`, the case page in the event app, the case slides from the opening (3 December 2026), and the team's
+questions to the case partner at their table.
 
 ## Data pack README (primary source, read 4 Dec 21:05; wins over the slides and the case page)
 
-The pack is on Google Drive (link on the GSK case page in the app). Its `00_README.pdf` says:
+The pack is on Google Drive (link on the case page in the app). Its `00_README.pdf` says:
 - **8 mandatory vaccines:** influenza, COVID-19, FSME/TBE, herpes zoster, diphtheria-tetanus-pertussis booster
   (with or without polio), pneumococcal, meningococcal, RSV. Other vaccines in the booklets are a bonus.
 - **Use 5 December 2026 as "today"** for everything that is due.
@@ -33,7 +33,7 @@ The app page is the primary source and wins where it differs from the slides:
 - **"Show calculation"** is mandatory for at least two vaccines.
 - **Counter assistant input:** age, canton, health conditions, vaccination history. Output: due or not, which vaccine,
   allowed in this pharmacy or doctor needed, and why.
-- **Doctor needed** cases named by GSK: pregnancy, immunodeficiency, unknown vaccination status.
+- **Doctor needed** cases named by the case partner: pregnancy, immunodeficiency, unknown vaccination status.
 - **"Plain RAG on PDFs is not enough."** Age limits, intervals, cantonal permissions and insurance rules must be
   coded as explicit rules.
 - **Data pack, frozen 2 Dec 2026:** official documents as published (BAG vaccination plan, the federal reference
@@ -41,7 +41,7 @@ The app page is the primary source and wins where it differs from the slides:
   document; a cantonal Excel table for 26 cantons x 6 core vaccines (pharmacist may vaccinate, minimum age,
   prescription needed, conditions, source; some cantonal texts contradict each other on purpose); fictional booklet
   scans; a list of approved links. Resources unlock after allocation.
-- Context number from GSK: only 37% of people aged 65+ were vaccinated against flu in winter 2023/24.
+- Context number from the case partner: only 37% of people aged 65+ were vaccinated against flu in winter 2023/24.
 
 ## The one sentence
 
@@ -56,7 +56,7 @@ From January 2027, vaccinations in pharmacies and the pharmacy service fee are c
 ## The challenge
 
 Build a functional prototype of a publicly accessible tool that brings reliable vaccine information from official
-sources into one place. It must be safe and independent of GSK branding. Three parts, all required:
+sources into one place. It must be safe and independent of the partner's branding. Three parts, all required:
 
 1. **Counter assistant (core):** the pharmacist asks, the tool answers with sources in under 30 s.
 2. **Patient explainer (Part A):** the same answer in plain language for the patient. Bonus: QR code or PDF.
@@ -83,15 +83,15 @@ Detailed status and calculation are mandatory for: shingles (herpes zoster), RSV
 encephalitis (FSME/TBE), tetanus and diphtheria, pertussis (with or without polio), pneumococcal, meningococcal.
 Other vaccines are a bonus.
 
-**Data pack from GSK:** BAG (Swiss vaccination schedule), Infovac, Swissmedic, a cantonal table (what pharmacists
+**Data pack from the case partner:** BAG (Swiss vaccination schedule), Infovac, Swissmedic, a cantonal table (what pharmacists
 may vaccinate in each canton), pharmaSuisse, and about 5 fictional booklets.
 
-**Technical hints from GSK:** web tools, an LLM API, image recognition, a searchable knowledge base. Canton and
+**Technical hints from the case partner:** web tools, an LLM API, image recognition, a searchable knowledge base. Canton and
 schedule rules must be explicit, not left to the model.
 
 **Users:** pharmacists first, patients second.
 
-## How GSK judges
+## How the case partner judges
 
 | Criterion | Weight | What they look for |
 |---|---|---|
@@ -107,22 +107,16 @@ schedule rules must be explicit, not left to the model.
   changes one fact or switches the language to French.
 - Pitch: benefits, adoption, technical design, safety, and accuracy test results if we have them.
 
-## Contacts
+## Answers from the case partner (asked at their table, 4 Dec, about 19:15; paraphrased)
 
-- Caroline Köstinger, Adult Vaccines Partnership Manager, GSK
-- Tobias Sunderer, Business Unit Director Vaccines, GSK
-
-## Answers from GSK (JR asked at their table, 4 Dec, about 19:15; JR's paraphrase)
-
-1. **Rules year:** "we follow the 2026 BAG" (JR wrote "BGA"; read as BAG). So recommendations, ages and intervals come
+1. **Rules year:** "we follow the 2026 BAG". So recommendations, ages and intervals come
    from the Swiss vaccination plan 2026. Insurance coverage still comes from the federal reference document for
-   1 Jan 2027 in the data pack, unless GSK says otherwise. Tag every rule with the document and edition it comes from.
-2. **Contradicting sources:** the pharmacist needs to know the right information to give (JR is not sure of the exact
-   wording). So the tool must not stop at "sources conflict, check X": it resolves the conflict with an explicit,
+   1 Jan 2027 in the data pack, unless the case partner says otherwise. Tag every rule with the document and edition it comes from.
+2. **Contradicting sources:** the pharmacist needs to know the right information to give (paraphrased). So the tool must not stop at "sources conflict, check X": it resolves the conflict with an explicit,
    cited precedence rule and states the answer to give, and shows the conflicting passage underneath. Only when no
    precedence rule settles it does it fall back to "I don't know, check X" or "doctor needed".
 
-## Open questions for GSK (ask at their table)
+## Open questions for the case partner (ask at their table)
 
 1. (Answered by the app: the data pack is frozen on 2 Dec and uses the 2027 reference document.)
 2. "Nothing leaves the device": is a cloud LLM call acceptable when only fictional data is sent, or do they want a
