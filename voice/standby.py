@@ -78,6 +78,9 @@ class Desk:
                              daemon=True).start()
         self.lines = queue.Queue()
         self.pick_up = None  # call app hook (phone_loop --answer-call): accepts the ringing call, True when it is on
+        self.lock = threading.Lock()  # the page button and the call-state watcher may answer at the same moment
+        self.picking = False  # a pick-up is running: one per ring
+        self.call_no = 0  # counts the waits, so the watcher never carries a timer from one call into the next
         monitor.actions.update(answer=lambda body: self.page_answer(),
                                hangup=lambda body: self.page_hangup(),
                                confirm=lambda body: self.lines.put(str(body.get("line", ""))[:200]))
@@ -87,11 +90,32 @@ class Desk:
         call; the greeting counts from when the call is on. A call accepted by hand is answered as before."""
         if self.answer.is_set():
             return
-        if self.pick_up:
-            threading.Thread(target=lambda: (self.pick_up(), self.answered("the answer button on the page")),
-                             name="pick-up", daemon=True).start()
-        else:
+        if not self.pick_up:
+            return self.answered("the answer button on the page")
+        if not self.begin_pick_up():
+            return
+
+        def pick_up():
+            # also when nothing rang: the call was accepted by hand, or it is on a phone beside the laptop
+            self.run_pick_up()
             self.answered("the answer button on the page")
+        threading.Thread(target=pick_up, name="pick-up", daemon=True).start()
+
+    def begin_pick_up(self) -> bool:
+        with self.lock:
+            if self.picking or self.answer.is_set():
+                return False
+            self.picking = True
+            return True
+
+    def run_pick_up(self) -> bool:
+        try:
+            return bool(self.pick_up())
+        except Exception as e:
+            self.log(f"pick-up failed ({e})")
+            return False
+        finally:
+            self.picking = False
 
     def watch_app(self, state, after, poll=0.3, rounds=None, clock=None):
         """The call app's own state (phone_loop --call-state: ringing, call or idle). While we wait, a call that
@@ -100,6 +124,7 @@ class Desk:
         clock = clock or self.clock
         rang = gone = None
         seen_call = False
+        call_no = self.call_no
         while rounds is None or rounds > 0:
             rounds = None if rounds is None else rounds - 1
             try:
@@ -107,12 +132,17 @@ class Desk:
             except Exception:
                 now = "unknown"
             t = clock()
+            if call_no != self.call_no:  # a new wait began since the last look: nothing carries over
+                call_no, rang, gone, seen_call = self.call_no, None, None, False
             if self.waiting and not self.answer.is_set():
-                rang = (rang or t) if now == "ringing" else None
+                gone, seen_call = None, False
+                rang = (t if rang is None else rang) if now == "ringing" else None
                 if rang is not None and after > 0 and t - rang >= after:
                     rang = None
                     self.publish({"type": "standby", "ringing": True})
-                    if self.pick_up is None or self.pick_up():
+                    if self.pick_up is None:
+                        self.answered(f"picked up after {after:g} s of ringing")
+                    elif self.begin_pick_up() and self.run_pick_up():
                         self.answered(f"picked up after {after:g} s of ringing")
             elif not self.waiting and self.answer.is_set() and not self.hang.is_set():
                 seen_call = seen_call or now == "call"
@@ -142,11 +172,12 @@ class Desk:
         self.lines.put("q")
 
     def answered(self, how: str):
-        if self.answer.is_set():
-            return
-        self.answered_at = self.clock()
+        with self.lock:  # one answer and one greeting time per call, whoever answers first
+            if self.answer.is_set():
+                return
+            self.answered_at = self.clock()
+            self.answer.set()
         self.log(f"t={self.answered_at:.2f}: call answered ({how})")
-        self.answer.set()
 
     def watch_calls(self, mic_users, call_apps, poll, rounds=None):
         """A call app starts to use the microphone while we wait: answer. It stops during a call: hang up.
@@ -187,6 +218,7 @@ class Desk:
         self.answer.clear()
         self.hang.clear()
         self.answered_at = None
+        self.call_no += 1
         while not self.lines.empty():
             self.lines.get_nowait()
         self.publish({"type": "standby", "ringing": False})

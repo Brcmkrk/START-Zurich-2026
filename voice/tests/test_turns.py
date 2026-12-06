@@ -50,7 +50,7 @@ class FakeAudio:
         self.played.append((self.clock(), len(pcm) / rate))
         self.clock.sleep(len(pcm) / rate + self.DRAIN)
 
-    def record_turn(self, mic, wait, silence, longest, floor, clock, log=None):
+    def record_turn(self, mic, wait, silence, longest, floor, clock, log=None, stop=None):
         self.waits.append(wait)
         self.recordings = getattr(self, "recordings", []) + [(self.clock(), wait)]
         now = self.clock()
@@ -402,6 +402,14 @@ def noise(seconds, level, rng):
 
 
 class EndOfTurn(unittest.TestCase):
+    def test_a_hang_up_ends_the_listening_at_once(self):
+        rng = np.random.default_rng(3)
+        line = Line(np.concatenate([noise(1, 0.0005, rng), speech(3, 0.05, rng), noise(20, 0.0005, rng)]))
+        stop_at = 0.5
+        clip = audio.record_turn(line, wait=10.0, clock=line.now, stop=lambda: line.now() >= stop_at)
+        self.assertIsNone(clip)
+        self.assertLess(line.now(), stop_at + 0.2)
+
     def turn(self, parts, end, **kw):
         line = Line(np.concatenate(parts))
         clip = audio.record_turn(line, clock=line.now, **{"wait": 10.0, **kw})

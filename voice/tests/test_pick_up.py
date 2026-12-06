@@ -73,5 +73,23 @@ class PickUp(unittest.TestCase):
         m.actions["answer"]({})
         self.assertTrue(d.answer.wait(2))
 
+class HangUpStopsTheLanguageQuestion(unittest.TestCase):
+    def test_no_further_parts_after_a_hang_up(self):
+        from voice.phone_loop import AudioIO
+        io = object.__new__(AudioIO)
+        io.language_gap, io.voices, said = 0.0, {"en": 1, "de": 1, "fr": 1}, []
+        io.audio = type("A", (), {"DRAIN": 0.3})
+        io.sleep = lambda s: None
+        io.use = lambda lang: None
+        hung = []
+        io.hung_up = lambda: bool(hung)
+
+        def say(text):
+            said.append(text)
+            hung.append(1)  # the caller hangs up during the first part
+        io.say_each(say, {"en": "E", "de": "D", "fr": "F"}, ["en", "de", "fr"])
+        self.assertEqual(said, ["E"])
+
+
 if __name__ == "__main__":
     unittest.main()

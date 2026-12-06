@@ -390,7 +390,8 @@ class AudioIO:
         """One caller turn (record_turn), or None when nobody spoke within `wait` s (default: the no-answer time)."""
         return self.audio.record_turn(self.mic, wait=(self.no_answer or 20.0) if wait is None else wait,
                                       silence=self.silence_end, longest=self.max_turn, floor=self.floor,
-                                      log=lambda s: print(f"  {s}"), clock=self.clock)
+                                      log=lambda s: print(f"  {s}"), clock=self.clock,
+                                      stop=getattr(self, "hung_up", None))  # a hang-up ends the listening at once
 
     def use(self, lang: str):
         self.lang = lang
@@ -419,6 +420,8 @@ class AudioIO:
                         return clip
                 else:
                     self.sleep(gap)
+            if getattr(self, "hung_up", lambda: False)():  # hung up: the other languages' parts are not said
+                return None
             self.use(lang)
             say(texts[lang])
         return None
@@ -761,7 +764,8 @@ def main(argv=None):
                                   f"{'complete' if entry['complete'] else 'something still open'}]")
             finally:
                 tap.ended()
-                end_call()
+                if not (desk and desk.hang.is_set()):  # a hang-up already ended the call in the call app
+                    end_call()
             if not desk:
                 break
         if args.callback and monitor.pending():
